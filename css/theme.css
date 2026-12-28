@@ -888,7 +888,8 @@ body.th-game .settings-tabs {
   scrollbar-width: thin;
   scrollbar-color: var(--th-pink) var(--th-cream);
 }
-body.th-game .settings-tab {
+body.th-game .settings-tab,
+body.th-game .settings-store-tab {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -902,13 +903,16 @@ body.th-game .settings-tab {
   padding: 13px 18px;
   text-align: left;
 }
-body.th-game .settings-tab::after {
+body.th-game .settings-tab::after,
+body.th-game .settings-store-tab::after {
   content: "›";
   font-size: 20px;
   line-height: 1;
   opacity: 0.8;
 }
 body.th-game .settings-tab:hover { background: var(--th-teal); color: var(--th-ink); transform: translateX(4px); }
+body.th-game .settings-store-tab { background: #503b28; color: #fff0b7; text-decoration: none; box-sizing: border-box; }
+body.th-game .settings-store-tab:hover { background: #82623b; color: #fff; transform: translateX(4px); }
 body.th-game .settings-tab[aria-selected="true"] {
   background: var(--th-yellow);
   color: var(--th-ink);
@@ -2151,7 +2155,8 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
     font-size: 26px;
     padding: 8px 16px;
   }
-  body.th-game.touch-device .settings-tab {
+  body.th-game.touch-device .settings-tab,
+  body.th-game.touch-device .settings-store-tab {
     min-height: 54px;
     font-size: 15px;
     font-weight: 800;
@@ -2235,14 +2240,16 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
     overflow-y: auto;
   }
   body.th-game.touch-device .settings-subnav { display: none !important; }
-  body.th-game.touch-device .settings-tab {
+  body.th-game.touch-device .settings-tab,
+  body.th-game.touch-device .settings-store-tab {
     flex: 1 1 0;
     min-height: 40px;
     font-size: 14px;
     text-align: left;
     padding: 8px 16px;
   }
-  body.th-game.touch-device .settings-tab::after { display: none; }
+  body.th-game.touch-device .settings-tab::after,
+  body.th-game.touch-device .settings-store-tab::after { display: none; }
   body.th-game.touch-device .settings-content {
     display: block !important;
     grid-column: 2;
