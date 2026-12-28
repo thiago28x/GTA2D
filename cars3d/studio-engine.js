@@ -76,7 +76,10 @@ async function loadLoops(context, bank) {
 function startLoops(context, buffers, profile, level) {
   const master = context.createGain();
   master.gain.value = 0;
-  master.connect(context.destination);
+  const tone = context.createBiquadFilter();
+  tone.type = "highshelf";
+  tone.frequency.value = 950;
+  master.connect(tone).connect(context.destination);
   const start = context.currentTime + 0.02;
   const weights = {};
   const layers = buffers.map(({ name, rpm, buffer }) => {
@@ -91,17 +94,26 @@ function startLoops(context, buffers, profile, level) {
     return { name, rpm, source, gain };
   });
 
-  let lastRPM, lastLoad;
+  const bank = banks[profile.bank];
+  // The V12's short top loop needs more of its longer low recording.
+  const blendDepth = profile.bank === "v12" ? 0.42 : 0.16;
+  let lastRPM, lastLoad, lastCruise;
   return {
-    mix(revs, load) {
+    mix(revs, load, cruise) {
       const rpm = profile.idle + (profile.top - profile.idle) * revs;
-      if (Math.abs(rpm - lastRPM) < 0.2 && Math.abs(load - lastLoad) < 0.001) return;
+      if (Math.abs(rpm - lastRPM) < 0.2 && Math.abs(load - lastLoad) < 0.001 &&
+          Math.abs(cruise - lastCruise) < 0.001) return;
+      lastCruise = cruise;
       lastRPM = rpm;
       lastLoad = load;
       const now = context.currentTime;
+      tone.gain.setTargetAtTime(-7 * cruise, now, 0.14);
       const release = profile.bank === "v8" ? (1 - load) * clamp((rpm - 760) / 450) : 0;
       for (const { name } of layers) weights[name] = 0;
-      blend(weights, banks[profile.bank], rpm, 1 - release);
+      // Ease some lower-band texture back in, even when the top recording
+      // is pitched up beyond its native RPM.
+      const blendRPM = Math.min(rpm, bank.at(-1)[1] * (1 - blendDepth * cruise));
+      blend(weights, bank, blendRPM, 1 - release);
       if (release) blend(weights, overrun, rpm, release);
       for (const layer of layers) {
         layer.source.playbackRate.setTargetAtTime(rpm / layer.rpm, now, 0.035);
@@ -114,7 +126,7 @@ function startLoops(context, buffers, profile, level) {
       const now = context.currentTime;
       master.gain.setTargetAtTime(0, now, 0.03);
       for (const { source } of layers) source.stop(now + 0.2);
-      layers[0].source.onended = () => master.disconnect();
+      layers[0].source.onended = () => { master.disconnect(); tone.disconnect(); };
     },
   };
 }
@@ -134,7 +146,27 @@ function driveInput(entry, keys, gear, sportShift) {
   // volume swell every time the gear changes.
   const ratio = sportShift ? ratios[gear] : 1 + (ratios[gear] - 1) * 0.58;
   const road = fraction * (speed < 0 ? 0.66 : ratio);
-  return { gear, target: clamp(road * 0.9 + power * 0.1), power };
+  const atLimit = gear === 2 && fraction >= 0.98 && power === 1;
+  return { gear, atLimit, target: clamp(road * 0.9 + power * 0.1), power };
+}
+
+// At the speed cap the drivetrain stops changing. Let the engine settle
+// into a lighter, gently varying load without cycling the rev limiter.
+const cruiseDelay = 0.45;
+function updateCruise(run, input, dt) {
+  run.cruiseTimer -= dt;
+  if (!input.atLimit) {
+    run.cruiseTimer = cruiseDelay;
+    run.cruiseTarget = 0;
+  } else if (run.cruiseTimer <= 0) {
+    run.cruiseTimer = 0.58 + Math.random() * 1.05;
+    run.cruiseTarget = 0.23 + Math.random() * 0.77;
+  }
+  run.cruise += (run.cruiseTarget - run.cruise) * (1 - Math.exp(-dt / 0.36));
+  if (input.atLimit) {
+    input.target -= 0.095 * run.cruise;
+    input.power -= 0.17 * run.cruise;
+  }
 }
 
 export function createStudioEngine() {
@@ -209,7 +241,11 @@ export function createStudioEngine() {
     const profile = engineProfile(entry);
     const level = volume();
     if (!level) return;
-    const run = { entry, level, lastContact: -Infinity, sportShift: profile?.sportShift, revs: 0, load: 0, gear: 0, shift: 0, parked: 0 };
+    const run = {
+      entry, level, lastContact: -Infinity, sportShift: profile?.sportShift,
+      revs: 0, load: 0, gear: 0, shift: 0, parked: 0,
+      cruise: 0, cruiseTarget: 0, cruiseTimer: cruiseDelay,
+    };
     current = run;
     try {
       context ??= new AudioContext();
@@ -246,6 +282,7 @@ export function createStudioEngine() {
     run.parked = !input.power && Math.abs(run.entry.speed) < 0.05 ? run.parked + dt : 0;
     if (run.parked > 1.25) return stop();
 
+    updateCruise(run, input, dt);
     if (run.sportShift && input.gear > run.gear && input.power) run.shift = 0.12;
     run.gear = input.gear;
     if (run.shift > 0) {
@@ -255,7 +292,7 @@ export function createStudioEngine() {
     }
     run.revs += (input.target - run.revs) * (1 - Math.exp(-dt / 0.065));
     run.load += (input.power - run.load) * (1 - Math.exp(-dt / 0.085));
-    run.voice?.mix(run.revs, run.load);
+    run.voice?.mix(run.revs, run.load, run.cruise);
     run.tires?.update(run.entry, keys);
   }
 
