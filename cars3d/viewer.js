@@ -1032,6 +1032,7 @@ function stepStudioDrive(entry, dt) {
 
   const wallHit = resolveWallCollision(entry, crashWall.collider);
   if (wallHit.collided) {
+    studioEngine.impact(wallHit.impactSpeed);
     entry.suspension.triggerImpact(Math.min(2.4, wallHit.impactSpeed / 9), steer * 0.45);
     entry.deformation?.onImpact(wallHit.impactSpeed, wallHit);
     updateCrashStatus(entry);

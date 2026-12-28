@@ -57,14 +57,19 @@ function blend(weights, bank, rpm, level) {
   weights[b] += level * Math.sin(angle) ** 1.4;
 }
 
+async function loadSample(context, path) {
+  const url = new URL(path, import.meta.url);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Cannot load ${url.pathname}`);
+  return context.decodeAudioData(await response.arrayBuffer());
+}
+
 async function loadLoops(context, bank) {
   const bands = bank === "tires" ? new Map([["scrub"], ["drift"], ["braking"]]) : new Map(banks[bank]);
   if (bank === "v8") for (const [name, rpm] of overrun) bands.set(name, rpm);
   return Promise.all(Array.from(bands, async ([name, rpm]) => {
-    const url = new URL(`./engine-loops/${bank}-${name}.wav`, import.meta.url);
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`Cannot load ${url.pathname}`);
-    return { name, rpm, buffer: await context.decodeAudioData(await response.arrayBuffer()) };
+    const buffer = await loadSample(context, `./engine-loops/${bank}-${name}.wav`);
+    return { name, rpm, buffer };
   }));
 }
 
@@ -134,7 +139,26 @@ function driveInput(entry, keys, gear, sportShift) {
 
 export function createStudioEngine() {
   const cache = new Map();
-  let context, current;
+  let context, current, wallSample;
+
+  function impact(speed) {
+    if (!current || !wallSample) return;
+    const now = context.currentTime;
+    // Continuous pressure against the wall produces repeated small rebounds.
+    const gap = now - current.lastContact;
+    current.lastContact = now;
+    if (speed < 2 || gap < 0.35) return;
+
+    const strength = clamp(speed / 25);
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = wallSample;
+    source.playbackRate.value = 1.08 - 0.23 * strength;
+    gain.gain.value = current.level * (0.19 + 0.58 * strength);
+    source.connect(gain).connect(context.destination);
+    source.onended = () => gain.disconnect();
+    source.start();
+  }
 
   function stop() {
     current?.voice?.stop();
@@ -147,14 +171,22 @@ export function createStudioEngine() {
     if (current?.entry === entry) return;
     stop();
     const profile = engineProfile(entry);
-    if (!profile) return;
     const level = volume();
     if (!level) return;
-    const run = { entry, sportShift: profile.sportShift, revs: 0, load: 0, gear: 0, shift: 0, parked: 0 };
+    const run = { entry, level, lastContact: -Infinity, sportShift: profile?.sportShift, revs: 0, load: 0, gear: 0, shift: 0, parked: 0 };
     current = run;
     try {
       context ??= new AudioContext();
       const ready = context.resume();
+      if (!cache.has("wall")) {
+        cache.set("wall", loadSample(context, "./wall-impact.wav").then(buffer => {
+          wallSample = buffer;
+        }).catch(error => {
+          cache.delete("wall");
+          console.warn("Studio impact unavailable", error);
+        }));
+      }
+      if (!profile) return await ready;
       const { bank } = profile;
       function getLoops(key) {
         if (!cache.has(key)) {
@@ -198,7 +230,7 @@ export function createStudioEngine() {
     run.tires?.update(run.entry, keys);
   }
 
-  return { drive, update, stop };
+  return { drive, impact, update, stop };
 }
 
 // A straight rear lock drags rubber. The sharper squeal follows lateral
