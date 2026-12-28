@@ -272,11 +272,10 @@ function buildTestTrack() {
 renderer.scene.add(buildTestTrack());
 
 // Roadside dressing: seeded random map-editor buildings and trees scattered
-// alongside the track. Each piece gets a simple AABB wall collider
-// (same resolver as the crash-test brick wall).
+// alongside the track. Pure decoration (no collision); the road's
+// white edge lines are the walls.
 // Placement checks distance to the whole centreline so nothing lands on
 // another leg of the loop (hairpin infield, esses).
-const sceneryColliders = [];
 function buildTrackScenery() {
   const group = new THREE.Group();
   group.name = "TestTrackScenery";
@@ -319,16 +318,6 @@ function buildTrackScenery() {
     if (!clearOfTrack(x, z, TRACK_WIDTH / 2 + 3.5)) continue;
     const house = buildProceduralHouse(generateRecipeFromSeed(1000 + i * 37, null)).group;
     place(house, d, side, offset, true);
-    // AABB from the built model, shrunk to skip the flat yard pad so the
-    // invisible wall sits on the building body, not the lawn edge.
-    const box = new THREE.Box3().setFromObject(house);
-    const centre = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    sceneryColliders.push({
-      x: centre.x, z: centre.z,
-      halfW: Math.max(1.2, size.x * 0.3),
-      halfD: Math.max(1.2, size.z * 0.3),
-    });
   }
 
   // Trees and bushes: denser, both sides, closer to the edge.
@@ -352,20 +341,51 @@ function buildTrackScenery() {
       tree.position.set(x, 0, z);
       tree.rotation.y = rng() * Math.PI * 2;
       group.add(tree);
-      // Trunk-sized collider (canopy overhangs the car, trunk does not).
-      const trunk = roll < 0.85 ? 0.45 : 0.65;
-      sceneryColliders.push({ x, z, halfW: trunk, halfD: trunk });
     }
   }
   return group;
 }
 renderer.scene.add(buildTrackScenery());
 
+// White edge lines are walls: while on the track, the car centre may not
+// cross half-width minus its radius from the centreline. Pushes the car
+// back in and rebounds like the brick wall on a hard hit.
+const trackCentrelineSamples = trackCurve.getSpacedPoints(960)
+  .map((point) => [TRACK_CENTER.x + point.x, TRACK_CENTER.z + point.z]);
+function resolveTrackEdgeCollision(entry) {
+  const none = { collided: false, impactSpeed: 0, nx: 0, nz: 0, frontFactor: 0 };
+  if (!entry.onTrack) return none;
+  let nearest = null, nearestDistSq = Infinity;
+  for (const [x, z] of trackCentrelineSamples) {
+    const dx = entry.x - x, dz = entry.z - z;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < nearestDistSq) { nearestDistSq = distSq; nearest = [x, z]; }
+  }
+  const radius = entry.spec?.radius
+    ?? Math.max(1.25, Math.min(2.0, (entry.meta?.length ?? 3.2) * 0.44));
+  const limit = TRACK_WIDTH / 2 - radius;
+  const dist = Math.sqrt(nearestDistSq);
+  if (dist <= limit || dist === 0) return none;
+  const ox = (entry.x - nearest[0]) / dist, oz = (entry.z - nearest[1]) / dist;
+  entry.x = nearest[0] + ox * limit;
+  entry.z = nearest[1] + oz * limit;
+  const fx = Math.sin(entry.heading), fz = Math.cos(entry.heading);
+  const approach = (fx * ox + fz * oz) * entry.speed; // speed into the line
+  const frontFactor = -(fx * ox + fz * oz);
+  if (approach > 0.25) {
+    const rebound = Math.min(4.5, approach * 0.28);
+    entry.speed = frontFactor >= 0 ? -rebound : rebound;
+    return { collided: true, impactSpeed: approach, nx: -ox, nz: -oz, frontFactor };
+  }
+  entry.speed *= 0.4;
+  return { ...none, frontFactor };
+}
+
 const crashWall = createCrashBrickWall({
   x: TRACK_SPAWN.x + 26,
-  z: TRACK_SPAWN.z,
+  z: TRACK_SPAWN.z - TRACK_WIDTH / 4, // north half only, south half open
   thickness: 1.6,
-  width: 7.0,
+  width: TRACK_WIDTH / 2,
   height: 2.4,
 });
 renderer.scene.add(crashWall.group);
@@ -1123,11 +1143,9 @@ function stepStudioDrive(entry, dt) {
   entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(drift.velHeading) * entry.speed * dt));
 
   let wallHit = resolveWallCollision(entry, crashWall.collider);
-  for (const collider of sceneryColliders) {
-    const hit = resolveWallCollision(entry, collider);
-    if (hit.collided && (!wallHit.collided || hit.impactSpeed > wallHit.impactSpeed)) {
-      wallHit = hit;
-    }
+  const edgeHit = resolveTrackEdgeCollision(entry);
+  if (edgeHit.collided && (!wallHit.collided || edgeHit.impactSpeed > wallHit.impactSpeed)) {
+    wallHit = edgeHit;
   }
   if (wallHit.collided) {
     studioEngine.impact(wallHit.impactSpeed);
