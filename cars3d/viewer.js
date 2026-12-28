@@ -962,6 +962,7 @@ function stepStudioDrive(entry, dt) {
     brake: driveKeys.brake,
     steer,
     dt,
+    baseTurnRate: turnRate * Math.min(1, 0.35 + Math.abs(entry.speed) / 8),
     eligible: !isMotorbike(entry) && entry.carId !== "tank"
       && spec.category !== "watercraft" && spec.category !== "aircraft",
   });

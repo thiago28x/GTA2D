@@ -20,19 +20,24 @@ export const HANDBRAKE_DRIFT = Object.freeze({
   // (drifting) vs straight (dragging locked rears).
   decelScaleSteering: 0.14,
   decelScaleStraight: 0.35,
-  // Extra yaw authority at full drift (heading rotation multiplier - 1).
+  // Extra yaw authority at full drift (heading rotation multiplier - 1),
+  // but total yaw rate is capped: fast cars must slide, not pirouette.
   turnBoost: 0.9,
+  maxYawRate: 2.4,
+  // Steering further into a big slip angle loses authority (the rear is
+  // already out); countersteer keeps full authority to catch it.
+  slipYawDamping: 0.55,
   // How fast velocity heading realigns with the nose (1/s): full grip vs
   // rear axle locked. Low grip = velocity lags = slip angle builds.
   gripNormal: 40,
-  gripDrift: 1.5,
+  gripDrift: 2.2,
   // Drift factor ramp rates (1/s): bite on pull, recovery on release.
   engageRate: 6,
   releaseRate: 4,
   // Hard cap on slip angle (rad) so a held handbrake slides, not spins.
-  maxSlipAngle: 1.05,
+  maxSlipAngle: 0.8,
   // Speed scrubbed per second at 90° slip, scaled by sin(slip).
-  scrubDecel: 5,
+  scrubDecel: 7,
 });
 
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -52,7 +57,7 @@ export function resetHandbrakeDrift(state) {
  * - turnBoost: multiply steering turn rate by this
  * - velHeading: direction of travel for displacement (lags the nose)
  */
-export function stepHandbrakeDrift(state, { brake = false, steer = 0, dt = 0, eligible = true } = {}) {
+export function stepHandbrakeDrift(state, { brake = false, steer = 0, dt = 0, eligible = true, baseTurnRate = 0 } = {}) {
   const t = HANDBRAKE_DRIFT;
   if (!Number.isFinite(state.velHeading)) resetHandbrakeDrift(state);
   const speed = state.speed ?? 0;
@@ -87,12 +92,24 @@ export function stepHandbrakeDrift(state, { brake = false, steer = 0, dt = 0, el
     decelScale: handbrakeActive
       ? (steering ? t.decelScaleSteering : t.decelScaleStraight)
       : 1,
-    scrubDecel: Math.abs(Math.sin(state.slipAngle)) * t.scrubDecel * state.driftFactor,
-    turnBoost: 1 + t.turnBoost * state.driftFactor,
+    scrubDecel: Math.abs(Math.sin(state.slipAngle))
+      * (t.scrubDecel + Math.abs(speed) * 0.14) * state.driftFactor,
+    turnBoost: turnBoost(state, steer, baseTurnRate),
     velHeading: state.velHeading,
     slipAngle: state.slipAngle,
     drifting: state.drifting,
   };
+}
+
+function turnBoost(state, steer, baseTurnRate) {
+  const t = HANDBRAKE_DRIFT;
+  let boost = 1 + t.turnBoost * state.driftFactor;
+  if (baseTurnRate > 0) boost = Math.min(boost, t.maxYawRate / baseTurnRate);
+  const intoSlip = steer * state.slipAngle > 0;
+  if (intoSlip) {
+    boost *= 1 - t.slipYawDamping * Math.min(1, Math.abs(state.slipAngle) / t.maxSlipAngle);
+  }
+  return boost;
 }
 
 function clampStep(delta, maxStep) {

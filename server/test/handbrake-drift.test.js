@@ -3,13 +3,13 @@ import { resetHandbrakeDrift, stepHandbrakeDrift } from "../../shared/handbrake-
 
 // Simulate the cars.html studio loop: handbrake decel, boosted steering,
 // displacement along velHeading.
-function simulate({ seconds = 1, brake = true, steer = 1, speed = 20 } = {}) {
+function simulate({ seconds = 1, brake = true, steer = 1, speed = 20, turnRate = 2.6 } = {}) {
   const state = { heading: 0, speed, x: 0, z: 0 };
   resetHandbrakeDrift(state);
-  const dt = 1 / 60, brakeDecel = 32, turnRate = 2.6;
+  const dt = 1 / 60, brakeDecel = 32;
   let maxSlip = 0;
   for (let i = 0; i < seconds / dt; i++) {
-    const drift = stepHandbrakeDrift(state, { brake, steer, dt });
+    const drift = stepHandbrakeDrift(state, { brake, steer, dt, baseTurnRate: turnRate * Math.min(1, 0.35 + state.speed / 8) });
     if (brake) state.speed = Math.max(0, state.speed - (brakeDecel * drift.decelScale + drift.scrubDecel) * dt);
     if (steer && state.speed > 0.08) {
       const speedFactor = Math.min(1, 0.35 + state.speed / 8);
@@ -26,8 +26,8 @@ describe("handbrake drift", () => {
   test("handbrake + steer drifts: rear steps out, momentum mostly kept", () => {
     const { state, maxSlip } = simulate({ seconds: 1 });
     expect(maxSlip).toBeGreaterThan(0.35); // clear slip angle, not a grip turn
-    expect(state.speed).toBeGreaterThan(12); // not stopped dead (was 20)
-    expect(state.heading).toBeGreaterThan(2.6); // yaw boosted past normal turn rate
+    expect(state.speed).toBeGreaterThan(11); // not stopped dead (was 20)
+    expect(state.heading).toBeGreaterThan(1.8); // strong yaw, capped below pirouette
   });
 
   test("normal steering barely slips", () => {
@@ -60,8 +60,16 @@ describe("handbrake drift", () => {
     expect(Math.abs(state.slipAngle)).toBeLessThan(0.02);
   });
 
+  test("fastest car held handbrake does not pirouette", () => {
+    // 68 m/s, turnRate 3.8: 2s of held Space+steer must stay well under
+    // one full rotation while still drifting hard.
+    const { state, maxSlip } = simulate({ seconds: 2, speed: 68, turnRate: 3.8 });
+    expect(maxSlip).toBeGreaterThan(0.3);
+    expect(state.heading).toBeLessThan(Math.PI * 2);
+  });
+
   test("slip angle is capped, held handbrake slides instead of spinning", () => {
     const { maxSlip } = simulate({ seconds: 3 });
-    expect(maxSlip).toBeLessThanOrEqual(1.05 + 1e-9);
+    expect(maxSlip).toBeLessThanOrEqual(0.8 + 1e-9);
   });
 });
