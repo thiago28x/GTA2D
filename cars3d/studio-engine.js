@@ -1,0 +1,192 @@
+// cars.html only. OpenAI Sound recordings at approximate playback RPM.
+// Keep everyday engines dry. There are no wind, tyre or other noise layers.
+const banks = {
+  four: [["low", 1500], ["high", 4200]],
+  six: [["idle", 900], ["low", 1950], ["mid", 3400]],
+  v8: [["idle", 720], ["low", 1200], ["mid", 1800], ["high", 2400], ["full", 3600]],
+  v12: [["idle", 950], ["low", 2200], ["mid", 4500]],
+};
+const overrun = [["idle", 720], ["coast", 1200], ["lift", 2160]];
+const compact = { bank: "four", idle: 920, top: 4200, gain: 0.24 };
+const sedan = { bank: "four", idle: 830, top: 3650, gain: 0.22 };
+const utility = { bank: "six", idle: 760, top: 2950, gain: 0.24 };
+const touring = { bank: "six", idle: 820, top: 3400, gain: 0.25 };
+const sport = { bank: "six", idle: 900, top: 4350, gain: 0.40, sportShift: true };
+const muscle = { bank: "v8", idle: 720, top: 3600, gain: 0.45, sportShift: true };
+const heavy = { bank: "v8", idle: 650, top: 2450, gain: 0.27 };
+const exotic = { bank: "v12", idle: 900, top: 4200, gain: 0.33, sportShift: true };
+
+const categories = {
+  economy: compact, sedan, utility, offroad: utility, emergency: utility, heavy,
+  luxury: touring, classic: muscle, sports: sport, exotic, hypercar: exotic,
+};
+const models = {
+  redConvertible: muscle, classicMuscle: muscle, elCamino: muscle,
+  flameSabre: muscle, batmobile66: muscle, kittTransAm: muscle, shelbyCobra: muscle,
+  gt40Gulf: muscle, screaminChicken: muscle, monsterTruck: muscle,
+  ae86Tofu: compact, fiorino: compact, saveiro: compact, beachBuggy: compact,
+  silverLuxurySedan: touring, townBarge: touring, policeCruiser: touring,
+  opalaDiplomata: touring, fireTruck: heavy, repoTruck: heavy,
+  cybertruck: null, golfCart: null, flintstoneCar: null, quadBike: null,
+  forklift: null, tractor: null, conchTrain: null,
+};
+
+export function engineProfile({ carId, category }) {
+  return Object.hasOwn(models, carId) ? models[carId] : categories[category];
+}
+
+const clamp = x => Math.max(0, Math.min(1, x));
+function volume() {
+  try {
+    const value = parseFloat(localStorage.getItem("turboHeatSfxVolume"));
+    if (Number.isFinite(value)) return clamp(value);
+  } catch { /* Storage can be disabled. */ }
+  return 0.8;
+}
+
+// The recordings share harmonics. A softer midpoint than an equal-power
+// crossfade keeps the exhaust from booming as the next layer comes in.
+function blend(weights, bank, rpm, level) {
+  let i = 0;
+  while (i < bank.length - 2 && rpm > bank[i + 1][1]) i++;
+  const [a, lo] = bank[i], [b, hi] = bank[i + 1];
+  const angle = clamp(Math.log(rpm / lo) / Math.log(hi / lo)) * Math.PI / 2;
+  weights[a] += level * Math.cos(angle) ** 1.4;
+  weights[b] += level * Math.sin(angle) ** 1.4;
+}
+
+async function loadLoops(context, bank) {
+  const bands = new Map(banks[bank]);
+  if (bank === "v8") for (const [name, rpm] of overrun) bands.set(name, rpm);
+  return Promise.all(Array.from(bands, async ([name, rpm]) => {
+    const url = new URL(`./engine-loops/${bank}-${name}.wav`, import.meta.url);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Cannot load ${url.pathname}`);
+    return { name, rpm, buffer: await context.decodeAudioData(await response.arrayBuffer()) };
+  }));
+}
+
+function startLoops(context, buffers, profile, level) {
+  const master = context.createGain();
+  master.gain.value = 0;
+  master.connect(context.destination);
+  const start = context.currentTime + 0.02;
+  const weights = {};
+  const layers = buffers.map(({ name, rpm, buffer }) => {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.playbackRate.value = profile.idle / rpm;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(gain).connect(master);
+    source.start(start);
+    return { name, rpm, source, gain };
+  });
+
+  let lastRPM, lastLoad;
+  return {
+    mix(revs, load) {
+      const rpm = profile.idle + (profile.top - profile.idle) * revs;
+      if (Math.abs(rpm - lastRPM) < 0.2 && Math.abs(load - lastLoad) < 0.001) return;
+      lastRPM = rpm;
+      lastLoad = load;
+      const now = context.currentTime;
+      const release = profile.bank === "v8" ? (1 - load) * clamp((rpm - 760) / 450) : 0;
+      for (const { name } of layers) weights[name] = 0;
+      blend(weights, banks[profile.bank], rpm, 1 - release);
+      if (release) blend(weights, overrun, rpm, release);
+      for (const layer of layers) {
+        layer.source.playbackRate.setTargetAtTime(rpm / layer.rpm, now, 0.035);
+        layer.gain.gain.setTargetAtTime(weights[layer.name], now, 0.035);
+      }
+      const gain = profile.gain * level * (0.18 + 0.24 * revs + 0.58 * load);
+      master.gain.setTargetAtTime(gain, now, 0.06);
+    },
+    stop() {
+      const now = context.currentTime;
+      master.gain.setTargetAtTime(0, now, 0.03);
+      for (const { source } of layers) source.stop(now + 0.2);
+      layers[0].source.onended = () => master.disconnect();
+    },
+  };
+}
+
+// Audio-only automatic shifts. Separate up/down thresholds avoid hunting.
+const ratios = [2.55, 1.55, 1];
+function driveInput(entry, keys, gear, sportShift) {
+  const { speed, spec } = entry;
+  const direction = Number(keys.up) - Number(keys.down);
+  const power = !keys.brake && direction && direction * speed >= 0 ? 1 : 0;
+  const limit = speed < 0 ? Math.abs(spec.reverseMax ?? -8) : spec.maxSpeed ?? 22;
+  const fraction = clamp(Math.abs(speed) / Math.max(1, limit));
+  if (speed < 0 || fraction < 0.24) gear = 0;
+  else if (fraction > 0.62) gear = 2;
+  else if ((gear === 0 && fraction > 0.37) || (gear === 2 && fraction < 0.47)) gear = 1;
+  // Regular transmissions change pitch more gently, without a second
+  // volume swell every time the gear changes.
+  const ratio = sportShift ? ratios[gear] : 1 + (ratios[gear] - 1) * 0.58;
+  const road = fraction * (speed < 0 ? 0.66 : ratio);
+  return { gear, target: clamp(road * 0.9 + power * 0.1), power };
+}
+
+export function createStudioEngine() {
+  const cache = new Map();
+  let context, current;
+
+  function stop() {
+    current?.voice?.stop();
+    current = null;
+  }
+
+  // Called from a driving keydown so the browser can unlock audio directly.
+  async function drive(entry) {
+    if (current?.entry === entry) return;
+    stop();
+    const profile = engineProfile(entry);
+    if (!profile) return;
+    const level = volume();
+    if (!level) return;
+    const run = { entry, sportShift: profile.sportShift, revs: 0, load: 0, gear: 0, shift: 0, parked: 0 };
+    current = run;
+    try {
+      context ??= new AudioContext();
+      const ready = context.resume();
+      const { bank } = profile;
+      if (!cache.has(bank)) {
+        cache.set(bank, loadLoops(context, bank).catch(error => {
+          cache.delete(bank);
+          throw error;
+        }));
+      }
+      const [, buffers] = await Promise.all([ready, cache.get(bank)]);
+      if (current !== run) return; // Switched cars or left the track while loading.
+      run.voice = startLoops(context, buffers, profile, level);
+    } catch (error) {
+      if (current !== run) return;
+      stop();
+      console.warn("Studio engine unavailable", error);
+    }
+  }
+
+  function update(keys, dt) {
+    const run = current;
+    if (!run) return;
+    const input = driveInput(run.entry, keys, run.gear, run.sportShift);
+    run.parked = !input.power && Math.abs(run.entry.speed) < 0.05 ? run.parked + dt : 0;
+    if (run.parked > 1.25) return stop();
+
+    if (run.sportShift && input.gear > run.gear && input.power) run.shift = 0.12;
+    run.gear = input.gear;
+    if (run.shift > 0) {
+      run.shift -= dt;
+      input.target = Math.max(0, input.target - 0.08);
+      input.power *= 0.4;
+    }
+    run.revs += (input.target - run.revs) * (1 - Math.exp(-dt / 0.065));
+    run.load += (input.power - run.load) * (1 - Math.exp(-dt / 0.085));
+    run.voice?.mix(run.revs, run.load);
+  }
+
+  return { drive, update, stop };
+}

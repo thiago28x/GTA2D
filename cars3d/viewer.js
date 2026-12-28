@@ -34,7 +34,7 @@ import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
 import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
 import { createStudioRenderGate, studioNeedsContinuousFrame } from "./studio-render-state.js";
-import { installEngineBench } from "./studio-engine-bench.js";
+import { createStudioEngine } from "./studio-engine.js";
 import { visibleStudioTriangles, sameStudioValues, studioTriangleStamp } from "./studio-polygon-badges.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
@@ -773,6 +773,7 @@ function addCarControls(item, idx, options, list) {
   list.appendChild(btn);
 }
 
+const studioEngine = createStudioEngine();
 const driveKeys = {
   up: false,
   down: false,
@@ -1142,6 +1143,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (setDriveKey(e.code, e.key, true)) {
+    if (driveKeys.up || driveKeys.down) studioEngine.drive(activeEntry);
     e.preventDefault();
   }
 });
@@ -1151,10 +1153,12 @@ window.addEventListener("keyup", (e) => {
 });
 
 function clearDriveKeys() {
+  studioEngine.stop();
   for (const key of Object.keys(driveKeys)) driveKeys[key] = false;
 }
 
 window.addEventListener("blur", clearDriveKeys);
+window.addEventListener("pagehide", clearDriveKeys);
 
 function frameLineupOverview() {
   // Frame the paint and labels as well as the vehicles.
@@ -1212,6 +1216,7 @@ function focusTarget(val) {
   });
 
   if (activeEntry && String(activeEntry.index) !== val) {
+    clearDriveKeys();
     resetEntryPose(activeEntry);
   }
 
@@ -1370,6 +1375,7 @@ document.getElementById("btnVehicleLots").addEventListener("click", () => focusT
 
 els.focusSelect.addEventListener("change", () => {
   focusTarget(els.focusSelect.value);
+  els.focusSelect.blur();
 });
 
 els.rngPixel.addEventListener("input", () => {
@@ -1482,7 +1488,6 @@ function togglePolyBadges() {
 }
 
 studioRenderGate=createStudioRenderGate();
-const updateEngineBench = installEngineBench();
 let lastFrameAt = performance.now();
 document.addEventListener("visibilitychange",()=>{clearDriveKeys();studioRenderGate.invalidate();});
 function animateStudio(now) {
@@ -1490,8 +1495,11 @@ function animateStudio(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
   const paused = document.hidden || performanceModal.dialog.open || trafficPopulationModal.dialog.open;
-  updateEngineBench(activeEntry, driveKeys, paused);
-  if(paused){studioRenderGate.invalidate();return;}
+  if (paused) {
+    studioEngine.stop();
+    studioRenderGate.invalidate();
+    return;
+  }
 
   if(!activeEntry){
     // Exhaust emitted just before returning to the lots still has to expire;
@@ -1518,6 +1526,7 @@ function animateStudio(now) {
   }
   const hadVfx=studioVfx.group.children.length>0;
   stepStudioDrive(activeEntry, dt);
+  studioEngine.update(driveKeys, dt);
   studioVfx.update(dt);
   activeEntry.deformation?.update(dt);
   const detail = activeEntry.detailed;
