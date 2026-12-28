@@ -1546,6 +1546,52 @@ els.rngSun.addEventListener("input", () => {
   renderer.setSunAngle(v);
 });
 
+// Driving camera settings (persisted). Defaults: close to the car, lots
+// of road ahead, slow gentle swing so it is easy on the eyes.
+const CAMERA_SETTINGS_KEY = "cars3d.camera.v1";
+const cameraSettings = {
+  follow: true, distance: 4.5, tilt: 35, speed: 0.9, lead: 7,
+  ...JSON.parse(window.localStorage.getItem(CAMERA_SETTINGS_KEY) || "{}"),
+};
+const saveCameraSettings = () =>
+  window.localStorage.setItem(CAMERA_SETTINGS_KEY, JSON.stringify(cameraSettings));
+const camEls = {
+  btn: document.getElementById("btnCamFollow"),
+  distance: document.getElementById("rngCamDistance"),
+  tilt: document.getElementById("rngCamTilt"),
+  speed: document.getElementById("rngCamSpeed"),
+  lead: document.getElementById("rngCamLead"),
+  valDistance: document.getElementById("valCamDistance"),
+  valTilt: document.getElementById("valCamTilt"),
+  valSpeed: document.getElementById("valCamSpeed"),
+  valLead: document.getElementById("valCamLead"),
+};
+function applyCameraSettings() {
+  camEls.btn.textContent = `Follow Cam: ${cameraSettings.follow ? "ON" : "OFF"}`;
+  camEls.distance.value = cameraSettings.distance;
+  camEls.tilt.value = cameraSettings.tilt;
+  camEls.speed.value = cameraSettings.speed;
+  camEls.lead.value = cameraSettings.lead;
+  camEls.valDistance.textContent = cameraSettings.distance;
+  camEls.valTilt.textContent = cameraSettings.tilt;
+  camEls.valSpeed.textContent = cameraSettings.speed;
+  camEls.valLead.textContent = cameraSettings.lead;
+  renderer.elevation = cameraSettings.tilt * Math.PI / 180;
+  renderer._updateCamera();
+  renderer.render();
+}
+camEls.btn.addEventListener("click", () => {
+  cameraSettings.follow = !cameraSettings.follow;
+  saveCameraSettings(); applyCameraSettings();
+});
+for (const key of ["distance", "tilt", "speed", "lead"]) {
+  camEls[key].addEventListener("input", () => {
+    cameraSettings[key] = Number(camEls[key].value);
+    saveCameraSettings(); applyCameraSettings();
+  });
+}
+applyCameraSettings();
+
 document.querySelectorAll("[data-iso]").forEach((btn) => {
   btn.addEventListener("click", () => {
     renderer.snapIso(Number(btn.dataset.iso));
@@ -1694,18 +1740,27 @@ function animateStudio(now) {
   // Follow camera: while driving, swing the orbit behind the car and lead
   // the target ahead of it so the road in front stays in frame. Pauses
   // while the user drag-orbits, and when parked the camera stays put.
-  const driving = Math.abs(activeEntry.speed) > 2 && !canvasPointerDown;
-  const lead = driving ? Math.min(6, Math.abs(activeEntry.speed) * 0.25) : 0;
+  const driving = cameraSettings.follow
+    && Math.abs(activeEntry.speed) > 2 && !canvasPointerDown;
+  const lead = driving
+    ? Math.min(cameraSettings.lead, Math.abs(activeEntry.speed) * 0.35) : 0;
   const leadX = activeEntry.x + Math.sin(activeEntry.heading) * lead;
   const leadZ = activeEntry.z + Math.cos(activeEntry.heading) * lead;
-  renderer.target.x += (leadX - renderer.target.x) * Math.min(1, dt * 10);
-  renderer.target.z += (leadZ - renderer.target.z) * Math.min(1, dt * 10);
+  // Gentle target drift (was dt*10) so the frame glides instead of snapping.
+  renderer.target.x += (leadX - renderer.target.x) * Math.min(1, dt * 4);
+  renderer.target.z += (leadZ - renderer.target.z) * Math.min(1, dt * 4);
   if (driving) {
     const behind = activeEntry.heading + Math.PI;
     let delta = (behind - renderer.azimuth) % (Math.PI * 2);
     if (delta > Math.PI) delta -= Math.PI * 2;
     if (delta < -Math.PI) delta += Math.PI * 2;
-    renderer.azimuth += delta * Math.min(1, dt * 2.5);
+    // Slow swing with a hard angular cap: no dizzy whipping in turns.
+    const step = delta * Math.min(1, dt * cameraSettings.speed);
+    const cap = dt * (0.4 + cameraSettings.speed * 0.6);
+    renderer.azimuth += Math.max(-cap, Math.min(cap, step));
+    // Ease zoom to the chosen driving distance.
+    const targetZoom = renderer.baseFrustumHalfH / cameraSettings.distance;
+    renderer.zoom += (targetZoom - renderer.zoom) * Math.min(1, dt * 2);
   }
   const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
   renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);
