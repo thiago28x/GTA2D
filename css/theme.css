@@ -885,11 +885,13 @@ body.th-game .settings-tabs {
   border-bottom: 0;
   padding-bottom: 0;
   margin: 18px 0 0;
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--th-pink) var(--th-cream);
 }
 body.th-game .settings-tab,
 body.th-game .settings-store-tab {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -911,8 +913,8 @@ body.th-game .settings-store-tab::after {
   opacity: 0.8;
 }
 body.th-game .settings-tab:hover { background: var(--th-teal); color: var(--th-ink); transform: translateX(4px); }
-body.th-game .settings-store-tab { background: #503b28; color: #fff0b7; text-decoration: none; box-sizing: border-box; }
-body.th-game .settings-store-tab:hover { background: #82623b; color: #fff; transform: translateX(4px); }
+body.th-game .settings-store-tab { text-decoration: none; box-sizing: border-box; }
+body.th-game .settings-store-tab:hover { background: var(--th-teal); color: var(--th-ink); transform: translateX(4px); }
 body.th-game .settings-tab[aria-selected="true"] {
   background: var(--th-yellow);
   color: var(--th-ink);

@@ -811,10 +811,10 @@
     .settings-tabs .settings-store-tab { display:flex; align-items:center; justify-content:space-between;
       width:100%; min-width:0; font:inherit; font-size:13px; text-align:left; white-space:nowrap; cursor:pointer;
       box-sizing:border-box; margin:0; min-height:0; padding:12px 14px;
-      border:1px solid #d2ad63; border-radius:0; background:#503b28; color:#fff0b7;
+      border:1px solid transparent; border-radius:0; background:rgba(255,255,255,.04); color:#aeb8c6;
       text-decoration:none; font-weight:800; }
     .settings-tabs .settings-store-tab::after { content:"›"; font-size:18px; line-height:1; opacity:.7; margin-left:12px; }
-    .settings-tabs .settings-store-tab:hover,.settings-tabs .settings-store-tab:focus-visible { background:#82623b; color:#fff; }
+    .settings-tabs .settings-store-tab:hover,.settings-tabs .settings-store-tab:focus-visible { background:rgba(255,255,255,.1); color:#fff; }
     .collector-garage-panel { margin:8px 0; border:1px solid #ac854e; padding:8px; border-radius:6px; }
     .collector-garage-panel[hidden] { display:none; }
     .collector-garage-panel h4 { margin:0 0 6px; font-size:13px; color:#c5963e; }
@@ -853,9 +853,11 @@
       margin: 20px 0 0;
       padding: 0;
       overflow-y: auto;
+      overflow-x: hidden;
     }
 
     .settings-tab {
+      box-sizing: border-box;
       display: flex;
       align-items: center;
       justify-content: space-between;
