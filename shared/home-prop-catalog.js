@@ -1,7 +1,7 @@
 // Shared, versioned furnishing definitions. Footprints are metres; local +Z
 // faces the room. Keep visual recipes out of this module: server movement and
 // editor tools can consume the same metadata without a renderer.
-export const HOME_PROP_CATALOG_VERSION = 5;
+export const HOME_PROP_CATALOG_VERSION = 6;
 
 const prop = (label, category, w, d, h, extra = {}) =>
   Object.freeze({ label, category, w, d, h, solid: true, ...extra });
@@ -97,6 +97,9 @@ export const HOME_PROP_CATALOG = Object.freeze({
   casinoStool: prop("Velvet casino stool", "Casino", .42, .42, .55),
   casinoCashier: prop("Casino cashier desk", "Casino", 2.75, .80, .99),
   casinoStair: prop("Art Deco casino staircase", "Casino", 1.73, 4.20, 2.72),
+  casinoPendant: prop("Art Deco casino pendant", "Casino", .61, .61, .35, decorative),
+  casinoLantern: prop("Amber casino entry lantern", "Casino", .34, .34, .45, decorative),
+  casinoUplight: prop("Casino planter uplight", "Casino", .17, .17, .14, decorative),
   casinoMezzanine: prop("Art Deco mezzanine and brass rails", "Casino", 5.30, 4.60, .24, decorative),
 
   steelColumn: prop("Structural steel I-column", "Architecture", .48, .48, 6.2),

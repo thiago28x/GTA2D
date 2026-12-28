@@ -231,6 +231,29 @@ export function buildCasinoFurniture(type,b,p) {
       b.box(.55,.11,.34,-w*.25,h*.95,-d*.09,black);
       b.box(.44,.16,.075,-w*.25,h*1.052,-d*.21,"#527677",{rotX:-.13});
       break;
+    case "casinoPendant": {
+      const c=p.color??"#ffc179",r=w/2;
+      b.cyl(r*.58,r*.70,h*.32,0,h*.36,0,brass);
+      b.cyl(r*.60,r*.94,h*.25,0,h*.22,0,mahogany);
+      b.cyl(r*.98,r*.98,h*.105,0,h*.117,0,brass);
+      b.cyl(r*.82,r*.88,h*.10,0,h*.048,0,c,glow);
+      b.cyl(.028,.036,h*.56,0,h*.71,0,gold);
+      break;
+    }
+    case "casinoLantern": {
+      const c=p.color??"#ffae61";
+      b.box(w,h*.16,d,0,h*.08,0,black);
+      b.box(w*.74,h*.60,d*.74,0,h*.44,0,c,glow);
+      b.box(w*.88,h*.12,d*.88,0,h*.76,0,brass);
+      b.box(w*.53,h*.13,d*.53,0,h*.885,0,black);
+      for(const x of [-w*.38,w*.38])for(const z of [-d*.38,d*.38])
+        b.box(.025,h*.60,.025,x,h*.43,z,brass);
+      break;
+    }
+    case "casinoUplight":
+      b.cyl(w*.53,w*.46,h*.79,0,h*.40,0,black);
+      b.cyl(w*.43,w*.43,.019,0,h*.79,0,p.color??aqua,glow);
+      break;
     case "casinoStair":stair(b,p);break;
     case "casinoMezzanine":mezzanine(b,p);break;
     default:return false;

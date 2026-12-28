@@ -53,13 +53,32 @@ const privatePokerSigns=pokerRooms.map(({label,x,light})=>({
   level:"mezzanine",
 }));
 const sconce=(make,x,z,heading,y,color,radius=2.75,strength=.84)=>make("wallSconce",x,z,heading,{
-  y,color,light:{y:.20,radius,strength,color},
+  y,color,light:{y:.24,radius,strength,color,forward:.09,halo:[.64,.36]},
+});
+const pendant=(make,x,z,color="#ffc179",reach=3.15)=>make("casinoPendant",x,z,0,{
+  y:2.23,color,light:{y:.04,radius:reach,strength:1.13,color,floorRadius:reach*.94,floorPower:.43,halo:[.89,.46]},
+});
+const uplight=(make,x,z,color="#57e6bd")=>make("casinoUplight",x,z,0,{
+  color,light:{y:.119,radius:1.97,strength:.91,color,floorPower:.32,halo:[.55,.38]},
 });
 const groundLamps=[
+  ...[-1,1].map(side=>p("casinoLantern",LUCKY_TIDE_CASINO.canopyX+side*1.64,10.32,0,{
+    color:"#ffb367",light:{y:.204,radius:2.60,strength:1.15,color:"#ffae61",floorPower:.47,halo:[.91,.47]},
+  })),
+  ...[[-2.36,4.80],[3.68,4.88],[8.85,8.76],[14.83,4.68]].map(([x,z])=>uplight(p,x-.30,z+.18)),
+  pendant(p,-.77,-2.64),
+  pendant(p,2.78,-2.64,"#ffd192"),
+  pendant(p,-1.02,1.64,"#ffb473",2.85),
+  pendant(p,6.08,-2.58,"#ffc18a"),
+  pendant(p,-5.65,-7.25,"#ffbf75"),
+  pendant(p,6.86,-7.32,"#ffce87"),
+  pendant(p,-5.48,6.46,"#ffc68d",3.48),
+  pendant(p,2.78,-9.40,"#ffc783"),
+  pendant(p,13.40,6.65,"#ffab80",2.88),
+  pendant(p,13.40,8.94,"#f9aa92",2.71),
   ...[-8.22,-4.12,.18,5.07,9.44].map((z,i)=>sconce(p,-15.86,z,PI/2,2.05,i%2?"#82deda":"#ffc48d")),
   ...[-7.36,-4.98,-.24,4.41,8.96].map((z,i)=>sconce(p,15.86,z,-PI/2,2.00,i%2?"#f9b0cc":"#8de4d6")),
   ...[-8.1,-4.5,-1.0,3.7,8.0].map((x,i)=>sconce(p,x,-10.86,0,2.04,i%2?"#fbb3c9":"#ffcc98")),
-  ...[-10.2,-5.5,5.5,10.2].map((x,i)=>sconce(p,x,10.85,PI,2.05,i%2?"#a0e7df":"#ffbda5")),
   ...[[-10.5,-3.15,"#ffca98"],[-7.75,4.23,"#f7a9ce"],[-3.1,8.3,"#ffcb9e"],[4.19,6.83,"#ffd49e"],
        [7.88,-4.01,"#a2e6d5"],[10.02,3.05,"#ffb1cf"],[4.35,-7.51,"#ffbe93"]]
     .map(([x,z,color])=>p("floorLamp",x,z,0,{color,light:{y:1.42,radius:3.03,strength:.86,color}})),
@@ -84,6 +103,7 @@ const supportRooms=[
 ];
 const privatePokerFurniture=pokerRooms.flatMap(({x,color,light})=>[
   upper("casinoPokerTable",x,-8.54,0,{color}),
+  pendant(upper,x,-8.54,"#ffd494",2.86),
   ...[-.74,.74].flatMap((dx)=>[-1.09,1.09].map(dz=>upper("casinoStool",x+dx,-8.54+dz,0,{color:"#8f5d7b"}))),
   ...[-1.50,1.50].map(dx=>upper("casinoStool",x+dx,-8.54,0,{color:"#a67086"})),
   upper("coffeeTable",x-2.21,-9.99,0,{w:.96,color:"#997674"}),
@@ -92,6 +112,12 @@ const privatePokerFurniture=pokerRooms.flatMap(({x,color,light})=>[
   sconce(upper,x+.95,-10.64,0,1.67,light,2.90,1.06),
 ]);
 const upperLamps=[
+  pendant(upper,-4.08,-3.69,"#ffc684"),
+  pendant(upper,-1.02,-3.69,"#f9b78f"),
+  pendant(upper,2.21,-3.74,"#ffcf8d"),
+  pendant(upper,5.70,-3.75,"#ffc28e"),
+  uplight(upper,3.26,.57),
+  uplight(upper,-5.70,.60,"#6dd5e4"),
   ...[-8.13,-3.77,2.08,8.93].map((x,i)=>sconce(upper,x,-6.23,0,1.67,i%2?"#9ee1d8":"#ffd3a5")),
   ...[[-8.86,-1.43,"#ffbc95"],[-1.72,-1.82,"#fcc6d4"],[3.19,-2.26,"#aee9d6"],[8.42,-1.80,"#ffc8a2"]]
     .map(([x,z,color])=>upper("floorLamp",x,z,0,{color,light:{y:1.42,radius:2.94,strength:.84,color}})),
@@ -107,6 +133,7 @@ export const luckyTideCasinoRoom=serviceRoom({
   palette:{wall:"#76c3bb",trim:"#28545f",accent:"#dc7488",floor:"#4e3c50",wood:"#745058",textile:"#77526a"},
   mezzanine:{
     ...deck,stairs:stair,stairType:"casinoStair",floorCutaway:true,
+    floorColor:"#57445f",floorZones:pokerRooms.map((r,i)=>zone(r.x,-8.59,7.04,4.27,"carpet",["#485971","#654456","#3e505f"][i])),
     upperRegions:[
       {label:"High Tide Club landing",x:stair.x,z:-.22,y:deck.y},
       {label:"Poker lounge",x:-2.75,z:-2.01,y:deck.y},
