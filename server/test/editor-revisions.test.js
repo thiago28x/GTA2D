@@ -19,6 +19,22 @@ function add(revisions, state, kind) {
   return change;
 }
 
+test("sculpt undo and redo use the crossed stroke's footprint without changing map JSON", () => {
+  const revisions = new EditorRevisions(), state = fixture();
+  add(revisions, state);
+  state.terrain.heightEdits = { "2,3": 1 };
+  const bounds = { minX: 0, maxX: 8, minZ: 2, maxZ: 10 };
+  const edit = revisions.prepare(state, "sculpt", bounds);
+  revisions.commit(edit);
+  bounds.minX = 42;
+  const undo = revisions.step(-1);
+  expect(undo.sculptBounds.minX).toBe(0);
+  revisions.accept(undo);
+  const redo = revisions.step(1);
+  expect(redo.sculptBounds).toEqual(undo.sculptBounds);
+  expect(redo.json).toBe(JSON.stringify(state));
+});
+
 test("compact captures preserve exact JSON and existing bidirectional flags for varied map edits", () => {
   const revisions = new EditorRevisions();
   const state = fixture();

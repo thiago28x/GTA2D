@@ -1070,7 +1070,7 @@ import { EditorHeightSampling } from "./game3d/editor-height-sampling.js";
 
 import { hasTerrainGrade, landHeight, surfaceHeight, OCEAN_SURFACE_Y } from "./shared/island-math.js";
 import * as THREE from "three";
-import { clearGroundCache, resolveMapGround } from "./shared/ground-resolver.js";
+import { clearGroundCache, resolveMapGround, resolveMapGroundSteps } from "./shared/ground-resolver.js";
 import { standaloneTerraces, createGroundLayer, fitSitePads, disposeGroundLayer } from "./game3d/resolved-ground.js";
 import { cloneDrivewayMaterial, padTopUv } from "./game3d/driveway-surface.js";
 import { fitHouseFoundation } from "./game3d/terrain-grade.js";
@@ -1119,6 +1119,8 @@ import {
   projectEditorCamera, setEditorCameraView,
 } from "./game3d/editor-camera.js";
 import { EditorPointerSamples, editorPointerMayStart, shouldCancelEditorPointer } from "./game3d/editor-pointer-samples.js";
+import { EditorRebuilds, canReplayEditorShape } from "./game3d/editor-rebuilds.js";
+import { editorPreviewSampleMap } from "./game3d/editor-preview-map.js";
 import { EditorBrushInput } from "./game3d/editor-brush-input.js";
 import { refineEditorGroundHit } from "./game3d/editor-ground-pointer.js";
 import { EditorSculptPreview } from "./game3d/editor-sculpt-preview.js";
@@ -1464,7 +1466,7 @@ function drawWithGraphics(options, selected, draw) {
         if (layer && !options[layer] && !selected.has(id)) hide(obj);
       }
     }
-    if (!options.poles || pendingRoadBuild) hide(island?.poleGroup);
+    if (!options.poles || rebuilds.pending.has("roads") || rebuilds.pending.has("furniture")) hide(island?.poleGroup);
     if (!options.planters || !options.foliage) {
       const roadRoot = island?.roadGroup;
       if (roadRoot !== observedRoadRenderRoot) {
@@ -1532,6 +1534,7 @@ function classify(obj, parkedCarGroups, footprintKeys) {
 }
 
 function rebuildBaseWorld(mapConfig) {
+  rebuilds.reset();
   sculptPreview.clear();
   motionPreview.reset();
   roadPreview.reset();
@@ -1904,8 +1907,12 @@ function resolveDefaultRecord(entryId) {
 }
 
 function applyState(state, changes = null, { forceRebuild = false } = {}) {
-  if (!changes || changes.roads || changes.terrain || forceRebuild) cancelRoadBuild();
-  else flushRoadBuild();
+  if (!changes || forceRebuild) {
+    // Even an identical import can replace a map still showing live previews.
+    forceRebuild ||= rebuilds.pending.has("terrain") || rebuilds.pending.has("roads") ||
+      rebuilds.pending.has("furniture") || rebuilds.pending.has("walkways");
+    rebuilds.reset();
+  }
   editorGrades.invalidate();
   roadLotRevision++;
   showBuildingMenu(false);
@@ -1930,7 +1937,10 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
 
   // Generated base lots depend on the map shape. Fully authored islands
   // can use the same in-place terrain and road updates as the editor tools.
-  const liveShape = changes && currentTerrain.authoredOnly && normalized.terrain.authoredOnly && !defaultOrder.length;
+  const liveShape = changes && canReplayEditorShape(currentTerrain, normalized.terrain, defaultOrder);
+  const deferGround = changes?.ground && !forceRebuild && island && (!shapeChanged || liveShape) &&
+    ![...changes.ids].some(id => id.startsWith("parked-car-")) &&
+    (shapeChanged || editorMode === "objects" && changes.ids.size > 0);
   if (!changes || changes.terrain) terrainPreviewActive = false;
   if (forceRebuild || !island || (shapeChanged && !liveShape)) {
     changes = null;
@@ -1940,13 +1950,12 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
       heightSampling.invalidate();
       if (changes.terrain) {
         currentTerrain = normalized.terrain;
-        padLand = padTerrain(normalized);
-        island.rebuildTerrain(normalized);
+        queueTerrain();
       }
       currentRoads = normalized.roads;
-      island.rebuildRoads(normalized);
+      queueRoads();
     } else if (furnitureChanged) {
-      island.rebuildRoads(normalized);
+      rebuilds.request("furniture");
     }
     if (!changes || changes.zones || changes.terrain) {
       currentZones = normalizeZones(normalized.zones) || emptyZones();
@@ -1979,7 +1988,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
     }
   }
 
-  syncParkingCars(normalized);
+  if (!deferGround && (!changes || changes.ground)) syncParkingCars(normalized);
   let applied = 0, skipped = 0;
   for (const entry of normalized.objects) {
     if (changes && !changes.ids.has(entry.id)) continue;
@@ -2037,7 +2046,8 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
     if (rec.parentId && (!records.has(rec.parentId) || records.get(rec.parentId).deleted)) records.linkParent(rec, null);
   }
 
-  if (!changes || changes.ground) rebuildGround(normalized);
+  if (deferGround) rebuilds.request("ground", normalized);
+  else if (!changes || changes.ground) rebuildGround(normalized);
   else refreshPaintedFoliage(normalized, changes.ids, records, siteGround);
   if (!changes || shapeChanged) syncTerrainInputs();
   clearSelection();
@@ -2053,6 +2063,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
     refreshTerrainUI();
   }
   refreshSculptResetButton();
+  if (editorMode === "poles" && (shapeChanged || furnitureChanged)) poleEditor.rebuild();
   storyEditor.refresh();
   updateStoryNotifications(normalized);
   if (typeof refreshParkingOverlay === "function") refreshParkingOverlay();
@@ -2168,11 +2179,10 @@ for (const type of ["pointerdown", "click", "input", "change", "keydown", "wheel
 }
 
 const revisions = new EditorRevisions();
-function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = false, roadEdit = false } = {}) {
-  if (!roadEdit) flushRoadBuild();
+function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = false, sculptBounds = null, deferObjects = false } = {}) {
   requestEditorDraw();
   const state = serializeState();
-  const revision = revisions.prepare(state, terrainStroke);
+  const revision = revisions.prepare(state, terrainStroke, sculptBounds);
   if (!revision) return;
   roadLotRevision++;
   editorGrades.invalidate();
@@ -2181,8 +2191,9 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   pedPreview.invalidate();
   updateStoryNotifications(state);
   const { changes } = revision;
-  const deferGround = roadEdit && pendingRoadBuild && (!changes || changes.ground);
-  if (deferGround) pendingRoadBuild.state = state;
+  const deferGround = refreshGround && changes?.ground && (deferObjects || rebuilds.pending.has("roads"));
+  if (deferGround) rebuilds.request("ground", state);
+  else if (!refreshGround && changes?.ground && rebuilds.pending.has("ground")) rebuilds.request("ground", state);
   else if (changes?.ground) syncParkingCars(state);
   if (!changes || changes.ground) {
     traffic.invalidate();
@@ -2215,12 +2226,22 @@ function stepHistory(direction) {
     rebuildTerrainLive();
     requestEditorDraw();
   } else if (terrainStroke === "sculpt" && !terrainPreviewActive && !changes.ids.size) {
+    const previous = currentTerrain;
     currentTerrain = state.terrain;
     traffic.invalidate();
-    for (const { obj } of records.values()) obj._gradeTerrain = null;
-    rebuildTerrainLive();
-    rebuildRoadsLive();
-    rebuildGround(state);
+    heightSampling.invalidate();
+    if (!step.sculptBounds || hasTerrainGrade(previous) !== hasTerrainGrade(currentTerrain) ||
+        !previous.polygon || !currentTerrain.polygon) {
+      queueTerrain();
+    } else {
+      island.updateTerrainHeights(editorHeightMap(), step.sculptBounds);
+      if (JSON.stringify(previous.grassCuts) !== JSON.stringify(currentTerrain.grassCuts))
+        island.updateGrassCuts(editorHeightMap());
+    }
+    terrainPreview.invalidate();
+    queueRoads();
+    rebuilds.request("walkways");
+    rebuilds.request("ground", state);
     refreshSculptResetButton();
     requestEditorDraw();
   } else if (brushing && !trimGrassBrush && !sculptMode && !surfaceBrush && terrainStroke && !changes.ids.size) {
@@ -2635,6 +2656,7 @@ function refreshPads(rec) {
 }
 
 function rebuildGround(state) {
+  rebuilds.pending.delete("ground");
   editorGrades.invalidate();
   fenceEditor.reset();
   const ground = resolveMapGround(state);
@@ -3638,7 +3660,7 @@ function deleteSelection() {
   const recs = selectedRecords();
   if (!recs.length || !confirmMissionDeletion(recs, "Delete the selected objects")) return;
   for (const r of recs) { r.deleted = true; r.obj.visible = false; }
-  clearSelection(); refreshList(); pushHistory();
+  clearSelection(); refreshList(); pushHistory({ deferObjects: true });
   setStatus(`Deleted ${recs.length} object(s). Undo brings them back.`);
 }
 function clearAllObjects() {
@@ -4244,7 +4266,7 @@ function duplicateSelection() {
   if (!newIds.length) return;
   selection.clear();
   for (const id of newIds) selection.add(id);
-  refreshList(); refreshSelectionUI(); pushHistory();
+  refreshList(); refreshSelectionUI(); pushHistory({ deferObjects: true });
   setStatus(`Duplicated ${newIds.length} object(s). Drag to place.`);
 }
 function focusSelection() {
@@ -4732,47 +4754,65 @@ function sizeBeachPropBrush() {
   $("beachPropBrushSize").textContent = `${$("beachPropBrushRadius").value} m radius`;
 }
 
-// Show the live spline immediately. Only derived meshes and ground are
-// coalesced. Foliage removal, undo and draft writes belong to each edit.
-let pendingRoadBuild = null;
-function cancelRoadBuild() {
-  clearTimeout(pendingRoadBuild?.timer);
-  pendingRoadBuild = null;
-}
-function flushRoadBuild() {
-  if (!pendingRoadBuild) return;
-  const { state } = pendingRoadBuild;
-  cancelRoadBuild();
-  island.rebuildRoads(editorHeightMap());
-  if (state) {
-    syncParkingCars(state);
-    rebuildGround(state);
-  }
+// Reconcile only the layers affected by this burst of edits. The road
+// builder needs the current furniture overrides and authored frontages.
+function rebuildRoadMeshes() {
+  island.rebuildRoads(serializeState());
+  view.requestShadowUpdate();
   requestEditorDraw();
 }
-function scheduleRoadBuild() {
-  if (!pendingRoadBuild) return;
-  clearTimeout(pendingRoadBuild.timer);
-  pendingRoadBuild.timer = setTimeout(() => {
-    if (hasLiveEditorGesture() || isKeyboardPanning()) scheduleRoadBuild();
-    else flushRoadBuild();
-  }, 1200);
+const rebuilds = new EditorRebuilds({
+  terrain() {
+    island.rebuildTerrain(editorHeightMap());
+    terrainPreviewActive = false;
+    rebuilds.pending.delete("walkways");
+    view.requestShadowUpdate();
+    requestEditorDraw();
+  },
+  walkways() {
+    island.rebuildWalkways({ terrain: currentTerrain });
+    requestEditorDraw();
+  },
+  roads() {
+    rebuilds.pending.delete("furniture");
+    rebuildRoadMeshes();
+  },
+  furniture: rebuildRoadMeshes,
+  *ground(revision) {
+    // Warm the same ground solution used by parking and the detail layer.
+    // A newer edit drops this iterator before it can install obsolete meshes.
+    const state = editorPreviewSampleMap(structuredClone(revision));
+    yield* resolveMapGroundSteps(state);
+    yield;
+    syncParkingCars(state);
+    rebuildGround(state);
+    requestEditorDraw();
+  },
+}, () => hasLiveEditorGesture() || isKeyboardPanning() || drag || stroke || brushInput.painting ||
+  foliageStroke || beachPropStroke || zoneStroke || mapSession.loading);
+const postponeRebuilds = () => rebuilds.postpone();
+canvas.addEventListener("pointermove", postponeRebuilds);
+canvas.addEventListener("wheel", postponeRebuilds, { passive: true });
+
+function queueTerrain() {
+  heightSampling.invalidate();
+  padLand = padTerrain({ terrain: currentTerrain });
+  terrainPreview.invalidate();
+  rebuilds.request("terrain");
+  requestEditorDraw();
 }
-canvas.addEventListener("pointermove", scheduleRoadBuild);
-canvas.addEventListener("wheel", scheduleRoadBuild, { passive: true });
-function rebuildRoadsLive({ defer = false } = {}) {
+
+function queueRoads() {
+  roadPreview.invalidate();
+  rebuilds.request("roads");
+  requestEditorDraw();
+}
+
+function rebuildRoadsLive() {
   heightSampling.invalidate();
   if (!island?.rebuildRoads) return;
   clearRoadFoliage();
-  if (defer) {
-    pendingRoadBuild ??= {};
-    scheduleRoadBuild();
-    roadPreview.invalidate();
-    requestEditorDraw();
-    return;
-  }
-  if (pendingRoadBuild) return flushRoadBuild();
-  island.rebuildRoads(editorHeightMap());
+  queueRoads();
 }
 
 function clearBuildingFoliage(recs = selectedRecords()) {
@@ -4822,6 +4862,7 @@ function clearRoadFoliage(candidates = records.values()) {
 }
 
 function rebuildTerrainLive({ brushPreview = false } = {}) {
+  rebuilds.pending.delete("terrain");
   heightSampling.invalidate();
   if (!island?.rebuildTerrain) return;
   if (!brushPreview) {
@@ -4859,12 +4900,12 @@ const terrainEditor = new TerrainEditorController({
     heightSampling.invalidate();
     if (!poly.length) delete currentTerrain.beachWidths;
   },
-  onTerrainLiveChange: () => rebuildTerrainLive(),
+  onTerrainLiveChange: queueTerrain,
   onTerrainDragPreview: () => {
     terrainPreview.invalidate();
     requestEditorDraw();
   },
-  onTerrainDragCommit: () => rebuildTerrainLive(),
+  onTerrainDragCommit: queueTerrain,
   onTerrainDragCancel: () => {
     heightSampling.invalidate();
     terrainPreview.invalidate();
@@ -4891,24 +4932,24 @@ const roadEditor = new RoadEditorController({
     return currentRoads.paths;
   },
   setRoads: (next) => { currentRoads.paths = next; heightSampling.invalidate(); },
-  onRoadsLiveChange: () => rebuildRoadsLive({ defer: roadEditor.tool === "select" }),
+  onRoadsLiveChange: rebuildRoadsLive,
   onRoadDragPreview: () => {
     heightSampling.invalidate();
     roadPreview.invalidate();
     requestEditorDraw();
   },
-  onRoadDragCommit: () => rebuildRoadsLive({ defer: true }),
+  onRoadDragCommit: rebuildRoadsLive,
   onRoadDragCancel: () => {
     heightSampling.invalidate();
     roadPreview.invalidate();
     requestEditorDraw();
   },
   onRoadsCommit: (msg) => {
-    pushHistory({ roadEdit: true });
+    pushHistory();
     refreshRoadUI();
     if (msg) setStatus(`${msg} Click Save File to update the game map.`);
   },
-  onSelectionChange: () => { scheduleRoadBuild(); refreshRoadUI(); },
+  onSelectionChange: () => { postponeRebuilds(); refreshRoadUI(); },
   onStatus: (msg) => setStatus(msg),
 });
 
@@ -5034,7 +5075,7 @@ $("btnClearHeightEdits").onclick = () => {
   if (!currentTerrain.heightEdits || !Object.keys(currentTerrain.heightEdits).length) return;
   delete currentTerrain.heightEdits;
   for (const { obj } of records.values()) obj._gradeTerrain = null;
-  rebuildTerrainLive();
+  queueTerrain();
   rebuildRoadsLive();
   refreshSculptResetButton();
   pushHistory({ refreshGround: true, terrainStroke: "sculpt" });
@@ -5248,6 +5289,7 @@ function paintPoint(p, shift, final = false) {
       if (res.heightEdits) currentTerrain.heightEdits = res.heightEdits;
       else delete currentTerrain.heightEdits;
       if (res.grassCuts !== (currentTerrain.grassCuts ?? null)) {
+        stroke.grassChanged = true;
         if (res.grassCuts) currentTerrain.grassCuts = res.grassCuts;
         else delete currentTerrain.grassCuts;
       }
@@ -5305,13 +5347,13 @@ function finishStroke() {
       return;
     }
     const nextMap = { regionId: activeMapId, terrain: currentTerrain, roads: currentRoads };
-    if (currentTerrain.grassCuts) island.updateGrassCuts(nextMap);
-    island.rebuildWalkways({ terrain: currentTerrain });
+    if (finished.grassChanged) island.updateGrassCuts(nextMap);
+    rebuilds.request("walkways");
     padLand = padTerrain({ terrain: currentTerrain });
     for (const { obj } of records.values()) obj._gradeTerrain = null;
     rebuildRoadsLive();
     refreshSculptResetButton();
-    pushHistory({ refreshGround: true, terrainStroke: "sculpt" });
+    pushHistory({ refreshGround: true, terrainStroke: "sculpt", sculptBounds: finished.bounds });
     setStatus("Terrain height updated. Ctrl + Z undoes this stroke. Click Save File to update the game map.");
     return;
   }
@@ -5845,13 +5887,13 @@ const poleEditor = (() => {
   function rebuild() {
     clearMarkers();
     if (!active) { updateUI(); return; }
-    const mapState = readMapState();
+    const mapState = editorPreviewSampleMap(readMapState());
     const layout = getRoadLayout(mapState);
     const poles = layout.poles ?? [];
     const lamps = (getLampSpots(mapState, poles) ?? []).filter(s => !s.onUtilityPole);
     const addMarker = (kind, item) => {
       const mGroup = new THREE.Group();
-      const y = landHeight(item.x, item.z, { terrain: currentTerrain }) + 0.18;
+      const y = landHeight(item.x, item.z, mapState) + 0.18;
       mGroup.position.set(item.x, y, item.z);
       const isSel = selected && selected.kind === kind && selected.key === item.key;
       const ring = new THREE.Mesh(ringGeo, isSel ? selMat : (kind === "pole" ? poleMat : lampMat));
@@ -5892,7 +5934,7 @@ const poleEditor = (() => {
 
   function commitRebuild() {
     pruneFurniture();
-    if (island) island.rebuildRoads(readMapState());
+    if (island) rebuilds.request("furniture");
     pushHistory();
     rebuild();
     requestEditorDraw();
@@ -5968,6 +6010,7 @@ const poleEditor = (() => {
         propBoxes.push(footprint(rec.obj, box, 0.45));
       }
     }
+    rebuilds.flush("roads");
     if (roadFootprints?.trees) {
       for (const tree of roadFootprints.trees) {
         trunks.push({ x: tree.position.x, z: tree.position.z, r: 0.95 });
@@ -6009,7 +6052,7 @@ const poleEditor = (() => {
     selected = m ? { kind: m.kind, key: m.key, source: m.source } : null;
     if (m) {
       m.ring.material = selMat;
-      if (markerMove.begin(e.pointerId, island, m, groundPoint(e))) canvas.setPointerCapture?.(e.pointerId);
+      if (markerMove.begin(e.pointerId, island, m, groundPoint(e), e)) canvas.setPointerCapture?.(e.pointerId);
       setStatus(`Selected ${m.kind === "pole" ? "utility pole" : "streetlight"} — drag to move or press Delete.`);
     }
     updateUI();
@@ -6018,7 +6061,7 @@ const poleEditor = (() => {
 
   function move(e) {
     if (markerMove.gesture?.pointerId !== e.pointerId) return;
-    markerMove.update(e.pointerId, island, groundPoint(e));
+    markerMove.update(e.pointerId, island, groundPoint(e), e);
   }
 
   function up(e) {
@@ -6054,7 +6097,11 @@ const poleEditor = (() => {
 
 function setEditorMode(mode) {
   cancelEditorDrag();
-  flushRoadBuild();
+  postponeRebuilds();
+  if (mode === "fences" || mode === "trimGrass") rebuilds.flush("ground");
+  if (mode === "foliage" || mode === "trimGrass") rebuilds.flush("roads");
+  if (mode !== "terrain" && mode !== "roads" && mode !== "objects" && mode !== "poles")
+    rebuilds.flush("terrain");
   populationEditor.cancelDrag();
   populationEditor.finish();
   if (mode !== "objects") {
@@ -6762,7 +6809,7 @@ canvas.addEventListener("pointerdown", (e) => {
       rec.original = snapshotTransform(rec.obj);
       clearGroundPadSelection();
       selection.clear(); selection.add(rec.id);
-      refreshList(); refreshSelectionUI(); pushHistory();
+      refreshList(); refreshSelectionUI(); pushHistory({ deferObjects: true });
       setStatus(`Placed ${rec.name} at ${rec.obj.position.x.toFixed(1)}, ${rec.obj.position.z.toFixed(1)}.` +
         (!site && (e.shiftKey || rec.category === "foliage") ? " Keep clicking to place more (Esc to stop)." : ""));
       if (site || !e.shiftKey && rec.category !== "foliage") setPlacing(null);
@@ -7175,9 +7222,7 @@ canvas.addEventListener("pointerup", (e) => {
       // streets. Full pavement cleanup belongs to a committed road edit.
       const roadFoliage = clearRoadFoliage(changed);
       const removedFoliage = roadFoliage + clearBuildingFoliage(changed);
-      // When the changed records affect ground, pushHistory rebuilds the
-      // driveway layer from the resulting site once, not twice.
-      pushHistory();
+      pushHistory({ deferObjects: true });
       const first = selectedRecords()[0];
       const suffix = removedFoliage ? ` (deleted ${removedFoliage} foliage)` : "";
       if (first) setStatus(drag.axis === "rot"
@@ -7716,8 +7761,8 @@ $("btnDelete").addEventListener("click", () => {
 $("btnClearObjects").addEventListener("click", clearAllObjects);
 $("btnClearCars").addEventListener("click", clearAllCars);
 $("btnDuplicate").addEventListener("click", duplicateSelection);
-$("btnRotL").addEventListener("click", () => { if (rotateSelection(-15)) pushHistory(); });
-$("btnRotR").addEventListener("click", () => { if (rotateSelection(15)) pushHistory(); });
+$("btnRotL").addEventListener("click", () => { if (rotateSelection(-15)) pushHistory({ deferObjects: true }); });
+$("btnRotR").addEventListener("click", () => { if (rotateSelection(15)) pushHistory({ deferObjects: true }); });
 $("btnFocus").addEventListener("click", focusSelection);
 function setSelectedFoundation(mode) {
   const recs = selectedRecords();
@@ -8316,7 +8361,7 @@ function bindTransformInput(id, apply) {
     if (liveChanged) {
       liveChanged = false;
       clearRoadFoliage();
-      pushHistory();
+      pushHistory({ deferObjects: true });
     }
     refreshInspectorValues(true);
   });
@@ -8596,7 +8641,7 @@ function applyKeyboardRotation(degrees, preview) {
   return true;
 }
 function finishKeyboardRotation() {
-  if (keyboardRotation?.changed && !keyboardRotation.preview) pushHistory();
+  if (keyboardRotation?.changed && !keyboardRotation.preview) pushHistory({ deferObjects: true });
   keyboardRotation = null;
 }
 function toggleEditorUI() {
@@ -8924,15 +8969,15 @@ addEventListener("keydown", (e) => {
     if (changed) keyboardRotation = { key, direction, preview, fine: e.shiftKey, changed, held: 0 };
     return;
   }
-  if (key === "r") { if (rotateSelection(90)) pushHistory(); return; }
-  if (key === "+" || key === "=") { if (scaleSelection(1.1)) pushHistory(); return; }
-  if (key === "-") { if (scaleSelection(1 / 1.1)) pushHistory(); return; }
+  if (key === "r") { if (rotateSelection(90)) pushHistory({ deferObjects: true }); return; }
+  if (key === "+" || key === "=") { if (scaleSelection(1.1)) pushHistory({ deferObjects: true }); return; }
+  if (key === "-") { if (scaleSelection(1 / 1.1)) pushHistory({ deferObjects: true }); return; }
   if (key === "f") { focusSelection(); return; }
   const step = (parseFloat($("selSnap").value) || 0.5) * (e.shiftKey ? 5 : 1);
-  if (key === "arrowleft") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(-step, 0); else { nudgeSelection(-step, 0); pushHistory(); } return; }
-  if (key === "arrowright") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(step, 0); else { nudgeSelection(step, 0); pushHistory(); } return; }
-  if (key === "arrowup") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(0, -step); else { nudgeSelection(0, -step); pushHistory(); } return; }
-  if (key === "arrowdown") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(0, step); else { nudgeSelection(0, step); pushHistory(); } return; }
+  if (key === "arrowleft") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(-step, 0); else { nudgeSelection(-step, 0); pushHistory({ deferObjects: true }); } return; }
+  if (key === "arrowright") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(step, 0); else { nudgeSelection(step, 0); pushHistory({ deferObjects: true }); } return; }
+  if (key === "arrowup") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(0, -step); else { nudgeSelection(0, -step); pushHistory({ deferObjects: true }); } return; }
+  if (key === "arrowdown") { e.preventDefault(); if (editorMode === "terrain") terrainEditor.nudgeSelectedVertex(0, step); else { nudgeSelection(0, step); pushHistory({ deferObjects: true }); } return; }
   keysDown.add(key);
 });
 addEventListener("keyup", (e) => {
@@ -9129,7 +9174,7 @@ function frame(now, dt) {
   const brushNow = performance.now();
   flushZoneBrushOverlay(brushNow);
   const brushInMotion = Boolean(!drag && (stroke || foliageStroke || beachPropStroke || zoneStroke || brushNow < brushPreviewUntil));
-  if (!pendingRoadBuild && !roadEditor.draggingNode && !terrainEditor.dragging &&
+  if (!rebuilds.pending.has("roads") && !roadEditor.draggingNode && !terrainEditor.dragging &&
       (!brushInMotion && !terrainPreviewActive || brushObjectsChanged || pendingPads.size)) {
     editorGrades.sync(records, editorHeightMap(), {
       assets: assetByType,
@@ -9188,7 +9233,7 @@ function frame(now, dt) {
     view.outlineStrength = !options.outlines || options.fast && moving || cam.halfH > 45 ? 0 : 0.78;
     view.postUniforms.uOutlineStrength.value = view.outlineStrength;
     const closeView = view.camera.right < 120 && cam.halfH < 65;
-    const liveTerrain = Boolean(terrainEditor.dragging);
+    const liveTerrain = rebuilds.pending.has("terrain") || Boolean(terrainEditor.dragging && terrainEditor.dragging.original !== terrainEditor.dragging.currentPolygon);
     const previewTerrain = liveTerrain || !options.terrainDetail && !brushing;
     island.setTerrainChunksVisible(closeView && !terrainPreviewActive && !previewTerrain);
     island.water.setMotionPreview(true);
@@ -9202,7 +9247,7 @@ function frame(now, dt) {
         updateEditorShadows();
         if (qualityChanged) view.requestShadowUpdate();
       }
-      const liveRoad = Boolean(pendingRoadBuild || roadEditor.draggingNode?.moved);
+      const liveRoad = Boolean(rebuilds.pending.has("roads") || roadEditor.draggingNode?.moved);
       const keptRoads = !liveRoad && editorMode === "roads"
         ? new Set([roadEditor.selectedRoadId, ...roadEditor.selectedNodes.keys()].filter(Boolean)) : undefined;
       const render = () => view.render({

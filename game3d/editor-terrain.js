@@ -340,6 +340,7 @@ export class TerrainEditorController {
       widths: Array.isArray(terrain.beachWidths) ? [...terrain.beachWidths] : undefined,
       hadWidths: Object.hasOwn(terrain, "beachWidths"),
       startGround: { x: ground.x, z: ground.z },
+      clientX: e.clientX, clientY: e.clientY,
       startPolygon: inserted ?? polygon, currentPolygon: polygon,
       previewDirty: false,
     };
@@ -371,6 +372,8 @@ export class TerrainEditorController {
     if (d) {
       if (d.pointerId !== e.pointerId || this.getTerrain() !== d.terrain || this.getPolygon() !== d.currentPolygon) return false;
       const { index, startGround, startPolygon } = d;
+      if (d.currentPolygon === startPolygon &&
+          Math.hypot(e.clientX - d.clientX, e.clientY - d.clientY) < 3) return true;
       const rawDx = groundPt.x - startGround.x;
       const rawDz = groundPt.z - startGround.z;
       const steady = Math.hypot(rawDx, rawDz) <= .05;

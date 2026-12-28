@@ -952,6 +952,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   root.add(landGroup);
 
   function buildLandMeshes(activeMap, brushPreview = false) {
+    if (editorTerrainChunks) activeMap = editorPreviewSampleMap(activeMap);
     gradedCap = gradedChunks = originalGrass = isletGroup = isletGradedCap = isletGradedChunks = null;
     const grp = new THREE.Group();
     grp.name = "IslandLandGroup";

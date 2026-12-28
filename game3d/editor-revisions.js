@@ -67,7 +67,7 @@ export class EditorRevisions {
     this.#epoch++;
   }
 
-  prepare(state, terrainStroke = false) {
+  prepare(state, terrainStroke = false, sculptBounds = null) {
     const previous = this.#items[this.#index];
     const rows = captureRows(state.objects, previous?.snapshot.rows);
     const keys = [];
@@ -84,6 +84,7 @@ export class EditorRevisions {
     const snapshot = { keys, fields, rows };
     return {
       epoch: this.#epoch, index: this.#index, snapshot, terrainStroke,
+      sculptBounds: sculptBounds && { ...sculptBounds },
       changes: previous ? inspectChange(previous.snapshot, snapshot, state) : null,
       json: () => snapshotJson(snapshot),
     };
@@ -108,6 +109,7 @@ export class EditorRevisions {
     return {
       epoch: this.#epoch, index, json: target.json(),
       changes: crossing.changes, terrainStroke: crossing.terrainStroke,
+      sculptBounds: crossing.sculptBounds,
     };
   }
 

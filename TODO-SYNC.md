@@ -5,7 +5,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
-- [x] Codex road vertex latency fixed on dev. 49 focused tests passed. Chrome click 7 ms, Delete 16–119 ms, one detail rebuild per burst. Undo/redo correct but still ~2 s.
+- [x] Codex editor performance on dev. Chrome road click 7 ms, keyboard undo/redo 80–92 ms. Terrain, poles, road drawing and transforms batch detail work. Mixed edits matched history after idle.
+- [ ] Map 1 route gap in rays_beach_rescue from vicekey.beach_rescue to vicekey.beach_checkpoint_4 on both committed and working maps (editor-story-routes.test.js). Verify authored access before release.
 
 - [ ] **P0 Waifus:** verify actual OpenRouter, Stripe test subscription/webhook/portal and browser push opt-in before enabling paid access. Providers were mocked in smoke. See `docs/hooker.md`; no live charges or credentials in repo.
 - [ ] **P0 release:** manual Map 1 smoke on target PC/phone; check production-mode gates before deployment. Housing is enabled on dev, gated in production; do not silently enable paid deeds. Unmapped estates stay off the shop.

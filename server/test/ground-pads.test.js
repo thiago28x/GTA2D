@@ -324,8 +324,10 @@ test("removing a generated surface does not delete its owner or alter adjacent a
   const { resolveMapGround } = await import("../../shared/ground-resolver.js");
   const raw = await Bun.file(new URL("../../data/island-maps/vice-key-1.json", import.meta.url)).json();
   const base = resolveMapGround(normalizeIslandMap(raw));
-  const drive = base.driveways.find(d => d.objectId === "vk-lot-135") ?? base.driveways[0];
-  const state = normalizeIslandMap({ ...raw, ground: { ...raw.ground, hiddenPads: [[drive.objectId, drive.source]] } });
+  const drive = base.patches.find(p => p.source === "driveway");
+  expect(drive).toBeDefined();
+  const hiddenPads = [...(raw.ground?.hiddenPads ?? []), [drive.objectId, drive.source]];
+  const state = normalizeIslandMap({ ...raw, ground: { ...raw.ground, hiddenPads } });
   const result = resolveMapGround(state);
   expect(result.patches.map(p => p.id)).toEqual(base.patches.filter(p => p.id !== drive.id).map(p => p.id));
   expect(result.getOwner(drive.objectId)?.driveway?.id).toBe(drive.id);
