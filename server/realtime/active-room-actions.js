@@ -18,8 +18,8 @@ export function dispatchActiveRoomAction(room, playerId, msg, devMode, onError =
     switch (msg.type) {
       case C2S.INPUT: result = room.enqueueInput(playerId, msg); break;
       case C2S.ATTACK: result = room.handleAttack(playerId, msg); break;
-      case C2S.VEHICLE_ENTER: result = room.handleVehicleEnter(playerId, msg.vehicleId); break;
-      case C2S.VEHICLE_EXIT: result = room.handleVehicleExit(playerId); break;
+      case C2S.VEHICLE_ENTER: result = room.handleVehicleEnter(playerId, msg.vehicleId, msg.actionId); break;
+      case C2S.VEHICLE_EXIT: result = room.handleVehicleExit(playerId, msg.actionId); break;
       case C2S.DEV_SPAWN_CAR:
         if (devMode) result = room.handleDevSpawnCar(playerId);
         break;

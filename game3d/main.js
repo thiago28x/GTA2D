@@ -2857,7 +2857,8 @@ const net = new NetClient({
     const tracked = measureMovement ? player.vehicle ?? player : null;
     const oldX = tracked?.x;
     const oldZ = tracked?.z;
-    if (msg.self && !justExited) {
+    const movementReady = !justExited && net.acceptMovement(msg.self);
+    if (movementReady) {
       const inGrace = performance.now() < pendingVehicleActionUntil;
       if (
         inGrace &&
@@ -2868,11 +2869,8 @@ const net = new NetClient({
         pendingVehicleActionUntil = 0;
         expectedVehicleMode = null;
       }
-      // The F-key approach advances in simulation time, which can lag wall
-      // time on low FPS devices. Ignore foot snapshots until entry actually
-      // sends its request, then let the normal acknowledgement window expire.
-      const entryAnimating = player.isEnteringVehicle && expectedVehicleMode === PLAYER_MODE.IN_VEHICLE;
-      const allowModeSync = !entryAnimating && performance.now() >= pendingVehicleActionUntil;
+      // Only garage scene handoffs still use the short visual grace period.
+      const allowModeSync = performance.now() >= pendingVehicleActionUntil;
 
       if (msg.self.mode === PLAYER_MODE.IN_VEHICLE && msg.self.vehicleId) {
         if (allowModeSync) {
@@ -2891,13 +2889,10 @@ const net = new NetClient({
           sfxEngineStop();
           updateControlsHud();
         }
-        if (!player.isInVehicle) {
-          player.reconcileOnFoot(msg.self, pendingInputs, world.colliders, worldVehicles.list);
-        }
       }
     }
     // A pre-entry snapshot must not pull the predicted car back to its parked position.
-    const drivenNetId = player.isInVehicle && msg.self?.vehicleId === player.vehicle.netId
+    const drivenNetId = movementReady && player.isInVehicle && msg.self.vehicleId === player.vehicle.netId
       ? player.vehicle.netId : 0;
     worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders, regionMap, (v) => {
       damageVfx.triggerWaterSplash(v.x, v.z, Math.max(1.0, Math.min(1.6, Math.abs(v.speed || 0) / 10)));
@@ -3308,15 +3303,15 @@ function updateDistrictHud(x, z, now) {
 }
 
 function toggleVehicleInteraction() {
-  if (handoffLocked) return;
+  if (handoffLocked || !net.isOnline) return;
   if (player.isInVehicle && player.vehicle?.washLeft) return;
   if (captureUntil) return;
   if (player.isInVehicle) {
     const wasEntering = player.isEnteringVehicle;
     lastUsedVehicle = player.vehicle;
     player.exitVehicle(world.colliders, worldVehicles.list);
-    pendingVehicleActionUntil = performance.now() + 350;
-    expectedVehicleMode = player.isSwimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
+    pendingVehicleActionUntil = 0;
+    expectedVehicleMode = null;
     net.sendVehicleExit();
     sfxHornStop();
     sfxEngineStop();
@@ -3335,8 +3330,8 @@ function toggleVehicleInteraction() {
       nearby.carId === "sportBike" ||
       nearby.carId === "quadBike";
     lastUsedVehicle = nearby;
-    pendingVehicleActionUntil = performance.now() + 1500;
-    expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
+    pendingVehicleActionUntil = 0;
+    expectedVehicleMode = null;
     net.sendVehicleEnter(nearby.netId);
     player.enterVehicle(nearby, {
       animate: true,
@@ -5828,6 +5823,16 @@ function tick(now) {
   }
 
   const crossingDoor = isCrossingDoor();
+  const footPose = net.takeFootPose();
+  if (footPose && !player.isInVehicle && !interiorState && !crossingDoor && !pendingInteriorDoor) {
+    const oldX = player.x, oldZ = player.z;
+    player.reconcileOnFoot(footPose, net.predictedInputs(), world.colliders, worldVehicles.list);
+    if (measureMovement) {
+      const delta = Math.hypot(player.x - oldX, player.z - oldZ);
+      if (delta > 0) correctionCount++;
+      peakCorrection = Math.max(peakCorrection, delta);
+    }
+  }
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
   const run = missionState?.run;
   const wasHandoffScene=handoffLocked;
@@ -5929,8 +5934,6 @@ function tick(now) {
       explosionShakeTimer = 0.48;
       explosionShakeMag = 0.55;
       player.exitVehicle(world.colliders, worldVehicles.list);
-      expectedVehicleMode = player.isSwimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
-      pendingVehicleActionUntil = performance.now() + 250;
       net.sendVehicleExit();
       sfxHornStop();
       sfxEngineStop();
@@ -5943,8 +5946,6 @@ function tick(now) {
       damageVfx.triggerWaterSplash(activeVehicle.x, activeVehicle.z, splashIntensity);
       playVehicleSound("splash", splashIntensity);
       player.exitVehicle(world.colliders, worldVehicles.list);
-      expectedVehicleMode = PLAYER_MODE.SWIMMING;
-      pendingVehicleActionUntil = performance.now() + 250;
       net.sendVehicleExit();
       sfxHornStop();
       sfxEngineStop();

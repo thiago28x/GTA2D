@@ -158,6 +158,37 @@ test("server-silent welcomes back off until admission and confirmed rejoin prese
   expect(clock.pending()).toBe(0);
 });
 
+test("vehicle decisions follow socket order across stalls, legacy rooms and reconnection", () => {
+  const accepted = [];
+  const {client, clock, sockets} = fixture({
+    onSnapshot: msg => accepted.push(client.acceptMovement(msg.self)),
+  });
+  client.connect();
+  const first = sockets[0];
+  first.open();
+  first.receive({type:S2C.WELCOME, playerId:"local"});
+  client.sendVehicleEnter(8);
+  clock.advance(2500);
+  first.receive({type:S2C.SNAPSHOT, self:{mode:"foot",lastSeq:0}});
+  expect(client.takeFootPose()).toBeNull();
+  client.sendInput({}, .05);
+  first.receive({type:S2C.SNAPSHOT, self:{mode:"vehicle",vehicleId:8,lastSeq:1}});
+  client.sendVehicleExit();
+  client.sendInput({}, .05);
+  // A server rate limit can drop the request but accept a later command.
+  first.receive({type:S2C.SNAPSHOT, self:{mode:"vehicle",vehicleId:8,lastSeq:2,vehicleActionId:1}});
+  client.sendVehicleExit();
+  first.close();
+  clock.advance(250);
+  const second = sockets[1];
+  second.open();
+  second.receive({type:S2C.WELCOME, playerId:"local"});
+  second.receive({type:S2C.SNAPSHOT, self:{mode:"foot",lastSeq:0,vehicleActionId:0}});
+  expect(accepted).toEqual([false,true,true,true]);
+  expect(client.takeFootPose()?.mode).toBe("foot");
+  client.disconnect();
+});
+
 test("JOIN send error and auth termination both settle without double retry", () => {
   const { client, clock, sockets, authClosed } = fixture();
   client.connect();
