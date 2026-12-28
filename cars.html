@@ -168,6 +168,7 @@
     #engineBench { padding: 9px; background: #12161d; border: 1px solid #394653; border-radius: 6px; }
     #engineBench output { color: #ffdc91; font-variant-numeric: tabular-nums; }
     #engineBench button { flex: 1; padding-inline: 4px; }
+    #engineBench button:disabled { opacity: .55; cursor: default; }
     #engineBench button[aria-pressed="true"] { color: #101722; background: #f6c667; font-weight: bold; }
     #engineBench input { vertical-align: middle; accent-color: #f6c667; }
     #engineBench small { color: #a9b9cc; line-height: 1.4; }
@@ -364,22 +365,18 @@
     <button id="btnCarPerformance" class="performance-open" type="button" aria-haspopup="dialog">Compare Vehicle Performance (P)</button>
     <button id="btnTrafficPopulation" class="performance-open" type="button" aria-haspopup="dialog">Map 1 Traffic Population (M)</button>
 
-    <section id="engineBench" class="section" aria-label="Compare engine sounds">
+    <section id="engineBench" class="section" aria-label="Big-block V8 engine sound">
       <div class="row">
-        <span class="section-title">Compare engines</span>
+        <span class="section-title">Big-block V8</span>
         <output id="engineRpm" aria-live="off">Off</output>
       </div>
       <div class="row">
-        <button type="button" data-engine="v8" aria-pressed="false" title="Vintage V8">V8</button>
-        <button type="button" data-engine="six" aria-pressed="false" title="Turbo inline-six">Turbo I6</button>
-        <button type="button" data-engine="v12" aria-pressed="false" title="Italian naturally aspirated V12">V12</button>
+        <button type="button" id="enginePower" aria-pressed="false">Start V8</button>
+        <button type="button" id="engineRev">Rev once</button>
       </div>
       <label class="row">Throttle <input type="range" id="engineThrottle" min="0" max="100" value="0"></label>
-      <div class="row">
-        <label><input id="engineFollow" type="checkbox"> Follow drive</label>
-        <button id="engineStop" type="button" disabled>Stop</button>
-      </div>
-      <small id="engineHint" role="status">Pick an engine to play. Switch to compare.</small>
+      <label><input id="engineFollow" type="checkbox"> Follow drive</label>
+      <small id="engineHint" role="status">Start at idle or try a full rev.</small>
     </section>
 
     <div class="section">
