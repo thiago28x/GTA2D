@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {readyOutfit} from "./companion-look.js";
 import {buildWorldNpc,NPC_FLOOR_OFFSET} from "./world-npc-look.js";
+import {buildCasinoGown} from "../npcs3d/casino-look.js";
 import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
@@ -47,7 +48,9 @@ export class InteriorPeople {
 
   makeActor(actor){
       const outfitId=actor.companion?readyOutfit(actor.outfitId):null;
-      const built = buildWorldNpc(actor.presetId,{outfitId,articulated:true});
+      const options={outfitId,articulated:true};
+      const fitted=this.type==="luckyTideCasino"&&!actor.companion?buildCasinoGown(actor.presetId,options):null;
+      const built=fitted??buildWorldNpc(actor.presetId,options);
       built.group.name = actor.id;
       built.group.position.set(actor.x,actor.seat || (actor.elevY ?? 0) + NPC_FLOOR_OFFSET,actor.z);
       built.group.rotation.y = actor.heading;
@@ -148,7 +151,7 @@ export class InteriorPeople {
     if(entry)entry.socialEmote=companionEmote(clip,this.time??0,delay);
   }
 
-  tick(time,player) {
+  tick(time,player,hideUpper=false) {
     const dt=Math.min(.1,Math.max(0,time-(this.time??time)));
     this.time = time;
     // Stage animations follow a real elapsed clock, not the room's capped
@@ -159,6 +162,10 @@ export class InteriorPeople {
     this.dateScene.tick(dateTime,player);
     const ambientHost=this.ambientService.tick(time,dt,player,this.actors,Boolean(this.dateScene.scene));
     this.actors.forEach((entry,i) => {
+      if(this.type==="luckyTideCasino"&&entry.actor.elevY>0){
+        entry.built.group.visible=!hideUpper;
+        if(hideUpper)return;
+      }
       if(entry.missionStaged)return;
       const {actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving}=entry;
       if(entry===ambientHost || this.dateScene.actorService(entry,dateTime))return;

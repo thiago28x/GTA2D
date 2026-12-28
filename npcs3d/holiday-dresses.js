@@ -194,21 +194,22 @@ const colors=[
   {silk:["#ce9c66",.47,.29],nap:["#aa754c",.56,.24],edge:["#97674c",.6,.18]},
   {silk:["#126b56",.45,.15],nap:["#208069",.51,.12],edge:["#12604d",.56,.09],sash:["#459678",.55,.14],jewel:["#36ad86",.28,.25]},
 ];
-const makePalette=(i,skin)=>Object.fromEntries(Object.entries({
+const makePalette=(i,skin,overrides)=>Object.fromEntries(Object.entries({
   ...colors[i],skin:[skin,.87,0],gold:[i===1?"#bf8b46":"#d5ad68",.4,.4],pale:[i===1?"#fff0bc":"#f3dbc1",.47,.22],
+  ...overrides,
 }).map(([k,args])=>[k,std(...args)]));
 const designers=[velvet,champagne,mistletoe], ids=Object.keys(styles);
 
 // Reuse a specific companion by passing {wearer: presetId | npcConfig}.
 // A fresh normal NPC rig keeps the original face, skin and hair; this factory
 // changes only wardrobe. The underlying unmodified preset stays in the catalog.
-export function buildHolidayDress(id, {wearer=null,scale,articulated=true}={}) {
+export function buildHolidayDress(id, {wearer=null,scale,articulated=true,paletteOverrides,shoes}={}) {
   if(!Object.hasOwn(styles,id))return null;
   const spec=styles[id],i=ids.indexOf(id);
   const original=normalizeNpcConfig(wearer??spec.muse);
   if(original.body!=="woman"&&original.body!=="glam")throw new RangeError("Holiday dress needs a woman or glam NPC body");
   const npc=buildNpc({...original,topStyle:"shirtless",bottomStyle:"bikiniBottom",
-    topColor:spec.fabric,bottomColor:original.skin,shoesColor:spec.shoes,shoesStyle:"heels",
+    topColor:spec.fabric,bottomColor:original.skin,shoesColor:shoes??spec.shoes,shoesStyle:"heels",
     hair:wearer?original.hair:spec.hair,hat:"none",glasses:"none",bowColor:null,
     earrings:false,necklace:false,handbagColor:null,
   },{scale,articulated});
@@ -216,7 +217,7 @@ export function buildHolidayDress(id, {wearer=null,scale,articulated=true}={}) {
   group.name=spec.name+" • Vice ’26";
   // Replace only the default pelvis and torso, never any limb/hinge geometry.
   for(const child of parts.bodyPivot.children)if(child.isMesh&&["top","bottom"].includes(child.userData.part))child.visible=false;
-  const palette=makePalette(i,original.skin), seamGroup=new THREE.Group();
+  const palette=makePalette(i,original.skin,paletteOverrides), seamGroup=new THREE.Group();
   seamGroup.name=spec.name+" garment";parts.bodyPivot.add(seamGroup);
   const tailor=new Tailor(seamGroup,palette);
   designers[i](tailor);tailor.make();

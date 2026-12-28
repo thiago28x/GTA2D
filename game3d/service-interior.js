@@ -289,6 +289,7 @@ export function buildServiceInterior(plan,parent){
       mesh.visible=(!upstairs||!hideUpper)&&side!=="front"&&(sideNormals[side]?.[0]*x+sideNormals[side]?.[1]*z<.28);
     for(const mesh of upperPieces)mesh.visible=!hideUpper;
     localLights?.update(x,z,hideUpper,player);
+    return hideUpper;
   };
   updateCutaway();
   return {group,updateCutaway,dispose(){

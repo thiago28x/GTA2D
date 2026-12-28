@@ -735,7 +735,7 @@ export class InteriorWorld {
 
   tick(dt, player, azimuth = 0) {
     if (!this.group.visible) return;
-    this.homeRoom?.updateCutaway?.(azimuth,player);
+    const hideUpper=this.homeRoom?.updateCutaway?.(azimuth,player);
     this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge,this.localTv);
     if (this.partition && player) {
       const inside = player.z < STOCKROOM.partitionZ;
@@ -752,7 +752,7 @@ export class InteriorWorld {
         this.exitRing.scale.set(s, s, 1);
       }
     }
-    this.people?.tick(this.time,player);
+    this.people?.tick(this.time,player,hideUpper);
     this.localSeat.tick(dt,player);
     this.cashRain?.tick(dt, player);
   }

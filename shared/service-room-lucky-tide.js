@@ -1,5 +1,6 @@
 import { serviceRoom, serviceProp as p, segment as wall, zone } from "./service-room-layout.js";
 import { LUCKY_TIDE_CASINO } from "./lucky-tide-casino.js";
+import {CASINO_GUESTS,CASINO_GUEST_HALF_W,CASINO_GUEST_HALF_D} from "./casino-guests.js";
 
 const PI=Math.PI, width=32, depth=22;
 const deck={x:0,z:-4.95,w:22,d:11.70,y:2.72};
@@ -133,6 +134,7 @@ export const luckyTideCasinoRoom=serviceRoom({
   palette:{wall:"#76c3bb",trim:"#28545f",accent:"#dc7488",floor:"#4e3c50",wood:"#745058",textile:"#77526a"},
   mezzanine:{
     ...deck,stairs:stair,stairType:"casinoStair",floorCutaway:true,
+    guestObstacles:CASINO_GUESTS.filter(g=>g.upstairs).map(({x,z})=>({x,z,w:CASINO_GUEST_HALF_W*2,d:CASINO_GUEST_HALF_D*2})),
     floorColor:"#57445f",floorZones:pokerRooms.map((r,i)=>zone(r.x,-8.59,7.04,4.27,"carpet",["#485971","#654456","#3e505f"][i])),
     upperRegions:[
       {label:"High Tide Club landing",x:stair.x,z:-.22,y:deck.y},

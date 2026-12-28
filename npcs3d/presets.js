@@ -7,6 +7,7 @@ import {
   NPC_HATS,
   NPC_TOP_STYLES,
 } from "./archetypes.js";
+import {CASINO_NPC_PRESETS} from "./casino-presets.js";
 
 /**
  * Coastal island color palettes tuned to stay readable against our
@@ -167,6 +168,7 @@ export const NPC_PRESETS = [
 // Studio-only looks remain out of the regular crowd, player and storyline rosters.
 export const NPC_STUDIO_PRESETS = [
   ...NPC_PRESETS,
+  ...CASINO_NPC_PRESETS,
   { id: "firefighter", name: "Firefighter", body: "heavy", skin: "#b87a50", topStyle: "turnoutCoat", topColor: "#ad7841", patternColor: "#e2ed55", undershirtColor: "#353238", bottomStyle: "turnoutPants", bottomColor: "#a27446", shoesColor: "#292930", hair: "short", hairColor: "#382725", beard: "none", hat: "fireHelmet", hatColor: "#e4a521", glasses: "none" },
   { id: "fishnet_clubber", name: "Fishnet Clubber", body: "glam", bustShape: "contoured", skin: "#e8b48a",
     topStyle: "clubCorset", topColor: "#292331", patternColor: "#4af0d6", bottomStyle: "miniSkirt", bottomColor: "#23202e",
@@ -276,7 +278,7 @@ export function serializeNpcOneLine(config) {
     shoes: c.shoesColor,
     ...(["platformBoots","thighHighBoots","tallBoots","platformSandals","wedges"].includes(c.shoesStyle) ? { shoesStyle: c.shoesStyle } : {}),
     ...(c.stockings === "fishnet" ? { stockings: c.stockings } : {}),
-    ...Object.fromEntries(["choker","bigHair","legWarmers","bandanaColor","oversizedGlasses","bustShape"].filter(k => c[k]).map(k => [k,c[k]])),
+    ...Object.fromEntries(["choker","bigHair","legWarmers","bandanaColor","oversizedGlasses","bustShape","formalTie","atelierDress","atelierPalette","clutchColor"].filter(k => c[k]).map(k => [k,c[k]])),
     hair: c.hair === "none" ? "none" : `${c.hair}:${c.hairColor}`,
     ...(c.beard !== "none" ? { beard: c.beard } : {}),
     ...(c.hat !== "none" ? { hat: `${c.hat}:${c.hatColor}` } : {}),
