@@ -14,6 +14,7 @@ import {
   setVehicleAccelScale,
   VEHICLE_ACCEL_SCALE,
 } from "../shared/vehicle-physics.js";
+import { resetHandbrakeDrift, stepHandbrakeDrift } from "../shared/handbrake-drift.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
@@ -441,6 +442,10 @@ CAR_ORDER.forEach((carId, idx) => {
     heading: homeHeading,
     speed: 0,
     prevSpeed: 0,
+    driftFactor: 0,
+    velHeading: homeHeading,
+    slipAngle: 0,
+    drifting: false,
     altitude: 0,
     velX: 0,
     velZ: 0,
@@ -805,6 +810,7 @@ function resetEntryPose(entry, at = null) {
   entry.onTrack = Boolean(at?.onTrack);
   entry.speed = 0;
   entry.prevSpeed = 0;
+  resetHandbrakeDrift(entry);
   entry.altitude = 0;
   entry.velX = 0;
   entry.velZ = 0;
@@ -950,8 +956,18 @@ function stepStudioDrive(entry, dt) {
 
   entry.prevSpeed = entry.speed;
 
+  // Handbrake = rear-axle drift, not a dead stop (cars only; bikes keep
+  // the strong brake/stoppie, tank/water/aircraft excluded).
+  const drift = stepHandbrakeDrift(entry, {
+    brake: driveKeys.brake,
+    steer,
+    dt,
+    eligible: !isMotorbike(entry) && entry.carId !== "tank"
+      && spec.category !== "watercraft" && spec.category !== "aircraft",
+  });
+
   if (driveKeys.brake) {
-    const decel = brakeDecel * dt;
+    const decel = (brakeDecel * drift.decelScale + drift.scrubDecel) * dt;
     if (Math.abs(entry.speed) <= decel) {
       entry.speed = 0;
     } else {
@@ -986,12 +1002,12 @@ function stepStudioDrive(entry, dt) {
     const dir = entry.speed >= 0 ? 1 : -1;
     const speedFactor = Math.min(1, 0.35 + absSpeed / 8);
     const wheelieTurnScale = entry.suspension.wheelie > 0.15 ? 0.72 : 1;
-    entry.heading += steer * turnRate * speedFactor * wheelieTurnScale * dir * dt;
+    entry.heading += steer * turnRate * speedFactor * drift.turnBoost * wheelieTurnScale * dir * dt;
   }
 
   // Stay on the 680x640 lot (centred at x=19, z=0), with a small margin.
-  entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(entry.heading) * entry.speed * dt));
-  entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(entry.heading) * entry.speed * dt));
+  entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(drift.velHeading) * entry.speed * dt));
+  entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(drift.velHeading) * entry.speed * dt));
 
   const wallHit = resolveWallCollision(entry, crashWall.collider);
   if (wallHit.collided) {
@@ -1254,7 +1270,7 @@ function focusTarget(val) {
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
         ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • P performance • T test track • Drag orbit • Right-drag pan • Wheel zoom"
-        : "WASD / Arrows drive into brick wall • Space brake" +
+        : "WASD / Arrows drive into brick wall • Space handbrake drift" +
           (canVehicleWheelie(entry) ? " • Shift wheelie" : "") +
           " • R reset • P performance" +
           (entry.doors?.length ? " • F doors" : "") +
