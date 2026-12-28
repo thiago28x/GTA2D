@@ -36,6 +36,8 @@ import { createPierObject } from "../game3d/pier.js";
 import { createBoatRamp } from "../game3d/boat-ramp.js";
 import { createBoatHull } from "./archetypes/redbanMarina.js";
 import * as THREE from "three";
+import {currentLanguage} from "../shared/ui-locale.js";
+import {createFurnitureStudio} from "./furniture-studio.js";
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelBuildingRenderer(canvas);
@@ -352,7 +354,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function syncExteriorMotion() {
   const group = currentBuild?.group;
   const active = !!group?.userData.previewMotion && !!group.parent && group.visible
-    && !document.hidden && !reducedMotion.matches && !document.body.classList.contains("interior-mode");
+    && !document.hidden && !reducedMotion.matches && !document.body.matches(".interior-mode, .furniture-mode");
   if (active && motionGroup === group && exteriorMotionTimer !== null) return;
   if (exteriorMotionTimer !== null) clearInterval(exteriorMotionTimer);
   exteriorMotionTimer = null;
@@ -428,7 +430,7 @@ const parkingPreview = createBuildingParkingPreview({
   renderer,
   getBuilding: () => currentBuild?.group,
   getPresetKey: () => selection.parkingKey,
-  canPreview: () => selection.kind === "recipe" && !document.body.classList.contains("interior-mode"),
+  canPreview: () => selection.kind === "recipe" && !document.body.matches(".interior-mode, .furniture-mode"),
 });
 
 function syncStudioControls() {
@@ -853,7 +855,11 @@ els.rngSun.addEventListener("input", () => {
 document.querySelectorAll("[data-iso]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const quadrant = Number(btn.dataset.iso);
-    if (room.group.visible) {
+    if (document.body.classList.contains("furniture-mode")) {
+      renderer.azimuth = Math.PI / 4 + quadrant * Math.PI / 2;
+      renderer.elevation = .58;
+      furniture.fit();
+    } else if (room.group.visible) {
       renderer.azimuth = Math.PI / 4 + quadrant * Math.PI / 2;
       renderer.elevation = Math.PI / 4;
       if (!following) fitRoom();
@@ -904,7 +910,19 @@ const room = new InteriorWorld(renderer.scene);
 const interiorList = document.getElementById("interiorMenuList");
 const buildingsTab = document.getElementById("buildingsTab");
 const interiorsTab = document.getElementById("interiorsTab");
-const heading = document.querySelector(".panel h1");
+const panel = document.querySelector(".panel");
+const heading = panel.querySelector("h1");
+const furnitureTab = document.getElementById("furnitureTab");
+const furnitureMenu = document.getElementById("furnitureMenu");
+const locale = currentLanguage();
+const tr = (en, pt, es) => locale === "pt" ? pt : locale === "es" ? es : en;
+const furnitureLabel = tr("Furniture", "Mobília", "Muebles");
+furnitureTab.textContent = furnitureLabel;
+document.getElementById("furnitureVariantLabel").textContent = tr("In-game variant", "Variante do jogo", "Variante del juego");
+document.getElementById("fitFurniture").textContent = tr("Fit view", "Enquadrar", "Encuadrar");
+document.getElementById("zoomFurnitureOut").setAttribute("aria-label", tr("Zoom out", "Afastar", "Alejar"));
+document.getElementById("zoomFurnitureIn").setAttribute("aria-label", tr("Zoom in", "Aproximar", "Acercar"));
+const furniture = createFurnitureStudio({renderer, drawer: els.buildingMenu, panel, title: els.title, setMenuOpen: setBuildingMenuOpen, tr});
 const exteriorBackground = renderer.scene.background;
 const exteriorLightState = {
   hemiIntensity: renderer.hemiLight.intensity,
@@ -1077,6 +1095,7 @@ window.addEventListener("keydown", (event) => {
   if (event.code === "KeyI" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditing) {
     document.body.classList.toggle("ui-hidden");
     if (room.group.visible && !following) fitRoom();
+    furniture.fit();
     return;
   }
   if (!room.group.visible || isEditing || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1111,12 +1130,11 @@ function frameInterior() {
   fitRoom();
 }
 
-els.openBuildingMenu.addEventListener("click", () => {
+for (const btn of [els.openBuildingMenu, els.closeBuildingMenu]) btn.addEventListener("click", () => {
   if (room.group.visible) fitRoom();
+  furniture.fit();
 });
-els.closeBuildingMenu.addEventListener("click", () => {
-  if (room.group.visible) fitRoom();
-});
+window.addEventListener("resize", () => furniture.fit());
 
 function fitRoom() {
   const { width, depth, wallHeight, centerX = 0, centerZ = 0 } = interiorRoom(room.type);
@@ -1149,33 +1167,56 @@ function fitRoom() {
   );
 }
 
+let catalogMode = "buildings";
 function selectCatalog() {
   const type = location.hash.slice(1);
   const inside = Object.hasOwn(INTERIOR_TYPES, type);
-  if (!inside && !room.group.visible) return;
+  const furnishing = type === "furniture" || type.startsWith("furniture:");
+  const nextMode = inside ? "interiors" : furnishing ? "furniture" : "buildings";
+  if (nextMode === "buildings" && catalogMode === nextMode) return;
   recipeUpdates.flush();
   menu.close();
   visitPrompt.hidden = true;
   preview.interior = null;
+
+  if (nextMode !== catalogMode) {
+    if (catalogMode === "buildings") {
+      const {azimuth,elevation,zoom,target} = renderer;
+      exteriorView = {azimuth,elevation,zoom,target:target.clone(),title:els.title.textContent};
+    }
+    if (catalogMode === "interiors") {
+      stopInteriorLoop();
+      renderer.setContinuous(false);
+      held.clear();
+      player.group.visible = false;
+      setFollow(false);
+      room.hide();
+    }
+    if (catalogMode === "furniture") furniture.hide();
+    els.buildingMenuSearch.value = "";
+    filterBuildingMenu("");
+    filterInteriorCatalog();
+    furniture.filter("");
+    catalogMode = nextMode;
+  }
+
   document.body.classList.toggle("interior-mode", inside);
-  syncExteriorMotion();
-  setVisible(els.buildingMenuList, !inside);
+  document.body.classList.toggle("furniture-mode", furnishing);
+  setVisible(els.buildingMenuList, !inside && !furnishing);
   setVisible(interiorList, inside);
-  buildingsTab.setAttribute("aria-pressed", String(!inside));
+  setVisible(furnitureMenu, furnishing);
+  buildingsTab.setAttribute("aria-pressed", String(nextMode === "buildings"));
   interiorsTab.setAttribute("aria-pressed", String(inside));
-  els.openBuildingMenu.textContent = inside ? "Interiors" : "Buildings";
-  renderer.scene.background = inside ? roomBackground : exteriorBackground;
+  furnitureTab.setAttribute("aria-pressed", String(furnishing));
+  els.openBuildingMenu.textContent = inside ? "Interiors" : furnishing ? furnitureLabel : "Buildings";
+  renderer.scene.background = inside || furnishing ? roomBackground : exteriorBackground;
   const exterior = currentProp || currentBuild.group;
-  exterior.visible = !inside;
-  scaleReferenceNpc.group.visible = !inside;
+  exterior.visible = !inside && !furnishing;
+  scaleReferenceNpc.group.visible = exterior.visible;
   syncExteriorMotion();
 
   if (inside) {
-    if (!room.group.visible) {
-      const { azimuth, elevation, zoom, target } = renderer;
-      exteriorView = { azimuth, elevation, zoom, target: target.clone(), title: els.title.textContent };
-      setBuildingMenuOpen(false);
-    }
+    if (!room.group.visible) setBuildingMenuOpen(false);
     lastInterior = type;
     preview.interior = createVisit(type, "preview");
     room.show(type, preview.interior.cast, type === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
@@ -1187,21 +1228,25 @@ function selectCatalog() {
     if (atmos?.sunColor != null) renderer.sunLight.color.setHex(atmos.sunColor);
     else renderer.sunLight.color.copy(exteriorLightState.sunColor);
     startWalk();
+    player.group.visible = true;
     heading.textContent = els.title.textContent = INTERIOR_TYPES[type].label + " Interior";
     for (const button of interiorList.querySelectorAll("[data-interior]")) {
       button.setAttribute("aria-current", String(button.dataset.interior === type));
     }
     frameInterior();
   } else {
-    stopInteriorLoop();
-    renderer.setContinuous(false);
-    held.clear();
-    player.group.visible = false;
-    setFollow(false);
-    room.hide();
     renderer.hemiLight.intensity = exteriorLightState.hemiIntensity;
     renderer.sunLight.intensity = exteriorLightState.sunIntensity;
     renderer.sunLight.color.copy(exteriorLightState.sunColor);
+    if (furnishing) {
+      heading.textContent = furnitureLabel;
+      renderer.azimuth = Math.PI / 7;
+      renderer.elevation = .55;
+      if (type !== "furniture" && matchMedia("(max-width: 760px)").matches) setBuildingMenuOpen(false);
+      furniture.show(type === "furniture" ? furniture.last : type.slice("furniture:".length));
+      parkingPreview.refresh();
+      return;
+    }
     heading.textContent = "3D Pixel Buildings";
     els.title.textContent = exteriorView.title;
     renderer.azimuth = exteriorView.azimuth;
@@ -1267,14 +1312,24 @@ function filterInteriorCatalog() {
     list.parentElement.classList.toggle("hidden", !any);
   }
 }
-els.buildingMenuSearch.addEventListener("input", filterInteriorCatalog);
+els.buildingMenuSearch.addEventListener("input", () => {
+  filterInteriorCatalog();
+  furniture.filter(els.buildingMenuSearch.value);
+});
 function syncCatalogSearch() {
-  const inside = room.group.visible;
-  els.buildingMenuSearch.placeholder = inside ? "Search interiors…" : "Search buildings…";
-  els.buildingMenuSearch.setAttribute("aria-label", inside ? "Search interiors by name" : "Search buildings by name");
+  if (catalogMode === "furniture") {
+    const label = tr("Search furniture", "Buscar móveis", "Buscar muebles");
+    els.buildingMenuSearch.placeholder = label + "…";
+    els.buildingMenuSearch.setAttribute("aria-label", label);
+  } else {
+    const section = room.group.visible ? "interiors" : "buildings";
+    els.buildingMenuSearch.placeholder = `Search ${section}…`;
+    els.buildingMenuSearch.setAttribute("aria-label", `Search ${section} by name`);
+  }
 }
 buildingsTab.onclick = () => { location.hash = ""; };
 interiorsTab.onclick = () => { location.hash = lastInterior; };
+furnitureTab.onclick = () => { location.hash = "furniture"; };
 window.addEventListener("hashchange", () => { selectCatalog(); syncCatalogSearch(); });
 document.addEventListener("visibilitychange", () => {
   syncExteriorMotion();

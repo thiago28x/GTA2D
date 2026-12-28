@@ -20,7 +20,7 @@ const tint=(c,n)=>{
   return (f(v.r)<<16)|(f(v.g)<<8)|f(v.b);
 };
 const inside=(x,z,p)=>Math.abs(x-p.x)<p.w/2&&Math.abs(z-p.z)<p.d/2;
-const palette=p=>({wall:"#8d9694",trim:"#485957",accent:"#5c7c78",floor:"#7d817c",
+export const serviceFurniturePalette=p=>({wall:"#8d9694",trim:"#485957",accent:"#5c7c78",floor:"#7d817c",
   textile:"#858c80",wood:"#987652",...p});
 
 // A single room-local floor print, including contact shadows and localized
@@ -152,9 +152,14 @@ function mountedSide(p,plan){
   return candidates[0][1]<.36?candidates[0][0]:null;
 }
 
+export function buildServicePropMesh(b,p){
+  if(!buildServiceFurniture(p.type,b,p)&&!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildJakeProp(p.type,b,p))
+    throw Error("No renderer for "+p.type);
+}
+
 export function buildServiceInterior(plan,parent){
   const group=new THREE.Group();group.name=plan.label+" · service interior";parent.add(group);
-  const p=palette(plan.palette);
+  const p=serviceFurniturePalette(plan.palette);
   const props=plan.props.map(o=>({...homePropSpec(o),palette:p}));
   const lights=props.flatMap(o=>o.light?[{x:o.x,z:o.z,y:(o.y??0)+o.light.y,radius:o.light.radius,strength:o.light.strength,
     tint:new THREE.Color(o.color??o.light.color).toArray(),tintCss:o.color??o.light.color,level:o.level}]:[]);
@@ -181,8 +186,7 @@ export function buildServiceInterior(plan,parent){
     const side=mountedSide(o,plan);
     if(side&&!mounts.has(side))mounts.set(side,new Batch(lights,plan.walls));
     const b=(side?mounts.get(side):furniture).api(o);
-    if(!buildServiceFurniture(o.type,b,o)&&!buildHomeFurniture(o.type,b,o)&&!buildHomeUtilityProp(o.type,b,o)&&!buildJakeProp(o.type,b,o))
-      throw Error("No renderer for "+o.type);
+    buildServicePropMesh(b,o);
   }
   furniture.addTo(group,"Shared furniture catalog");
   for(const [side,b] of mounts){const mesh=b.addTo(group,"Wall fixtures · "+side);if(mesh)uppers.push({mesh,side});}
