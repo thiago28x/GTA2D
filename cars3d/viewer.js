@@ -272,9 +272,11 @@ function buildTestTrack() {
 renderer.scene.add(buildTestTrack());
 
 // Roadside dressing: seeded random map-editor buildings and trees scattered
-// alongside the track. Pure decoration (no collision, like the track).
+// alongside the track. Each piece gets a simple AABB wall collider
+// (same resolver as the crash-test brick wall).
 // Placement checks distance to the whole centreline so nothing lands on
 // another leg of the loop (hairpin infield, esses).
+const sceneryColliders = [];
 function buildTrackScenery() {
   const group = new THREE.Group();
   group.name = "TestTrackScenery";
@@ -317,6 +319,16 @@ function buildTrackScenery() {
     if (!clearOfTrack(x, z, TRACK_WIDTH / 2 + 3.5)) continue;
     const house = buildProceduralHouse(generateRecipeFromSeed(1000 + i * 37, null)).group;
     place(house, d, side, offset, true);
+    // AABB from the built model, shrunk to skip the flat yard pad so the
+    // invisible wall sits on the building body, not the lawn edge.
+    const box = new THREE.Box3().setFromObject(house);
+    const centre = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    sceneryColliders.push({
+      x: centre.x, z: centre.z,
+      halfW: Math.max(1.2, size.x * 0.3),
+      halfD: Math.max(1.2, size.z * 0.3),
+    });
   }
 
   // Trees and bushes: denser, both sides, closer to the edge.
@@ -340,6 +352,9 @@ function buildTrackScenery() {
       tree.position.set(x, 0, z);
       tree.rotation.y = rng() * Math.PI * 2;
       group.add(tree);
+      // Trunk-sized collider (canopy overhangs the car, trunk does not).
+      const trunk = roll < 0.85 ? 0.45 : 0.65;
+      sceneryColliders.push({ x, z, halfW: trunk, halfD: trunk });
     }
   }
   return group;
@@ -1107,7 +1122,13 @@ function stepStudioDrive(entry, dt) {
   entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(drift.velHeading) * entry.speed * dt));
   entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(drift.velHeading) * entry.speed * dt));
 
-  const wallHit = resolveWallCollision(entry, crashWall.collider);
+  let wallHit = resolveWallCollision(entry, crashWall.collider);
+  for (const collider of sceneryColliders) {
+    const hit = resolveWallCollision(entry, collider);
+    if (hit.collided && (!wallHit.collided || hit.impactSpeed > wallHit.impactSpeed)) {
+      wallHit = hit;
+    }
+  }
   if (wallHit.collided) {
     studioEngine.impact(wallHit.impactSpeed);
     entry.suspension.triggerImpact(Math.min(2.4, wallHit.impactSpeed / 9), steer * 0.45);
