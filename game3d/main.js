@@ -6020,7 +6020,10 @@ function tick(now) {
   updateDistrictHud(districtPosition.x, districtPosition.z, now);
 
   if (!interiorState && !crossingDoor) {
-    doorMarkers.update(player,55,now);
+    doorMarkers.update(player,55,now,{
+      hideUnownedHomes: player.isInVehicle || missionBlocksSocialMessages(),
+      missionDoorId: missionState?.run?.objective?.venue?.doorId,
+    });
     pickupWorld.update(dt, player, (pickup) => net.sendPickupClaim(pickup.id), {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });

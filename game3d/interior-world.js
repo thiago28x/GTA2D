@@ -149,11 +149,13 @@ export class DoorMarkers {
   }
 
   /** Only render markers near the player; icons follow the same door culling. */
-  update(player, maxDist = 55, now = 0) {
+  update(player, maxDist = 55, now = 0, { hideUnownedHomes = false, missionDoorId = null } = {}) {
     for (const entry of this.entries) {
       const d = Math.hypot(player.x - entry.door.x, player.z - entry.door.z);
-      entry.holder.visible = matchesInteriorDoorHeight(entry.door,player.elevY) &&
-        d < (isHomeInterior(entry.door.type) ? Math.min(maxDist, 13) : maxDist);
+      const randomUnownedHome = entry.home && !entry.badge && entry.door.doorId !== missionDoorId;
+      entry.holder.visible = !(hideUnownedHomes && randomUnownedHome) &&
+        matchesInteriorDoorHeight(entry.door,player.elevY) &&
+        d < (entry.home ? Math.min(maxDist, 13) : maxDist);
       if(entry.badge && entry.holder.visible)entry.badge.position.y=1.18+Math.sin(now*.0027)*.055;
     }
   }
