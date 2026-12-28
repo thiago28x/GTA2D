@@ -1548,10 +1548,10 @@ els.rngSun.addEventListener("input", () => {
 
 // Driving camera settings (persisted). Defaults: close to the car, lots
 // of road ahead, slow gentle swing so it is easy on the eyes.
-const CAMERA_SETTINGS_KEY = "cars3d.camera.v2";
+const CAMERA_SETTINGS_KEY = "cars3d.camera.v3";
 const cameraSettings = {
   // Professional chase cam: behind + slightly above, look ahead of car.
-  follow: true, distance: 7, tilt: 2.4, speed: 3, lead: 5, fov: 62,
+  follow: true, distance: 5.5, tilt: 2, speed: 3, lead: 4, fov: 60,
   ...JSON.parse(window.localStorage.getItem(CAMERA_SETTINGS_KEY) || "{}"),
 };
 const saveCameraSettings = () =>
