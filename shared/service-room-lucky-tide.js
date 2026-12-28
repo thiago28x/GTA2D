@@ -24,7 +24,7 @@ export const luckyTideCasinoRoom=serviceRoom({
   previewElevation:.88,previewAzimuth:.13,
   style:"casino",
   exterior:{presetKey:"luckyTideCasino"},
-  palette:{wall:"#e4bd98",trim:"#3e4255",accent:"#a87976",floor:"#4e3c50",wood:"#745058",textile:"#77526a"},
+  palette:{wall:"#76c3bb",trim:"#28545f",accent:"#dc7488",floor:"#4e3c50",wood:"#745058",textile:"#77526a"},
   mezzanine:{
     ...deck,stairs:stair,stairType:"casinoStair",floorCutaway:true,
     upperRegions:[
