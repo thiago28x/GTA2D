@@ -1746,8 +1746,8 @@ function animateStudio(now) {
   }
   // Chase camera (perspective, professional third-person): low behind
   // the car, looking ahead of it, horizon in frame. Camera heading lags
-  // the car heading in turns instead of snapping; FOV widens slightly
-  // with speed. Engages on the track / while moving; drag-orbit pauses
+  // the car heading in turns instead of snapping. Distance and FOV are
+  // exact at all speeds. Engages on the track / while moving; drag-orbit pauses
   // it, lots view and follow-off return to the iso camera.
   const chaseWanted = cameraSettings.follow && !canvasPointerDown
     && (activeEntry.onTrack || Math.abs(activeEntry.speed) > 0.5);
@@ -1766,16 +1766,18 @@ function animateStudio(now) {
       carY + cameraSettings.tilt,
       activeEntry.z - fz * cameraSettings.distance,
     );
+    // Exact distance: no positional lag, the camera sits precisely
+    // cameraSettings.distance behind the car at all speeds. (Heading
+    // smoothing above still softens turns.)
     if (!chasePosition) chasePosition = desired.clone();
-    chasePosition.lerp(desired, Math.min(1, dt * 6));
+    chasePosition.copy(desired);
     const lookAt = new THREE.Vector3(
       activeEntry.x + Math.sin(activeEntry.heading) * cameraSettings.lead,
       carY + 1.1,
       activeEntry.z + Math.cos(activeEntry.heading) * cameraSettings.lead,
     );
-    const speedFov = cameraSettings.fov
-      + Math.min(10, Math.abs(activeEntry.speed) * 0.35);
-    renderer.setChaseCamera(chasePosition, lookAt, speedFov);
+    // Exact FOV too: no speed widening shrinking the car.
+    renderer.setChaseCamera(chasePosition, lookAt, cameraSettings.fov);
   } else {
     renderer.clearChaseCamera();
     chaseHeading = null;
