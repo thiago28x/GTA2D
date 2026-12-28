@@ -483,6 +483,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         completed: entry.noPayout || !entry.rewardCash ? ui("Completed") : t("dockside.paid", { cash: "$" + entry.rewardCash }),
       }[status(entry)])) || (submitting === entry?.id ? ui("Starting mission…") : ""));
       note.setAttribute("role", "status");
+      if (!lastError && entry && status(entry)==="completed") note.classList.add("is-mission-complete");
       body.append(note);
       const back = button("", ui(tab === "inbox" ? "Messages" : tab === "taxi" ? "Taxi Jobs" : "Missions"));
       back.prepend(icon("back"));
@@ -492,20 +493,20 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         openJobs.onclick = () => goHome("taxi", true);
         addActions(openJobs, back);
       } else if (entry && !entry.story && status(entry)==="active") {
-        const resume=button("is-primary",ui("Resume mission"));
-        const restart=button("",ui("Restart from beginning"));
+        const resume=button("is-primary is-mission-action",ui("Resume mission"));
+        const restart=button("is-mission-action",ui("Restart from beginning"));
         resume.disabled=restart.disabled=!!phonePending;
         resume.onclick=()=>requestMission("phone_resume",entry);
         restart.onclick=()=>requestMission("phone_restart",entry);
         addActions(resume,restart,back);
       } else if (entry && !entry.story && !entry.blocked && ["available", "failed", "abandoned"].includes(status(entry))) {
         const failed=["failed","abandoned"].includes(status(entry));
-        const play=button("is-primary",ui(failed?"Try again":entry.taxiJob?"Start fare":"Start mission"));
+        const play=button("is-primary is-mission-action",ui(failed?"Try again":entry.taxiJob?"Start fare":"Start mission"));
         play.disabled=submitting===entry.id||!!phonePending;
         play.onclick=()=>requestMission(failed?"phone_restart":"phone_start",entry);
         addActions(play,back);
       } else if (entry && !entry.story && status(entry) === "completed" && !entry.firstClearOnly && !beforeReplay) {
-        const play = button("is-primary", ui("Replay mission"));
+        const play = button("is-primary is-mission-action", ui("Replay mission"));
         play.disabled=!!phonePending;
         play.onclick = () => requestMission("phone_start",entry);
         addActions(play, back);
@@ -546,8 +547,11 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     const list = el("div", "dockside-list");
     for (const item of items) {
       if (tab !== "inbox") {
-        list.append(row(item.title, item.giver?.name || "Vice Key", ui(statusLabels[status(item)]),
-          item.giver?.portrait, () => openDetail(item)));
+        const missionStatus=status(item);
+        const itemRow=row(item.title, item.giver?.name || "Vice Key", ui(statusLabels[missionStatus]),
+          item.giver?.portrait, () => openDetail(item));
+        itemRow.dataset.missionStatus=missionStatus;
+        list.append(itemRow);
       } else {
         const m = card(item.missionId) || item.entry;
         const unread = !seen.has(item.id);

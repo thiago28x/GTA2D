@@ -17,6 +17,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
+- Authored interaction range stays unchanged; green interior mission cues point to the actual NPC, with small ground cues reserved for non-NPC targets. Positive mission and interaction UI uses Vice Green, not the warning/selection palette.
+
 - Interior staff use street NPC scale and paint; named room residents are staged in place of mission clones (Bob's counter remains the same collection point). Diner and surf mission shifts use their author-assigned counter slots.
 
 - Bob's Garage is full-size (8.2 x 7 m) at its existing `vk-lot-90` pose; preserve the site-bound door, drive/foot approaches and mission/parts-counter links. Bank and neighbors are unchanged. 16 focused mission/collection/interior checks pass.

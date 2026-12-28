@@ -6,6 +6,7 @@ import { createNameTag } from "./nametag.js";
 import { missionInteractionTarget, missionPlayerMode, missionRoomCast } from "./mission-interaction.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
 import { canPlayerMoveTo } from "../shared/player-physics.js";
+import { AVAILABLE_ACTION_COLOR, AVAILABLE_ACTION_HEX } from "./interaction-colors.js";
 
 function disposeProp(prop) {
   if (!prop) return;
@@ -28,8 +29,6 @@ export function adjacentRoomActor(target, obstacles=[]) {
   return null;
 }
 
-const GOLD=0xffc61a;
-
 /** A private, mission-scoped actor/parcel, never added to the social cast.
  * No authoritative NPC or collision is inferred from client scenery. */
 export class MissionInteractionVisual {
@@ -40,11 +39,14 @@ export class MissionInteractionVisual {
     this.group.visible = false;
     scene.add(this.group);
     this.marker = new THREE.Group();
-    const material = new THREE.MeshBasicMaterial({ color:GOLD, transparent:true, opacity:.88, depthWrite:false });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(.92,1,40), material);
+    this.marker.name = "MissionActionCue";
+    const material = new THREE.MeshBasicMaterial({
+      color: AVAILABLE_ACTION_COLOR, toneMapped: false, transparent: true, opacity: .95, depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.9,1,32), material);
     ring.rotation.x = -Math.PI/2;
     this.ring = ring;
-    const pointer = new THREE.Mesh(new THREE.ConeGeometry(.28,.43,4),material);
+    const pointer = new THREE.Mesh(new THREE.ConeGeometry(.15,.24,4),material);
     pointer.rotation.z = Math.PI;
     this.pointer = pointer;
     this.marker.add(ring,pointer);
@@ -94,7 +96,9 @@ export class MissionInteractionVisual {
       if (present) {
         const y = visit ? (target.elevY ?? 0) : (this.groundHeight(target.x,target.z) ?? 0);
         this.group.position.set(target.x,y+NPC_FLOOR_OFFSET,target.z);
-        this.ring.scale.set(Math.min(target.radius,1.15),Math.min(target.radius,1.15),1);
+        // Small object/spot cue only; the authored range still gates input.
+        const cueRadius = Math.min(target.radius, .42);
+        this.ring.scale.set(cueRadius,cueRadius,1);
         if (speaker?.presetId) {
           if (resident) {
             // Borrow the room's actual character, not just the outfit. A
@@ -120,7 +124,10 @@ export class MissionInteractionVisual {
               this.actor.group.position.set(a.x-target.x,(a.elevY??target.elevY??0)-(target.elevY??0),a.z-target.z);
             }
           }
-          this.actorTag = createNameTag(speaker.name,{y:2.06,color:"#ffd166",maxDist:14});
+          this.actorTag = createNameTag(speaker.name,{
+            y: visit ? (this.actor.meta.height + .12) / this.actor.group.scale.y : 2.06,
+            color: AVAILABLE_ACTION_HEX, maxDist: 14,
+          });
           this.actor.group.add(this.actorTag);
         }
         if (objective.interaction?.action === "receive") {
@@ -147,8 +154,18 @@ export class MissionInteractionVisual {
         player.z-z-(this.resident ? 0 : target.z));
       this.actor.setPose("idle",this.time);
     }
-    this.pointer.position.y = 2.35 + Math.sin(this.time*2.6)*.12;
-    this.pointer.rotation.y = this.time * 1.4;
+    if (this.marker.visible) {
+      // Aim at the visible rig, not at the separate walkable interaction
+      // point. This also works for a borrowed resident or a raised counter.
+      this.ring.visible = !this.actor;
+      if (this.actor) {
+        this.actor.group.getWorldPosition(this.marker.position);
+        this.group.worldToLocal(this.marker.position);
+      } else this.marker.position.set(0,0,0);
+      this.pointer.position.y = (this.actor ? this.actor.meta.height + .45 : .82)
+        + Math.sin(this.time * 2.6) * .055;
+      this.pointer.rotation.y = this.time * 1.4;
+    }
 
     if (run?.status === "active" && run.cargo) {
       this.carry ??= crateMesh(.29);
@@ -210,7 +227,7 @@ export class CurbsideMissionVisual {
       this.key=key;
       if (phase && speaker?.presetId) {
         this.actor=buildWorldNpc(speaker.presetId,{articulated:true});
-        this.tag=createNameTag(speaker.name,{y:2.06,color:"#ffd166",maxDist:18});
+        this.tag=createNameTag(speaker.name,{y:2.06,color:AVAILABLE_ACTION_HEX,maxDist:18});
         this.actor.group.add(this.tag);
         this.parcel=crateMesh(.38);
         this.actor.group.add(this.parcel);

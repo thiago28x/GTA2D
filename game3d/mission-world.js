@@ -4,7 +4,9 @@ import { createNameTag } from "./nametag.js";
 import { LOAD_PAUSE_MS, LOAD_WALK_MS, UNLOAD_MS } from "../shared/dockside-mission.js";
 import { DEFAULT_CAR_PARKING_SIZE, isCarParkingObjective } from "../shared/building-parking.js";
 
-const PICKUP = 0xffc61a;
+import { AVAILABLE_ACTION_COLOR, AVAILABLE_ACTION_HEX } from "./interaction-colors.js";
+
+const PICKUP = AVAILABLE_ACTION_COLOR;
 const DESTINATION = 0xf43f7f;
 const PARKING_DROP = 0x22f06a;
 const DASH_LEN = 0.52;
@@ -204,7 +206,7 @@ export class MissionMarker {
     if (this.passenger?.presetId === presetId && this.passenger?.name === name) return;
     this._removePassenger();
     const built = buildNpc(presetId);
-    const tag = createNameTag(name, { y: 2.05, color: "#ffc61a", maxDist: 16 });
+    const tag = createNameTag(name, { y: 2.05, color: AVAILABLE_ACTION_HEX, maxDist: 16 });
     built.group.add(tag);
     built.group.visible = false;
     this.scene.add(built.group);

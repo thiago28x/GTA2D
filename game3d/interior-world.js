@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { STOCKROOM, SHOP_COUNTER, INTERIOR_ROOM, INTERIOR_TYPES, interiorRoom, isHomeInterior, matchesInteriorDoorHeight } from "../shared/interiors.js";
 import { createNameTag } from "./nametag.js";
 import { InteriorPeople } from "./interior-people.js";
+import { AVAILABLE_ACTION_COLOR } from "./interaction-colors.js";
 import { interiorCast } from "../shared/interior-life.js";
 import { CashRainFX, isBarInterior } from "./make-it-rain.js";
 import { buildCar } from "../cars3d/builders.js";
@@ -28,7 +29,7 @@ import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
 // here is networked or shared with other players.
 
-const DOOR_COLOR = 0xffd166;
+const PROPERTY_PREVIEW_COLOR = 0xffd166;
 const EXIT_RING_RADIUS = 1.05;
 const EXIT_RING_SHOW_DISTANCE = 2.65;
 const NIGHT_BAR_ATMOSPHERE = Object.freeze({ background: new THREE.Color("#17171d") });
@@ -92,7 +93,7 @@ function ownedHomeMaterial() {
     ctx.closePath();ctx.fillStyle=fill;ctx.fill();
     if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin="round";ctx.stroke();}
   };
-  // The small pointer points at the yellow ring below.
+  // The small pointer points at this home's entry ring.
   polygon([[13,5],[51,5],[59,13],[59,43],[50,51],[39,51],[32,60],[25,51],[14,51],[5,42],[5,13]],"#173e45","#15222d",5);
   polygon([[13,6],[51,6],[58,13],[58,42],[50,50],[38,50],[32,58],[26,50],[14,50],[6,42],[6,13]],"#216975","#eabf70",2.5);
   polygon([[15,28],[32,14],[49,28],[44,28],[44,43],[20,43],[20,28]],"#fff1d4");
@@ -112,9 +113,14 @@ export class DoorMarkers {
       const holder = new THREE.Group();
       const raised = door.elevY != null;
       holder.position.set(door.x, raised ? terrainHeight(door.x,door.z) + door.elevY : 0, door.z);
-      holder.add(ring(raised ? .53 : isHomeInterior(door.type) ? .65 : 1.15, DOOR_COLOR, raised ? .07 : .22)); // above doorstep/apron so the ring reads whole
+      const home = isHomeInterior(door.type);
+      // Public entries and owned homes are usable. A property preview is
+      // distinct from ownership, even if its listing or tour can be opened.
+      const entryRing = ring(raised ? .53 : home ? .65 : 1.15,
+        home ? PROPERTY_PREVIEW_COLOR : AVAILABLE_ACTION_COLOR, raised ? .07 : .22);
+      holder.add(entryRing);
       this.group.add(holder);
-      this.entries.push({ door, holder, badge:null });
+      this.entries.push({ door, holder, entryRing, home, badge:null });
     }
     scene.add(this.group);
   }
@@ -122,6 +128,7 @@ export class DoorMarkers {
   setOwnedDoors(ownedDoorIds) {
     for(const entry of this.entries) {
       const owned=ownedDoorIds.has(entry.door.doorId);
+      if (entry.home) entry.entryRing.material.color.setHex(owned ? AVAILABLE_ACTION_COLOR : PROPERTY_PREVIEW_COLOR);
       if(owned && !entry.badge) {
         if(!this.ownedMaterial) {
           this.ownedMaterial=ownedHomeMaterial();
@@ -300,7 +307,7 @@ export class InteriorWorld {
     }
     const { exit } = interiorRoom(type);
     const home = isHomeInterior(type);
-    this.exitRing = ring(home ? .37 : isServiceInterior(type) ? Math.min(.72,exit.radius*.65) : EXIT_RING_RADIUS, 0x5bf4ed);
+    this.exitRing = ring(home ? .37 : isServiceInterior(type) ? Math.min(.72,exit.radius*.65) : EXIT_RING_RADIUS, AVAILABLE_ACTION_COLOR);
     this.exitRing.name = "InteriorExitRing";
     // The smaller home marker sits fully on the threshold's inside edge.
     // The interaction region remains centered on the actual door.

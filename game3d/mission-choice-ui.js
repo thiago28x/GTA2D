@@ -7,7 +7,7 @@ const STYLE = `
 .mission-choice-panel {
   position: fixed; z-index: 46; left: 50%; bottom: max(8vh, env(safe-area-inset-bottom));
   transform: translateX(-50%); box-sizing: border-box; width: min(560px, calc(100vw - 32px));
-  padding: 14px; border: 3px solid var(--th-ink); border-top: 5px solid var(--th-yellow);
+  padding: 14px; border: 3px solid var(--th-ink); border-top: 5px solid var(--th-positive);
   background: var(--th-cream); color: var(--th-ink); box-shadow: var(--th-shadow-sm);
   font: 700 14px/1.35 var(--th-body); pointer-events: auto;
 }
@@ -28,8 +28,9 @@ const STYLE = `
   box-shadow: 2px 2px 0 var(--th-ink); background: var(--th-paper); color: var(--th-ink);
   font: inherit; overflow-wrap: anywhere; cursor: pointer;
 }
-.mission-choice-actions button:hover:not(:disabled) { background: var(--th-yellow); }
-.mission-choice-actions button:focus-visible { outline: 3px solid var(--th-teal-dark); outline-offset: 2px; }
+.mission-choice-actions button:enabled { background: var(--th-positive-soft); }
+.mission-choice-actions button:enabled:hover { background: var(--th-positive); }
+.mission-choice-actions button:focus-visible { outline: 3px solid var(--th-positive-ink); outline-offset: 2px; }
 .mission-choice-actions button:disabled { opacity: .55; cursor: wait; }
 .mission-choice-status { color: var(--th-muted); margin: 9px 0 0; font-size: 11px; }
 .mission-choice-status:empty { display: none; }

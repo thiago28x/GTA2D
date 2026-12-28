@@ -100,6 +100,15 @@ body.th-game .dockside-phone .dockside-list-row {
 .dockside-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
 body.th-game .dockside-actions .is-primary { background:#075ac4; border-color:#075ac4; color:#fff; }
 body.th-game .dockside-actions .is-primary:hover { background:#004390; color:#fff; }
+body.th-game .dockside-actions .is-mission-action:enabled {
+  background:var(--th-positive); border-color:var(--th-positive-ink); color:var(--th-ink);
+}
+body.th-game .dockside-actions .is-mission-action:enabled:hover { background:var(--th-positive-pressed); }
+.dockside-note.is-mission-complete,
+.dockside-list-row[data-mission-status="completed"] .dockside-row-meta { color:var(--th-positive-ink); }
+.dockside-list-row:is([data-mission-status="available"],[data-mission-status="active"],[data-mission-status="completed"]) .dockside-row-meta {
+  padding:3px 4px; border-radius:4px; background:var(--th-positive-soft); color:var(--th-positive-ink);
+}
 body.th-game .dockside-actions button:disabled { opacity:.6; }
 .dockside-respray-sms { --phone-peek:min(220px, calc(100dvh - 24px)); z-index:78; pointer-events:none; }
 .dockside-respray-sms .dockside-status { gap:8px; padding:3px 10px 3px 15px; }
