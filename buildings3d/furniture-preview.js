@@ -2,7 +2,7 @@ import * as THREE from "three";
 import {Batch, buildHomePropMesh, homeFurniturePalette} from "../game3d/home-interior.js";
 import {buildServicePropMesh, serviceFurniturePalette} from "../game3d/service-interior.js";
 
-const serviceCategories = new Set(["Architecture", "Industrial", "Marine", "Office", "Retail", "Service"]);
+const serviceCategories = new Set(["Architecture", "Casino", "Industrial", "Marine", "Office", "Retail", "Service"]);
 
 export function buildFurniturePreview(item, variant) {
   const home = variant?.home ?? !serviceCategories.has(item.category);

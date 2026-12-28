@@ -61,7 +61,7 @@ export function serviceRoom({
     const spec=homePropSpec(p);
     if(!spec)throw Error("Unknown service room prop: "+p.type);
     return spec;
-  }).filter(p=>p.solid&&p.level!=="mezzanine"&&!(mezzanine&&p.type==="steelStair")).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));
+  }).filter(p=>p.solid&&p.level!=="mezzanine"&&!(mezzanine&&p.type===(mezzanine.stairType??"steelStair"))).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));
   return Object.freeze({label,width,depth,wallHeight,entryX,entryWidth,palette,style,props,walls,zones,signs,regions,exterior,mezzanine,
     previewElevation,previewAzimuth,
     spawn:Object.freeze({x:entryX,z:hd-.82,heading:Math.PI}),

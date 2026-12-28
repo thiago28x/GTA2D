@@ -1267,7 +1267,7 @@ function interiorSection(label) {
   interiorList.append(section);
   return buttons;
 }
-const venueButtons = interiorSection("Shops & bars");
+const venueButtons = interiorSection("Shops, bars & casinos");
 const missionButtons = interiorSection("Mission locations");
 const homeButtons = interiorSection("Middle-class homes");
 const premiumHomeButtons = interiorSection("Upscale homes");
@@ -1281,7 +1281,7 @@ for (const [type, { label, storyHome, premiumHome }] of Object.entries(INTERIOR_
     if (location.hash === "#" + type) frameInterior();
     else location.hash = type;
   };
-  (storyHome ? storyHomeButtons : premiumHome ? premiumHomeButtons : isHomeInterior(type) ? homeButtons : isServiceInterior(type) ? missionButtons : venueButtons).append(button);
+  (storyHome ? storyHomeButtons : premiumHome ? premiumHomeButtons : isHomeInterior(type) ? homeButtons : isServiceInterior(type) && type !== "luckyTideCasino" ? missionButtons : venueButtons).append(button);
 }
 const showHomeInterior = document.getElementById("showHomeInterior");
 function selectedHome() {
@@ -1292,7 +1292,7 @@ function selectedHome() {
 function syncHomeLink() {
   const type=selectedHome();
   showHomeInterior.hidden = !type;
-  showHomeInterior.textContent=isServiceInterior(type)?"View Mission Interior":"View Ground-Floor Interior";
+  showHomeInterior.textContent=type==="luckyTideCasino"?"View Casino Interior":isServiceInterior(type)?"View Mission Interior":"View Ground-Floor Interior";
 }
 showHomeInterior.onclick = () => {
   const key = selectedHome();

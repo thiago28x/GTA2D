@@ -1,7 +1,7 @@
 // Shared, versioned furnishing definitions. Footprints are metres; local +Z
 // faces the room. Keep visual recipes out of this module: server movement and
 // editor tools can consume the same metadata without a renderer.
-export const HOME_PROP_CATALOG_VERSION = 4;
+export const HOME_PROP_CATALOG_VERSION = 5;
 
 const prop = (label, category, w, d, h, extra = {}) =>
   Object.freeze({ label, category, w, d, h, solid: true, ...extra });
@@ -87,6 +87,18 @@ export const HOME_PROP_CATALOG = Object.freeze({
     { solid:false, light:light(.08,3.4,"#cde7f0",.82) }),
   floorDrain: prop("Recessed floor drain", "Industrial", .54, .42, .012, decorative),
   shutterPanel: prop("Ribbed industrial shutter", "Industrial", 2.7, .13, 2.65, decorative),
+  casinoSlot: prop("Retro slot machine", "Casino", .72, .70, 1.63, {variant:"flamingo"}),
+  casinoRouletteTable: prop("Roulette table and wheel", "Casino", 2.44, 1.32, .88),
+  casinoBlackjackTable: prop("Blackjack table", "Casino", 2.08, 1.16, .86),
+  casinoPokerTable: prop("Poker table", "Casino", 2.26, 1.47, .86),
+  casinoBaccaratTable: prop("Baccarat table", "Casino", 2.42, 1.34, .89),
+  casinoCrapsTable: prop("Craps table", "Casino", 2.86, 1.49, 1.01),
+  casinoChips: prop("Cards and stacked casino chips", "Casino", .29, .26, .067, decorative),
+  casinoStool: prop("Velvet casino stool", "Casino", .42, .42, .55),
+  casinoCashier: prop("Casino cashier desk", "Casino", 2.75, .80, .99),
+  casinoStair: prop("Art Deco casino staircase", "Casino", 1.73, 4.20, 2.72),
+  casinoMezzanine: prop("Art Deco mezzanine and brass rails", "Casino", 5.30, 4.60, .24, decorative),
+
   steelColumn: prop("Structural steel I-column", "Architecture", .48, .48, 6.2),
   steelGirder: prop("Exposed steel roof girder", "Architecture", 8.4, .35, .36, decorative),
   mezzanineDeck: prop("Steel mezzanine deck and guardrails", "Architecture", 5.30, 4.60, .28, decorative),

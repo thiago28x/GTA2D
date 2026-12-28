@@ -49,7 +49,12 @@ function floorTexture(plan,p,props,lamps){
       else shade*=.92+noise(row,Math.floor(fx/1.2))*.17;
     }else if(zone.finish==="carpet"){
       shade*=n>.84?1.04:.98;
-      if(mod(fx,.19)<.012&&mod(fz,.19)<.012)shade*=.70;
+      if(plan.style==="casino"){
+        const diamond=Math.abs(mod(fx,.74)-.37)+Math.abs(mod(fz,.74)-.37);
+        if(Math.abs(diamond-.245)<.022)shade*=1.25;
+        if(diamond<.086)shade*=1.36;
+        if(Math.abs(diamond-.33)<.016)shade*=.84;
+      }else if(mod(fx,.19)<.012&&mod(fz,.19)<.012)shade*=.70;
     }else{
       if(mod(fx,2.4)<.025||mod(fz,2.10)<.023)shade*=.66;
       const stain=noise(Math.floor(fx*3.7),Math.floor(fz*4.2));
@@ -106,6 +111,18 @@ function wallMesh(w,plan,p,lights,group,uppers,lowBatch){
       const x=-l/2+j*l/Math.ceil(l/2.0);
       b.box(.105,h-1.07,.055,x,(h+1.02)/2,.108,tint(p.wall,17));
       b.box(.035,h-1.15,.068,x,(h+1.02)/2,.124,p.trim);
+    }
+  }else if(plan.style==="casino"){
+    b.box(l,.42,.051,0,.72,.101,p.accent);
+    b.box(l,.140,.083,0,.995,.113,p.trim);
+    b.box(l,.036,.09,0,1.08,.12,"#d5a66e");
+    for(const [y,color] of [[2.30,"#f5aaad"],[2.37,"#b9868c"],[4.87,"#abefcb"],[4.97,"#d9ab79"]])
+      b.box(l,.038,.079,0,y,.111,color,{glow:.69});
+    for(let j=1;j<Math.ceil(l/2.41);j++){
+      const x=-l/2+j*l/Math.ceil(l/2.41);
+      b.box(.24,h-1.20,.058,x,(h+1.04)/2,.112,tint(p.wall,22));
+      b.box(.034,h-1.34,.073,x,(h+1.04)/2,.139,"#c69878");
+      b.box(.31,.10,.099,x,1.18,.118,"#c69878");
     }
   }else if(plan.style==="gallery" || plan.style==="retail"){
     // Public venues get painted paneling, a clean dado, and fine crown trim.
@@ -193,11 +210,20 @@ export function buildServiceInterior(plan,parent){
   for(const s of plan.signs){
     const panel=createSignPanel(s.text,s.w,s.h,{bgColor:plan.style==="hotel"?"#284e4c":"#2b393d",textColor:s.color??"#f4e5c3",depth:.045,compact:true});
     const heading=s.heading||0;panel.position.set(s.x+Math.sin(heading)*.096,s.y,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;group.add(panel);
-    const side=mountedSide(s,plan);if(side)uppers.push({mesh:panel,side});
+    const side=mountedSide(s,plan), upstairs=Boolean(cutawayLevel&&s.level==="mezzanine");
+    if(side)uppers.push({mesh:panel,side,upstairs});
+    else if(upstairs)upperPieces.push(panel);
   }
-  const updateCutaway=(angle=0)=>{
+  const updateCutaway=(angle=0,player=null)=>{
     const x=Math.sin(angle),z=Math.cos(angle);
-    for(const {mesh,side} of uppers)mesh.visible=side!=="front"&&(sideNormals[side]?.[0]*x+sideNormals[side]?.[1]*z<.28);
+    // Keep the full showroom model on arrival. When exploring underneath,
+    // lift the deck cutaway so the actual lower-floor tables stay visible.
+    const hideUpper=Boolean(cutawayLevel&&player&&(player.elevY??0)<.42&&
+      Math.abs(player.x-cutawayLevel.x)<cutawayLevel.w/2+.22&&
+      Math.abs(player.z-cutawayLevel.z)<cutawayLevel.d/2+.18);
+    for(const {mesh,side,upstairs} of uppers)
+      mesh.visible=(!upstairs||!hideUpper)&&side!=="front"&&(sideNormals[side]?.[0]*x+sideNormals[side]?.[1]*z<.28);
+    for(const mesh of upperPieces)mesh.visible=!hideUpper;
   };
   updateCutaway();
   return {group,updateCutaway,dispose(){

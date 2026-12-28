@@ -735,7 +735,7 @@ export class InteriorWorld {
 
   tick(dt, player, azimuth = 0) {
     if (!this.group.visible) return;
-    this.homeRoom?.updateCutaway?.(azimuth);
+    this.homeRoom?.updateCutaway?.(azimuth,player);
     this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge,this.localTv);
     if (this.partition && player) {
       const inside = player.z < STOCKROOM.partitionZ;

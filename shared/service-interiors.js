@@ -4,6 +4,7 @@ import {redbanRoom} from "./service-room-redban.js";
 import {bobGarageRoom} from "./service-room-bob.js";
 import {laurelRoom} from "./service-room-laurel.js";
 import {baitRoom} from "./service-room-bait.js";
+import {luckyTideCasinoRoom} from "./service-room-lucky-tide.js";
 
 export const SERVICE_INTERIORS=Object.freeze({
   fishPacking:fishPackingRoom,
@@ -15,5 +16,6 @@ export const SERVICE_INTERIORS=Object.freeze({
   pawnShop:pawnShopRoom,
   outfitters:outfittersRoom,
   fishMarket:fishMarketRoom,
+  luckyTideCasino:luckyTideCasinoRoom,
 });
 export const isServiceInterior=type=>Object.hasOwn(SERVICE_INTERIORS,type);
