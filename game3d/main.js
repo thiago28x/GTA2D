@@ -203,6 +203,7 @@ import {
   stepDamageAndExplosions,
 } from "../shared/vehicle-damage.js";
 import { setLoadProgress, nextFrame, showLoadError } from "./loading.js";
+import { startDeviceReporting } from "./device-profile.js";
 import { localizeViceKeyMissionState, viceKeyText } from "./vice-key-mission-i18n.js";
 
 const canvas = document.getElementById("gameCanvas");
@@ -367,6 +368,13 @@ const renderControls = renderSettings.bindRenderer(renderer, {
   setAnimatedPools, makeContactShadows: scene => new ContactShadows(scene), hdCarsEnabled, setHdCarsEnabled,
 });
 const { applyDrawDistance, applyGraphicsQuality } = renderControls;
+// One device-config report per session (model/GPU/RAM + measured FPS),
+// after ~30s of valid play windows. See game3d/device-profile.js.
+const deviceReporting = startDeviceReporting({
+  apiUrl: API_URL,
+  getToken: () => window.__AUTH__?.token || getToken(),
+  getQuality: () => ({ qualityTier: graphicsQuality.profile?.id, pixelScale }),
+});
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see the vehicle HUD controller.
 let interiorState = null;
@@ -5808,6 +5816,7 @@ function tick(now) {
     const validWindow = playing && !graphicsWindowInterrupted;
     renderControls.sample({ fps, longFrameRatio: longFrameCount / Math.max(1, fpsFrameCount),
       elapsedMs: fpsElapsed, playing: validWindow });
+    deviceReporting.sample(fps, validWindow);
     if (measureMovement) {
       const calls = renderer.renderer.info.render.calls;
       movementStats.textContent = `${drawDistance.preset.buildingDist} m | ${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;

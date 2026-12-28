@@ -43,7 +43,7 @@ function validatePatch(b) {
 
 // Shared dashboard operations are available with either existing direct
 // local authorization or the independent, verified remote admin session.
-const DASHBOARD_READS = new Set(["/admin/users", "/admin/economy", "/admin/analytics", "/admin/regions", "/admin/settings"]);
+const DASHBOARD_READS = new Set(["/admin/users", "/admin/economy", "/admin/analytics", "/admin/devices", "/admin/regions", "/admin/settings"]);
 const DASHBOARD_USER = /^\/admin\/users\/[^/]+$/;
 const DASHBOARD_ISLAND = /^\/admin\/regions\/[a-z0-9-]+$/;
 const DASHBOARD_USER_ACTION = /^\/admin\/users\/[^/]+\/(ban|unban|kick|logout|login-as)$/;
@@ -110,6 +110,12 @@ export function createAdminRoutes({
       const days = [7, 30, 90].includes(Number(url.searchParams.get("days")))
         ? Number(url.searchParams.get("days")) : 30;
       return json(await store.getAnalyticsSummary({ days }), 200, cors);
+    }
+    if (parts[1] === "devices") {
+      if (req.method !== "GET") return err(405, "method_not_allowed", "Method not allowed.", cors);
+      const days = [7, 30, 90].includes(Number(url.searchParams.get("days")))
+        ? Number(url.searchParams.get("days")) : 30;
+      return json(await store.getDeviceSummary({ days }), 200, cors);
     }
     if (parts[1] === "settings") {
       if (req.method === "GET") {
