@@ -147,86 +147,103 @@ const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
 const studioVfx = new DamageVfxManager(renderer.scene);
 
-// --- Super-simple test track: one flat oval loop east of the lineup --------
-// Dark asphalt ribbon with white edge lines, a dashed centre line and a
-// checkered start/finish strip, laid flat on the checker lot (no walls or
-// collision — drive on/off it freely, like an open test pad). Spawn sits on
-// the south straight at the start line, heading +X along the track.
-const TRACK_CENTER = new THREE.Vector3(155, 0, 0); // east of the showroom lots
-const TRACK_OUTER = { x: 62, z: 32 };
-const TRACK_WIDTH = 11;
-const TRACK_INNER = { x: TRACK_OUTER.x - TRACK_WIDTH, z: TRACK_OUTER.z - TRACK_WIDTH };
-const TRACK_MID = {
-  x: (TRACK_OUTER.x + TRACK_INNER.x) * 0.5,
-  z: (TRACK_OUTER.z + TRACK_INNER.z) * 0.5,
-};
+// --- Test track: a curvy closed loop east of the lineup -------------------
+// Loosely traced from the Lake Akina outline: a long south straight (start/
+// finish + crash wall), an east bulge, a tight hairpin notch, a climb to a
+// northern peak, then winding esses back down the west side. Dark asphalt
+// ribbon with white edge lines, a dashed centre line and a checkered
+// start/finish strip, laid flat on the checker lot (no walls or collision —
+// drive on/off it freely, like an open test pad). Spawn sits on the south
+// straight at the start line, heading +X along the track.
+const TRACK_CENTER = new THREE.Vector3(215, 0, 0); // east of the showroom lots
+const TRACK_WIDTH = 10;
+// Centreline control points (x, z) relative to TRACK_CENTER, in driving
+// order from the start line. +z is south (bottom of the reference outline).
+const TRACK_POINTS = [
+  [0, 64], [42, 62], [68, 50], [82, 32], [72, 12], [50, 0], [36, -8],
+  [34, -22], [24, -28], [14, -19], [12, -38], [10, -58], [2, -72],
+  [-8, -74], [-14, -60], [-16, -42], [-24, -26], [-38, -14], [-46, 2],
+  [-58, 16], [-70, 34], [-72, 50], [-58, 60], [-38, 63],
+];
+const trackCurve = new THREE.CatmullRomCurve3(
+  TRACK_POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+  true, "centripetal"
+);
 const TRACK_SPAWN = {
-  x: TRACK_CENTER.x,
-  z: TRACK_CENTER.z + TRACK_MID.z, // southmost point of the oval
+  x: TRACK_CENTER.x + TRACK_POINTS[0][0],
+  z: TRACK_CENTER.z + TRACK_POINTS[0][1], // start line on the south straight
   heading: Math.PI * 0.5, // +X, along the south straight
   onTrack: true,
 };
 
-function ellipseRingGeometry(rxOuter, rzOuter, rxInner, rzInner) {
-  const shape = new THREE.Shape();
-  shape.absellipse(0, 0, rxOuter, rzOuter, 0, Math.PI * 2, false, 0);
-  const hole = new THREE.Path();
-  hole.absellipse(0, 0, rxInner, rzInner, 0, Math.PI * 2, true, 0);
-  shape.holes.push(hole);
-  const geo = new THREE.ShapeGeometry(shape, 72);
-  geo.rotateX(-Math.PI * 0.5);
+// Flat ribbon following the centreline between two lateral offsets
+// (negative = left of travel direction, positive = right).
+function trackRibbonGeometry(offsetA, offsetB, segments = 420) {
+  const positions = [];
+  const indices = [];
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
+    const point = trackCurve.getPointAt(u);
+    const tangent = trackCurve.getTangentAt(u);
+    const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    for (const offset of [offsetA, offsetB]) {
+      positions.push(
+        TRACK_CENTER.x + point.x + normal.x * offset, 0,
+        TRACK_CENTER.z + point.z + normal.z * offset
+      );
+    }
+    if (i < segments) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
   return geo;
 }
 
 function buildTestTrack() {
   const group = new THREE.Group();
   group.name = "TestTrack";
+  const half = TRACK_WIDTH / 2;
 
   const asphalt = new THREE.Mesh(
-    ellipseRingGeometry(TRACK_OUTER.x, TRACK_OUTER.z, TRACK_INNER.x, TRACK_INNER.z),
+    trackRibbonGeometry(-half, half),
     createPixelMaterial("#4a4c50")
   );
-  asphalt.position.set(TRACK_CENTER.x, 0.02, TRACK_CENTER.z);
+  asphalt.position.y = 0.02;
   asphalt.receiveShadow = true;
   group.add(asphalt);
 
   const edgeMat = createPixelMaterial("#e8e6df");
-  const outerEdge = new THREE.Mesh(
-    ellipseRingGeometry(TRACK_OUTER.x, TRACK_OUTER.z, TRACK_OUTER.x - 0.7, TRACK_OUTER.z - 0.7),
-    edgeMat
-  );
-  outerEdge.position.set(TRACK_CENTER.x, 0.035, TRACK_CENTER.z);
-  group.add(outerEdge);
+  for (const [a, b] of [[-half, -half + 0.7], [half - 0.7, half]]) {
+    const edge = new THREE.Mesh(trackRibbonGeometry(a, b), edgeMat);
+    edge.position.y = 0.035;
+    group.add(edge);
+  }
 
-  const innerEdge = new THREE.Mesh(
-    ellipseRingGeometry(TRACK_INNER.x + 0.7, TRACK_INNER.z + 0.7, TRACK_INNER.x, TRACK_INNER.z),
-    edgeMat
-  );
-  innerEdge.position.set(TRACK_CENTER.x, 0.035, TRACK_CENTER.z);
-  group.add(innerEdge);
-
-  // Dashed centre line (skip the southmost dash so the start strip stands out)
+  // Dashed centre line, spaced by arc length (skip near the start strip).
   const dashGeo = new THREE.PlaneGeometry(3, 0.5);
   dashGeo.rotateX(-Math.PI * 0.5);
   const dashMat = createPixelMaterial("#f2f0e8");
-  const DASH_COUNT = 36;
-  for (let i = 0; i < DASH_COUNT; i++) {
-    if (i === DASH_COUNT / 4) continue; // southmost point = start/finish
-    const t = (i / DASH_COUNT) * Math.PI * 2;
-    const dx = -TRACK_MID.x * Math.sin(t);
-    const dz = TRACK_MID.z * Math.cos(t);
+  const trackLength = trackCurve.getLength();
+  const DASH_SPACING = 9;
+  for (let d = DASH_SPACING; d < trackLength - 4; d += DASH_SPACING) {
+    const u = d / trackLength;
+    const point = trackCurve.getPointAt(u);
+    const tangent = trackCurve.getTangentAt(u);
     const dash = new THREE.Mesh(dashGeo, dashMat);
-    dash.position.set(
-      TRACK_CENTER.x + TRACK_MID.x * Math.cos(t),
-      0.045,
-      TRACK_CENTER.z + TRACK_MID.z * Math.sin(t)
-    );
-    dash.rotation.y = Math.atan2(-dz, dx);
+    dash.position.set(TRACK_CENTER.x + point.x, 0.045, TRACK_CENTER.z + point.z);
+    dash.rotation.y = Math.atan2(-tangent.z, tangent.x);
     group.add(dash);
   }
 
   // Checkered start/finish strip across the track at the spawn point:
   // 16 squares across the width, 4 rows along the driving direction.
+  const startTangent = trackCurve.getTangentAt(0);
+  const startNormal = new THREE.Vector3(-startTangent.z, 0, startTangent.x).normalize();
   const sq = TRACK_WIDTH / 16;
   const sqGeo = new THREE.PlaneGeometry(sq, sq);
   sqGeo.rotateX(-Math.PI * 0.5);
@@ -234,12 +251,15 @@ function buildTestTrack() {
   const sqWhite = createPixelMaterial("#f2f0e8");
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 16; col++) {
+      const along = (row - 1.5) * sq;
+      const across = (col - 7.5) * sq;
       const tile = new THREE.Mesh(sqGeo, (row + col) % 2 === 0 ? sqBlack : sqWhite);
       tile.position.set(
-        TRACK_SPAWN.x + (row - 1.5) * sq,
+        TRACK_SPAWN.x + startTangent.x * along + startNormal.x * across,
         0.045,
-        TRACK_SPAWN.z + (col - 7.5) * sq
+        TRACK_SPAWN.z + startTangent.z * along + startNormal.z * across
       );
+      tile.rotation.y = Math.atan2(-startTangent.z, startTangent.x);
       group.add(tile);
     }
   }
@@ -1357,12 +1377,12 @@ function spawnOnTestTrack() {
 
 function viewTestTrack() {
   lotPaint.visible = false;
-  // Frame the whole oval, shifted left on screen so the east curve isn't
+  // Frame the whole track, shifted left on screen so the east curve isn't
   // hidden behind the sidebar panel.
   const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
   const target = TRACK_CENTER.clone().addScaledVector(right, 20);
   target.y = 0.5;
-  renderer.setFocus(target, 0.18);
+  renderer.setFocus(target, 0.10);
 }
 
 els.btnTrackSpawn?.addEventListener("click", (e) => {
