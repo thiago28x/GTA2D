@@ -34,6 +34,7 @@ import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
 import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
 import { createStudioRenderGate, studioNeedsContinuousFrame } from "./studio-render-state.js";
+import { installEngineBench } from "./studio-engine-bench.js";
 import { visibleStudioTriangles, sameStudioValues, studioTriangleStamp } from "./studio-polygon-badges.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
@@ -1481,13 +1482,16 @@ function togglePolyBadges() {
 }
 
 studioRenderGate=createStudioRenderGate();
+const updateEngineBench = installEngineBench();
 let lastFrameAt = performance.now();
 document.addEventListener("visibilitychange",()=>{clearDriveKeys();studioRenderGate.invalidate();});
 function animateStudio(now) {
   requestAnimationFrame(animateStudio);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
-  if(document.hidden||performanceModal.dialog.open||trafficPopulationModal.dialog.open){studioRenderGate.invalidate();return;}
+  const paused = document.hidden || performanceModal.dialog.open || trafficPopulationModal.dialog.open;
+  updateEngineBench(activeEntry, driveKeys, paused);
+  if(paused){studioRenderGate.invalidate();return;}
 
   if(!activeEntry){
     // Exhaust emitted just before returning to the lots still has to expire;
