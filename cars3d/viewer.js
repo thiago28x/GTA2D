@@ -1548,9 +1548,10 @@ els.rngSun.addEventListener("input", () => {
 
 // Driving camera settings (persisted). Defaults: close to the car, lots
 // of road ahead, slow gentle swing so it is easy on the eyes.
-const CAMERA_SETTINGS_KEY = "cars3d.camera.v1";
+const CAMERA_SETTINGS_KEY = "cars3d.camera.v2";
 const cameraSettings = {
-  follow: true, distance: 4.5, tilt: 35, speed: 0.9, lead: 7,
+  // Professional chase cam: behind + slightly above, look ahead of car.
+  follow: true, distance: 7, tilt: 2.4, speed: 3, lead: 5, fov: 62,
   ...JSON.parse(window.localStorage.getItem(CAMERA_SETTINGS_KEY) || "{}"),
 };
 const saveCameraSettings = () =>
@@ -1561,10 +1562,12 @@ const camEls = {
   tilt: document.getElementById("rngCamTilt"),
   speed: document.getElementById("rngCamSpeed"),
   lead: document.getElementById("rngCamLead"),
+  fov: document.getElementById("rngCamFov"),
   valDistance: document.getElementById("valCamDistance"),
   valTilt: document.getElementById("valCamTilt"),
   valSpeed: document.getElementById("valCamSpeed"),
   valLead: document.getElementById("valCamLead"),
+  valFov: document.getElementById("valCamFov"),
 };
 function applyCameraSettings() {
   camEls.btn.textContent = `Follow Cam: ${cameraSettings.follow ? "ON" : "OFF"}`;
@@ -1572,19 +1575,19 @@ function applyCameraSettings() {
   camEls.tilt.value = cameraSettings.tilt;
   camEls.speed.value = cameraSettings.speed;
   camEls.lead.value = cameraSettings.lead;
+  camEls.fov.value = cameraSettings.fov;
   camEls.valDistance.textContent = cameraSettings.distance;
   camEls.valTilt.textContent = cameraSettings.tilt;
   camEls.valSpeed.textContent = cameraSettings.speed;
   camEls.valLead.textContent = cameraSettings.lead;
-  renderer.elevation = cameraSettings.tilt * Math.PI / 180;
-  renderer._updateCamera();
+  camEls.valFov.textContent = cameraSettings.fov;
   renderer.render();
 }
 camEls.btn.addEventListener("click", () => {
   cameraSettings.follow = !cameraSettings.follow;
   saveCameraSettings(); applyCameraSettings();
 });
-for (const key of ["distance", "tilt", "speed", "lead"]) {
+for (const key of ["distance", "tilt", "speed", "lead", "fov"]) {
   camEls[key].addEventListener("input", () => {
     cameraSettings[key] = Number(camEls[key].value);
     saveCameraSettings(); applyCameraSettings();
@@ -1685,6 +1688,8 @@ function togglePolyBadges() {
 
 studioRenderGate=createStudioRenderGate();
 let canvasPointerDown = false;
+let chaseHeading = null;
+let chasePosition = null;
 canvas.addEventListener("pointerdown", () => { canvasPointerDown = true; });
 window.addEventListener("pointerup", () => { canvasPointerDown = false; });
 let lastFrameAt = performance.now();
@@ -1701,6 +1706,8 @@ function animateStudio(now) {
   }
 
   if(!activeEntry){
+    renderer.clearChaseCamera();
+    chaseHeading = null; chasePosition = null;
     // Exhaust emitted just before returning to the lots still has to expire;
     // paint its remaining life (including the last removal) then idle.
     const vfx=studioVfx.group.children.length>0;
@@ -1737,34 +1744,44 @@ function animateStudio(now) {
       wheel.rotation.z -= activeEntry.speed * dt / wheel.position.y;
     }
   }
-  // Follow camera: while driving, swing the orbit behind the car and lead
-  // the target ahead of it so the road in front stays in frame. Pauses
-  // while the user drag-orbits, and when parked the camera stays put.
-  const driving = cameraSettings.follow
-    && Math.abs(activeEntry.speed) > 2 && !canvasPointerDown;
-  const lead = driving
-    ? Math.min(cameraSettings.lead, Math.abs(activeEntry.speed) * 0.35) : 0;
-  const leadX = activeEntry.x + Math.sin(activeEntry.heading) * lead;
-  const leadZ = activeEntry.z + Math.cos(activeEntry.heading) * lead;
-  // Gentle target drift (was dt*10) so the frame glides instead of snapping.
-  renderer.target.x += (leadX - renderer.target.x) * Math.min(1, dt * 4);
-  renderer.target.z += (leadZ - renderer.target.z) * Math.min(1, dt * 4);
-  if (driving) {
-    const behind = activeEntry.heading + Math.PI;
-    let delta = (behind - renderer.azimuth) % (Math.PI * 2);
+  // Chase camera (perspective, professional third-person): low behind
+  // the car, looking ahead of it, horizon in frame. Camera heading lags
+  // the car heading in turns instead of snapping; FOV widens slightly
+  // with speed. Engages on the track / while moving; drag-orbit pauses
+  // it, lots view and follow-off return to the iso camera.
+  const chaseWanted = cameraSettings.follow && !canvasPointerDown
+    && (activeEntry.onTrack || Math.abs(activeEntry.speed) > 0.5);
+  if (chaseWanted) {
+    if (chaseHeading === null) chaseHeading = activeEntry.heading;
+    let delta = (activeEntry.heading - chaseHeading) % (Math.PI * 2);
     if (delta > Math.PI) delta -= Math.PI * 2;
     if (delta < -Math.PI) delta += Math.PI * 2;
-    // Slow swing with a hard angular cap: no dizzy whipping in turns.
     const step = delta * Math.min(1, dt * cameraSettings.speed);
-    const cap = dt * (0.4 + cameraSettings.speed * 0.6);
-    renderer.azimuth += Math.max(-cap, Math.min(cap, step));
-    // Ease zoom + tilt to the chosen driving distance/tilt (spawn and
-    // car-select reset tilt to iso; driving restores the setting, down
-    // to near-first-person at 2 degrees).
-    const targetZoom = renderer.baseFrustumHalfH / cameraSettings.distance;
-    renderer.zoom += (targetZoom - renderer.zoom) * Math.min(1, dt * 2);
-    const targetElevation = cameraSettings.tilt * Math.PI / 180;
-    renderer.elevation += (targetElevation - renderer.elevation) * Math.min(1, dt * 2);
+    const cap = dt * 1.8;
+    chaseHeading += Math.max(-cap, Math.min(cap, step));
+    const fx = Math.sin(chaseHeading), fz = Math.cos(chaseHeading);
+    const carY = activeEntry.groundY + (activeEntry.altitude || 0);
+    const desired = new THREE.Vector3(
+      activeEntry.x - fx * cameraSettings.distance,
+      carY + cameraSettings.tilt,
+      activeEntry.z - fz * cameraSettings.distance,
+    );
+    if (!chasePosition) chasePosition = desired.clone();
+    chasePosition.lerp(desired, Math.min(1, dt * 6));
+    const lookAt = new THREE.Vector3(
+      activeEntry.x + Math.sin(activeEntry.heading) * cameraSettings.lead,
+      carY + 1.1,
+      activeEntry.z + Math.cos(activeEntry.heading) * cameraSettings.lead,
+    );
+    const speedFov = cameraSettings.fov
+      + Math.min(10, Math.abs(activeEntry.speed) * 0.35);
+    renderer.setChaseCamera(chasePosition, lookAt, speedFov);
+  } else {
+    renderer.clearChaseCamera();
+    chaseHeading = null;
+    chasePosition = null;
+    renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 4);
+    renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 4);
   }
   const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
   renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);

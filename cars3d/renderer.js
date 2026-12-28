@@ -115,6 +115,12 @@ export class PixelCarRenderer {
     const camFar = this.distance + 180;
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, camNear, camFar);
     this._depthRange = camFar - camNear;
+    // Perspective chase camera for driving (professional third-person:
+    // low behind the car, horizon visible, road converging). The ortho
+    // camera above stays for lots / inspection / iso views.
+    this.chaseCamera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 700);
+    this.chaseActive = false;
+    this._orthoBackground = null;
 
     // Warm sun + cool purple-slate ambient fill (matching buildings3d & cars.png)
     this.hemiLight = new THREE.HemisphereLight(0xdce4ff, 0x675a8f, 0.98);
@@ -294,6 +300,30 @@ export class PixelCarRenderer {
     this.render();
   }
 
+  setChaseCamera(position, lookAt, fov = 62) {
+    if (!this.chaseActive) {
+      this.chaseActive = true;
+      this._orthoBackground = this.scene.background;
+      this.scene.background = new THREE.Color("#8fc3e8"); // sky at horizon
+    }
+    this.chaseCamera.position.copy(position);
+    this.chaseCamera.lookAt(lookAt);
+    if (Math.abs(this.chaseCamera.fov - fov) > 0.01) {
+      this.chaseCamera.fov = fov;
+      this.chaseCamera.updateProjectionMatrix();
+    }
+    // Keep sun/shadows centred on the car, not the old orbit target.
+    this.target.copy(lookAt);
+    this._positionSun();
+  }
+
+  clearChaseCamera() {
+    if (!this.chaseActive) return;
+    this.chaseActive = false;
+    if (this._orthoBackground) this.scene.background = this._orthoBackground;
+    this._updateCamera();
+  }
+
   snapIso(quadrant = 0) {
     this.azimuth = Math.PI * 0.25 + quadrant * (Math.PI * 0.5);
     this.elevation = Math.atan(Math.sin(Math.PI / 4));
@@ -330,6 +360,8 @@ export class PixelCarRenderer {
     this.camera.bottom = -frustumHalfH;
     this.camera.updateProjectionMatrix();
 
+    this.chaseCamera.aspect = aspect;
+    this.chaseCamera.updateProjectionMatrix();
     const cosE = Math.cos(this.elevation);
     const x = this.target.x + this.distance * cosE * Math.sin(this.azimuth);
     const y = this.target.y + this.distance * Math.sin(this.elevation);
@@ -387,17 +419,21 @@ export class PixelCarRenderer {
       const groundStep =
         ((2 * halfH) / Math.max(1, this.colorTarget.height)) *
         (Math.cos(this.elevation) / Math.max(0.05, Math.sin(this.elevation)));
-      this.postUniforms.uDepthThreshold.value =
-        Math.max(0.256, groundStep * 3) / this._depthRange;
+      this.postUniforms.uDepthThreshold.value = this.chaseActive
+        // Perspective depth is nonlinear: tiny threshold near the car,
+        // far ground differences stay below it.
+        ? 0.00035
+        : Math.max(0.256, groundStep * 3) / this._depthRange;
     }
+    const activeCamera = this.chaseActive ? this.chaseCamera : this.camera;
 
     this.scene.overrideMaterial = null;
     this.renderer.setRenderTarget(this.colorTarget);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, activeCamera);
 
     this.scene.overrideMaterial = this.normalMaterial;
     this.renderer.setRenderTarget(this.normalTarget);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, activeCamera);
     this.scene.overrideMaterial = null;
 
     this.renderer.setRenderTarget(null);
