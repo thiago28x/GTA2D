@@ -40,6 +40,8 @@ import { visibleStudioTriangles, sameStudioValues, studioTriangleStamp } from ".
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
+import { generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
+import { createPalmTree, createLeafyTree, createGroundBush } from "../game3d/foliage.js";
 import {
   DEFORMATION_PROTOTYPE_CAR_ID,
   attachVehicleDeformation,
@@ -268,6 +270,81 @@ function buildTestTrack() {
 }
 
 renderer.scene.add(buildTestTrack());
+
+// Roadside dressing: seeded random map-editor buildings and trees scattered
+// alongside the track. Pure decoration (no collision, like the track).
+// Placement checks distance to the whole centreline so nothing lands on
+// another leg of the loop (hairpin infield, esses).
+function buildTrackScenery() {
+  const group = new THREE.Group();
+  group.name = "TestTrackScenery";
+  let seed = 20261228;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const centreline = trackCurve.getSpacedPoints(240);
+  const clearOfTrack = (x, z, minDist) => centreline.every((p) => {
+    const dx = TRACK_CENTER.x + p.x - x, dz = TRACK_CENTER.z + p.z - z;
+    return dx * dx + dz * dz >= minDist * minDist;
+  });
+  const length = trackCurve.getLength();
+  const place = (object, distance, side, offset, faceRoad) => {
+    const u = (distance % length) / length;
+    const point = trackCurve.getPointAt(u);
+    const tangent = trackCurve.getTangentAt(u);
+    const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    const x = TRACK_CENTER.x + point.x + normal.x * side * offset;
+    const z = TRACK_CENTER.z + point.z + normal.z * side * offset;
+    object.position.set(x, 0, z);
+    object.rotation.y = faceRoad
+      ? Math.atan2(-normal.x * side, -normal.z * side)
+      : rng() * Math.PI * 2;
+    group.add(object);
+    return [x, z];
+  };
+
+  // Buildings: one every ~34 units, alternating sides, set back from road.
+  for (let d = 24, i = 0; d < length; d += 26, i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const offset = TRACK_WIDTH / 2 + 6 + rng() * 4;
+    const u = d / length;
+    const point = trackCurve.getPointAt(u);
+    const tangent = trackCurve.getTangentAt(u);
+    const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    const x = TRACK_CENTER.x + point.x + normal.x * side * offset;
+    const z = TRACK_CENTER.z + point.z + normal.z * side * offset;
+    if (!clearOfTrack(x, z, TRACK_WIDTH / 2 + 3.5)) continue;
+    const house = buildProceduralHouse(generateRecipeFromSeed(1000 + i * 37, null)).group;
+    place(house, d, side, offset, true);
+  }
+
+  // Trees and bushes: denser, both sides, closer to the edge.
+  for (let d = 6; d < length; d += 8) {
+    for (const side of [-1, 1]) {
+      if (rng() > 0.8) continue;
+      const offset = TRACK_WIDTH / 2 + 2.5 + rng() * 4.5;
+      const u = ((d + rng() * 6) % length) / length;
+      const point = trackCurve.getPointAt(u);
+      const tangent = trackCurve.getTangentAt(u);
+      const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+      const x = TRACK_CENTER.x + point.x + normal.x * side * offset;
+      const z = TRACK_CENTER.z + point.z + normal.z * side * offset;
+      if (!clearOfTrack(x, z, TRACK_WIDTH / 2 + 1.8)) continue;
+      const roll = rng();
+      const tree = roll < 0.45
+        ? createPalmTree(0.85 + rng() * 0.5, rng() * Math.PI * 2)
+        : roll < 0.85
+          ? createLeafyTree(rng() < 0.25 ? "poinciana" : "green", 0.85 + rng() * 0.5)
+          : createGroundBush(0.9 + rng() * 0.7, rng() < 0.4);
+      tree.position.set(x, 0, z);
+      tree.rotation.y = rng() * Math.PI * 2;
+      group.add(tree);
+    }
+  }
+  return group;
+}
+renderer.scene.add(buildTrackScenery());
 
 const crashWall = createCrashBrickWall({
   x: TRACK_SPAWN.x + 26,
