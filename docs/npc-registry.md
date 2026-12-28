@@ -26,9 +26,15 @@ contacts, and later dating + LLM chat all read the same card.
   perk, dating, generic stage dialogue) but no world presence, contact
   entry or talk. Ambient pedestrians stay as they were.
 - **1 named local** — Marta, Kai, Mrs. Alvarez, Bob, Rosa, Ray, Luna,
-  DJ Groove. Schedule anchors, friendship, perks, contacts. Portrait is
-  `null` for now: UI shows an initials tile until art is generated from the
-  preset config (skin/hair/outfit colors) so face matches body.
+  DJ Groove. Schedule anchors, friendship, perks, contacts. Marta, Rosa,
+  Mrs. Alvarez, Kai, Bob and Ray have portraits in
+  `assets/npcs/avatars/` (shown wherever the card resolves by npcId:
+  missions, phone, contacts); Luna and DJ Groove are still `null`
+  (initials tile) until they join a mission. Their body presets are
+  shared with tier-0 archetypes and are playable generic looks, so
+  preset resolution returns the archetype, never the named local: a
+  player wearing that look does not borrow the local's face in
+  nav/setup.
 - **2 storyline/dateable** — the 24 cast members with existing portraits in
   `assets/npcs/avatars/`. `data/storyline-npcs.json` stays the landing-page
   cast list; tests enforce tier-2 cards match its ids/names/portraits.

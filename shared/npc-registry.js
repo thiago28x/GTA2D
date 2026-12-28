@@ -117,17 +117,21 @@ export function getNpc(npcId) {
 }
 
 // A few crowd presets are shared by a tier-0 archetype and a tier-1 local
-// (e.g. resort_sunhat = Resort Guest body, also Marta). Prefer the card
-// with a portrait, then the higher tier, so a body preset resolves to its
-// named owner (dialogue/contacts) and never a second hardcoded list.
+// (e.g. resort_sunhat = Resort Guest body, also Marta). A body preset is a
+// generic playable look, so preset resolution must return the archetype:
+// a player wearing that look never borrows the named local's face in
+// nav/setup. Named locals resolve by npcId instead (missions, phone,
+// contacts), where their portrait shows. Tier-2 cast presets are unique,
+// so they still resolve to their storyline card.
 const byBodyPreset = new Map();
 const crowdByBodyPreset = new Map();
 for (const card of cards) {
   if (card.tier === NPC_TIER.CROWD) crowdByBodyPreset.set(card.bodyPreset,card);
   const prev = byBodyPreset.get(card.bodyPreset);
   const better = !prev
-    || (card.portrait && !prev.portrait)
-    || (Boolean(card.portrait) === Boolean(prev.portrait) && card.tier > prev.tier);
+    || (card.tier === NPC_TIER.CROWD && prev.tier !== NPC_TIER.CROWD)
+    || (card.tier !== NPC_TIER.CROWD && prev.tier !== NPC_TIER.CROWD
+      && card.tier > prev.tier);
   if (better) byBodyPreset.set(card.bodyPreset, card);
 }
 

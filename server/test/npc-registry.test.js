@@ -110,6 +110,22 @@ describe("npc registry", () => {
     expect(npcCardForBodyPreset("no_such_preset")).toBeNull();
   });
 
+  test("tier-1 mission locals have portraits by npcId, not by preset", () => {
+    // Mission/phone/contacts resolve these by npcId and show the portrait;
+    // their shared body preset is a playable generic look and must resolve
+    // to the tier-0 archetype so nav/setup never borrow the local's face.
+    for (const id of ["marta", "rosa-waitress", "mrs-alvarez", "kai",
+      "bob-mechanic", "ray-lifeguard"]) {
+      const card = getNpc(id);
+      expect(card?.tier).toBe(1);
+      expect(existsSync(resolve(ROOT, card.portrait))).toBe(true);
+      expect(resolveMissionNpc({ npcId: id }).portrait).toBe(card.portrait);
+      const byPreset = npcCardForBodyPreset(card.bodyPreset);
+      expect(byPreset.tier).toBe(0);
+      expect(byPreset.portrait ?? null).toBeNull();
+    }
+  });
+
   test("every registry card is complete", () => {
     expect(NPC_CARDS).toHaveLength(77);
     for (const card of NPC_CARDS) {
