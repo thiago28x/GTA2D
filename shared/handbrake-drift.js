@@ -18,26 +18,26 @@ export const HANDBRAKE_DRIFT = Object.freeze({
   minSpeed: 3.5,
   // Fraction of normal brake decel while handbraking at speed: steering
   // (drifting) vs straight (dragging locked rears).
-  decelScaleSteering: 0.14,
+  decelScaleSteering: 0.22,
   decelScaleStraight: 0.35,
   // Extra yaw authority at full drift (heading rotation multiplier - 1),
   // but total yaw rate is capped: fast cars must slide, not pirouette.
   turnBoost: 0.9,
-  maxYawRate: 2.4,
+  maxYawRate: 5.5,
   // Steering further into a big slip angle loses authority (the rear is
   // already out); countersteer keeps full authority to catch it.
-  slipYawDamping: 0.55,
+  slipYawDamping: 0.25,
   // How fast velocity heading realigns with the nose (1/s): full grip vs
   // rear axle locked. Low grip = velocity lags = slip angle builds.
   gripNormal: 40,
-  gripDrift: 2.2,
+  gripDrift: 1.5,
   // Drift factor ramp rates (1/s): bite on pull, recovery on release.
   engageRate: 6,
   releaseRate: 4,
   // Hard cap on slip angle (rad) so a held handbrake slides, not spins.
-  maxSlipAngle: 0.8,
+  maxSlipAngle: 1.05,
   // Speed scrubbed per second at 90° slip, scaled by sin(slip).
-  scrubDecel: 7,
+  scrubDecel: 5,
 });
 
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -93,7 +93,7 @@ export function stepHandbrakeDrift(state, { brake = false, steer = 0, dt = 0, el
       ? (steering ? t.decelScaleSteering : t.decelScaleStraight)
       : 1,
     scrubDecel: Math.abs(Math.sin(state.slipAngle))
-      * (t.scrubDecel + Math.abs(speed) * 0.14) * state.driftFactor,
+      * (t.scrubDecel + Math.max(0, Math.abs(speed) - 15) * 0.7) * state.driftFactor,
     turnBoost: turnBoost(state, steer, baseTurnRate),
     velHeading: state.velHeading,
     slipAngle: state.slipAngle,
