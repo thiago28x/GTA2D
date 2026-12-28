@@ -198,15 +198,23 @@ export function buildServiceInterior(plan,parent){
   const texture=floorTexture(plan,p,props,lights.filter(l=>l.level!=="mezzanine"));
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(plan.width,plan.depth),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
   floor.rotation.x=-Math.PI/2;floor.position.y=.003;group.add(floor);
-  const furniture=new Batch(lights,plan.walls),mounts=new Map();
+  const cutawayLevel=plan.mezzanine?.floorCutaway?plan.mezzanine:null;
+  const upperPieces=[], furniture=new Batch(lights,plan.walls);
+  const upperFurniture=new Batch(lights,plan.walls),mounts=new Map();
   for(const o of props){
-    const side=mountedSide(o,plan);
-    if(side&&!mounts.has(side))mounts.set(side,new Batch(lights,plan.walls));
-    const b=(side?mounts.get(side):furniture).api(o);
-    buildServicePropMesh(b,o);
+    const side=mountedSide(o,plan), upstairs=Boolean(cutawayLevel&&o.level==="mezzanine");
+    const key=side?side+":"+upstairs:null;
+    if(side&&!mounts.has(key))mounts.set(key,{side,upstairs,batch:new Batch(lights,plan.walls)});
+    const batch=side?mounts.get(key).batch:upstairs?upperFurniture:furniture;
+    buildServicePropMesh(batch.api(o),o);
   }
   furniture.addTo(group,"Shared furniture catalog");
-  for(const [side,b] of mounts){const mesh=b.addTo(group,"Wall fixtures · "+side);if(mesh)uppers.push({mesh,side});}
+  const upperMesh=upperFurniture.addTo(group,"Mezzanine furniture and deck");
+  if(upperMesh)upperPieces.push(upperMesh);
+  for(const {side,upstairs,batch} of mounts.values()){
+    const mesh=batch.addTo(group,"Wall fixtures - "+side);
+    if(mesh)uppers.push({mesh,side,upstairs});
+  }
   for(const s of plan.signs){
     const panel=createSignPanel(s.text,s.w,s.h,{bgColor:plan.style==="hotel"?"#284e4c":"#2b393d",textColor:s.color??"#f4e5c3",depth:.045,compact:true});
     const heading=s.heading||0;panel.position.set(s.x+Math.sin(heading)*.096,s.y,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;group.add(panel);

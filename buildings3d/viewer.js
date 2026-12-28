@@ -1009,6 +1009,7 @@ function sendPreviewAction(action,actorId) {
 }
 
 function previewInteraction() {
+  if (!room.type || !room.people || !player) return;
   if (previewTalk) {
     const {actor,remaining:[line,...rest]} = previewTalk;
     previewTalk = null;
@@ -1025,6 +1026,7 @@ function previewInteraction() {
 visitPrompt.onclick = previewInteraction;
 
 function previewHint(now) {
+  if (!room.type || !room.people || !player) { visitPrompt.hidden = true; return; }
   const hit = interactionAt(room.type,room.people.cast,player);
   if (previewTalk && now < previewTalk.until && hit?.actor === previewTalk.actor) return;
   previewTalk = null;
