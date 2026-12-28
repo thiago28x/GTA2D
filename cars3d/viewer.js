@@ -47,6 +47,7 @@ import {
   attachVehicleDeformation,
   createCrashBrickWall,
   resolveWallCollision,
+  applyWallBump,
 } from "./deformations.js";
 
 const performanceTuning = createPerformanceTuning(() => window.localStorage);
@@ -349,7 +350,7 @@ renderer.scene.add(buildTrackScenery());
 
 // White edge lines are walls: while on the track, the car centre may not
 // cross half-width minus its radius from the centreline. Pushes the car
-// back in and rebounds like the brick wall on a hard hit.
+// back in with a bump-and-keep-going slide, like the brick wall.
 const trackCentrelineSamples = trackCurve.getSpacedPoints(960)
   .map((point) => [TRACK_CENTER.x + point.x, TRACK_CENTER.z + point.z]);
 function resolveTrackEdgeCollision(entry) {
@@ -369,15 +370,10 @@ function resolveTrackEdgeCollision(entry) {
   const ox = (entry.x - nearest[0]) / dist, oz = (entry.z - nearest[1]) / dist;
   entry.x = nearest[0] + ox * limit;
   entry.z = nearest[1] + oz * limit;
-  const fx = Math.sin(entry.heading), fz = Math.cos(entry.heading);
-  const approach = (fx * ox + fz * oz) * entry.speed; // speed into the line
-  const frontFactor = -(fx * ox + fz * oz);
+  const { approach, frontFactor } = applyWallBump(entry, -ox, -oz);
   if (approach > 0.25) {
-    const rebound = Math.min(4.5, approach * 0.28);
-    entry.speed = frontFactor >= 0 ? -rebound : rebound;
     return { collided: true, impactSpeed: approach, nx: -ox, nz: -oz, frontFactor };
   }
-  entry.speed *= 0.4;
   return { ...none, frontFactor };
 }
 

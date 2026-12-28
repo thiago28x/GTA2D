@@ -220,6 +220,36 @@ export function createCrashBrickWall({
   };
 }
 
+
+/**
+ * Bump-and-keep-going wall response (glancing bounce / wall slide): only
+ * the into-wall part of the velocity is lost, scaled by how head-on the
+ * hit is, and the heading deflects away from the wall. A shallow scrape
+ * barely slows the car; a head-on hit keeps ~35% speed instead of
+ * stopping or reversing. (nx, nz) is the wall normal pointing away from
+ * the wall, back toward the car.
+ */
+export function applyWallBump(entry, nx, nz) {
+  const fx = Math.sin(entry.heading);
+  const fz = Math.cos(entry.heading);
+  const approach = -((fx * nx + fz * nz) * entry.speed);
+  const frontFactor = -(fx * nx + fz * nz);
+  if (approach <= 0.25) return { approach, frontFactor };
+  const fraction = Math.min(1, approach / Math.max(1, Math.abs(entry.speed)));
+  entry.speed *= 1 - 0.65 * fraction;
+  if (entry.speed > 0) {
+    // Reflect the nose direction off the wall, blended by hit angle so
+    // glancing hits slide along instead of snapping around.
+    const dot = fx * nx + fz * nz;
+    const reflected = Math.atan2(fx - 2 * dot * nx, fz - 2 * dot * nz);
+    let delta = (reflected - entry.heading) % (Math.PI * 2);
+    if (delta > Math.PI) delta -= Math.PI * 2;
+    if (delta < -Math.PI) delta += Math.PI * 2;
+    entry.heading += delta * 0.55 * fraction;
+  }
+  return { approach, frontFactor };
+}
+
 /**
  * Resolves 2D circle-vs-AABB collision between a studio car entry and the brick wall.
  * Returns { collided, impactSpeed, nx, nz, frontFactor }.
@@ -268,17 +298,8 @@ export function resolveWallCollision(entry, collider) {
   entry.x += nx * (depth + 0.02);
   entry.z += nz * (depth + 0.02);
 
-  const fx = Math.sin(entry.heading);
-  const fz = Math.cos(entry.heading);
-  const vx = fx * entry.speed;
-  const vz = fz * entry.speed;
-
-  const approach = -(vx * nx + vz * nz);
-  const frontFactor = -(fx * nx + fz * nz);
-
+  const { approach, frontFactor } = applyWallBump(entry, nx, nz);
   if (approach > 0.25) {
-    const rebound = Math.min(4.5, approach * 0.28);
-    entry.speed = frontFactor >= 0 ? -rebound : rebound;
     return {
       collided: true,
       impactSpeed: approach,
@@ -287,8 +308,6 @@ export function resolveWallCollision(entry, collider) {
       frontFactor,
     };
   }
-
-  entry.speed *= 0.4;
   return { collided: false, impactSpeed: 0, nx: 0, nz: 0, frontFactor };
 }
 
