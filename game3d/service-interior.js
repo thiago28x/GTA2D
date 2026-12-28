@@ -14,7 +14,7 @@ export const SERVICE_ATMOSPHERE=Object.freeze({
 });
 export const CASINO_ATMOSPHERE=Object.freeze({
   background:new THREE.Color("#140e21"),sunColor:0xe4c9ff,
-  sunIntensity:.065,hemiIntensity:.39,
+  sunIntensity:.025,hemiIntensity:.15,
 });
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const noise=(x,z)=>((Math.imul(x+173,1597334677)^Math.imul(z+127,2246822519))>>>0)/4294967296;
@@ -73,7 +73,7 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
       const dx=x-o.x,dz=z-o.z,u=o.c*dx-o.s*dz,v=o.s*dx+o.c*dz;
       if(Math.abs(u)<o.w/2+.11&&Math.abs(v)<o.d/2+.11){shade*=.75;break;}
     }
-    if(casino)shade*=.62;
+    if(casino)shade*=.28;
     let r=zone.rgb[0]*shade,g=zone.rgb[1]*shade,b=zone.rgb[2]*shade;
     for(const l of lampColors){
       const a=Math.max(0,1-((x-l.x)**2+(z-l.z)**2)/(l.radius*l.radius))**2*l.strength*.19;
@@ -216,7 +216,7 @@ export function buildServiceInterior(plan,parent){
       y:(o.y??0)+l.y,tint:color.toArray(),tintCss,color,level:o.level,side:mountedSide(o,plan)}];
   });
   const cutawayLevel=plan.mezzanine?.floorCutaway?plan.mezzanine:null;
-  const ambient=casino?.61:1, uppers=[],upperPieces=[];
+  const ambient=casino?.18:1, uppers=[],upperPieces=[];
   const groundLights=lights.filter(l=>l.level!=="mezzanine"),upperLights=lights.filter(l=>l.level==="mezzanine");
   const groundWalls=plan.walls.filter(w=>w.level!=="mezzanine");
   const upperWalls=plan.walls.filter(w=>w.level==="mezzanine"||w.side!=="partition");
