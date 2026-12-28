@@ -304,6 +304,10 @@ export function batchNpcBody({ group, parts }, {atlasCache=null}={}) {
     }
     group.updateMatrixWorld(true);
     const joints = new Set(Object.values(parts).filter(part => part?.isObject3D));
+    // Home routines can actually set this accessory down; keep its geometry
+    // with the movable bag rather than baking it into the wrist.
+    const handbag = group.getObjectByName("Handbag");
+    if (handbag) joints.add(handbag);
     for (const joint of joints) batchGroup(joint, joints);
     // buildNpc owns the geometries, but its usual materials are shared.
     let released=false;

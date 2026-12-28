@@ -7,6 +7,7 @@ import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
 import { INTERIOR_TYPES, isHomeInterior, interiorRoom, SHOP_COUNTER, STOCKROOM } from "../../shared/interiors.js";
 import { guestLines, interactionAt, routinePose } from "../../shared/interior-life.js";
 import { createVisit } from "../../shared/interior-service.js";
+import { collectionIndoorAt } from "../../shared/collection-interaction.js";
 import { SERVICE_EXTERIOR_LINKS } from "../../shared/service-exterior-entries.js";
 import { canPlayerMoveTo } from "../../shared/player-physics.js";
 import { selectWeapon } from "../../shared/weapons.js";
@@ -56,7 +57,8 @@ for (const type of Object.keys(INTERIOR_TYPES).filter(type => INTERIOR_TYPES[typ
     expect(missing.size).toBe(cast.length);
     for (const actor of cast) {
       expect(Object.hasOwn(NPC_PRESETS_BY_ID,actor.presetId)).toBe(true);
-      expect(getNpc(actor.npcId)).toMatchObject({tier:NPC_TIER.CROWD,bodyPreset:actor.presetId});
+      expect(getNpc(actor.npcId)).toMatchObject({bodyPreset:actor.presetId});
+      if (!actor.collectionSink) expect(getNpc(actor.npcId).tier).toBe(NPC_TIER.CROWD);
     }
     const queue = [[0,0]], seen = new Set();
     for (const [i,j] of queue) {
@@ -67,6 +69,8 @@ for (const type of Object.keys(INTERIOR_TYPES).filter(type => INTERIOR_TYPES[typ
       const x = position.x+i*.16, z = position.z+j*.16;
       if (!canPlayerMoveTo(x,z,obstacles,[],undefined,undefined,{interior:true})) continue;
       missing.delete(interactionAt(type,cast,{x,z})?.actor?.id);
+      const service=collectionIndoorAt(type,{x,z});
+      if(service)missing.delete(cast.find(a=>a.collectionSink && a.sinkId===service.sinkId)?.id);
       queue.push([i+1,j],[i-1,j],[i,j+1],[i,j-1]);
     }
     expect([...missing]).toEqual([]);

@@ -21,10 +21,10 @@ import { isOnLandOrBridge, surfaceHeight } from "../shared/island-math.js";
 import { buildWeaponMesh } from "./weapon-models.js";
 import * as THREE from "three";
 import { renderEjection } from "./ejection.js";
-import {buildCompanionLook,readyOutfit} from "./companion-look.js";
+import {readyOutfit} from "./companion-look.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { padHeight } from "./ground-pads.js";
-import { batchNpcBody } from "./static-batches.js";
+import { buildWorldNpc, NPC_FLOOR_OFFSET } from "./world-npc-look.js";
 import {
   computeSeatedRiderWorldTransform,
   getSeatedRiderPose,
@@ -198,17 +198,15 @@ export class NpcRenderer {
       if (newlySeen || entry.articulated !== articulated) {
         if (entry) this._remove(entry);
         const dance = npc.dance ? dancerTiming(npc) : null;
-        const built = buildCompanionLook(npc.presetId,outfitId,articulated ? {articulated:true} : undefined);
-        if (dance) built.group.name = npc.id;
-        built.group.position.set(npc.x, floor + 0.04, npc.z);
-        built.group.rotation.y = npc.heading;
-        this.group.add(built.group);
         // Reuse only ordinary immutable preset paint atlases. Companion/
         // articulated actors keep their fully private texture path.
         const atlasCache = !articulated && !npc.companionId && !npc.companionName && !npc.displayName && !npc.npcId && !npc.name && typeof npc.presetId === "string" ? this.atlasCache : null;
-        // Tailored fabric uses colored geometry without the ordinary UV atlas.
-        entry = { presetId: npc.presetId, outfitId, built, dance, articulated,
-          disposeAtlas: built.garment ? null : batchNpcBody(built,{atlasCache}) };
+        const built = buildWorldNpc(npc.presetId,{outfitId,articulated,atlasCache});
+        if (dance) built.group.name = npc.id;
+        built.group.position.set(npc.x, floor + NPC_FLOOR_OFFSET, npc.z);
+        built.group.rotation.y = npc.heading;
+        this.group.add(built.group);
+        entry = { presetId: npc.presetId, outfitId, built, dance, articulated };
         if (npc.sceneryProp) entry.prop = addSceneryProp(built, npc.sceneryProp);
         if (npc.armed) {
           entry.sidearm = buildWeaponMesh("pistol");
@@ -285,7 +283,7 @@ export class NpcRenderer {
             if (p > 0 && p < 1) entry.built.group.position.y += 0.12 * 4 * p * (1 - p);
           }
         } else {
-          entry.built.group.position.set(npc.x, floor + 0.04, npc.z);
+          entry.built.group.position.set(npc.x, floor + NPC_FLOOR_OFFSET, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
           if(benchPose&&(!entry.ambientBench||entry.ambientBench.map!==this.map)){
             entry.ambientBench={map:this.map,height:nearestAmbientBench(this.map,npc)?.height};
@@ -363,7 +361,6 @@ export class NpcRenderer {
       });
       entry.prop.removeFromParent();
     }
-    entry.disposeAtlas?.();
     entry.built.dispose();
   }
 

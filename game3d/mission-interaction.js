@@ -1,4 +1,5 @@
 import { PLAYER_MODE } from "../shared/protocol.js";
+import { getNpc, NPC_TIER } from "../shared/npc-registry.js";
 import {LOAD_TOTAL_MS,UNLOAD_MS} from "../shared/dockside-mission.js";
 
 export function missionPlayerMode(player) {
@@ -16,6 +17,26 @@ export function missionInteractionTarget(objective, visit = null) {
     return target;
   }
   return visit ? null : objective;
+}
+
+/**
+ * A named resident owns their body even when their mission work point is far
+ * from their usual station. A crowd preset/card is not a unique character.
+ */
+export function missionRoomCast(interiorActors, speaker, target) {
+  const id = speaker?.npcId;
+  const card = id && getNpc(id);
+  if (!card || card.tier === NPC_TIER.CROWD) return {};
+  const resident = interiorActors.find(entry => entry.actor?.npcId === id);
+  if (resident) {
+    const {x,z,elevY=0} = resident.actor;
+    const atTarget = Math.abs(elevY - (target.elevY ?? 0)) <= (target.heightTolerance ?? .45)
+      && Math.hypot(x - target.x, z - target.z) <= target.radius + .8;
+    return {resident,atTarget};
+  }
+  const counter = interiorActors.find(entry => entry.actor?.missionStandInFor === id
+    && Math.abs((entry.actor.elevY ?? 0) - (target.elevY ?? 0)) <= (target.heightTolerance ?? .45));
+  return {counter};
 }
 
 export function missionTargetInRange(objective, player, visit = null) {

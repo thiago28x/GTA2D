@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { buildNpc } from "../npcs3d/builders.js";
+import { buildWorldNpc, NPC_FLOOR_OFFSET } from "./world-npc-look.js";
 import { resolveMissionNpc } from "../shared/npc-registry.js";
 import { crateMesh } from "./mission-world.js";
 import { createNameTag } from "./nametag.js";
-import { missionInteractionTarget, missionPlayerMode } from "./mission-interaction.js";
+import { missionInteractionTarget, missionPlayerMode, missionRoomCast } from "./mission-interaction.js";
 import { PLAYER_MODE } from "../shared/protocol.js";
 import { canPlayerMoveTo } from "../shared/player-physics.js";
 
@@ -65,11 +65,17 @@ export class MissionInteractionVisual {
     this.actorTag?.userData.dispose?.();
     this.actorTag?.removeFromParent();
     this.actorTag = null;
-    if (this.actor) {
+    if (this.resident) {
+      const {entry,position,heading} = this.resident;
+      entry.built.group.position.copy(position);
+      entry.built.group.rotation.y = heading;
+      entry.missionStaged = false;
+      this.resident = null;
+    } else if (this.actor) {
       this.actor.group.removeFromParent();
       this.actor.dispose();
-      this.actor = null;
     }
+    this.actor = null;
   }
 
   update(run, player, visit, { enabled = true, giver = null, interiorActors = [] } = {}) {
@@ -79,40 +85,43 @@ export class MissionInteractionVisual {
     const present = Boolean(target && enabled);
     const speaker = objective?.interaction?.speaker
       ?? (objective?.interaction?.npcId ? resolveMissionNpc({ npcId: objective.interaction.npcId }) : giver);
-    // Reuse the matching room resident if already standing close to this goal.
-    const existing = present && visit && speaker && interiorActors.find(entry =>
-      entry.actor?.npcId === speaker.npcId && entry.built?.group &&
-      Math.hypot(entry.actor.x - target.x, entry.actor.z - target.z) <= target.radius + .8);
-    // A diner/surf mission host serves the player from behind the existing
-    // counter: replace the generic cashier visually for this active beat.
-    const counterHost = present && !existing && visit && speaker &&
-      ((visit.type==="diner" && speaker.npcId==="rosa-waitress")
-        || (visit.type==="surf" && speaker.npcId==="ray-lifeguard"))
-      ? interiorActors.find(entry=>entry.actor.vendor) : null;
-    const key = target && JSON.stringify([run.missionId,objective.stepId,visit?.visitId,
-      target.x,target.z,target.elevY,speaker?.npcId,speaker?.presetId,existing?.actor?.id,counterHost?.actor?.id]);
+    const {resident,atTarget,counter} = present && visit ? missionRoomCast(interiorActors,speaker,target) : {};
+    const key = present ? JSON.stringify([run.missionId,objective.stepId,visit?.visitId,
+      target.x,target.z,target.elevY,speaker?.npcId,speaker?.presetId,resident?.actor?.id,counter?.actor?.id]) : "";
     if (key !== this.key) {
       this.clearActor();
       this.key = key;
-      if (target) {
+      if (present) {
         const y = visit ? (target.elevY ?? 0) : (this.groundHeight(target.x,target.z) ?? 0);
-        this.group.position.set(target.x,y+.04,target.z);
+        this.group.position.set(target.x,y+NPC_FLOOR_OFFSET,target.z);
         this.ring.scale.set(Math.min(target.radius,1.15),Math.min(target.radius,1.15),1);
-        if (!existing && speaker?.presetId) {
-          this.actor = buildNpc(speaker.presetId,{articulated:true});
+        if (speaker?.presetId) {
+          if (resident) {
+            // Borrow the room's actual character, not just the outfit. A
+            // worker can leave the service counter for the mission station.
+            this.actor = resident.built;
+            const group = this.actor.group;
+            this.resident = {entry:resident,position:group.position.clone(),heading:group.rotation.y};
+            resident.missionStaged = true;
+            if (!atTarget) {
+              const a = target.actor ?? adjacentRoomActor(target,visit.obstacles) ?? target;
+              group.position.set(a.x,(a.elevY ?? y)+NPC_FLOOR_OFFSET,a.z);
+            }
+          } else {
+            this.actor = buildWorldNpc(speaker.presetId,{articulated:true});
+            this.group.add(this.actor.group);
+            if (counter) {
+              this.hiddenHost=counter.built.group;
+              this.hiddenHost.visible=false;
+              const {x,z,elevY=0}=counter.actor;
+              this.actor.group.position.set(x-target.x,elevY-y,z-target.z);
+            } else {
+              const a=target.actor ?? (visit && adjacentRoomActor(target,visit.obstacles)) ?? target;
+              this.actor.group.position.set(a.x-target.x,(a.elevY??target.elevY??0)-(target.elevY??0),a.z-target.z);
+            }
+          }
           this.actorTag = createNameTag(speaker.name,{y:2.06,color:"#ffd166",maxDist:14});
           this.actor.group.add(this.actorTag);
-          this.group.add(this.actor.group);
-          if(counterHost) {
-            this.hiddenHost=counterHost.built.group;
-            this.hiddenHost.visible=false;
-            const p=counterHost.built.group.position;
-            this.actor.group.position.set(p.x-target.x,p.y-y-.04,p.z-target.z);
-          } else {
-            const a=target.actor ?? (visit && adjacentRoomActor(target,visit.obstacles));
-            const ax=a?.x??target.x,az=a?.z??target.z;
-            this.actor.group.position.set(ax-target.x,(a?.elevY??target.elevY??0)-(target.elevY??0),az-target.z);
-          }
         }
         if (objective.interaction?.action === "receive") {
           // The worker's hand parcel uses the same wooden-crate art as Dockside.
@@ -133,8 +142,9 @@ export class MissionInteractionVisual {
     // matching private room needs a second, local marker.
     this.marker.visible = present && Boolean(visit);
     if (this.actor && present) {
-      this.actor.group.rotation.y = Math.atan2(player.x-target.x-this.actor.group.position.x,
-        player.z-target.z-this.actor.group.position.z);
+      const {x,z} = this.actor.group.position;
+      this.actor.group.rotation.y = Math.atan2(player.x-x-(this.resident ? 0 : target.x),
+        player.z-z-(this.resident ? 0 : target.z));
       this.actor.setPose("idle",this.time);
     }
     this.pointer.position.y = 2.35 + Math.sin(this.time*2.6)*.12;
@@ -152,6 +162,12 @@ export class MissionInteractionVisual {
       disposeProp(this.carry);
       this.carry = null;
     }
+  }
+
+  reset() {
+    this.clearActor();
+    this.key = "";
+    this.group.visible = false;
   }
 
   tick(dt) { this.time += dt; }
@@ -193,7 +209,7 @@ export class CurbsideMissionVisual {
       this.clear();
       this.key=key;
       if (phase && speaker?.presetId) {
-        this.actor=buildNpc(speaker.presetId,{articulated:true});
+        this.actor=buildWorldNpc(speaker.presetId,{articulated:true});
         this.tag=createNameTag(speaker.name,{y:2.06,color:"#ffd166",maxDist:18});
         this.actor.group.add(this.tag);
         this.parcel=crateMesh(.38);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import {buildCompanionLook,readyOutfit} from "./companion-look.js";
+import {readyOutfit} from "./companion-look.js";
+import {buildWorldNpc,NPC_FLOOR_OFFSET} from "./world-npc-look.js";
 import { routinePose } from "../shared/interior-life.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
@@ -46,9 +47,9 @@ export class InteriorPeople {
 
   makeActor(actor){
       const outfitId=actor.companion?readyOutfit(actor.outfitId):null;
-      const built = buildCompanionLook(actor.presetId,outfitId,{articulated:true, scale:actor.vendor ? .86 : undefined});
+      const built = buildWorldNpc(actor.presetId,{outfitId,articulated:true});
       built.group.name = actor.id;
-      built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
+      built.group.position.set(actor.x,actor.seat || (actor.elevY ?? 0) + NPC_FLOOR_OFFSET,actor.z);
       built.group.rotation.y = actor.heading;
       this.parent.add(built.group);
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
@@ -158,6 +159,7 @@ export class InteriorPeople {
     this.dateScene.tick(dateTime,player);
     const ambientHost=this.ambientService.tick(time,dt,player,this.actors,Boolean(this.dateScene.scene));
     this.actors.forEach((entry,i) => {
+      if(entry.missionStaged)return;
       const {actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving}=entry;
       if(entry===ambientHost || this.dateScene.actorService(entry,dateTime))return;
       const motion=routinePose(actor,time,i,time < speakingUntil);

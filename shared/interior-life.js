@@ -106,9 +106,20 @@ function residentServing(type,routine) {
   return undefined;
 }
 
+// These counters have a named story shift; the regular staff still runs the
+// shop outside that beat. Do not infer a shift from a shared skin or name.
+const missionCounterShift = {diner:"rosa-waitress", surf:"ray-lifeguard"};
+
+function collectionCharacter(venue) {
+  if (!venue.npcId) return character(venue.presetId);
+  const card = getNpc(venue.npcId);
+  if (!card) throw new Error("Missing collection NPC " + venue.npcId);
+  return {npcId:card.id,presetId:card.bodyPreset};
+}
+
 function collectionCast(type){
   return (COLLECTION_VENUES[type]??[]).filter(v=>!v.existingActor&&!v.machine).map(v=>({
-    id:"collection/"+v.id,name:v.actorName,...character(v.presetId),vendor:false,
+    id:"collection/"+v.id,name:v.actorName,...collectionCharacter(v),vendor:false,
     collectionSink:true,sinkId:v.id,role:v.label,greeting:v.greeting,x:v.actorX,z:v.actorZ,
     heading:v.heading??0,routine:"wait",seat:0,
   }));
@@ -129,7 +140,8 @@ export function interiorCast(type) {
     }
   }
   const staff = { id:type+"/host", name, ...character(looks[0]), vendor:true, role, greeting, x, z, heading:0,
-    routine:role === "Bartender" ? "pour" : "serve", seat:0 };
+    routine:role === "Bartender" ? "pour" : "serve", seat:0,
+    ...(missionCounterShift[type] ? {missionStandInFor:missionCounterShift[type]} : {}) };
   return [staff, ...residents[type].map(([name,,routine,x,z,heading,seat], i) =>
     ({id:type+"/"+i,name,...character(looks[i+1]),routine,x,z,heading,seat,
       vendor:false,role:routine === "cut" ? "Stylist" : "Guest",serving:residentServing(type,routine)})),

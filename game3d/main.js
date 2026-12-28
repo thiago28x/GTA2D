@@ -1210,7 +1210,7 @@ function setOutdoorVisible(visible) {
   pickupWorld.setVisible(visible);
   missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
     && !["intro", "talk", "take_car"].includes(missionState.run.objective.kind);
-  missionInteractionVisual.group.visible = false;
+  missionInteractionVisual.reset();
   curbsideMissionVisual.group.visible = false;
   waypointMarker.group.visible = visible && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
   ownedBayMarkers?.setVisible(visible);
