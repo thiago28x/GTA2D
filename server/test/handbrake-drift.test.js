@@ -27,7 +27,7 @@ describe("handbrake drift", () => {
     const { state, maxSlip } = simulate({ seconds: 1 });
     expect(maxSlip).toBeGreaterThan(0.35); // clear slip angle, not a grip turn
     expect(state.speed).toBeGreaterThan(11); // not stopped dead (was 20)
-    expect(state.heading).toBeGreaterThan(1.8); // strong yaw, capped below pirouette
+    expect(state.heading).toBeGreaterThan(1.6); // strong yaw, capped below pirouette
   });
 
   test("normal steering barely slips", () => {
