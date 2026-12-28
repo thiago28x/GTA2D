@@ -1,5 +1,5 @@
 // cars.html only. OpenAI Sound recordings at approximate playback RPM.
-// Keep everyday engines dry. There are no wind, tyre or other noise layers.
+// Keep everyday engines dry. Tire sounds only play during braking or loss of grip.
 const banks = {
   four: [["low", 1500], ["high", 4200]],
   six: [["idle", 900], ["low", 1950], ["mid", 3400]],
@@ -8,15 +8,15 @@ const banks = {
 };
 const overrun = [["idle", 720], ["coast", 1200], ["lift", 2160]];
 
-// Calibrated on acceleration. Sample loudness varies between banks.
-const compact = { bank: "four", idle: 920, top: 4200, gain: 0.34 };
-const sedan = { bank: "four", idle: 830, top: 3650, gain: 0.36 };
-const utility = { bank: "six", idle: 760, top: 2950, gain: 0.42 };
-const touring = { bank: "six", idle: 820, top: 3400, gain: 0.45 };
-const sport = { bank: "six", idle: 900, top: 4350, gain: 0.53, sportShift: true };
+// Matched acceleration loudness across recordings at the same SFX setting.
+const compact = { bank: "four", idle: 920, top: 4200, gain: 0.45 };
+const sedan = { bank: "four", idle: 830, top: 3650, gain: 0.48 };
+const utility = { bank: "six", idle: 760, top: 2950, gain: 0.56 };
+const touring = { bank: "six", idle: 820, top: 3400, gain: 0.60 };
+const sport = { bank: "six", idle: 900, top: 4350, gain: 0.61, sportShift: true };
 const muscle = { bank: "v8", idle: 720, top: 3600, gain: 0.45, sportShift: true };
-const heavy = { bank: "v8", idle: 650, top: 2450, gain: 0.32 };
-const exotic = { bank: "v12", idle: 900, top: 4200, gain: 0.60, sportShift: true };
+const heavy = { bank: "v8", idle: 650, top: 2450, gain: 0.43 };
+const exotic = { bank: "v12", idle: 900, top: 4200, gain: 0.73, sportShift: true };
 
 const categories = {
   economy: compact, sedan, utility, offroad: utility, emergency: utility, heavy,
@@ -58,7 +58,7 @@ function blend(weights, bank, rpm, level) {
 }
 
 async function loadLoops(context, bank) {
-  const bands = new Map(banks[bank]);
+  const bands = bank === "tires" ? new Map([["scrub"], ["drift"], ["braking"]]) : new Map(banks[bank]);
   if (bank === "v8") for (const [name, rpm] of overrun) bands.set(name, rpm);
   return Promise.all(Array.from(bands, async ([name, rpm]) => {
     const url = new URL(`./engine-loops/${bank}-${name}.wav`, import.meta.url);
@@ -138,6 +138,7 @@ export function createStudioEngine() {
 
   function stop() {
     current?.voice?.stop();
+    current?.tires?.stop();
     current = null;
   }
 
@@ -155,13 +156,19 @@ export function createStudioEngine() {
       context ??= new AudioContext();
       const ready = context.resume();
       const { bank } = profile;
-      if (!cache.has(bank)) {
-        cache.set(bank, loadLoops(context, bank).catch(error => {
-          cache.delete(bank);
-          throw error;
-        }));
+      function getLoops(key) {
+        if (!cache.has(key)) {
+          cache.set(key, loadLoops(context, key).catch(error => {
+            cache.delete(key);
+            throw error;
+          }));
+        }
+        return cache.get(key);
       }
-      const [, buffers] = await Promise.all([ready, cache.get(bank)]);
+      getLoops("tires").then(buffers => {
+        if (current === run) run.tires = startTires(context, buffers, level);
+      }).catch(error => console.warn("Studio tires unavailable", error));
+      const [, buffers] = await Promise.all([ready, getLoops(bank)]);
       if (current !== run) return; // Switched cars or left the track while loading.
       run.voice = startLoops(context, buffers, profile, level);
     } catch (error) {
@@ -188,7 +195,61 @@ export function createStudioEngine() {
     run.revs += (input.target - run.revs) * (1 - Math.exp(-dt / 0.065));
     run.load += (input.power - run.load) * (1 - Math.exp(-dt / 0.085));
     run.voice?.mix(run.revs, run.load);
+    run.tires?.update(run.entry, keys);
   }
 
   return { drive, update, stop };
+}
+
+// A straight rear lock drags rubber. The sharper squeal follows lateral
+// velocity, including the short recovery after the driver releases Space.
+export function tireLevels(entry, keys) {
+  const speed = Math.abs(entry.speed);
+  const rolling = clamp((speed - 1) / 6);
+  const intensity = clamp(speed / 24);
+  const lateral = speed * Math.abs(Math.sin(entry.slipAngle || 0));
+  const slide = clamp((lateral - 1) / 11) * (entry.driftFactor || 0);
+  const lock = keys.brake && entry.speed > 0 ? clamp((speed - 3) / 5) : 0;
+  const pedal = (Number(keys.up) - Number(keys.down)) * entry.speed < 0;
+  return {
+    scrub: rolling * Math.max(lock, slide) * (0.09 + 0.12 * intensity),
+    drift: rolling * slide * 0.30,
+    braking: rolling * (lock ? 0.10 * lock : pedal || keys.brake ? 0.15 * intensity : 0),
+    rate: 0.78 + 0.23 * intensity + 0.09 * slide,
+  };
+}
+
+function startTires(context, buffers, level) {
+  const layers = buffers.map(({ name, buffer }) => {
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(gain).connect(context.destination);
+    source.start();
+    return { name, source, gain };
+  });
+  let audible = false;
+  return {
+    update(entry, keys) {
+      const levels = tireLevels(entry, keys);
+      const active = levels.scrub + levels.drift + levels.braking > 0;
+      if (!active && !audible) return;
+      audible = active;
+      const now = context.currentTime;
+      for (const { name, source, gain } of layers) {
+        source.playbackRate.setTargetAtTime(levels.rate, now, 0.05);
+        gain.gain.setTargetAtTime(level * levels[name], now, active ? 0.035 : 0.065);
+      }
+    },
+    stop() {
+      const now = context.currentTime;
+      for (const { source, gain } of layers) {
+        gain.gain.setTargetAtTime(0, now, 0.025);
+        source.stop(now + 0.18);
+        source.onended = () => gain.disconnect();
+      }
+    },
+  };
 }
