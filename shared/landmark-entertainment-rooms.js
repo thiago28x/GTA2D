@@ -1,4 +1,5 @@
 import {serviceRoom,serviceProp as p,segment as wall,zone} from "./service-room-layout.js";
+import {MATINEE_RAKE,cinemaRows} from "./interior-floor-profile.js";
 
 const PI=Math.PI;
 const spot=(kind,x=0,z=0,heading=0,extra={})=>({kind,x,z,heading,...extra});
@@ -20,8 +21,7 @@ const foam=(x,z,w=1.42)=>p("entryBench",x,z,0,{
 
 // A full-size pocket theatre: actual front lobby, eighty-four seats divided
 // by a center and two side aisles, screen, service/projection and bathrooms.
-const cinemaSeats=Array.from({length:7},(_,row)=>{
-  const z=-8.55+row*1.79;
+const cinemaSeats=cinemaRows.map((z,row)=>{
   return [-1,1].flatMap(side=>Array.from({length:6},(_,i)=>{
     const x=side*(2.23+i*1.06);
     return p("cinemaSeat",x,z,PI,{color:row===6?"#557f75":"#834956",
@@ -54,7 +54,7 @@ const cinemaPartitions=[
 const cinemaProps=[
   p("cinemaScreen",0,-12.95,0,{color:"#984354",light:{y:2.66,radius:6.35,strength:.75,color:"#94bbc5",forward:.24,halo:[.28,.18]}}),
   ...cinemaSeats,
-  ...[-10.70,0,10.70].flatMap(x=>[-9.18,-5.58,-1.99,1.59,4.07].map(z=>aisle(x,z))),
+  ...[-10.70,0,10.70].flatMap(x=>[-9.18,-5.58,-1.99,1.59,4.07].map((z,i)=>aisle(x||1.34*(i%2?1:-1),z))),
   ...[-9.41,0,9.41].map(x=>p("cinemaPortal",x,5.65,PI,{w:x===0?3.02:1.92,color:"#c49b68",variant:"redCarpet"})),
   ...[-10.35,10.35].map(x=>p("cinemaPortal",x,-13.72,0,{w:1.45,color:"#866f53"})),
   ...[-11.0,-7.2,-3.4,.4,4.2].flatMap(z=>[filmLight(-12.81,z,PI/2),filmLight(12.81,z,-PI/2)]),
@@ -112,6 +112,7 @@ const cinemaSigns=[
 export const matineeViceRoom=serviceRoom({
   label:"Matinee Vice Cinema",width:26,depth:32,wallHeight:theatreHeight,entryX:0,entryWidth:2.76,
   cinemaPrivacy:{divider:houseFace,revealAt:5.43,returnAt:5.93,doors:houseDoors},
+  floorProfile:MATINEE_RAKE,
   style:"landmark",previewElevation:.75,previewAzimuth:.27,
   palette:{wall:"#7f4256",trim:"#d19a67",accent:"#594d66",floor:"#5e4452",textile:"#a45b67",wood:"#ad7853"},
   exterior:{presetKey:"matineeVice"},partitions:cinemaPartitions,props:cinemaProps,signs:cinemaSigns,

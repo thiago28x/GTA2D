@@ -19,6 +19,8 @@ import {LANDMARK_COPY} from "../shared/landmark-copy.js";
 import {currentLanguage,makeUiTranslator} from "../shared/ui-locale.js";
 import {translationText} from "../shared/translation-overrides.js";
 import {cinemaRoomLayer,makeCinemaPrivacy} from "./cinema-privacy.js";
+import {auditoriumBank,interiorFloorHeight} from "../shared/interior-floor-profile.js";
+import {auditoriumFloorMesh,buildAuditoriumSkirting} from "./auditorium-floor.js";
 
 const landmarkDefaults=makeUiTranslator(LANDMARK_COPY);
 const landmarkText=(source,locale=currentLanguage())=>{
@@ -99,6 +101,13 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
       if(stain>.78)shade*=.83+n*.13;
       if(n>.976)shade*=.68;
     }
+    if(plan.floorProfile&&auditoriumBank(plan.floorProfile,x)>.82){
+      const f=plan.floorProfile;
+      // Dark vertical riser and a subtle contrasting tread nose, in the
+      // actual carpet print instead of floating strips between seats.
+      if(f.edges.some(z0=>Math.abs(z-z0)<f.nose))shade*=.66;
+      else if(f.edges.some(z0=>z>z0+f.nose&&z<z0+f.nose+.042))shade*=1.19;
+    }
     const edge=Math.min(hw-Math.abs(x-cx),hd-Math.abs(z-cz));
     if(edge<.12)shade*=.75;
     for(const o of obstacles){
@@ -140,7 +149,7 @@ function wallOrigin(w,plan){
 function partitionMesh(w,plan,p,batch){
   const origin=wallOrigin(w,plan),{length:l}=origin;
   const upper=w.level==="mezzanine",h=w.height??.78;
-  const b=batch.api({...origin,y:upper?plan.mezzanine.y:0});
+  const b=batch.api({...origin,y:upper?plan.mezzanine.y:interiorFloorHeight(plan.floorProfile,origin.x,origin.z)});
   const stall=w.finish==="stall", bath=w.finish==="bath", poker=w.finish==="poker", staff=w.finish==="service";
   if(w.finish==="basalt"){
     b.box(l,h,.16,0,h/2,0,"#28383b",{sampleVertices:true});
@@ -252,7 +261,11 @@ export function buildServicePropMesh(b,p){
 export function buildServiceInterior(plan,parent,{motion=true}={}){
   const group=new THREE.Group();group.name=plan.label+" · service interior";parent.add(group);
   const p=serviceFurniturePalette(plan.palette);
-  const props=plan.props.map(o=>({...homePropSpec(o),palette:p}));
+  const props=plan.props.map(o=>{
+    const spec={...homePropSpec(o),palette:p};
+    if(plan.floorProfile)spec.y=(spec.y??0)+interiorFloorHeight(plan.floorProfile,spec.x,spec.z);
+    return spec;
+  });
   const casino=plan.style==="casino",landmark=plan.style==="landmark",usePools=casino||landmark;
   const lights=props.flatMap(o=>{
     if(!o.light)return [];
@@ -270,6 +283,7 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
   const base=new Batch(groundLights,groundWalls,ambient);
   const upperFurniture=new Batch(upperLights,upperWalls,ambient);
   const cinema=makeCinemaPrivacy(plan,group,groundLights,groundWalls,ambient);
+  if(cinema&&plan.floorProfile)buildAuditoriumSkirting(cinema.houseFurn,plan);
   for(const w of plan.walls){
     if(cinema?.addWall(w,base))continue;
     const inHouse=cinema&&Math.max(w.z1,w.z2)<plan.cinemaPrivacy.divider;
@@ -301,8 +315,12 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
     mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);group.add(mesh);return mesh;
   };
-  texturedFloor(plan.width,plan.depth,0,.003,0,
-    floorTexture(plan,p,props.filter(o=>o.level!=="mezzanine"),groundLights,{walls:groundWalls,baseFinish:landmark?landmarkTheme(plan).finish:"concrete"}));
+  const groundTexture=floorTexture(plan,p,props.filter(o=>o.level!=="mezzanine"),groundLights,
+    {walls:groundWalls,baseFinish:landmark?landmarkTheme(plan).finish:"concrete"});
+  if(plan.floorProfile){
+    textures.push(groundTexture);
+    group.add(auditoriumFloorMesh(plan,new THREE.MeshBasicMaterial({map:groundTexture,toneMapped:false})));
+  }else texturedFloor(plan.width,plan.depth,0,.003,0,groundTexture);
   if(casino&&cutawayLevel){
     const {x,z,w,d,y,floorColor,floorZones}=cutawayLevel;
     const tex=floorTexture({width:w,depth:d,style:"casino",zones:floorZones??[]},
@@ -355,7 +373,8 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
       bgColor:s.bgColor??(plan.style==="hotel"?"#284e4c":landmark?p.trim:"#2b393d"),
       textColor:s.color??"#f4e5c3",depth:.045,compact:true,face:s.face,
     });
-    const heading=s.heading||0;panel.position.set(s.x+Math.sin(heading)*.096,s.y,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;
+    const heading=s.heading||0,baseY=interiorFloorHeight(plan.floorProfile,s.x,s.z);
+    panel.position.set(s.x+Math.sin(heading)*.096,s.y+baseY,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;
     const layer=cinema?.layer(s);
     (layer?cinema[layer]:group).add(panel);
     if(layer)continue;

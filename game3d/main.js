@@ -1315,6 +1315,7 @@ function enterInteriorLocal(msg) {
     player.interiorMode = true;
     player.setHolstered(true);
     const room = interiorRoom(msg.interiorType);
+    visit.floorProfile=room.floorProfile;
     const spawn = msg.viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn;
     player.setPosition(spawn.x, spawn.z, spawn.heading);
     renderer.interiorCamera = true;
@@ -2122,7 +2123,7 @@ function getInteriorActorWorldPos(actor) {
     interactNpcWorldPos.y += 1.05;
     return interactNpcWorldPos;
   }
-  interactNpcWorldPos.set(actor.x, (actor.seat || 0.04) + 1.05, actor.z);
+  interactNpcWorldPos.set(actor.x, (actor.seat || 0.04)+1.05+(interiorState?.floorProfile?(actor.elevY??0):0), actor.z);
   return interactNpcWorldPos;
 }
 
@@ -6167,6 +6168,7 @@ function tick(now) {
   const playerState = crossingDoor ? null : player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
     azimuth: renderer.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
+    floorProfile:interiorState?.floorProfile,
     vehicles: interiorState ? [] : worldVehicles.list,
     enterable: interiorState ? (isHomeInterior(interiorState.type) ? interiorWorld.vehicles : []) : allVehicles,
   });

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {dateRoute} from "../shared/date-venues.js";
+import {interiorFloorHeight} from "../shared/interior-floor-profile.js";
 import {landmarkSpots,landmarkWalkable} from "../shared/landmark-interior-cast.js";
 import {activityGap as gap,activityHeading as face,turnToward} from "./furniture-activities.js";
 import {NPC_FLOOR_OFFSET} from "./world-npc-look.js";
@@ -317,6 +318,12 @@ export class LandmarkActivities {
     }else if(mark){
       actor.heading=turnToward(actor.heading,mark.heading,Math.min(1,dt*6));
       y=mark.rise+(mark.seat||NPC_FLOOR_OFFSET);
+    }
+    if(this.plan.floorProfile){
+      const ground=interiorFloorHeight(this.plan.floorProfile,actor.x,actor.z);
+      actor.elevY=seatWeight>0&&mark?lerp(ground,mark.rise,seatWeight):ground;
+      y=seatWeight>0&&mark?lerp(ground+NPC_FLOOR_OFFSET,mark.rise+mark.seat,seatWeight)
+        :ground+NPC_FLOOR_OFFSET;
     }
     g.position.set(actor.x,y,actor.z);g.rotation.y=actor.heading;
     built.setPose(walking?"walk":"idle",walking?s.move:t+s.phase);

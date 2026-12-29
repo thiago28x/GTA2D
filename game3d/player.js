@@ -164,7 +164,7 @@ export class UserPlayer {
   }
 
   _getTargetY() {
-    if (this.interiorMode) return 0.04 + Math.max(0,this.elevY || 0);
+    if (this.interiorMode) return 0.04 + (this.elevY || 0);
     if ((this.elevY || 0) > 0.01) {
       const lift = surfaceHeight(this.x, this.z, this.map) || 0;
       return 0.04 + lift + this.elevY;
@@ -773,7 +773,7 @@ export class UserPlayer {
     return true;
   }
 
-  update(dt, input, { azimuth = Math.PI * 0.25, colliders = [], vehicles = [], enterable = vehicles } = {}) {
+  update(dt, input, { azimuth = Math.PI * 0.25, colliders = [], vehicles = [], enterable = vehicles, floorProfile = null } = {}) {
     this._stepWeaponAnim(dt);
     this._syncWeaponVisibility();
 
@@ -817,7 +817,7 @@ export class UserPlayer {
       vehicleObstacles,
       spec: this.spec,
       map: this.map,
-      interior: this.interiorMode,
+      interior: this.interiorMode, floorProfile,
     };
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     for (let left = dt; left > 1e-9; left -= step) {
@@ -837,7 +837,8 @@ export class UserPlayer {
     } else {
       this.jumpY = 0;
       const yRate = (this.elevY || 0) > 0.01 ? 22 : 14;
-      this.y += (targetY - this.y) * Math.min(1, dt * yRate);
+      if(this.interiorMode&&floorProfile)this.y=targetY;
+      else this.y += (targetY - this.y) * Math.min(1, dt * yRate);
     }
 
     this.npc.setPose(this.animState, this.animPhase, {

@@ -71,9 +71,10 @@ export function moveInside(visit, {visitId, steps}, now = Date.now()) {
   visit.credit = available-total;
   visit.lastMove = now;
   const tick = 1/NET_DEFAULTS.TICK_RATE;
+  const floorProfile=interiorRoom(visit.type)?.floorProfile;
   for (const [dt,azimuth,keys,moveX,moveY] of steps) {
     const input = {up:keys&1, down:keys&2, left:keys&4, right:keys&8, sprint:keys&16, moveX, moveY};
-    const opts = {interior:true, colliders:visit.obstacles, azimuth};
+    const opts = {interior:true, colliders:visit.obstacles, azimuth, floorProfile};
     if(moveX === undefined ? keys&15 : moveX || moveY){visit.lastWalkInput=now;visit.hostSeat=null;}
     for (let left=dt; left>1e-9; left-=tick) stepPlayerOnFoot(visit.position,input,Math.min(left,tick),opts);
   }

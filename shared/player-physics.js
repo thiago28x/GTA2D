@@ -3,6 +3,7 @@ import { isOnLandOrBridge } from "./island-math.js";
 import { getYacht } from "./yachts.js";
 import { PLAYER_MODE } from "./protocol.js";
 import { isOffshoreDisplacementAllowed } from "./offshore-limit.js";
+import {interiorFloorHeight} from "./interior-floor-profile.js";
 
 const deckCache = new WeakMap();
 const unitAxis = value => Math.max(-1, Math.min(1, value));
@@ -291,7 +292,7 @@ export function getCameraRelativeMoveDir(input, azimuth = Math.PI * 0.25) {
 // Only help a straight push where ordinary axis sliding would stand still.
 // Look for the nearest clear lane, but spend only this frame's movement.
 function tryInteriorSidestep(state, dir, dx, dz, colliders, vehicles, spec, opts) {
-  if (!dir.moving || opts.elevY || Math.min(Math.abs(dir.x), Math.abs(dir.z)) > .001) return false;
+  if (!dir.moving || opts.elevY>0 || Math.min(Math.abs(dir.x), Math.abs(dir.z)) > .001) return false;
   const forward = dx * dir.x + dz * dir.z;
   if (forward <= 0 || Math.abs(dx * dir.z - dz * dir.x) > .001) return false;
   const clear = (side, ahead) => {
@@ -331,6 +332,7 @@ export function stepPlayerOnFoot(
     allowWater = true,
     map = null,
     interior = false,
+    floorProfile = null,
   } = {}
 ) {
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
@@ -404,6 +406,9 @@ export function stepPlayerOnFoot(
     }
   }
 
+  // Raked rooms still use the ordinary wall/furniture collision above.
+  // Sample the same floor on the authoritative server and local prediction.
+  if(interior&&floorProfile)state.elevY=interiorFloorHeight(floorProfile,state.x,state.z);
   state.speed = Math.hypot(state.vx, state.vz);
 
   if (dir.moving) {

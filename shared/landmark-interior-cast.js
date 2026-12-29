@@ -2,6 +2,7 @@ import {canPlayerMoveTo} from "./player-physics.js";
 import {LANDMARK_COPY} from "./landmark-copy.js";
 import {homePropSpec} from "./home-prop-catalog.js";
 import {fixtureSeat} from "./furniture-seating.js";
+import {interiorFloorHeight} from "./interior-floor-profile.js";
 
 const actorColors=[
   "garota_cidade","downtown_exec","barista_girl","postman_al","night_clubber",
@@ -65,7 +66,7 @@ export function landmarkSpots(room){
     const dx=x-p.x,dz=z-p.z,a=p.heading??0,c=Math.cos(a),s=Math.sin(a);
     return Math.abs(dx*c-dz*s)<p.w/2&&Math.abs(dx*s+dz*c)<p.d/2
       ?Math.max(height,(p.y??0)+p.h):height;
-  },0);
+  },interiorFloorHeight(room.floorProfile,x,z));
   const seating=room.props.filter(p=>p.type==="nightCafeChair").map(homePropSpec);
   for(const [fixture,raw] of room.props.entries()){
     for(const [i,s] of (raw.spots??[]).entries()){
@@ -111,7 +112,7 @@ export function landmarkSpots(room){
       const a={x:region.x+dx,z:region.z+dz};
       if(distance(a,room.spawn)<3||marks.some(p=>distance(p.approach,a)<.63)||!landmarkWalkable(room,a))continue;
       marks.push({id:"region:"+i,fixture:-1,position:a,approach:a,heading:Math.atan2(-dx,-dz),seat:0,
-        rise:0,kind:"walk",role:null,focus:null});break;
+        rise:interiorFloorHeight(room.floorProfile,a.x,a.z),kind:"walk",role:null,focus:null});break;
     }
   }
   spotCache.set(room,marks);

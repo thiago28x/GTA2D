@@ -4,6 +4,7 @@ import {buildWorldNpc,NPC_FLOOR_OFFSET} from "./world-npc-look.js";
 import {buildCasinoGown} from "../npcs3d/casino-look.js";
 import { routinePose } from "../shared/interior-life.js";
 import {interiorRoom} from "../shared/interiors.js";
+import {interiorFloorHeight} from "../shared/interior-floor-profile.js";
 import {CasinoActivities} from "./casino-activities.js";
 import {LandmarkActivities} from "./landmark-activities.js";
 import {isLandmarkActorType} from "../shared/landmark-interior-cast.js";
@@ -47,6 +48,7 @@ export class InteriorPeople {
     this.cast = cast;
     this.parent=parent;
     this.type=type;
+    this.floorProfile=interiorRoom(type)?.floorProfile;
     this.actors = cast.map(actor => this.makeActor(actor));
     this.casino=type==="luckyTideCasino"?new CasinoActivities(interiorRoom(type),this.actors,casinoVisuals):null;
     this.landmark=isLandmarkActorType(type)?new LandmarkActivities(type,interiorRoom(type),this.actors,landmarkVisuals):null;
@@ -60,7 +62,9 @@ export class InteriorPeople {
       const fitted=this.type==="luckyTideCasino"&&!actor.companion?buildCasinoGown(actor.presetId,options):null;
       const built=fitted??buildWorldNpc(actor.presetId,options);
       built.group.name = actor.id;
-      built.group.position.set(actor.x,actor.seat || (actor.elevY ?? 0) + NPC_FLOOR_OFFSET,actor.z);
+      const floor=this.floorProfile?interiorFloorHeight(this.floorProfile,actor.x,actor.z):0;
+      const y=this.floorProfile?floor+(actor.seat||NPC_FLOOR_OFFSET):actor.seat||(actor.elevY??0)+NPC_FLOOR_OFFSET;
+      built.group.position.set(actor.x,y,actor.z);
       built.group.rotation.y = actor.heading;
       this.parent.add(built.group);
       const dance = actor.routine === "dance" && !actor.landmarkGuest && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
@@ -196,6 +200,11 @@ export class InteriorPeople {
         g.position.z+=(actor.z-g.position.z)*blend;
         const turn=Math.atan2(Math.sin(actor.heading-g.rotation.y),Math.cos(actor.heading-g.rotation.y));
         g.rotation.y+=turn*blend;
+      }
+      if(this.floorProfile){
+        const g=built.group;
+        actor.elevY=interiorFloorHeight(this.floorProfile,g.position.x,g.position.z);
+        g.position.y=actor.elevY+(actor.seat||NPC_FLOOR_OFFSET);
       }
       built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
       if(standingWeight>0 && previous!=="shower"){
