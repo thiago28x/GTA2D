@@ -319,6 +319,7 @@ const hudToggleInputs = {
   weapons: document.getElementById("hudToggleWeapons"),
 };
 
+const desktopRoadAssist = document.getElementById("desktopRoadAssist");
 const mobileDrivingSettings = document.getElementById("mobileDrivingSettings");
 const mobileDriveTuning = isTouchDevice ? mountMobileDrivingSliders(mobileDrivingSettings) : undefined;
 if (isTouchDevice) {
@@ -326,6 +327,13 @@ if (isTouchDevice) {
   document.body.classList.add("touch-device");
   mobileControls.hidden = false;
   document.getElementById("mobileCameraSettings").hidden = false;
+} else {
+  document.getElementById("desktopDrivingSettings").hidden = false;
+  const key = "turboVice.desktopRoadAssist.v1";
+  try { desktopRoadAssist.checked = localStorage.getItem(key) === "on"; } catch { /* default off */ }
+  desktopRoadAssist.addEventListener("change", () => {
+    try { localStorage.setItem(key, desktopRoadAssist.checked ? "on" : "off"); } catch { /* session only */ }
+  });
 }
 
 const touchNoticeDock = isTouchDevice ? mountMobileHud(document) : null;
@@ -5943,18 +5951,18 @@ function tick(now) {
     ? touchWalkInput(input, touchStick, touchSprintHeld) : input;
   let vehicleControls = input;
   let guideRoad = false;
-  if (isTouchDevice && activeVehicle) {
-    if (touchMode === "road" && usesTouchRoadControls(activeVehicle.spec)) {
-      const braking = touchPedals.brake || input.brake;
+  if (activeVehicle) {
+    if ((!isTouchDevice || touchMode === "road") && usesTouchRoadControls(activeVehicle.spec)) {
+      const braking = input.brake || (isTouchDevice ? touchPedals.brake : input.down);
       const normalDrive = touchOwner === "game" && !interiorState && !handoffScene &&
         settingsOverlay.hidden && !paintGarage?.active && !activeVehicle.washLeft &&
         !wakeIntro?.playing && !missionState?.travisScene && !player.isEnteringVehicle;
-      guideRoad = mobileDriveTuning.roadAssist > 0 && normalDrive && !braking;
+      guideRoad = (isTouchDevice ? mobileDriveTuning.roadAssist > 0 : desktopRoadAssist.checked) && normalDrive && !braking;
       if (!guideRoad) {
-        Object.assign(roadAssistState, createTouchRoadState());
-        vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, 0, mobileDriveTuning);
+        if (roadAssistState.car) Object.assign(roadAssistState, createTouchRoadState());
+        if (isTouchDevice) vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, 0, mobileDriveTuning);
       }
-    } else {
+    } else if (isTouchDevice) {
       vehicleControls = touchLegacyInput(input, touchMode === "legacy" ? touchStick : null);
       if (activeVehicle.carId === "helicopter" && touchHelicopterAscending) vehicleControls = { ...vehicleControls, sprint: true };
     }
@@ -5994,9 +6002,17 @@ function tick(now) {
         if (guideRoad) {
           roadAssistIndex ??= buildTouchRoadAssist(regionMap, world.colliders);
           const assist = touchRoadControl(roadAssistIndex, roadAssistState, activeVehicle, {
-            axis: touchStick?.roadAxis, dt: seconds, strength: mobileDriveTuning.roadAssist / 100,
+            axis: isTouchDevice ? touchStick?.roadAxis : vehicleSteer(baseInput),
+            dt: seconds, strength: isTouchDevice ? mobileDriveTuning.roadAssist / 100 : 1,
           });
-          activeInput = touchDriveInput(baseInput, touchStick, touchPedals, activeVehicle.speed, seconds, assist, mobileDriveTuning);
+          if (isTouchDevice) {
+            activeInput = touchDriveInput(baseInput, touchStick, touchPedals, activeVehicle.speed, seconds, assist, mobileDriveTuning);
+          } else {
+            activeInput = assist ? {
+              ...baseInput, throttle: vehicleThrottle(baseInput), roadAssist: true,
+              steer: assist.steer * assist.blend + vehicleSteer(baseInput) * assist.thumbScale * (1 - assist.blend),
+            } : baseInput;
+          }
           if (activeVehicle.carId === "tank") activeInput = { ...activeInput, turret: activeVehicle.targetTurretHeading };
           if (!crossingDoor) net.recordInput(activeInput, renderer.azimuth, seconds);
         }
