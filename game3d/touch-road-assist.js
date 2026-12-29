@@ -1,8 +1,8 @@
-// Lane-following produces ordinary steer/throttle inputs. It never changes
-// vehicle position, heading, collisions or multiplayer authority directly.
+// Lane following requests steering only. Pedals control speed and shared
+// vehicle physics integrates the actual movement and collisions.
 import { buildRoadLaneGraph, samplePathAt } from "../shared/traffic-ai.js";
 import { canMoveTo, DEFAULT_VEHICLE_SPEC } from "../shared/vehicle-physics.js";
-import { MOBILE_DRIVE_TUNING } from "../shared/mobile-drive-tuning.js";
+import { assistedTurnRate, MOBILE_DRIVE_TUNING } from "../shared/mobile-drive-tuning.js";
 
 const KEY = "turboViceRoadAssistV1";
 const CELL = 12;
@@ -47,7 +47,13 @@ export function buildTouchRoadAssist(map, colliders = []) {
       if (q && p.s - q.s < 0.65 && Math.abs(delta(p.heading, q.heading)) > 0.84) return false;
       return canMoveTo(p.x, p.z, colliders, 0.78, 0, map);
     }));
-    turns.set(id, open);
+    // Some short connectors fold back on themselves where two lanes
+    // overlap. Aim through the exit instead of steering into the tiny loop.
+    turns.set(id, open.map(t => {
+      const a = t.samples[0], b = t.samples.at(-1);
+      return t.length < 4 && Math.hypot(a.x - b.x, a.z - b.z) < t.length * 0.4
+        ? { ...t, directExit: true, length: 0 } : t;
+    }));
   }
   return { graph, cells, turns };
 }
@@ -82,8 +88,8 @@ function closestAlignedLane(index, car) {
     const curb = lane.divided ? Math.min(0.85, width * 0.25) : Math.max(0.22, width - (lane.laneOffset ?? 1.4) - 0.15);
     const inside = lane.divided ? 0.85 : (lane.laneOffset ?? 1.4) - 0.18;
     if (!p || p.excess < -0.3 || p.excess > 0.3 || p.lateral > curb || p.lateral < -inside ||
-        Math.abs(delta(p.heading, car.heading)) > 0.55) continue;
-    const metric = p.d + 2 * Math.abs(delta(p.heading, car.heading));
+        Math.abs(delta(p.heading, travelHeading(car))) > 0.55) continue;
+    const metric = p.d + 2 * Math.abs(delta(p.heading, travelHeading(car)));
     if (metric < score) { best = { lane, p }; score = metric; }
   }
   return best;
@@ -103,13 +109,20 @@ function lookAhead(index, path, turn, s) {
   return next ? samplePathAt(next, s - path.length - turn.length) : samplePathAt(turn, turn.length);
 }
 
+// Follow the velocity vector. The nose points inside the curve during a
+// slide, so steering against body heading would fight the drift.
+function travelHeading(car) {
+  return car.driftFactor ? car.velHeading : car.heading;
+}
+
 function guidance(index, path, turn, p, car, strength) {
   const speed = Math.max(0.25, car.speed);
-  const look = clamp((1.4 + speed * 0.17) / (1 + 0.18 * Math.max(0, strength - 1)), 1.35, 4.2);
+  const look = turn?.directExit ? 5.5 : clamp((1.4 + speed * 0.17) / (1 + 0.18 * strength), 1.35, 4.2);
   const point = lookAhead(index, path, turn, p.s + look);
   const x = point.x - car.x, z = point.z - car.z;
-  const angle = delta(Math.hypot(x, z) < 0.65 ? p.heading : Math.atan2(x, z), car.heading);
-  const rate = car.spec?.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
+  const angle = delta(Math.hypot(x, z) < 0.65 ? p.heading : Math.atan2(x, z), travelHeading(car));
+  const baseRate = car.spec?.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
+  const rate = assistedTurnRate(speed, baseRate);
   const yaw = 2 * Math.sin(angle) * speed / Math.max(0.7, Math.hypot(x, z));
   const fast = clamp((speed - 7) / 18, 0, 1);
   const factor = Math.min(1, speed / 5.2);
@@ -120,21 +133,7 @@ function guidance(index, path, turn, p, car, strength) {
   const steer = Math.sign(yaw) * clamp(2 * normalized /
     (base + Math.sqrt(base * base + 1.2 * fast * normalized)), 0, 1);
 
-  let speedLimit = Infinity;
-  const probe = clamp(speed * 0.75 + 8, 12, 29);
-  for (let d = 0; d <= probe; d += 1.7) {
-    const a = lookAhead(index, path, turn, p.s + d);
-    const b = lookAhead(index, path, turn, p.s + d + 1.7);
-    const k = Math.abs(delta(b.heading, a.heading)) / 1.7;
-    if (k < 0.025) continue;
-    const curveSpeed = clamp(Math.min(Math.sqrt(8 / k), rate * 0.66 / k), 1.5, 24);
-    // Existing coasting/drag slows the car before the corner. Leave a
-    // small margin for correction and avoid a jarring brake application.
-    const drag = car.spec?.drag ?? DEFAULT_VEHICLE_SPEC.drag;
-    speedLimit = Math.min(speedLimit, Math.sqrt(curveSpeed ** 2 + 2 * (drag * 0.65) * Math.max(0, d - 1.3)));
-  }
-  const vmax = (car.spec?.maxSpeed ?? DEFAULT_VEHICLE_SPEC.maxSpeed) * (car.speedMultiplier ?? 1);
-  return { steer, throttleLimit: clamp(speedLimit / Math.max(1, vmax), 0, 1) };
+  return { steer, thumbScale: baseRate / rate };
 }
 
 export function touchRoadControl(index, state, car, { axis = 0, dt = 0, strength = 1, braking = false } = {}) {
@@ -168,8 +167,13 @@ export function touchRoadControl(index, state, car, { axis = 0, dt = 0, strength
 
   let path = state.path;
   let p = project(path, car, state.s);
-  if (!p || p.d > (path.kind === "turn" ? 2.1 : 1.6) ||
-      Math.abs(delta(p.heading, car.heading)) > 1.15 || p.excess < -1.3) {
+  // At speed a frame can carry the car past the connector seam. Forward
+  // overshoot is progress into the next path, not a departure from the lane.
+  const distance = p?.excess > 0 && p.excess <= 3 ? Math.abs(p.lateral) : p?.d;
+  // Give a slide room to finish across the first two car lengths of the exit lane.
+  const turning = path.kind === "turn" || p?.s < 8 || (state.choice?.directExit && path.length - p?.s < 4);
+  if (!p || distance > (turning ? 2.8 : 1.6) ||
+      Math.abs(delta(p.heading, travelHeading(car))) > (turning ? 1.65 : 1.15) || p.excess < -1.3) {
     Object.assign(state, createTouchRoadState(), { car, free: true });
     return null;
   }
@@ -205,7 +209,7 @@ export function touchRoadControl(index, state, car, { axis = 0, dt = 0, strength
   }
 
   let turn = path.kind === "lane" ? state.choice ?? defaultTurn(choices) : null;
-  if (remaining < 0.22 && p.excess > -0.3) {
+  if (remaining < (turn?.directExit ? 1.4 : 0.22) && p.excess > -0.3) {
     const next = path.kind === "turn" ? index.graph.pathsById[path.toLane] :
       turn?.length > 0.03 ? turn : index.graph.pathsById[turn?.toLane];
     if (next) {
@@ -226,12 +230,6 @@ export function touchRoadControl(index, state, car, { axis = 0, dt = 0, strength
   // An active turn previews the exit lane, not a point frozen at its end.
   const continuation = path.kind === "turn" ? { length: 0, toLane: path.toLane } : turn;
   const command = guidance(index, path, continuation, p, car, strength);
-  state.blend = Math.min(1, state.blend + dt * (3.3 + 1.2 * Math.max(0, strength - 1)));
-  const blend = Math.min(1, strength) * state.blend;
-  const throttleLimit = 1 - blend * (1 - command.throttleLimit);
-  const maxSpeed = (car.spec?.maxSpeed ?? DEFAULT_VEHICLE_SPEC.maxSpeed) * (car.speedMultiplier ?? 1);
-  return { steer: command.steer, blend, throttleLimit,
-    // If a turn is picked late at road speed, coasting alone may not
-    // slow down in time. Brake only on the assisted line above its limit.
-    slowDown: blend >= 0.96 && throttleLimit < 0.98 && car.speed > maxSpeed * throttleLimit + 1.5 };
+  state.blend = Math.min(1, state.blend + dt * (3.3 + 1.2 * strength));
+  return { ...command, blend: strength * state.blend };
 }

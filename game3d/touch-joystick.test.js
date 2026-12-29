@@ -175,9 +175,12 @@ describe("mobile thumb controls", () => {
     expect(readMobileDriving(storage)).toEqual({ steering: 240, acceleration: 40, roadAssist: 0 });
     const assist = panel.querySelector("#mobileRoadAssistStrength");
     expect(assist.value).toBe("0");
-    assist.valueAsNumber = 180;
+    expect(assist.max).toBe("100");
+    assist.valueAsNumber = 80;
     assist.input();
-    expect(readMobileDriving(storage).roadAssist).toBe(180);
+    expect(readMobileDriving(storage).roadAssist).toBe(80);
+    backing.set("turboVice.mobileDriving.v1", JSON.stringify({ roadAssist: 200, acceleration: 40 }));
+    expect(readMobileDriving(storage)).toEqual({ steering: 240, acceleration: 40, roadAssist: 100 });
     panel.querySelector("#resetMobileDrivingTuning").click();
     expect(readMobileDriving(storage)).toEqual({ steering: 240, acceleration: 35, roadAssist: 100 });
     expect(backing.get("turboViceRoadAssistV1")).toBe("off");

@@ -429,6 +429,7 @@ export class NetClient {
     if (prev) {
       if (prev.up !== input.up || prev.down !== input.down || prev.left !== input.left ||
           prev.right !== input.right || prev.sprint !== input.sprint || prev.brake !== input.brake ||
+          Boolean(prev.roadAssist) !== Boolean(input.roadAssist) ||
           Boolean(prev.serviceBrake) !== Boolean(input.serviceBrake) ||
           (prev.moveX === undefined) !== (input.moveX === undefined) ||
           (prev.throttle === undefined) !== (input.throttle === undefined) ||
@@ -477,6 +478,7 @@ export class NetClient {
       dt,
       ...(input.throttle !== undefined ? {
         throttle: input.throttle, steer: input.steer,
+        ...(input.roadAssist ? { roadAssist: true } : {}),
         ...(Number.isFinite(input.mobileAccelScale) ? { mobileAccelScale: input.mobileAccelScale } : {}),
       } : {}),
       ...(input.moveX !== undefined ? { moveX: input.moveX, moveY: input.moveY } : {}),

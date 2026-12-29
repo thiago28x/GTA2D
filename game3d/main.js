@@ -5942,20 +5942,18 @@ function tick(now) {
   const footControls = isTouchDevice && !activeVehicle && touchMode === "foot"
     ? touchWalkInput(input, touchStick, touchSprintHeld) : input;
   let vehicleControls = input;
+  let guideRoad = false;
   if (isTouchDevice && activeVehicle) {
     if (touchMode === "road" && usesTouchRoadControls(activeVehicle.spec)) {
       const braking = touchPedals.brake || input.brake;
       const normalDrive = touchOwner === "game" && !interiorState && !handoffScene &&
         settingsOverlay.hidden && !paintGarage?.active && !activeVehicle.washLeft &&
         !wakeIntro?.playing && !missionState?.travisScene && !player.isEnteringVehicle;
-      const assist = mobileDriveTuning.roadAssist > 0 && normalDrive && !braking
-        ? touchRoadControl(roadAssistIndex ??= buildTouchRoadAssist(regionMap, world.colliders),
-          roadAssistState, activeVehicle, { axis: touchStick?.roadAxis, dt: movementDt,
-            strength: mobileDriveTuning.roadAssist / 100 }) : 0;
-      if (!normalDrive || braking || mobileDriveTuning.roadAssist === 0) {
+      guideRoad = mobileDriveTuning.roadAssist > 0 && normalDrive && !braking;
+      if (!guideRoad) {
         Object.assign(roadAssistState, createTouchRoadState());
+        vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, 0, mobileDriveTuning);
       }
-      vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, assist, mobileDriveTuning);
     } else {
       vehicleControls = touchLegacyInput(input, touchMode === "legacy" ? touchStick : null);
       if (activeVehicle.carId === "helicopter" && touchHelicopterAscending) vehicleControls = { ...vehicleControls, sprint: true };
@@ -5972,11 +5970,11 @@ function tick(now) {
     : activeVehicle
       ? (paintGarage?.active || activeVehicle.washLeft ? { brake: true } : vehicleControls)
       : { ...footControls, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
-  const activeInput = activeVehicle?.carId === "tank"
+  let activeInput = activeVehicle?.carId === "tank"
     ? { ...baseInput, turret: activeVehicle.targetTurretHeading }
     : baseInput;
 
-  if (!interiorState && !crossingDoor) net.recordInput(activeInput, renderer.azimuth, movementDt);
+  if (!guideRoad && !interiorState && !crossingDoor) net.recordInput(activeInput, renderer.azimuth, movementDt);
 
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
@@ -5990,7 +5988,19 @@ function tick(now) {
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     try {
       for (let left = movementDt; left > 1e-9; left -= step) {
-        const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
+        const seconds = Math.min(step, left);
+        // At low frame rates a fast car can traverse a whole junction in one
+        // render. Sample the lane at each physics step and send that same input.
+        if (guideRoad) {
+          roadAssistIndex ??= buildTouchRoadAssist(regionMap, world.colliders);
+          const assist = touchRoadControl(roadAssistIndex, roadAssistState, activeVehicle, {
+            axis: touchStick?.roadAxis, dt: seconds, strength: mobileDriveTuning.roadAssist / 100,
+          });
+          activeInput = touchDriveInput(baseInput, touchStick, touchPedals, activeVehicle.speed, seconds, assist, mobileDriveTuning);
+          if (activeVehicle.carId === "tank") activeInput = { ...activeInput, turret: activeVehicle.targetTurretHeading };
+          if (!crossingDoor) net.recordInput(activeInput, renderer.azimuth, seconds);
+        }
+        const result = activeVehicle.update(seconds, activeInput, world.colliders, regionMap);
         if (result.exhaustLaunch === "burst") damageVfx.triggerExhaustLaunch(activeVehicle, 6);
         else if (result.exhaustLaunch === "trail") damageVfx.triggerExhaustLaunch(activeVehicle, 2);
         contactSpeed = Math.max(contactSpeed, predictVehicleContacts(activeVehicle, simVehicles, activeInput));

@@ -5,7 +5,7 @@ import { stepWaterVehicle } from "./water-vehicle-physics.js";
 import { isPlaneVehicle, isWaterCapableVehicle, stepPlane } from "./seaplane-physics.js";
 import { stepHelicopter } from "./helicopter-physics.js";
 import { canDisplaceOffshore } from "./offshore-limit.js";
-import { mobileForwardAccelScale } from "./mobile-drive-tuning.js";
+import { assistedTurnRate, mobileForwardAccelScale } from "./mobile-drive-tuning.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
   maxSpeed: 26,
@@ -559,9 +559,11 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   const brakeDecel = spec.brakeDecel ?? DEFAULT_VEHICLE_SPEC.brakeDecel;
   const drag = spec.drag ?? DEFAULT_VEHICLE_SPEC.drag;
   const turnRate = spec.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
+  const guided = input?.roadAssist === true && Number.isFinite(input.steer) && throttle >= 0 &&
+    !input.brake && !sinking && !serviceBrake && startSpeed > 0.2;
   // Only the driver's handbrake locks the rear axle. Parked and coasting
   // vehicles also receive brake inputs, as do scripted stops and washes.
-  const handbrake = !sinking && !serviceBrake && !state.washLeft && !state.storyScripted &&
+  const handbrake = !guided && !sinking && !serviceBrake && !state.washLeft && !state.storyScripted &&
     !isTwoWheeler(spec) && spec.id !== "tank" && isPlayerDrivenVehicle(state);
   let drift;
   if (handbrake && (input?.brake || state.driftFactor)) {
@@ -570,7 +572,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
       brake: input?.brake, steer, dt: clampedDt,
       baseTurnRate: turnRate * Math.min(1, Math.abs(startSpeed) / 5.2),
     });
-  } else if (state.driftFactor) {
+  } else if (!guided && state.driftFactor) {
     resetHandbrakeDrift(state);
   }
   // Partial stick travel lets the driver hold a slow speed indefinitely.
@@ -625,10 +627,33 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
 
   state.speed = clamp(state.speed, effectiveReverse, effectiveMaxSpeed);
 
-  // Responsive arcade steering (plus fun handbrake powerslide boost when turning + braking)
+  // Steering changes the body heading and, while sliding, the travel heading.
   const midSpeed = (startSpeed + state.speed) * 0.5;
   const isTank = spec?.id === "tank";
-  if (Math.abs(midSpeed) > 0.2 || (isTank && steer !== 0)) {
+  let travelHeading;
+  if (guided) {
+    // Bend the path under power, letting the nose lead the direction of
+    // travel. Never change speed or snap the car onto a lane.
+    const travel = state.driftFactor ? state.velHeading : startHeading;
+    const fast = clamp((startSpeed - 7) / 18, 0, 1);
+    const sensitivity = 1 - fast * (0.50 - 0.30 * Math.abs(steer));
+    const yaw = steer * sensitivity * assistedTurnRate(startSpeed, turnRate) * Math.min(1, startSpeed / 5.2);
+    const change = yaw * clampedDt;
+    travelHeading = travel + change * 0.5;
+    state.velHeading = travel + change;
+    // Commit quickly to the next bend, but let the rear settle more
+    // gradually across a short straight. Cap the swing on tight hairpins.
+    const slip = state.slipAngle || 0;
+    const targetSlip = isTank || isTwoWheeler(spec) ? 0 :
+      0.58 * Math.tanh(yaw * 0.38) * clamp((midSpeed - 6) / 11, 0, 1);
+    const settling = Math.abs(targetSlip) < Math.abs(slip) && targetSlip * slip >= 0;
+    const response = settling ? 5 : 11;
+    state.slipAngle = slip + (targetSlip - slip) * (1 - Math.exp(-clampedDt * response));
+    if (Math.abs(state.slipAngle) < 0.002) state.slipAngle = 0;
+    state.heading = state.velHeading + state.slipAngle;
+    state.driftFactor = Math.min(1, Math.abs(state.slipAngle) / 0.42);
+    state.drifting = state.driftFactor > 0.35;
+  } else if (Math.abs(midSpeed) > 0.2 || (isTank && steer !== 0)) {
     // Tracks: a tank pivots in place (~0.7 rad/s) instead of needing speed.
     const speedFactor = isTank
       ? Math.max(0.54, Math.min(1, Math.abs(midSpeed) / 5.2))
@@ -694,7 +719,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   if (Math.abs(bumpVz) < 0.05) bumpVz = 0;
 
   // Sample the middle of the turn so displacement depends less on frame rate.
-  const midHeading = state.driftFactor ? drift.velHeading : (startHeading + state.heading) * 0.5;
+  const midHeading = travelHeading ?? (state.driftFactor ? drift.velHeading : (startHeading + state.heading) * 0.5);
   const vx = Math.sin(midHeading) * midSpeed + bumpVx;
   const vz = Math.cos(midHeading) * midSpeed + bumpVz;
 

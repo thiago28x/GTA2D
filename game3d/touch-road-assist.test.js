@@ -46,8 +46,8 @@ test("off, reverse, braking, sidewalk and wrong-way do not attract the car", () 
 
 test("maximum assist respects the same joystick escape without boost or a pose correction", () => {
   const car = carAt(lane, 4), state = createTouchRoadState(), before = { ...car };
-  for (let i = 0; i < 32; i++) expect(tick(car, state, 1, { strength: 2 })).not.toBeNull();
-  expect(tick(car, state, 1, { strength: 2 })).toBeNull();
+  for (let i = 0; i < 32; i++) expect(tick(car, state, 1, { strength: 1 })).not.toBeNull();
+  expect(tick(car, state, 1, { strength: 1 })).toBeNull();
   expect(car).toEqual(before);
 });
 
@@ -60,19 +60,25 @@ test("real Vice Key turn connectors track a left flick, right flick and neutral 
   });
   for (const type of ["left", "right", "straight"]) {
     const { turn, approach } = choices.find(x => x.turn.type === type);
-    for (const speed of [8, 14, 19]) {
+    for (const speed of [8, 14, 19, DEFAULT_VEHICLE_SPEC.maxSpeed]) {
       const car = carAt(approach, approach.length - 12, speed);
       const state = createTouchRoadState(), pedals = { ...createTouchPedals(), gas: true, gasTime: 2 };
-      let exited = false;
+      let exited = false, slid = false;
       for (let i = 0; i < 360; i++) {
         const axis = i >= 5 && i < 12 ? (type === "left" ? 0.75 : type === "right" ? -0.75 : 0) : 0;
         const cmd = tick(car, state, axis);
         expect(cmd).not.toBeNull();
         expect([approach.id, turn.id, turn.toLane]).toContain(state.path.id);
         if (state.path.id === turn.toLane && state.s > 3) { exited = true; break; }
-        stepVehicle(car, touchDriveInput({}, null, pedals, car.speed, DT, cmd), DT, [], car.spec, map);
+        const controls = touchDriveInput({}, null, pedals, car.speed, DT, cmd);
+        expect(controls.throttle).toBe(1);
+        expect(controls.serviceBrake).toBe(false);
+        stepVehicle(car, controls, DT, [], car.spec, map);
+        expect(car.speed).toBeGreaterThanOrEqual(speed - 1e-6);
+        if (car.drifting) slid = true;
       }
       expect(exited).toBe(true);
+      if (speed >= 19 && type !== "straight") expect(slid).toBe(true);
     }
   }
 });
@@ -87,4 +93,61 @@ test("partial assist blends steering and full assist respects gas release, brake
   expect(touchDriveInput({}, null, { ...idle, brake: true }, 8, DT, cmd).serviceBrake).toBe(true);
   const keyboard = { up: true, left: true };
   expect(touchDriveInput(keyboard, null, idle, 8, DT, cmd)).toBe(keyboard);
+});
+
+test("holding gas links opposite bends, then the rear settles on the straight", () => {
+  // A synthetic S at street speed, with a brief gap between the two arcs.
+  const samples = [];
+  let x = 0, z = 0, heading = 0;
+  for (let s = 0; s <= 100; s += 0.25) {
+    const dx = Math.sin(heading), dz = Math.cos(heading);
+    samples.push({ x, z, s, heading, dx, dz });
+    x += dx * 0.25;
+    z += dz * 0.25;
+    if (s >= 12 && s < 32) heading += 0.25 / 18;
+    if (s >= 34 && s < 54) heading -= 0.25 / 18;
+  }
+  const path = { kind: "lane", samples, length: 100, id: "bend" };
+  const car = carAt(path, 1, DEFAULT_VEHICLE_SPEC.maxSpeed);
+  const state = { ...createTouchRoadState(), car, path };
+  const pedals = { ...createTouchPedals(), gas: true, gasTime: 2 };
+  const track = { turns: new Map() };
+  let left = false, right = false, carried = false;
+  for (let i = 0; i < 70; i++) {
+    const cmd = touchRoadControl(track, state, car, { dt: 0.05 });
+    expect(cmd).not.toBeNull();
+    const controls = touchDriveInput({}, null, pedals, car.speed, 0.05, cmd);
+    stepVehicle(car, controls, 0.05, [], car.spec);
+    expect(car.speed).toBeCloseTo(car.spec.maxSpeed, 5);
+    if (car.slipAngle > 0.2 && car.drifting) left = true;
+    if (state.s > 31 && state.s < 33 && car.slipAngle > 0.06) carried = true;
+    if (left && car.slipAngle < -0.2 && car.drifting) right = true;
+  }
+  expect(left && carried && right).toBe(true);
+  expect(Math.abs(car.slipAngle)).toBeLessThan(0.02);
+});
+
+test("a fast right flick on a tight Rust Harbor turn holds the exit lane at 20 fps", () => {
+  const harbor = JSON.parse(readFileSync(new URL("../data/island-maps/rust-harbor-3.json", import.meta.url), "utf8"));
+  const roads = buildTouchRoadAssist(harbor);
+  // Pick the tightest current right turn with enough room for approach and recovery.
+  const turn = [...roads.turns.values()].filter(ts => ts.some(t => t.type === "straight"))
+    .map(ts => ts.find(t => t.type === "right"))
+    .filter(t => t && roads.graph.pathsById[t.fromLane].length > 13 && roads.graph.pathsById[t.toLane].length > 11)
+    .sort((a, b) => a.length - b.length)[0];
+  const approach = roads.graph.pathsById[turn.fromLane];
+  const state = createTouchRoadState(), pedals = { ...createTouchPedals(), gas: true, gasTime: 2 };
+  const car = carAt(approach, approach.length - 12, 41);
+  car.spec = { ...car.spec, maxSpeed: 41 };
+  const dt = 1 / 20;
+  for (let i = 0; i < 20; i++) {
+    const cmd = touchRoadControl(roads, state, car, { axis: i === 2 ? -0.75 : 0, dt });
+    expect(cmd).not.toBeNull();
+    if (state.path.id === turn.toLane && state.s > 10) break;
+    const controls = touchDriveInput({}, null, pedals, car.speed, dt, cmd);
+    stepVehicle(car, controls, dt, [], car.spec, harbor);
+    expect(car.speed).toBeCloseTo(41);
+  }
+  expect(state.path.id).toBe(turn.toLane);
+  expect(state.s).toBeGreaterThan(10);
 });

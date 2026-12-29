@@ -20,7 +20,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
-- Codex game driving — shared player handbrake drift, replay and sample SFX. Chrome bundled solo drive, bikes, jet ski and mute verified. Wall-escape distance test also fails on baseline ad8a2205.
+- Codex game driving — ee20ba05 handbrake drift and sample SFX, plus 100% mobile auto-drift. Bundled Chrome touch, gas through S-bends, replay, bikes, jet ski and mute verified. Wall-escape distance test also fails on baseline ad8a2205.
 
 - Authored interaction range stays unchanged; green interior mission cues point to the actual NPC, with small ground cues reserved for non-NPC targets. Positive mission and interaction UI uses Vice Green, not the warning/selection palette.
 
