@@ -44,6 +44,7 @@ import { buildFloridaSuburban } from "./archetypes/floridaSuburban.js";
 import {buildCollectionMuseum} from "./archetypes/collectionMuseum.js";
 import { buildPelicanBank } from "./archetypes/pelicanBank.js";
 import { buildLuckyTideCasino } from "./archetypes/luckyTideCasino.js";
+import { buildViceLandmark } from "./archetypes/viceLandmarks.js";
 import { buildGatorGals } from "./archetypes/gatorGals.js";
 import { buildMelons } from "./archetypes/melons.js";
 import { buildTacoTantrum } from "./archetypes/tacoTantrum.js";
@@ -126,6 +127,7 @@ const ARCHETYPE_BUILDERS = {
   gatorGals: buildGatorGals,
   pelicanBank: buildPelicanBank,
   luckyTideCasino: buildLuckyTideCasino,
+  viceLandmark: buildViceLandmark,
   collectionMuseum:buildCollectionMuseum,
   melons: buildMelons,
   tacoTantrum: buildTacoTantrum,
