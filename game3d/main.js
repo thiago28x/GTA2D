@@ -2,6 +2,7 @@ import { AMBIENT_LIFE_HEARING, AMBIENT_LIFE_LINE_EVENT, ambientLineText } from "
 import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
+import { CasinoMenu, casinoFixtureAt, CASINO_TITLES } from "./casino-menu.js";
 import {HomeFridgeMenu,fridgeText} from "./home-fridge-menu.js";
 import {createHomeSeatController} from "./home-seat-controller.js";
 import {HOME_SEAT_ACTION} from "../shared/home-seats.js";
@@ -1062,6 +1063,11 @@ function updateArmorHud(armor) {
   if (fill && Number.isFinite(armor)) fill.style.width = `${Math.max(0, Math.min(100, armor))}%`;
 }
 const interiorWorld = new InteriorWorld(renderer.scene);
+const casinoMenu=new CasinoMenu({
+  t,onOpen:()=>{clearGameplayInput();pointerAim.fireHeld=false;},
+  onEvent:(fixture,event)=>interiorWorld.homeRoom?.casinoVisuals?.play(fixture.id,event),
+  onClose:()=>clearGameplayInput(),
+});
 const rainHud = new MakeItRainHUD();
 const shopMenu = new InteriorMenu(
   (action, actorId, extra) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId,extra),
@@ -1085,7 +1091,7 @@ function openHomeFridge() {
   collectingBag.close();
   fridgeMenu.show(interiorState?.visitId,{guestHere:interiorWorld.people?.homeActivity?.id==="fridge"});
 }
-const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open || collectionVenue.open);
+const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open || collectionVenue.open || casinoMenu.open);
 const homeSeatController=createHomeSeatController({
   visit:()=>interiorState,visual:interiorWorld.localSeat,notify:showPickupToast,
   send:(op,txId)=>net.sendInteriorTransact(HOME_SEAT_ACTION,txId,null,{op}),
@@ -1289,6 +1295,7 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  casinoMenu.close();
   collectionVenue.close();collectionStorageView.sync([]);
   homeTvController.clear();
   homeSeatController.clear();
@@ -1331,6 +1338,7 @@ function exitInteriorLocal(msg) {
   }, msg);
 }
 function restoreExteriorScene() {
+  casinoMenu.close();
   collectionVenue.close();collectionStorageView.sync([]);
   homeSeatController.clear();
   wardrobeMenu?.close(true);
@@ -1367,6 +1375,14 @@ function interiorPrompt() {
   const stand=homeSeatController.prompt(player,{standOnly:true,touch:isTouchDevice});
   if(stand)return stand;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
+  if(interiorState.type==="luckyTideCasino"&&prompt?.kind!=="exit"&&!npcUi.conversation&&
+      !worldSpeech.talking&&!docksidePhone.isOpen&&!missionBlocksSocialMessages()){
+    const fixture=casinoFixtureAt(interiorRoom(interiorState.type),player);
+    if(fixture){
+      const label=t("Play")+" "+t(CASINO_TITLES[fixture.kind]);
+      return {kind:"casinoGame",fixture,label,text:isTouchDevice?label:"E: "+label};
+    }
+  }
   if(prompt?.kind!=="exit"&&interiorState.propertyAccess!=="tour"){
     const drop=collectionStorageView.nearest(player);
     if(drop){const label=collectingPickupLabel(drop.itemId);return {kind:"collectionStorage",drop,text:isTouchDevice?label:"E · "+label};}
@@ -1449,6 +1465,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     if (prompt.kind === "exit" && !pendingInteriorExit) {
       pendingInteriorExit = true;
       if (!net.sendInteriorExit()) pendingInteriorExit = false;
+    } else if(prompt.kind==="casinoGame"){
+      npcUi.hideDialogue();casinoMenu.show(prompt.fixture,interiorState.visitId);
     } else if(prompt.kind==="collectionStorage"){
       net.sendCollectionAction({op:"storage",dropId:prompt.drop.id,nonce:crypto.randomUUID()});
     } else if(prompt.kind==="collectionVenue"){
@@ -5359,6 +5377,7 @@ worldTimeSelect.addEventListener("change", () => {
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
+  {open:()=>casinoMenu.open,close:casinoMenu.close,confirm:casinoMenu.primary},
   {open:()=>collectionVenue.open,close:collectionVenue.close},
   {open:()=>wildlifeView.cameraOpen,close:()=>wildlifeView.closeCamera(),confirm:()=>wildlifeView.capturePhoto()},
   { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
@@ -6091,7 +6110,7 @@ function tick(now) {
     let vehicleEnterPrompt = false;
     let sideNpcPos = null;
     let sideNpcId = null;
-    if (crossingDoor || handoffScene || (isTouchDevice && (npcUi.dialogueOpen || npcChat.focused ||
+    if (crossingDoor || handoffScene || casinoMenu.open || (isTouchDevice && (npcUi.dialogueOpen || npcChat.focused ||
         wildlifeView.fishing || (touchOwner !== "game" && touchOwner !== "dialogue")))) {
       // Do not display a prompt from one scene over the other scene's fade.
     } else if (missionReactionOpen()) {
@@ -6292,7 +6311,7 @@ function tick(now) {
   hudDirector.setLock("wake-intro", HUD_TIER.CUTSCENE, Boolean(wakeIntro?.playing));
   hudDirector.setLock("travis-cinematic", HUD_TIER.CUTSCENE, Boolean(travisCinematics?.playing || missionState?.travisScene));
   hudDirector.setLock("handoff", HUD_TIER.CUTSCENE, Boolean(handoffScene));
-  const overlayOpen = Boolean(islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open ||
+  const overlayOpen = Boolean(casinoMenu.open || islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open ||
     collectionVenue.open || collectingBag.open || wildlifeView.cameraOpen || standMenu.open || paintGarage?.active ||
     (isTouchDevice && (chat.isVisible || fridgeMenu?.open || garageUI.isOpen() || weaponWheel.isOpen || document.body.classList.contains("game-ui-hidden"))));
   const choiceOpen = Boolean(missionChoiceUI?.isOpen);
