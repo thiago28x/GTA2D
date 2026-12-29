@@ -86,3 +86,20 @@ describe("player vehicle collision escape", () => {
     expect(canMoveTo(truck.contactTarget.x, truck.contactTarget.z, pinningWalls, truckSpec.radius)).toBe(true);
   });
 });
+
+test("shallow scrapes preserve momentum and redirect the slide, square hits still stop the car", () => {
+  const spec = getVehicleSpec("offroadJeep");
+  const wall = { x: 3, z: 0, halfW: 1.5, halfD: 20 };
+  for (const driftFactor of [0, 0.7]) {
+    const car = { x: 0, z: 0, speed: 18, heading: 0.25 + driftFactor * 0.3,
+      velHeading: 0.25, driftFactor, slipAngle: driftFactor * 0.3 };
+    const hit = stepVehicle(car, { roadAssist: true, throttle: 1, steer: 0 }, 0.05, [wall], spec);
+    expect(hit.glancing).toBe(true);
+    expect(car.speed).toBeGreaterThan(17);
+    expect(Math.abs(car.velHeading || 0)).toBeLessThan(0.02);
+    expect(canMoveTo(car.x, car.z, [wall], spec.radius)).toBe(true);
+  }
+  const car = { x: 0, z: 0, heading: Math.PI / 2, speed: 18 };
+  expect(stepVehicle(car, { up: true }, 0.05, [wall], spec).glancing).toBe(false);
+  expect(car.speed).toBeLessThan(0);
+});

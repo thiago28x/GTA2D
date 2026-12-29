@@ -20,6 +20,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
+- Codex game driving — ee20ba05 handbrake drift and sample SFX, plus Road Assist (desktop opt-in, mobile 100% default, keyboard turn and reload verified). Bundled Chrome touch, gas through S-bends, replay, bikes, jet ski and mute verified. Wall escape fixed. Chrome taxi rear bump verified with both right tires lifting 0.52 m. fb521b5b scales 94 cars equally, e06353d4 enables passing. NPC spacing tests on Vice Key, Rust Harbor and Miami Core also fail identically on 16f8ae10.
+
 - Authored interaction range stays unchanged; green interior mission cues point to the actual NPC, with small ground cues reserved for non-NPC targets. Positive mission and interaction UI uses Vice Green, not the warning/selection palette.
 
 - Interior staff use street NPC scale and paint; named room residents are staged in place of mission clones (Bob's counter remains the same collection point). Diner and surf mission shifts use their author-assigned counter slots.
@@ -60,6 +62,6 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Home safehouse music (OpenCode): `assets/music/safehouse/Safehouse-Lounge.m4a` fades in whenever the player enters any home interior view. Fixed a keydown-unlock path that restarted the beach track while driving on water (missing `onWater` argument). `1be0b9db`; 9 focused tests pass. Not pushed; other agents' edits uncommitted.
 
-- Music rotation sync (OpenCode): added the tracks present on disk but missing from `MUSIC_TRACKS` in `game3d/music-controller.js` — morning `neon-skyline.m4a` (Neon Skyline), night `MagentaDuskRoam.m4a` + `NeonDrift.m4a`, beach `Island Breezes.m4a` + `Seaside Drift.m4a`. Uncommitted (other agents' edits in tree); 8 focused music tests pass. Still outside rotation: `interior/saltyparrot/VelvetTropic.m4a` + `SaltyParrot.m4a` (tikiBar station is single-track, needs array support to rotate).
+- Music rotation sync (OpenCode): added the tracks present on disk but missing from `MUSIC_TRACKS` in `game3d/music-controller.js` — morning `neon-skyline.m4a` (Neon Skyline), night `MagentaDuskRoam.m4a` + `NeonDrift.m4a`, beach `Island Breezes.m4a` + `Seaside Drift.m4a`, casino `casino1.m4a` + `casino2.m4a` (casino interior type `luckyTideCasino`, two-track rotation). Uncommitted (other agents' edits in tree); 8 focused music tests pass. Still outside rotation: `interior/saltyparrot/VelvetTropic.m4a` + `SaltyParrot.m4a` (tikiBar station is single-track, needs array support to rotate).
 
 - Seaplane descent braking (OpenCode): `shared/seaplane-physics.js` airborne braking now uses full `brakeDecel` in takeoff/cruise/landing, Space brake works airborne, landing coast-down and braking sink rate strengthened; takeoff/landing thresholds and 8 m/s touchdown floor unchanged. 36 focused plane tests pass (seaplane/small-planes/mangrove-sawgrass/offshore-limit/ambient/helicopter).

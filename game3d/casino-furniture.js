@@ -56,11 +56,65 @@ function card(b,x,y,z,red=false,rotY=0) {
 function slot(b,p) {
   const {w,d,h}=p, a=accents[p.variant]??accents.flamingo;
   const C=(w1,h1,d1,x,y,z,c,o)=>b.box(w1*w,h1*h,d1*d,x*w,y*h,z*d,c,o);
-  C(.99,.076,.99,0,.038,0,black);
-  C(.85,.47,.86,0,.295,-.015,a.body);
-  C(.92,.035,.93,0,.515,.025,chrome);
-  C(.86,.42,.70,0,.757,-.10,a.body);
-  C(.92,.12,.69,0,.937,-.09,brass);
+  // Three silhouettes share exactly the same reel, lever and topper anchors.
+  // The shell changes only; p.variant continues to select the existing game.
+  const plan=(width,depth,y,height,c,z=0)=>solidPlan(b,
+    tablePlan(w*width,d*depth,"octagon").map(([x,pz])=>[x,pz+d*z]),y*h,height*h,c);
+  if(p.variant==="moon"){
+    // Moonlight: tall, slender Streamline tower, smoked sides and neon rails.
+    C(.98,.065,.98,0,.033,0,black);
+    C(.67,.45,.81,0,.29,-.026,a.face);
+    C(.80,.035,.90,0,.12,.005,chrome);
+    C(.89,.045,.93,0,.51,.025,black);
+    C(.78,.432,.70,0,.758,-.10,black);
+    C(.91,.080,.69,0,.959,-.09,a.body);
+    C(.83,.025,.68,0,.997,-.09,chrome);
+    for(const side of [-1,1]){
+      C(.055,.43,.78,side*.377,.30,-.015,a.body);
+      C(.026,.32,.020,side*.295,.31,.39,a.lamp,glow);
+      C(.07,.39,.67,side*.414,.766,-.11,a.body);
+      C(.015,.33,.045,side*.452,.762,-.12,a.lamp,glow);
+      C(.021,.014,.44,side*.456,.635,-.12,chrome);
+      C(.021,.014,.44,side*.456,.872,-.12,chrome);
+    }
+  }else if(p.variant==="pearl"){
+    // Pearl: compact vintage chrome cabinet, chamfered shell and low plinth.
+    plan(.98,.99,0,.075,black);
+    plan(.91,.86,.075,.43,a.body,-.015);
+    plan(.96,.93,.50,.040,chrome,.025);
+    plan(.88,.70,.539,.397,a.body,-.10);
+    plan(.94,.70,.924,.065,chrome,-.09);
+    plan(.79,.61,.989,.011,black,-.09);
+    for(const side of [-1,1]){
+      C(.022,.315,.51,side*.46,.32,-.02,chrome);
+      C(.028,.31,.52,side*.442,.742,-.10,chrome);
+      C(.035,.022,.48,side*.455,.67,-.10,a.lamp,glow);
+      C(.035,.022,.48,side*.455,.82,-.10,a.lamp,glow);
+      C(.064,.21,.022,side*.275,.32,.416,chrome);
+    }
+    C(.52,.03,.022,0,.225,.429,chrome);
+    C(.52,.03,.022,0,.418,.429,chrome);
+  }else{
+    // Flamingo: sculpted Miami Art Deco, stepped brass shoulders and fluted doors.
+    plan(.99,.99,0,.065,black);
+    plan(.94,.94,.065,.03,brass);
+    plan(.80,.86,.095,.40,a.body,-.015);
+    plan(.96,.93,.495,.045,brass,.025);
+    plan(.87,.70,.54,.355,a.body,-.10);
+    plan(.95,.70,.895,.035,brass,-.09);
+    plan(.84,.66,.93,.035,gold,-.09);
+    plan(.72,.60,.965,.035,brass,-.09);
+    for(const side of [-1,1]){
+      // Brass pilasters and concentric side panel details.
+      C(.068,.36,.045,side*.37,.313,.419,brass);
+      C(.027,.32,.018,side*.37,.313,.445,gold);
+      for(let j=0;j<3;j++)
+        C(.025,.27-j*.065,.022,side*(.305-j*.050),.306,.422,brass);
+      C(.025,.23,.47,side*.443,.731,-.075,brass);
+      C(.028,.018,.37,side*.450,.845,-.075,gold);
+      C(.028,.018,.37,side*.450,.625,-.075,gold);
+    }
+  }
   C(.79,.085,.034,0,.94,.265,a.face);
   C(.66,.024,.019,0,.951,.287,a.lamp,glow);
   C(.69,.252,.040,0,.746,.27,black);
@@ -70,7 +124,7 @@ function slot(b,p) {
     C(.052,.35,.035,s*.343,.31,.42,chrome);
   }
   const marks=p.variant==="pearl"?["◆","✦","◆"]:p.variant==="moon"?["✦","7","✦"]:["7","7","7"];
-  for(let reel=0;reel<3;reel++) {
+  if(!p.liveCasino)for(let reel=0;reel<3;reel++) {
     const x=(reel-1)*.192;
     C(.164,.147,.021,x,.744,.321,cream);
     for(let j=0;j<5;j++)for(let i=0;i<3;i++) if(glyphs[marks[reel]][j][i]==="1")
@@ -83,8 +137,10 @@ function slot(b,p) {
   C(.12,.022,.025,-.067,.356,.459,a.lamp,glow);
   C(.41,.052,.12,0,.141,.462,black);
   // Small pulls and smoke-glass screen surrounds identify the cabinet from oblique views.
-  b.cyl(.045,.045,.22,w*.46,h*.64,d*.12,brass,{rotZ:-.27});
-  b.cyl(.057,.057,.055,w*.485,h*.704,d*.12,a.lamp,glow);
+  if(!p.liveCasino){
+    b.cyl(.045,.045,.22,w*.46,h*.64,d*.12,brass,{rotZ:-.27});
+    b.cyl(.057,.057,.055,w*.485,h*.704,d*.12,a.lamp,glow);
+  }
 }
 
 function gamingTable(type,b,p) {
@@ -131,7 +187,7 @@ function gamingTable(type,b,p) {
         const [xx,zz]=outline[(i+1)%outline.length];
         b.box(Math.hypot(xx-x,zz-z)+.012,.15,.074,(x+xx)/2,top+.075,(z+zz)/2,mahogany,{rotY:-Math.atan2(zz-z,xx-x)});
       }
-      for(const x of [-.13,-.022])b.box(.067,.067,.067,x,y+.029,d*.28,cream,{rotY:x*9});
+      if(!p.liveCasino)for(const x of [-.13,-.022])b.box(.067,.067,.067,x,y+.029,d*.28,cream,{rotY:x*9});
     }
   }else{
     for(let i=-2;i<=2;i++) {

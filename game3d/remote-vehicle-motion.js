@@ -59,8 +59,9 @@ export function updateRemoteVehiclePose(v, target, alpha, now) {
     Number.isFinite(v.motionSampleAt)
   ) {
     const age = Math.max(0, Math.min(MAX_EXTRAPOLATION_S, (now - v.motionSampleAt) / 1000));
-    tx += Math.sin(v.targetHeading || 0) * speed * age;
-    tz += Math.cos(v.targetHeading || 0) * speed * age;
+    const travel = v.driftFactor ? v.velHeading : v.targetHeading || 0;
+    tx += Math.sin(travel) * speed * age;
+    tz += Math.cos(travel) * speed * age;
   }
 
   const dist = Math.hypot(tx - v.x, tz - v.z);

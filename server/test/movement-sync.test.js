@@ -387,3 +387,77 @@ it("synchronizes both drivers after a collision in the same server tick", async 
   expect(player.z).toBe(a.z);
   expect(second.z).toBe(b.z);
 });
+
+it("keeps the rear axle sliding through a room snapshot and pending steering inputs", async () => {
+  const { room, player, client } = await setup();
+  const car = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0 });
+  expect(room.handleVehicleEnter(player.id, car.netId).ok).toBe(true);
+  car.speed = 19;
+  const input = { up: true, brake: true, left: true };
+  for (let i = 0; i < 6; i++) {
+    client.sendInput(input, 0.05);
+    room.step(0.05);
+  }
+  expect(car.drifting).toBe(true);
+  expect(car.speed).toBeGreaterThan(12);
+  const snapshot = JSON.parse(JSON.stringify(room.vehicles.serializeHot(car)));
+  const pending = [];
+  for (let i = 0; i < 4; i++) {
+    client.sendInput(input, 0.05);
+    pending.push({ ...input, dt: 0.05 });
+    room.step(0.05);
+  }
+  const replay = replayDriving(car, snapshot, pending, [], [], null);
+  expect(replay.drifting).toBe(true);
+  expect(Math.hypot(replay.x - car.x, replay.z - car.z)).toBeLessThan(0.02);
+  expect(replay.slipAngle).toBeCloseTo(car.slipAngle, 2);
+  for (let i = 0; i < 7; i++) {
+    client.sendInput({ up: true }, 0.05);
+    room.step(0.05);
+  }
+  expect(car.driftFactor).toBe(0);
+  expect(car.slipAngle).toBe(0);
+});
+
+it("keeps service brakes, two-wheelers and unoccupied cars out of the handbrake slide", () => {
+  for (const [category, driverNetId, serviceBrake] of [
+    ["sports", 1, true], ["motorcycle", 1, false], ["bicycle", 1, false], ["sports", 0, false],
+  ]) {
+    const state = { x: 0, z: 0, speed: 18, heading: 0, driverNetId };
+    const input = { left: true, serviceBrake, brake: !serviceBrake };
+    for (let i = 0; i < 6; i++) stepVehicle(state, input, 0.05, [], { ...DEFAULT_VEHICLE_SPEC, category });
+    expect(state.speed).toBeLessThan(10);
+    expect(state.driftFactor || 0).toBe(0);
+  }
+});
+
+it("replays an assisted bend at full throttle without braking or changing top speed", async () => {
+  const { room, player, client } = await setup();
+  const car = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0 });
+  expect(room.handleVehicleEnter(player.id, car.netId).ok).toBe(true);
+  car.speed = car.spec.maxSpeed;
+  const pedals = { ...createTouchPedals(), gas: true, gasTime: 2 };
+  const start = room.vehicles.serializeHot(car);
+  const local = { ...car };
+  for (let i = 0; i < 7; i++) {
+    const assist = { blend: 1, steer: 0.55, thumbScale: 1 };
+    const input = touchDriveInput({}, null, pedals, local.speed, 0.05, assist);
+    client.recordInput(input, 0, 0.05);
+    stepVehicle(local, input, 0.05, [], car.spec);
+    room.step(0.05);
+  }
+  const replay = replayDriving(car, start, client.predictedInputs(), [], [], null);
+  for (const v of [car, local, replay]) {
+    expect(v.drifting).toBe(true);
+    expect(v.speed).toBeCloseTo(car.spec.maxSpeed, 5);
+    expect(v.heading).toBeCloseTo(car.heading, 5);
+    expect(v.velHeading).toBeCloseTo(car.velHeading, 5);
+    expect(Math.hypot(v.x - car.x, v.z - car.z)).toBeLessThan(0.01);
+  }
+  pedals.brake = true;
+  const stop = touchDriveInput({}, null, pedals, car.speed, 0.05);
+  client.recordInput(stop, 0, 0.05);
+  room.step(0.05);
+  expect(car.drifting).toBe(false);
+  expect(car.speed).toBeLessThan(car.spec.maxSpeed);
+});

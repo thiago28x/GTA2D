@@ -28,4 +28,13 @@ export const CASINO_NPC_PRESETS=Object.freeze([
   {...tux,id:"casino_navy_suit",name:"Casino: Navy Pinstripe",skin:"#e8b48a",body:"heavy",
     hair:"parted",hairColor:"#b8bac7",beard:"none",glasses:"round",topColor:"#384964",bottomColor:"#2d3a52",
     formalTie:"long",patternColor:"#a7577a",shoesColor:"#33242a"},
+  {...tux,id:"casino_staff_dealer",name:"Casino: Croupier",body:"woman",bustShape:"contoured",skin:"#bb7d61",
+    hair:"bun",hairColor:"#271f25",topColor:"#783c51",bottomColor:"#292336",patternColor:"#f1c186",
+    undershirtColor:"#fff2d7",formalTie:"bow"},
+  {...tux,id:"casino_staff_cashier",name:"Casino: Cashier",skin:"#d49871",
+    hair:"parted",hairColor:"#3e2c30",glasses:"round",topColor:"#245d5e",bottomColor:"#29313d",
+    patternColor:"#d9a875",formalTie:"long"},
+  {...tux,id:"casino_staff_server",name:"Casino: Floor Attendant",skin:"#916145",
+    hair:"short",hairColor:"#2d2028",topColor:"#cfb992",bottomColor:"#333046",
+    patternColor:"#944761",undershirtColor:"#fff0d0"},
 ].map(p=>Object.freeze(p)));

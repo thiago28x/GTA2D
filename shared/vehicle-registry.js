@@ -1,3 +1,4 @@
+import { resetHandbrakeDrift } from "./handbrake-drift.js";
 import { isHolidayCar } from "./holiday-car-models.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { AmbientBoatTraffic } from "./boat-traffic.js";
@@ -357,7 +358,7 @@ export class VehicleRegistry {
   // next snapshot doesn't drive through a car or restore its old parking spot.
   resolveDrivenContacts(driver, tick, colliders = [], input = null) {
     if ((driver.altitude || 0) > 3.5) return;
-    const contactIds = this.grid.queryRadius(driver.x, driver.z, 8);
+    const contactIds = this.grid.queryRadius(driver.x, driver.z, 10);
     const nearby = contactIds.map(id => this.get(id)).filter(v => v &&
       (!v.storyVehicleOwner || v.storyVehicleOwner === driver.driverId));
     for (const id of contactIds) {
@@ -373,7 +374,15 @@ export class VehicleRegistry {
         other.knockbackVz = traffic.knockbackVz;
       }
       const hit = resolveVehiclePairCollision(driver, other, this.map, colliders, input, nearby);
-      if (!hit.collided) continue;
+      if (!hit.collided && !hit.yielding) continue;
+      if (traffic && (hit.trafficRearBump || hit.yielding)) {
+        traffic.yieldTime = hit.trafficRearBump ? 0.5 : 0.2;
+        if (hit.firstRearBump) {
+          // Kick the rear toward the free side, then let the lane follower settle it.
+          traffic.bumpTip = hit.bumpSide * Math.min(1, hit.closingSpeed / 20);
+          traffic.tailSwing = -hit.bumpSide * Math.min(0.25, 0.07 + hit.closingSpeed * 0.01);
+        }
+      }
       // Tank crush: driving over a non-tank vehicle wrecks it outright.
       if (driver.modelId === "tank" && other.modelId !== "tank" &&
           Math.abs(driver.speed) > 2 && other.damage &&
@@ -507,6 +516,7 @@ export class VehicleRegistry {
         v.driverNetId = 0;
       }
       if (v.state === VEHICLE_STATE.DRIVEN) {
+        if (v.driftFactor) resetHandbrakeDrift(v);
         const inGarageZone = this.isInProtectedGarageZone(v.x, v.z);
         if (inGarageZone) {
           // Anything the player parks inside a garage or home parking bay is sacred:
@@ -911,8 +921,12 @@ export class VehicleRegistry {
       h: round3(v.heading),
       s: round2(v.speed),
       y: v.altitude ? round2(v.altitude) : undefined,
+      // The hot snapshot is the starting point for replaying unacknowledged inputs.
+      df: v.driftFactor ? round3(v.driftFactor) : undefined,
+      dl: v.driftFactor ? round3(v.heading - v.velHeading) : undefined,
       bx: v.bumpVx ? round2(v.bumpVx) : undefined,
       bz: v.bumpVz ? round2(v.bumpVz) : undefined,
+      rb: Math.abs(v.trafficData?.tailSwing) > 0.025 ? round2(v.trafficData.bumpTip) : undefined,
       fa: v.fallAngle ? round2(v.fallAngle) : undefined,
       by: v.bounceY ? round2(v.bounceY) : undefined,
       st: v.state,

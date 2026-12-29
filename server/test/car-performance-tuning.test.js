@@ -24,13 +24,13 @@ test("studio tuning saves each change and reloads without mutating the shared ca
   const browser = storage();
   const setup = createPerformanceTuning(() => browser);
   const base = VEHICLE_SPECS.redHatchback;
+  const original = { ...base };
   setup.set(base.id, "maxSpeed", 35.12);
   expect(JSON.parse(browser.getItem(PERFORMANCE_STORAGE_KEY))).toEqual({ [base.id]: { maxSpeed: 35.1 } });
   setup.set(base.id, "accel", 27.2);
   const reloaded = createPerformanceTuning(() => browser);
   expect(reloaded.spec(base.id)).toEqual({ ...base, maxSpeed: 35.1, accel: 27.2 });
-  expect(base.maxSpeed).toBe(26);
-  expect(base.accel).toBe(19.5);
+  expect(base).toEqual(original);
   reloaded.set(base.id, "accel", base.accel);
   expect(reloaded.spec(base.id).maxSpeed).toBe(35.1);
   reloaded.reset(base.id);

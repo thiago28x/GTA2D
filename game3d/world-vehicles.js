@@ -1,3 +1,4 @@
+import { restoreHandbrakeDrift } from "../shared/handbrake-drift.js";
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
@@ -94,6 +95,7 @@ export class WorldVehiclesManager {
       const v = this.byNetId.get(id);
       if (!v) continue;
       this.closeups.remove(v);
+      v.bumpTip = null;
       this.group.remove(v.group);
       v.yachtWake?.clear();
       this.byNetId.delete(id);
@@ -182,12 +184,20 @@ export class WorldVehiclesManager {
         v.repairVersion = sv.rv;
       }
       v.netState = sv.st || v.netState;
+      // If the room resolved contact before local prediction, play it once.
+      if (sv.rb && !v.lastRearBump) v.tipFromBump(Math.sign(sv.rb), Math.abs(sv.rb));
+      v.lastRearBump = sv.rb;
+      if (v.netState !== VEHICLE_STATE.TRAFFIC) v.bumpTip = null;
       v.riderDead = Boolean(sv.rd);
       v.driverNetId = sv.d || 0;
       v.targetX = sv.x;
       v.targetZ = sv.z;
       v.targetHeading = sv.h;
       v.targetSpeed = sv.s || 0;
+      if (sv.n !== localDrivenNetId && (sv.df || v.driftFactor)) {
+        // Extrapolation and replay start from the snapshot, not the smoothed mesh.
+        restoreHandbrakeDrift(v, sv.df, sv.dl, sv.h);
+      }
       v.targetAltitude = sv.y ?? 0;
 
       v.targetBumpX = sv.bx ?? 0;
@@ -230,6 +240,7 @@ export class WorldVehiclesManager {
     if (driven?.sm) {
       const v = this.get(driven.n);
       Object.assign(v, { x: driven.x, z: driven.z, heading: driven.h, speed: driven.s, bumpVx: 0, bumpVz: 0 });
+      restoreHandbrakeDrift(v);
       v.syncTransform();
     } else if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);
   }
@@ -259,6 +270,9 @@ export class WorldVehiclesManager {
       v.speed += (sim.speed - v.speed) * blend;
       v.altitude += ((sim.altitude ?? 0) - (v.altitude ?? 0)) * blend;
     }
+    if (sim.driftFactor || v.driftFactor) {
+      restoreHandbrakeDrift(v, sim.driftFactor, sim.driftFactor ? sim.heading - sim.velHeading : 0);
+    }
     if (isTwoWheeler(v)) {
       v.bounceY = 0;
       v.bounceVy = 0;
@@ -278,6 +292,7 @@ export class WorldVehiclesManager {
       const prevAlt = v.altitude || 0;
       const prevFall = v.fallAngle || 0;
       const prevBounce = v.bounceY || 0;
+      if (v.bumpTip) v.advanceBumpTip(dt);
       updateRemoteVehiclePose(v, localDrivenNetId ? v.contactTarget : null, alpha, now);
       v.altitude = prevAlt + ((v.targetAltitude || 0) - prevAlt) * alpha;
       v.fallAngle = prevFall + ((v.targetFallAngle || 0) - prevFall) * alpha;
@@ -295,7 +310,7 @@ export class WorldVehiclesManager {
         v.suspension?.animateWheels(v.wheels, v.speed, dt);
       }
       if (v.suspension && v.bodyGroup && (
-        Math.abs(v.suspension.pitch) > 1e-4 || Math.abs(v.suspension.roll) > 1e-4 ||
+        Math.abs(v.suspension.pitchVel) > 1e-4 || Math.abs(v.suspension.pitch) > 1e-4 || Math.abs(v.suspension.roll) > 1e-4 ||
         Math.abs(v.suspension.bounceY) > 1e-4 || Math.abs(v.suspension.wheelie) > 1e-4 ||
         Math.abs(v.suspension.stoppie) > 1e-4
       )) {

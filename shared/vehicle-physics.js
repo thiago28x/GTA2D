@@ -1,10 +1,11 @@
+import { resetHandbrakeDrift, stepHandbrakeDrift } from "./handbrake-drift.js";
 import { staticColliderCandidates, staticColliderCursor } from "./static-collider-index.js";
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
 import { isPlaneVehicle, isWaterCapableVehicle, stepPlane } from "./seaplane-physics.js";
 import { stepHelicopter } from "./helicopter-physics.js";
 import { canDisplaceOffshore } from "./offshore-limit.js";
-import { mobileForwardAccelScale } from "./mobile-drive-tuning.js";
+import { assistedTurnRate, mobileForwardAccelScale } from "./mobile-drive-tuning.js";
 
 export const DEFAULT_VEHICLE_SPEC = {
   maxSpeed: 26,
@@ -253,7 +254,7 @@ const rearBumpContacts = new WeakMap();
 
 // A rear tap should slide a moving traffic car out of the way, not bounce the
 // player backward. Keep this in the shared contact path so prediction agrees.
-function tryTrafficRearBump(a, b, radB, separation, dx, dz, map, colliders, nearbyVehicles) {
+function tryTrafficRearBump(a, b, radB, separation, dx, dz, map, colliders, nearbyVehicles, approaching = false) {
   if (!nearbyVehicles || !isPlayerDrivenVehicle(a) || isPlayerDrivenVehicle(b) ||
       (b.state ?? b.netState) !== "traffic" || a.storyScripted || b.storyScripted ||
       a.damage?.exploded || b.damage?.exploded || a.sinking || b.sinking ||
@@ -265,7 +266,8 @@ function tryTrafficRearBump(a, b, radB, separation, dx, dz, map, colliders, near
       (b.modelId ?? b.carId ?? b.spec?.id) === "tank" ||
       !(a.speed > 2 && b.speed > 0.25)) return false;
 
-  const afx = Math.sin(a.heading || 0), afz = Math.cos(a.heading || 0);
+  const travel = a.driftFactor ? a.velHeading : a.heading || 0;
+  const afx = Math.sin(travel), afz = Math.cos(travel);
   const bfx = Math.sin(b.heading || 0), bfz = Math.cos(b.heading || 0);
   const alignment = afx * bfx + afz * bfz;
   const forward = dx * afx + dz * afz;
@@ -274,16 +276,28 @@ function tryTrafficRearBump(a, b, radB, separation, dx, dz, map, colliders, near
   // Continue the same nudge if the player is already alongside the NPC.
   // A fresh side hit doesn't qualify, nor does a later encounter.
   const continuing = last?.driver === a && Math.hypot(b.x - last.x, b.z - last.z) < 24;
-  if (alignment < 0.90 || a.speed - b.speed * alignment < 0.5 ||
+  const closing = a.speed - b.speed * alignment;
+  if (alignment < 0.90 || closing < 0.5 ||
       (!continuing && (forward < separation * 0.43 ||
         dx * bfx + dz * bfz < separation * 0.43 || Math.abs(lateral) > forward * 0.94))) return false;
 
+  // Start making room in the last quarter second. Use distance to the
+  // bumper rather than a per-frame shove so repeated prediction is stable.
+  const lead = Math.min(3.2, closing * 0.26);
+  const progress = clamp(1 - (forward - separation) / lead, 0, 1);
+  if (approaching && (forward <= 0 || closing < 1.5 || !progress ||
+      Math.abs(lateral) >= separation || continuing && last.hit)) return false;
+  const clearance = approaching
+    ? Math.min(1.25, 0.65 + closing * 0.04) * progress * progress * (3 - 2 * progress)
+    : Math.min(separation + 0.08, Math.sqrt(Math.max(0, separation ** 2 - forward ** 2)) + 0.32);
   const signs = continuing ? [last.side] : lateral < -0.06 ? [-1, 1] : [1, -1];
   for (const sign of signs) {
-    const side = sign * Math.min(1.45, Math.max(0.22, separation + 0.08 - lateral * sign));
+    const amount = clearance - lateral * sign;
+    if (approaching && amount < 0.035) continue;
+    const side = sign * Math.min(1.45, Math.max(approaching ? 0 : 0.22, amount));
     const lateralAfter = lateral + side;
-    if (Math.abs(lateralAfter) < Math.abs(lateral) + 0.12) continue;
-    const along = (forward < 0 ? -1 : 1) * Math.max(0,
+    if (Math.abs(lateralAfter) < Math.abs(lateral) + (approaching ? 0.03 : 0.12)) continue;
+    const along = approaching ? 0 : (forward < 0 ? -1 : 1) * Math.max(0,
       Math.sqrt(Math.max(0, separation ** 2 - lateralAfter ** 2)) - Math.abs(forward));
     if (Math.abs(along) > 0.90) continue;
     const moveX = afz * side + afx * along;
@@ -318,10 +332,13 @@ function tryTrafficRearBump(a, b, radB, separation, dx, dz, map, colliders, near
       }
     }
     if (!clear) continue;
-    if (!continuing) rearBumpContacts.set(b, { driver: a, x: b.x, z: b.z, side: sign });
+    const contact = continuing ? last : { driver: a, x: b.x, z: b.z, side: sign, hit: false };
+    const first = !approaching && !contact.hit;
+    if (first) contact.hit = true;
+    rearBumpContacts.set(b, contact);
     b.x += moveX;
     b.z += moveZ;
-    return { first: !continuing };
+    return { first, side: sign, closing };
   }
   return false;
 }
@@ -339,7 +356,13 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   const dz = b.z - a.z;
   const distSq = dx * dx + dz * dz;
   if (distSq >= minDist * minDist) {
-    if (distSq > 25 && rearBumpContacts.get(b)?.driver === a) rearBumpContacts.delete(b);
+    if (distSq > (minDist + 3.2) ** 2 || dz * Math.cos(a.heading || 0) + dx * Math.sin(a.heading || 0) < -minDist) {
+      if (rearBumpContacts.get(b)?.driver === a) rearBumpContacts.delete(b);
+    } else if ((b.state ?? b.netState) === "traffic" && tryTrafficRearBump(
+      a, b, radB, minDist + 0.04, dx, dz, map, colliders, nearbyVehicles, true
+    )) {
+      return { collided: false, yielding: true, impactSpeed: 0, nx: 0, nz: 0 };
+    }
     return { collided: false, impactSpeed: 0, nx: 0, nz: 0 };
   }
 
@@ -350,7 +373,8 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   const nz = dist < 1e-4 ? 0 : dz / dist;
   const overlap = minDist - dist + 0.04;
   const rearBump = tryTrafficRearBump(a, b, radB, minDist + 0.04, dx, dz, map, colliders, nearbyVehicles);
-  if (rearBump) return { collided: true, impactSpeed: 0, nx, nz, trafficRearBump: true, firstRearBump: rearBump.first };
+  if (rearBump) return { collided: true, impactSpeed: 0, nx, nz, trafficRearBump: true, firstRearBump: rearBump.first,
+    bumpSide: rearBump.side, closingSpeed: rearBump.closing };
   rearBumpContacts.delete(b);
 
   const rawMassA = Math.max(0.18, a.spec?.mass ?? a.mass ?? 1.2);
@@ -417,10 +441,12 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   }
 
   // Relative velocity along collision normal
-  const vax = Math.sin(a.heading || 0) * (a.speed || 0) + (a.bumpVx || 0);
-  const vaz = Math.cos(a.heading || 0) * (a.speed || 0) + (a.bumpVz || 0);
-  const vbx = Math.sin(b.heading || 0) * (b.speed || 0) + (b.bumpVx || 0);
-  const vbz = Math.cos(b.heading || 0) * (b.speed || 0) + (b.bumpVz || 0);
+  const travelA = a.driftFactor ? a.velHeading : a.heading || 0;
+  const travelB = b.driftFactor ? b.velHeading : b.heading || 0;
+  const vax = Math.sin(travelA) * (a.speed || 0) + (a.bumpVx || 0);
+  const vaz = Math.cos(travelA) * (a.speed || 0) + (a.bumpVz || 0);
+  const vbx = Math.sin(travelB) * (b.speed || 0) + (b.bumpVx || 0);
+  const vbz = Math.cos(travelB) * (b.speed || 0) + (b.bumpVz || 0);
 
   const relVn = (vbx - vax) * nx + (vbz - vaz) * nz;
   const impactSpeed = Math.max(0, -relVn);
@@ -536,6 +562,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
         : 1;
 
   if (speedMult <= 0) {
+    if (state.driftFactor) resetHandbrakeDrift(state);
     state.speed = 0;
     state.bumpVx = (state.bumpVx || 0) * Math.exp(-8 * clampedDt);
     state.bumpVz = (state.bumpVz || 0) * Math.exp(-8 * clampedDt);
@@ -555,6 +582,22 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   const brakeDecel = spec.brakeDecel ?? DEFAULT_VEHICLE_SPEC.brakeDecel;
   const drag = spec.drag ?? DEFAULT_VEHICLE_SPEC.drag;
   const turnRate = spec.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
+  const guided = input?.roadAssist === true && Number.isFinite(input.steer) && throttle >= 0 &&
+    !input.brake && !sinking && !serviceBrake && startSpeed > 0.2;
+  // Only the driver's handbrake locks the rear axle. Parked and coasting
+  // vehicles also receive brake inputs, as do scripted stops and washes.
+  const handbrake = !guided && !sinking && !serviceBrake && !state.washLeft && !state.storyScripted &&
+    !isTwoWheeler(spec) && spec.id !== "tank" && isPlayerDrivenVehicle(state);
+  let drift;
+  if (handbrake && (input?.brake || state.driftFactor)) {
+    if (!state.driftFactor) resetHandbrakeDrift(state);
+    drift = stepHandbrakeDrift(state, {
+      brake: input?.brake, steer, dt: clampedDt,
+      baseTurnRate: turnRate * Math.min(1, Math.abs(startSpeed) / 5.2),
+    });
+  } else if (!guided && state.driftFactor) {
+    resetHandbrakeDrift(state);
+  }
   // Partial stick travel lets the driver hold a slow speed indefinitely.
   // Easing back coasts toward that speed without snapping or braking.
   const targetSpeed = throttle >= 0 ? throttle * effectiveMaxSpeed : -throttle * effectiveReverse;
@@ -565,6 +608,9 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     const waterDecay = Math.exp(-3.6 * clampedDt);
     state.speed *= waterDecay;
     if (Math.abs(state.speed) < 0.05) state.speed = 0;
+  } else if (handbrake && input?.brake) {
+    const decel = brakeDecel * drift.decelScale + drift.scrubDecel;
+    state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), decel * clampedDt);
   } else if (serviceBrake) {
     // The touch brake pedal stops without turning into a drift handbrake.
     state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), brakeDecel * clampedDt);
@@ -597,22 +643,45 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     if (pressure < 1) state.speed = Math.max(targetSpeed, state.speed);
   }
 
-  if (!sinking && input?.brake) {
+  if (!sinking && !handbrake && !serviceBrake && input?.brake) {
     const sign = Math.sign(state.speed);
     state.speed -= sign * Math.min(Math.abs(state.speed), brakeDecel * 1.25 * clampedDt);
   }
 
   state.speed = clamp(state.speed, effectiveReverse, effectiveMaxSpeed);
 
-  // Responsive arcade steering (plus fun handbrake powerslide boost when turning + braking)
+  // Steering changes the body heading and, while sliding, the travel heading.
   const midSpeed = (startSpeed + state.speed) * 0.5;
   const isTank = spec?.id === "tank";
-  if (Math.abs(midSpeed) > 0.2 || (isTank && steer !== 0)) {
+  let travelHeading;
+  if (guided) {
+    // Bend the path under power, letting the nose lead the direction of
+    // travel. Never change speed or snap the car onto a lane.
+    const travel = state.driftFactor ? state.velHeading : startHeading;
+    const fast = clamp((startSpeed - 7) / 18, 0, 1);
+    const sensitivity = 1 - fast * (0.50 - 0.30 * Math.abs(steer));
+    const yaw = steer * sensitivity * assistedTurnRate(startSpeed, turnRate) * Math.min(1, startSpeed / 5.2);
+    const change = yaw * clampedDt;
+    travelHeading = travel + change * 0.5;
+    state.velHeading = travel + change;
+    // Commit quickly to the next bend, but let the rear settle more
+    // gradually across a short straight. Cap the swing on tight hairpins.
+    const slip = state.slipAngle || 0;
+    const targetSlip = isTank || isTwoWheeler(spec) ? 0 :
+      0.58 * Math.tanh(yaw * 0.38) * clamp((midSpeed - 6) / 11, 0, 1);
+    const settling = Math.abs(targetSlip) < Math.abs(slip) && targetSlip * slip >= 0;
+    const response = settling ? 5 : 11;
+    state.slipAngle = slip + (targetSlip - slip) * (1 - Math.exp(-clampedDt * response));
+    if (Math.abs(state.slipAngle) < 0.002) state.slipAngle = 0;
+    state.heading = state.velHeading + state.slipAngle;
+    state.driftFactor = Math.min(1, Math.abs(state.slipAngle) / 0.42);
+    state.drifting = state.driftFactor > 0.35;
+  } else if (Math.abs(midSpeed) > 0.2 || (isTank && steer !== 0)) {
     // Tracks: a tank pivots in place (~0.7 rad/s) instead of needing speed.
     const speedFactor = isTank
       ? Math.max(0.54, Math.min(1, Math.abs(midSpeed) / 5.2))
       : Math.min(1, Math.abs(midSpeed) / 5.2);
-    const driftBoost = input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1.0;
+    const driftBoost = drift?.turnBoost ?? (input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1);
     // Holding Shift wheelies a bike (visual in suspension); steering
     // authority drops while the front wheel is up, as in cars.html.
     const wheelieTurnScale = input?.sprint && canVehicleWheelie(spec)
@@ -673,7 +742,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   if (Math.abs(bumpVz) < 0.05) bumpVz = 0;
 
   // Sample the middle of the turn so displacement depends less on frame rate.
-  const midHeading = (startHeading + state.heading) * 0.5;
+  const midHeading = travelHeading ?? (state.driftFactor ? drift.velHeading : (startHeading + state.heading) * 0.5);
   const vx = Math.sin(midHeading) * midSpeed + bumpVx;
   const vz = Math.cos(midHeading) * midSpeed + bumpVz;
 
@@ -737,17 +806,26 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
           glancing = true;
           const slideSign = Math.sign(vTan) || 1;
           const slideHeading = Math.atan2(tx * slideSign, tz * slideSign);
+          // A shallow scrape sheds only the component into the wall.
+          // Align travel too, so the next drift step won't steer back into it.
+          const shallow = !bike && midSpeed > 0 && vIntoWall <= Math.abs(vTan) * 0.5;
           const angleDiff = shortestAngle(state.heading, slideHeading);
-          if (Math.abs(angleDiff) < Math.PI * 0.48) {
+          if (shallow) {
+            const travel = state.driftFactor ? state.velHeading : state.heading;
+            const correction = clamp(shortestAngle(travel, slideHeading), -0.45, 0.45);
+            state.heading += correction;
+            if (guided || state.driftFactor) state.velHeading = travel + correction;
+          } else if (Math.abs(angleDiff) < Math.PI * 0.48) {
             state.heading += clamp(angleDiff * 0.22, -0.18, 0.18);
           }
           state.speed = clamp(
-            Math.sign(state.speed || 1) * Math.max(Math.abs(vTan) * 0.86, Math.abs(state.speed) * 0.72),
+            shallow ? Math.min(state.speed, Math.max(Math.abs(vTan) * 0.99, state.speed * 0.93)) :
+              Math.sign(state.speed || 1) * Math.max(Math.abs(vTan) * 0.86, Math.abs(state.speed) * 0.72),
             effectiveReverse,
             effectiveMaxSpeed
           );
           // Outward bump-off helps car peel away from wall and keep driving
-          const peel = clamp(1.8 + vIntoWall * 0.25, 1.5, 5.2);
+          const peel = shallow ? 0.6 : clamp(1.8 + vIntoWall * 0.25, 1.5, 5.2);
           bumpVx += hit.nx * peel;
           bumpVz += hit.nz * peel;
         } else {
@@ -762,7 +840,9 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
           bumpVx = hit.nx * bouncePush + tx * escapePush;
           bumpVz = hit.nz * bouncePush + tz * escapePush;
           if (steer !== 0) {
-            state.heading += steer * Math.min(0.12, turnRate * clampedDt * 0.65);
+            const pinned = throttle > 0 && Math.abs(midSpeed) < 3 && !bike;
+            state.heading += steer * (pinned ? Math.min(0.35, turnRate * clampedDt * 2.5) :
+              Math.min(0.12, turnRate * clampedDt * 0.65));
           }
           nextX += hit.nx * 0.08;
           nextZ += hit.nz * 0.08;
@@ -779,6 +859,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   state.bumpVx = clamp(bumpVx, -bumpCap, bumpCap);
   state.bumpVz = clamp(bumpVz, -bumpCap, bumpCap);
 
+  if (drift && (!state.driftFactor || state.speed <= 0.5)) resetHandbrakeDrift(state);
   const inWater = isVehicleInWater(nextX, nextZ, map);
 
   return {

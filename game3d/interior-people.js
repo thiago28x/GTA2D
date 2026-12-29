@@ -39,12 +39,12 @@ function handProp(built, routine, serving) {
 }
 
 export class InteriorPeople {
-  constructor(parent, cast, type) {
+  constructor(parent, cast, type, casinoVisuals=null) {
     this.cast = cast;
     this.parent=parent;
     this.type=type;
     this.actors = cast.map(actor => this.makeActor(actor));
-    this.casino=type==="luckyTideCasino"?new CasinoActivities(interiorRoom(type),this.actors):null;
+    this.casino=type==="luckyTideCasino"?new CasinoActivities(interiorRoom(type),this.actors,casinoVisuals):null;
     this.dateScene=new DateSceneVisual(parent);
     this.ambientService=new AmbientInteriorService(parent,type,cast);
   }

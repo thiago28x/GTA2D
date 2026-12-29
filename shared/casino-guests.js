@@ -59,9 +59,22 @@ export const CASINO_GUESTS=Object.freeze([
    line:CASINO_GUESTS.find(g=>g.presetId===presetId).line,
  }));
 
+// Formal staff use the same animated rigs as the crowd. Their stations are
+// selected from the actual gaming furniture in the room.
+const STAFF=[
+  {key:"dealer_ines",name:"Nicolette",presetId:"casino_staff_dealer",x:-.78,z:-3.66,preferred:"dealer",casinoStaff:"dealer"},
+  {key:"dealer_rafa",name:"Remy",presetId:"casino_staff_server",x:6.08,z:-3.76,preferred:"dealer",casinoStaff:"dealer"},
+  {key:"dealer_mina",name:"Mina",presetId:"casino_staff_dealer",x:-4.08,z:-4.93,preferred:"dealer",casinoStaff:"dealer",upstairs:true},
+  {key:"cashier",name:"Bennett",presetId:"casino_staff_cashier",x:2.78,z:-10.34,preferred:"cashier",casinoStaff:"cashier"},
+  {key:"waiter",name:"Cruz",presetId:"casino_staff_server",x:8.94,z:7.50,preferred:"service",casinoStaff:"waiter"},
+].map(a=>({...a,heading:0,line:a.casinoStaff==="dealer"?"Place your play chips when you're ready.":
+  a.casinoStaff==="cashier"?"Play chips stay in the casino.":"May I get you a drink?"}));
+const socialize=new Set(["imani","winston","marisol","nadine","ines","elena","iris","renata","melina","bianca","andre","amara"]);
+const circulate=new Set(["sloane","dorian","jules","valentina","lucia","giovanni","fiona"]);
 export function casinoGuestCast(floorY){
-  return [...CASINO_GUESTS,...EXTRA_CASINO_GUESTS].map(({key,upstairs,...guest})=>({
-    ...guest,id:"luckyTideCasino/"+key,role:"Guest",vendor:false,seat:0,routine:"wait",
+  return [...STAFF,...CASINO_GUESTS,...EXTRA_CASINO_GUESTS].map(({key,upstairs,...guest})=>({
+    ...guest,id:"luckyTideCasino/"+key,role:guest.casinoStaff??"Guest",vendor:false,seat:0,routine:"wait",
+    crowdRole:guest.casinoStaff??(circulate.has(key)?"circulate":socialize.has(key)?"social":"gaming"),
     elevY:upstairs?floorY:0,casinoGuest:true,
   }));
 }

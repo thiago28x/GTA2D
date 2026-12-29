@@ -2,6 +2,8 @@ import { AMBIENT_LIFE_HEARING, AMBIENT_LIFE_LINE_EVENT, ambientLineText } from "
 import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
+import { CasinoMenu, casinoFixtureAt, CASINO_TITLES } from "./casino-menu.js";
+import { CasinoAudio } from "./casino-audio.js";
 import {HomeFridgeMenu,fridgeText} from "./home-fridge-menu.js";
 import {createHomeSeatController} from "./home-seat-controller.js";
 import {HOME_SEAT_ACTION} from "../shared/home-seats.js";
@@ -191,6 +193,7 @@ import {
 } from "../shared/weapons.js";
 import { WeaponWheelUI, WEAPON_ICONS } from "./weapon-wheel.js";
 import { ShootingFxManager } from "./shooting-fx.js";
+import { createVehicleAudio, engineProfile } from "../cars3d/studio-engine.js";
 import { SkidmarkManager } from "./skidmarks.js";
 import { FoamWashVfx } from "./foam-wash-vfx.js";
 import { DamageVfxManager } from "./vfx-damage.js";
@@ -317,6 +320,7 @@ const hudToggleInputs = {
   weapons: document.getElementById("hudToggleWeapons"),
 };
 
+const desktopRoadAssist = document.getElementById("desktopRoadAssist");
 const mobileDrivingSettings = document.getElementById("mobileDrivingSettings");
 const mobileDriveTuning = isTouchDevice ? mountMobileDrivingSliders(mobileDrivingSettings) : undefined;
 if (isTouchDevice) {
@@ -324,6 +328,13 @@ if (isTouchDevice) {
   document.body.classList.add("touch-device");
   mobileControls.hidden = false;
   document.getElementById("mobileCameraSettings").hidden = false;
+} else {
+  document.getElementById("desktopDrivingSettings").hidden = false;
+  const key = "turboVice.desktopRoadAssist.v1";
+  try { desktopRoadAssist.checked = localStorage.getItem(key) === "on"; } catch { /* default off */ }
+  desktopRoadAssist.addEventListener("change", () => {
+    try { localStorage.setItem(key, desktopRoadAssist.checked ? "on" : "off"); } catch { /* session only */ }
+  });
 }
 
 const touchNoticeDock = isTouchDevice ? mountMobileHud(document) : null;
@@ -1062,6 +1073,19 @@ function updateArmorHud(armor) {
   if (fill && Number.isFinite(armor)) fill.style.width = `${Math.max(0, Math.min(100, armor))}%`;
 }
 const interiorWorld = new InteriorWorld(renderer.scene);
+const casinoMenu=new CasinoMenu({
+  t,onOpen:fixture=>{
+    clearGameplayInput();pointerAim.fireHeld=false;
+    ensureAudio();
+    interiorWorld.homeRoom?.casinoVisuals?.reserve(fixture.id);
+    if(fixture.kind==="slots")interiorWorld.people?.casino?.playerUsesSlot(fixture.id,player);
+  },
+  onEvent:(fixture,event)=>interiorWorld.homeRoom?.casinoVisuals?.play(fixture.id,event),
+  onClose:()=>{
+    clearGameplayInput();interiorWorld.homeRoom?.casinoVisuals?.reserve(null);
+    interiorWorld.people?.casino?.playerUsesSlot(null,player);
+  },
+});
 const rainHud = new MakeItRainHUD();
 const shopMenu = new InteriorMenu(
   (action, actorId, extra) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId,extra),
@@ -1085,7 +1109,7 @@ function openHomeFridge() {
   collectingBag.close();
   fridgeMenu.show(interiorState?.visitId,{guestHere:interiorWorld.people?.homeActivity?.id==="fridge"});
 }
-const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open || collectionVenue.open);
+const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open || collectionVenue.open || casinoMenu.open);
 const homeSeatController=createHomeSeatController({
   visit:()=>interiorState,visual:interiorWorld.localSeat,notify:showPickupToast,
   send:(op,txId)=>net.sendInteriorTransact(HOME_SEAT_ACTION,txId,null,{op}),
@@ -1289,6 +1313,7 @@ function enterInteriorLocal(msg) {
   });
 }
 function exitInteriorLocal(msg) {
+  casinoMenu.close();
   collectionVenue.close();collectionStorageView.sync([]);
   homeTvController.clear();
   homeSeatController.clear();
@@ -1331,6 +1356,7 @@ function exitInteriorLocal(msg) {
   }, msg);
 }
 function restoreExteriorScene() {
+  casinoMenu.close();
   collectionVenue.close();collectionStorageView.sync([]);
   homeSeatController.clear();
   wardrobeMenu?.close(true);
@@ -1367,6 +1393,14 @@ function interiorPrompt() {
   const stand=homeSeatController.prompt(player,{standOnly:true,touch:isTouchDevice});
   if(stand)return stand;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
+  if(interiorState.type==="luckyTideCasino"&&prompt?.kind!=="exit"&&!npcUi.conversation&&
+      !worldSpeech.talking&&!docksidePhone.isOpen){
+    const fixture=casinoFixtureAt(interiorRoom(interiorState.type),player);
+    if(fixture){
+      const label=t("Play")+" "+t(CASINO_TITLES[fixture.kind]);
+      return {kind:"casinoGame",fixture,label,text:isTouchDevice?label:"E: "+label};
+    }
+  }
   if(prompt?.kind!=="exit"&&interiorState.propertyAccess!=="tour"){
     const drop=collectionStorageView.nearest(player);
     if(drop){const label=collectingPickupLabel(drop.itemId);return {kind:"collectionStorage",drop,text:isTouchDevice?label:"E · "+label};}
@@ -1449,6 +1483,8 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     if (prompt.kind === "exit" && !pendingInteriorExit) {
       pendingInteriorExit = true;
       if (!net.sendInteriorExit()) pendingInteriorExit = false;
+    } else if(prompt.kind==="casinoGame"){
+      npcUi.hideDialogue();casinoMenu.show(prompt.fixture,interiorState.visitId);
     } else if(prompt.kind==="collectionStorage"){
       net.sendCollectionAction({op:"storage",dropId:prompt.drop.id,nonce:crypto.randomUUID()});
     } else if(prompt.kind==="collectionVenue"){
@@ -3078,10 +3114,6 @@ function openAuthoredVehicleSpot() {
   return true;
 }
 
-function isLandscapeTouchRail() {
-  return isTouchDevice && window.matchMedia("(orientation: landscape) and (pointer: coarse)").matches;
-}
-
 function setSettingsView(view) {
   if (settingsModal) settingsModal.dataset.view = view;
   if (settingsSubnav) settingsSubnav.hidden = view !== "panel";
@@ -3108,7 +3140,7 @@ function setSettingsOpen(open) {
 }
 
 function closeOrBackSettings() {
-  if (settingsModal?.dataset.view === "panel" && !isLandscapeTouchRail()) {
+  if (settingsModal?.dataset.view === "panel") {
     sfxUiClick("back");
     setSettingsView("menu");
     const activeTab = settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true") || settingsTabs[0];
@@ -3156,8 +3188,7 @@ function activateSettingsTab(tab, focus = false) {
     loadLeaderboard(authUser?.username);
   }
   if (focus) {
-    if (isLandscapeTouchRail()) tab.focus();
-    else settingsBackBtn?.focus();
+    settingsBackBtn?.focus();
   }
 }
 
@@ -3186,14 +3217,10 @@ for (const tab of settingsTabs) {
     event.preventDefault();
     sfxUiClick("tab");
     const nextTab = settingsTabs[nextIndex];
-    if (isLandscapeTouchRail()) {
-      activateSettingsTab(nextTab, true);
-    } else {
-      for (const item of settingsTabs) {
-        item.tabIndex = item === nextTab ? 0 : -1;
-      }
-      nextTab.focus();
+    for (const item of settingsTabs) {
+      item.tabIndex = item === nextTab ? 0 : -1;
     }
+    nextTab.focus();
   });
 }
 
@@ -3213,6 +3240,8 @@ const TANK_CONTROLS_HINT =
   "WASD / Arrows: Drive • Mouse: Aim Turret • LMB: Fire Cannon • Space: Brake • F: Exit Tank";
 const VEHICLE_CONTROLS_HINT =
   "WASD / Arrows: Drive • Space: Brake • H: Horn • F: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
+const CAR_DRIFT_HINT =
+  "WASD / Arrows: Drive • Space + steer: Drift • H: Horn • F: Exit Car • M: Map View • C: Chat • RMB Drag: Orbit";
 const SEAPLANE_CONTROLS_HINT =
   "W / Up: Accelerate & Take Off • S / Down: Slow & Land on Water • A / D: Steer • F: Exit • M: Map View";
 const HELICOPTER_CONTROLS_HINT =
@@ -3240,7 +3269,9 @@ function updateControlsHud() {
             ? TANK_CONTROLS_HINT
             : canShootInVeh
               ? DRIVEBY_CONTROLS_HINT
-              : VEHICLE_CONTROLS_HINT);
+              : isTwoWheeler(player.vehicle) || ["watercraft", "aircraft"].includes(player.vehicle?.category)
+                ? VEHICLE_CONTROLS_HINT
+                : CAR_DRIFT_HINT);
   }
   if (isTouchDevice) {
     const inVehicle = player.isInVehicle;
@@ -3347,7 +3378,7 @@ function toggleVehicleInteraction() {
         if (!player.isInVehicle || player.vehicle !== nearby) return;
         if (!isWatercraft && !isOpenTwoWheel) sfxDoor(true);
         if (wasTraffic && nearby.spec?.category !== "watercraft") sfxAlarmChirp();
-        if (!nearby.engineLocked) sfxEngineStart(getEngineProfile(nearby).kind);
+        if (!nearby.engineLocked && !usesVehicleSamples(nearby)) sfxEngineStart(getEngineProfile(nearby).kind);
         updateControlsHud();
         updateWeaponHud();
       },
@@ -3374,9 +3405,8 @@ const pointerAim = {
 
 let audioCtx = null;
 // =====================================================================
-// SFX — procedural WebAudio for vehicles, actions, and UI.
-// Engine / wind / road / tire loops follow the driven vehicle; the rest
-// are one-shots (doors, horn, crashes, footsteps, UI, hits...).
+// Vehicle recordings, aircraft and fallback loops, actions and UI share
+// a single Web Audio context.
 // Everything routes through one master gain controlled by the
 // "SFX volume" slider injected into the settings modal below.
 // =====================================================================
@@ -3444,6 +3474,16 @@ try {
 } catch { /* keep default */ }
 
 let sfxMaster = null;
+const casinoAudio = new CasinoAudio({
+  context:()=>audioCtx, master:()=>sfxMaster, enabled:()=>!isTabInactive()&&sfxVolume>0,
+});
+let vehicleAudio = null;
+let sampledVehicle = null;
+
+function usesVehicleSamples(vehicle) {
+  if (vehicle.category === "aircraft") return isWaterVehicleAfloat(vehicle, regionMap);
+  return vehicle.category === "watercraft" || vehicle.category === "bicycle" || Boolean(engineProfile(vehicle));
+}
 let sfxNoiseBuffer = null;
 let sfxLoops = null; // continuous nodes, built once on first unlock
 const sfxState = {
@@ -3477,6 +3517,7 @@ function ensureAudio() {
     sfxMaster = audioCtx.createGain();
     sfxMaster.gain.value = sfxVolume;
     sfxMaster.connect(compressor);
+    vehicleAudio = createVehicleAudio(sfxMaster);
 
     const len = audioCtx.sampleRate * 2;
     sfxNoiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -3870,6 +3911,11 @@ function sfxEngineStart(kind = sfxState.engineKind || "car") {
   sfxTone({ type: "sawtooth", f0: 235, f1: 88, dur: 0.42, vol: 0.06, delay: 0.74, filterFreq: 760 });
 }
 function sfxEngineStop(kind = sfxState.engineKind || "car") {
+  if (sampledVehicle) {
+    vehicleAudio.stop();
+    sampledVehicle = null;
+    return;
+  }
   if (kind === "none" || kind === "sailboat") return;
   if (kind === "helicopter") { // turbine spool-down
     sfxTone({ type: "sine", f0: 820, f1: 95, dur: 1.1, vol: 0.028, filterFreq: 2200 });
@@ -4109,7 +4155,7 @@ function sfxHornStop() {
 
 // ---- per-frame driving / movement audio ----
 const SFX_GEAR_EDGES = [0, 0.16, 0.34, 0.53, 0.74, 1.01];
-function updateSfx(dt, controls) {
+function updateSfx(dt, controls, waveTime, waveSplash) {
   if (!audioCtx || !sfxLoops || isTabInactive()) return;
   const now = audioCtx.currentTime;
   const ramp = (param, value, timeConstant = 0.08) => {
@@ -4128,10 +4174,81 @@ function updateSfx(dt, controls) {
     sfxState.fallSpeed = 0;
   }
 
-  const vehicle = player.isInVehicle ? player.vehicle : null;
-  if (vehicle && !vehicle.engineLocked) {
+  const driven = player.isInVehicle ? player.vehicle : null;
+  const vehicle = driven && !driven.engineLocked && !driven.damage?.exploded && !driven.sinking ? driven : null;
+  const next = vehicle && usesVehicleSamples(vehicle) ? vehicle : null;
+  if (next !== sampledVehicle) {
+    sampledVehicle = next;
+    if (next) {
+      fadeDrivingLoops();
+      void vehicleAudio.drive(next);
+    } else {
+      vehicleAudio.stop();
+    }
+    sfxState.prevSpeed = 0;
+    sfxState.brakeWasHeld = false;
+  }
+
+  if (vehicle) {
     const speed = vehicle.speed || 0;
     const absSpeed = Math.abs(speed);
+    const profile = getEngineProfile(vehicle);
+    sfxState.engineKind = profile.kind;
+    if (vehicleAudio.active) {
+      vehicleAudio.update(controls, dt, waveTime, waveSplash);
+    } else {
+      updateFallbackDriving(vehicle, profile, speed, absSpeed);
+    }
+
+    // Reverse beeper while backing up (road vehicles only — not bikes/boats/aircraft).
+    if (profile.reverseBeep && speed < -1.2) {
+      sfxState.reverseBeepTimer -= dt;
+      if (sfxState.reverseBeepTimer <= 0) {
+        sfxTone({ type: "square", f0: 1180, dur: 0.11, vol: 0.026, filterFreq: 2800 });
+        sfxState.reverseBeepTimer = 0.72;
+      }
+    } else {
+      sfxState.reverseBeepTimer = 0;
+    }
+
+    sfxState.prevSpeed = absSpeed;
+    sfxState.prevHeading = vehicle.heading;
+    sfxState.stepTimer = 0;
+  } else {
+    fadeDrivingLoops();
+    sfxState.prevSpeed = 0;
+    sfxState.brakeWasHeld = false;
+    if (sfxState.horn) sfxHornStop();
+
+    // Footsteps, timed to walk / sprint.
+    if (player.animState === "walk" || player.animState === "run") {
+      sfxState.stepTimer -= dt;
+      if (sfxState.stepTimer <= 0) {
+        sfxFootstep(player.animState === "run");
+        sfxState.stepTimer = player.animState === "run" ? 0.27 : 0.4;
+      }
+    } else {
+      sfxState.stepTimer = 0.05;
+    }
+  }
+
+  function fadeDrivingLoops() {
+    ramp(sfxLoops.engine.gain.gain, 0, 0.09);
+    sfxLoops.engine.lopeGain.gain.setTargetAtTime(0, now, 0.09);
+    ramp(sfxLoops.wind.gain.gain, 0, 0.15);
+    ramp(sfxLoops.road.gain.gain, 0, 0.12);
+    ramp(sfxLoops.screech.gain.gain, 0, 0.1);
+    ramp(sfxLoops.water.gain.gain, 0, 0.12);
+    ramp(sfxLoops.rotor.gain.gain, 0, 0.12);
+    sfxLoops.rotor.lfoGain.gain.setTargetAtTime(0, now, 0.12);
+    ramp(sfxLoops.prop.gain.gain, 0, 0.12);
+    sfxLoops.prop.lfoGain.gain.setTargetAtTime(0, now, 0.12);
+    ramp(sfxLoops.handbrake.gain.gain, 0, 0.1);
+  }
+
+  // Aircraft in flight and models without a recording retain their own
+  // sound. This path also covers a failed sample download.
+  function updateFallbackDriving(vehicle, profile, speed, absSpeed) {
     const maxSpeed = vehicle.spec?.maxSpeed || 24;
     const speedNorm = Math.min(1, absSpeed / maxSpeed);
     const pedal = vehicleThrottle(controls);
@@ -4140,8 +4257,6 @@ function updateSfx(dt, controls) {
 
     // Per-vehicle-kind voice: cars keep the fake gearbox (RPM climbs inside
     // each gear, drops on shift); bikes/boats/aircraft rev continuously.
-    const profile = getEngineProfile(vehicle);
-    sfxState.engineKind = profile.kind;
     let targetRpm;
     if (profile.gearbox) {
       let gear = 1;
@@ -4246,7 +4361,7 @@ function updateSfx(dt, controls) {
 
     // Handbrake: lever clack on pull/release, brake squeal on a fast press,
     // and a locked-wheel skid loop while held and moving (land vehicles only).
-    const brakeHeld = !!input.brake;
+    const brakeHeld = !!controls.brake;
     if (brakeHeld && !sfxState.brakeWasHeld) {
       if (profile.landWheeled) sfxHandbrakePull(false);
       if (profile.brakeSqueal && absSpeed > 10) sfxBrakeSqueal();
@@ -4260,18 +4375,7 @@ function updateSfx(dt, controls) {
       handbrakeSkid ? 0.04 : 0.12);
     sfxLoops.handbrake.filter.frequency.setTargetAtTime(950 + speedNorm * 550, now, 0.08);
 
-    // Reverse beeper while backing up (road vehicles only — not bikes/boats/aircraft).
-    if (profile.reverseBeep && speed < -1.2) {
-      sfxState.reverseBeepTimer -= dt;
-      if (sfxState.reverseBeepTimer <= 0) {
-        sfxTone({ type: "square", f0: 1180, dur: 0.11, vol: 0.026, filterFreq: 2800 });
-        sfxState.reverseBeepTimer = 0.72;
-      }
-    } else {
-      sfxState.reverseBeepTimer = 0;
-    }
-
-    // Crash / scrape from sudden speed loss (wall, building, other car).
+    // Sudden speed loss is only a fallback for vehicles without samples.
     const speedDrop = sfxState.prevSpeed - absSpeed;
     if (sfxState.prevSpeed > 7 && speedDrop > 5.5 && sfxState.crashCooldown <= 0) {
       sfxCrash(speedDrop / 14);
@@ -4279,35 +4383,6 @@ function updateSfx(dt, controls) {
     } else if (sfxState.prevSpeed > 5 && speedDrop > 2.6 && sfxState.scrapeCooldown <= 0) {
       sfxScrape();
       sfxState.scrapeCooldown = 0.5;
-    }
-    sfxState.prevSpeed = absSpeed;
-    sfxState.prevHeading = vehicle.heading;
-    sfxState.stepTimer = 0;
-  } else {
-    ramp(sfxLoops.engine.gain.gain, 0, 0.09);
-    sfxLoops.engine.lopeGain.gain.setTargetAtTime(0, now, 0.09);
-    ramp(sfxLoops.wind.gain.gain, 0, 0.15);
-    ramp(sfxLoops.road.gain.gain, 0, 0.12);
-    ramp(sfxLoops.screech.gain.gain, 0, 0.1);
-    ramp(sfxLoops.water.gain.gain, 0, 0.12);
-    ramp(sfxLoops.rotor.gain.gain, 0, 0.12);
-    sfxLoops.rotor.lfoGain.gain.setTargetAtTime(0, now, 0.12);
-    ramp(sfxLoops.prop.gain.gain, 0, 0.12);
-    sfxLoops.prop.lfoGain.gain.setTargetAtTime(0, now, 0.12);
-    ramp(sfxLoops.handbrake.gain.gain, 0, 0.1);
-    sfxState.prevSpeed = 0;
-    sfxState.brakeWasHeld = false;
-    if (sfxState.horn) sfxHornStop();
-
-    // Footsteps, timed to walk / sprint.
-    if (player.animState === "walk" || player.animState === "run") {
-      sfxState.stepTimer -= dt;
-      if (sfxState.stepTimer <= 0) {
-        sfxFootstep(player.animState === "run");
-        sfxState.stepTimer = player.animState === "run" ? 0.27 : 0.4;
-      }
-    } else {
-      sfxState.stepTimer = 0.05;
     }
   }
 
@@ -5359,6 +5434,7 @@ worldTimeSelect.addEventListener("change", () => {
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
+  {open:()=>casinoMenu.open,close:casinoMenu.close,confirm:casinoMenu.primary},
   {open:()=>collectionVenue.open,close:collectionVenue.close},
   {open:()=>wildlifeView.cameraOpen,close:()=>wildlifeView.closeCamera(),confirm:()=>wildlifeView.capturePhoto()},
   { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
@@ -5712,6 +5788,7 @@ function drawMinimapOverlay() {
 }
 
 function predictVehicleContacts(activeVehicle, simVehicles, input) {
+  let impactSpeed = 0;
   const prevPlayerDriven = activeVehicle.isPlayerDriven;
   activeVehicle.isPlayerDriven = true;
   try {
@@ -5727,6 +5804,8 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
       b.npcDriven = prevNpcDrivenB;
       if (!pair.collided) continue;
 
+      impactSpeed = Math.max(impactSpeed, pair.impactSpeed || 0);
+
       // Tank crush mirror (server does the same in resolveDrivenContacts).
       if (activeVehicle.carId === "tank" && b.carId !== "tank" &&
           Math.abs(activeVehicle.speed) > 2 && b.damage &&
@@ -5741,7 +5820,13 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
 
       activeVehicle.syncTransform();
       b.syncTransform?.();
-      if (pair.firstRearBump) playVehicleSound("bump", 0.3);
+      if (pair.firstRearBump) {
+        const strength = Math.min(1, pair.closingSpeed / 20);
+        activeVehicle.suspension?.triggerImpact(0.20 + 0.16 * strength, -pair.bumpSide * 0.25);
+        b.tipFromBump(pair.bumpSide, strength);
+        if (vehicleAudio?.active) impactSpeed = Math.max(impactSpeed, 3 + 4 * strength);
+        else playVehicleSound("bump", 0.3);
+      }
 
       if (isTwoWheeler(b) && !bIsPlayerBike && pair.impactSpeed > 1.8) {
         npcManager?.ejectRiderFromCrash?.(b.id, pair.nx, pair.nz, pair.impactSpeed);
@@ -5782,12 +5867,13 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
             frontFactor: frontB,
           });
         }
-        playVehicleSound("bump", fxScale);
+        if (!vehicleAudio?.active) playVehicleSound("bump", fxScale);
       }
     }
   } finally {
     activeVehicle.isPlayerDriven = prevPlayerDriven;
   }
+  return impactSpeed;
 }
 
 // Main game loop
@@ -5866,21 +5952,19 @@ function tick(now) {
   const footControls = isTouchDevice && !activeVehicle && touchMode === "foot"
     ? touchWalkInput(input, touchStick, touchSprintHeld) : input;
   let vehicleControls = input;
-  if (isTouchDevice && activeVehicle) {
-    if (touchMode === "road" && usesTouchRoadControls(activeVehicle.spec)) {
-      const braking = touchPedals.brake || input.brake;
+  let guideRoad = false;
+  if (activeVehicle) {
+    if ((!isTouchDevice || touchMode === "road") && usesTouchRoadControls(activeVehicle.spec)) {
+      const braking = input.brake || (isTouchDevice ? touchPedals.brake : input.down);
       const normalDrive = touchOwner === "game" && !interiorState && !handoffScene &&
         settingsOverlay.hidden && !paintGarage?.active && !activeVehicle.washLeft &&
         !wakeIntro?.playing && !missionState?.travisScene && !player.isEnteringVehicle;
-      const assist = mobileDriveTuning.roadAssist > 0 && normalDrive && !braking
-        ? touchRoadControl(roadAssistIndex ??= buildTouchRoadAssist(regionMap, world.colliders),
-          roadAssistState, activeVehicle, { axis: touchStick?.roadAxis, dt: movementDt,
-            strength: mobileDriveTuning.roadAssist / 100 }) : 0;
-      if (!normalDrive || braking || mobileDriveTuning.roadAssist === 0) {
-        Object.assign(roadAssistState, createTouchRoadState());
+      guideRoad = (isTouchDevice ? mobileDriveTuning.roadAssist > 0 : desktopRoadAssist.checked) && normalDrive && !braking;
+      if (!guideRoad) {
+        if (roadAssistState.car) Object.assign(roadAssistState, createTouchRoadState());
+        if (isTouchDevice) vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, 0, mobileDriveTuning);
       }
-      vehicleControls = touchDriveInput(input, touchStick, touchPedals, activeVehicle.speed, movementDt, assist, mobileDriveTuning);
-    } else {
+    } else if (isTouchDevice) {
       vehicleControls = touchLegacyInput(input, touchMode === "legacy" ? touchStick : null);
       if (activeVehicle.carId === "helicopter" && touchHelicopterAscending) vehicleControls = { ...vehicleControls, sprint: true };
     }
@@ -5896,11 +5980,11 @@ function tick(now) {
     : activeVehicle
       ? (paintGarage?.active || activeVehicle.washLeft ? { brake: true } : vehicleControls)
       : { ...footControls, jump: Boolean(player.isJumping && player.jumpY > 0.25) };
-  const activeInput = activeVehicle?.carId === "tank"
+  let activeInput = activeVehicle?.carId === "tank"
     ? { ...baseInput, turret: activeVehicle.targetTurretHeading }
     : baseInput;
 
-  if (!interiorState && !crossingDoor) net.recordInput(activeInput, renderer.azimuth, movementDt);
+  if (!guideRoad && !interiorState && !crossingDoor) net.recordInput(activeInput, renderer.azimuth, movementDt);
 
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
@@ -5910,13 +5994,34 @@ function tick(now) {
     const prevActivePlayerDriven = activeVehicle.isPlayerDriven;
     activeVehicle.isPlayerDriven = true;
     let res;
+    let contactSpeed = 0;
     const step = 1 / NET_DEFAULTS.TICK_RATE;
     try {
       for (let left = movementDt; left > 1e-9; left -= step) {
-        const result = activeVehicle.update(Math.min(step, left), activeInput, world.colliders, regionMap);
+        const seconds = Math.min(step, left);
+        // At low frame rates a fast car can traverse a whole junction in one
+        // render. Sample the lane at each physics step and send that same input.
+        if (guideRoad) {
+          roadAssistIndex ??= buildTouchRoadAssist(regionMap, world.colliders);
+          const assist = touchRoadControl(roadAssistIndex, roadAssistState, activeVehicle, {
+            axis: isTouchDevice ? touchStick?.roadAxis : vehicleSteer(baseInput),
+            dt: seconds, mobile: isTouchDevice, vehicles: simVehicles, strength: isTouchDevice ? mobileDriveTuning.roadAssist / 100 : 1,
+          });
+          if (isTouchDevice) {
+            activeInput = touchDriveInput(baseInput, touchStick, touchPedals, activeVehicle.speed, seconds, assist, mobileDriveTuning);
+          } else {
+            activeInput = assist ? {
+              ...baseInput, throttle: vehicleThrottle(baseInput), roadAssist: true,
+              steer: assist.steer * assist.blend + vehicleSteer(baseInput) * assist.thumbScale * (1 - assist.blend),
+            } : baseInput;
+          }
+          if (activeVehicle.carId === "tank") activeInput = { ...activeInput, turret: activeVehicle.targetTurretHeading };
+          if (!crossingDoor) net.recordInput(activeInput, renderer.azimuth, seconds);
+        }
+        const result = activeVehicle.update(seconds, activeInput, world.colliders, regionMap);
         if (result.exhaustLaunch === "burst") damageVfx.triggerExhaustLaunch(activeVehicle, 6);
         else if (result.exhaustLaunch === "trail") damageVfx.triggerExhaustLaunch(activeVehicle, 2);
-        predictVehicleContacts(activeVehicle, simVehicles, activeInput);
+        contactSpeed = Math.max(contactSpeed, predictVehicleContacts(activeVehicle, simVehicles, activeInput));
         if (result.collided && (!res || result.impactSpeed > res.impactSpeed)) res = result;
         if (result.crashed) {
           res = { ...res, crashed: true };
@@ -5930,6 +6035,9 @@ function tick(now) {
     } finally {
       activeVehicle.isPlayerDriven = prevActivePlayerDriven;
     }
+    // One sound for the strongest contact across all substeps of this frame.
+    const impactSpeed = Math.max(contactSpeed, res?.impactSpeed || 0);
+    if (impactSpeed >= 2) vehicleAudio?.impact(impactSpeed);
     if (res?.crashed && !activeVehicle.damage?.exploded) {
       activeVehicle.damage.hp = 0;
       activeVehicle.damage.exploded = true;
@@ -5966,12 +6074,13 @@ function tick(now) {
         activeVehicle.z - res.normalZ * (activeVehicle.spec.radius * 0.7),
         Math.min(1.8, res.impactSpeed / 12)
       );
-      playVehicleSound("bump", Math.min(1.5, res.impactSpeed / 14));
+      if (!vehicleAudio?.active) playVehicleSound("bump", Math.min(1.5, res.impactSpeed / 14));
     }
   }
 
-  const waveSplash = worldVehicles.updateWaterMotion(dt, island.water.elapsedTime + dt, activeVehicle, island.water.waveMask);
-  if (waveSplash >= 0.32 && now - lastWaveSplashSfxAt > 340) {
+  const waveTime = island.water.elapsedTime + dt;
+  const waveSplash = worldVehicles.updateWaterMotion(dt, waveTime, activeVehicle, island.water.waveMask);
+  if (!vehicleAudio?.active && waveSplash >= 0.32 && now - lastWaveSplashSfxAt > 340) {
     lastWaveSplashSfxAt = now;
     playVehicleSound("waveSplash", waveSplash);
   }
@@ -6046,6 +6155,8 @@ function tick(now) {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });
   }
+  casinoAudio.tick(now,(!crossingDoor&&interiorState?.type==="luckyTideCasino")
+    ? interiorWorld.homeRoom?.casinoVisuals : null,player,renderer.azimuth,interiorWorld.people?.actors);
   interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id);
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
@@ -6091,7 +6202,7 @@ function tick(now) {
     let vehicleEnterPrompt = false;
     let sideNpcPos = null;
     let sideNpcId = null;
-    if (crossingDoor || handoffScene || (isTouchDevice && (npcUi.dialogueOpen || npcChat.focused ||
+    if (crossingDoor || handoffScene || casinoMenu.open || (isTouchDevice && (npcUi.dialogueOpen || npcChat.focused ||
         wildlifeView.fishing || (touchOwner !== "game" && touchOwner !== "dialogue")))) {
       // Do not display a prompt from one scene over the other scene's fade.
     } else if (missionReactionOpen()) {
@@ -6292,7 +6403,7 @@ function tick(now) {
   hudDirector.setLock("wake-intro", HUD_TIER.CUTSCENE, Boolean(wakeIntro?.playing));
   hudDirector.setLock("travis-cinematic", HUD_TIER.CUTSCENE, Boolean(travisCinematics?.playing || missionState?.travisScene));
   hudDirector.setLock("handoff", HUD_TIER.CUTSCENE, Boolean(handoffScene));
-  const overlayOpen = Boolean(islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open ||
+  const overlayOpen = Boolean(casinoMenu.open || islandMap.open || !settingsOverlay.hidden || shopMenu.open || wardrobeMenu?.open ||
     collectionVenue.open || collectingBag.open || wildlifeView.cameraOpen || standMenu.open || paintGarage?.active ||
     (isTouchDevice && (chat.isVisible || fridgeMenu?.open || garageUI.isOpen() || weaponWheel.isOpen || document.body.classList.contains("game-ui-hidden"))));
   const choiceOpen = Boolean(missionChoiceUI?.isOpen);
@@ -6408,7 +6519,7 @@ function tick(now) {
     isMelee: isMeleeWeapon(loadout.selected),
   });
 
-  updateSfx(dt, activeInput);
+  updateSfx(dt, activeInput, waveTime, waveSplash);
   fruitTreeEffects.update(dt, !interiorState && world.group.visible, player);
   beachCollectibles.update(player, !interiorState && world.group.visible);
   collectorView.update(player,!interiorState&&world.group.visible);

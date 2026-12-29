@@ -9,17 +9,17 @@ const upper=(type,x,z,heading=0,extra={})=>p(type,x,z,heading,{
 });
 
 const cabinets=["flamingo","pearl","moon"];
-const slots=(points,phase=0)=>points.map(([x,z,heading],i)=>
-  p("casinoSlot",x,z,heading,{variant:cabinets[(i+phase)%cabinets.length]}));
-const west=slots(Array.from({length:11},(_,i)=>[-9.15,-4.78+i*.88,PI/2]));
-const islands=slots([-6.61,-5.79,-4.97,-4.15,-3.33].flatMap(x=>[
+const slots=(slotBank,points,phase=0)=>points.map(([x,z,heading],i)=>
+  p("casinoSlot",x,z,heading,{slotBank,variant:cabinets[(i+phase)%cabinets.length],h:[1.63,1.53,1.80][(i+phase)%cabinets.length]}));
+const west=slots("tidepool",Array.from({length:11},(_,i)=>[-9.15,-4.78+i*.88,PI/2]));
+const islands=slots("island",[-6.61,-5.79,-4.97,-4.15,-3.33].flatMap(x=>[
   [x,-2.95,PI],[x,-2.13,0],[x,2.52,PI],
 ]),1);
-const east=slots(Array.from({length:5},(_,i)=>[9.11,-4.57+i*.91,-PI/2]),2);
+const east=slots("pearl",Array.from({length:5},(_,i)=>[9.11,-4.57+i*.91,-PI/2]),2);
 
 // The footprint widens as a private interior; the exterior entrance and stair
 // landing stay centered on the same positions. All partition gaps are walkable.
-const southSlots=slots(Array.from({length:9},(_,i)=>[-13.38+i*.92,9.50,PI]),1);
+const southSlots=slots("moon",Array.from({length:9},(_,i)=>[-13.38+i*.92,9.50,PI]),1);
 const divider=(x1,z1,x2,z2,finish="teal",level)=>wall(x1,z1,x2,z2,{
   finish,height:finish==="stall"?1.72:2.29,...(level?{level}:{}),
 });

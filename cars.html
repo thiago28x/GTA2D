@@ -362,24 +362,24 @@
       <div class="section-title">Driving Camera</div>
       <button id="btnCamFollow" type="button">Follow Cam: ON</button>
       <div class="row">
-        <span>Distance (<span id="valCamDistance">5.5</span>)</span>
-        <input type="range" id="rngCamDistance" min="0" max="25" step="0.25" value="5.5" />
+        <span>Distance (<span id="valCamDistance">7.5</span>)</span>
+        <input type="range" id="rngCamDistance" min="0" max="25" step="0.25" value="7.5" />
       </div>
       <div class="row">
-        <span>Height (<span id="valCamTilt">2</span>)</span>
-        <input type="range" id="rngCamTilt" min="0" max="15" step="0.1" value="2" />
+        <span>Height (<span id="valCamTilt">3.2</span>)</span>
+        <input type="range" id="rngCamTilt" min="0" max="15" step="0.1" value="3.2" />
       </div>
       <div class="row">
-        <span>Follow Speed (<span id="valCamSpeed">3</span>)</span>
-        <input type="range" id="rngCamSpeed" min="0" max="12" step="0.1" value="3" />
+        <span>Follow Speed (<span id="valCamSpeed">2.5</span>)</span>
+        <input type="range" id="rngCamSpeed" min="0" max="12" step="0.1" value="2.5" />
       </div>
       <div class="row">
-        <span>Road Ahead (<span id="valCamLead">4</span>)</span>
-        <input type="range" id="rngCamLead" min="0" max="30" step="0.5" value="4" />
+        <span>Road Ahead (<span id="valCamLead">3</span>)</span>
+        <input type="range" id="rngCamLead" min="0" max="30" step="0.5" value="3" />
       </div>
       <div class="row">
-        <span>FOV (<span id="valCamFov">60</span>&deg;)</span>
-        <input type="range" id="rngCamFov" min="20" max="120" step="1" value="60" />
+        <span>FOV (<span id="valCamFov">55</span>&deg;)</span>
+        <input type="range" id="rngCamFov" min="20" max="120" step="1" value="55" />
       </div>
     </div>
 
@@ -417,6 +417,8 @@
 
     <div class="section">
       <div class="section-title">Test Track &amp; Crash Test</div>
+      <select id="trackSelect" aria-label="Race track"></select>
+      <div id="trackBlurb" style="font-size:10px;color:#9aa7b8;line-height:1.35;"></div>
       <div class="row">
         <span>Accel Scale (<span id="valAccelScale">80</span>%)</span>
         <input type="range" id="rngAccelScale" min="40" max="120" step="5" value="80" aria-label="Global acceleration scale" />

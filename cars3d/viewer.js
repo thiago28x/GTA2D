@@ -35,7 +35,8 @@ import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
 import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
 import { createStudioRenderGate, studioNeedsContinuousFrame } from "./studio-render-state.js";
-import { createStudioEngine } from "./studio-engine.js";
+import { createVehicleAudio } from "./studio-engine.js";
+import { CAMERA_SETTINGS_KEY, createChaseCameraRig, loadCameraSettings } from "./chase-camera.js";
 import { visibleStudioTriangles, sameStudioValues, studioTriangleStamp } from "./studio-polygon-badges.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
@@ -76,6 +77,8 @@ const els = {
   valSun: document.getElementById("valSun"),
   carList: document.getElementById("carList"),
   btnTrackSpawn: document.getElementById("btnTrackSpawn"),
+  trackSelect: document.getElementById("trackSelect"),
+  trackBlurb: document.getElementById("trackBlurb"),
   btnTrackView: document.getElementById("btnTrackView"),
   btnCrashCorrala: document.getElementById("btnCrashCorrala"),
   btnCrashReset: document.getElementById("btnCrashReset"),
@@ -150,34 +153,88 @@ const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
 const studioVfx = new DamageVfxManager(renderer.scene);
 
-// --- Test track: a curvy closed loop east of the lineup -------------------
-// Loosely traced from the Lake Akina outline: a long south straight (start/
-// finish + crash wall), an east bulge, a tight hairpin notch, a climb to a
-// northern peak, then winding esses back down the west side. Dark asphalt
-// ribbon with white edge lines, a dashed centre line and a checkered
-// start/finish strip, laid flat on the checker lot (no walls or collision —
-// drive on/off it freely, like an open test pad). Spawn sits on the south
-// straight at the start line, heading +X along the track.
-const TRACK_CENTER = new THREE.Vector3(215, 0, 0); // east of the showroom lots
-const TRACK_WIDTH = 10;
+// --- Test tracks: closed drift loops east of the lineup -------------------
+// Dark asphalt ribbon with white edge lines, a dashed centre line and a
+// checkered start/finish strip, laid flat on the checker lot. Spawn sits on
+// each track's south straight at the start line, heading +X, with the crash
+// wall 26 ahead covering the north half. White edge lines are walls (below).
 // Centreline control points (x, z) relative to TRACK_CENTER, in driving
-// order from the start line. +z is south (bottom of the reference outline).
-const TRACK_POINTS = [
-  [0, 64], [42, 62], [68, 50], [82, 32], [72, 12], [50, 0], [36, -8],
-  [34, -22], [24, -28], [14, -19], [12, -38], [10, -58], [2, -72],
-  [-8, -74], [-14, -60], [-16, -42], [-24, -26], [-38, -14], [-46, 2],
-  [-58, 16], [-70, 34], [-72, 50], [-58, 60], [-38, 63],
+// order from the start line. +z is south.
+const TRACK_CENTER = new THREE.Vector3(215, 0, 0); // east of the showroom lots
+const TRACKS = [
+  {
+    id: "akina", name: "Akina Loop", width: 10, seed: 20261228,
+    blurb: "Original test loop: east bulge, hairpin notch, winding esses.",
+    points: [
+      [0, 64], [42, 62], [68, 50], [82, 32], [72, 12], [50, 0], [36, -8],
+      [34, -22], [24, -28], [14, -19], [12, -38], [10, -58], [2, -72],
+      [-8, -74], [-14, -60], [-16, -42], [-24, -26], [-38, -14], [-46, 2],
+      [-58, 16], [-70, 34], [-72, 50], [-58, 60], [-38, 63],
+    ],
+  },
+  {
+    // Switchback rows joined by hairpins: drift one way, flick, drift back.
+    // Long west return sweeper resets you for the next climb.
+    id: "hairpins", name: "Hairpin Heaven", width: 13, seed: 20261229,
+    blurb: "Switchback rows and hairpins. Flick from lock to lock.",
+    points: [
+      [0, 64], [40, 64], [66, 60], [80, 48], [76, 34], [56, 28], [16, 28],
+      [-24, 28], [-48, 32], [-58, 22], [-52, 8], [-32, 2], [8, 2], [42, 0],
+      [66, -2], [74, -15], [62, -30], [28, -34], [-12, -34], [-44, -38],
+      [-64, -50], [-76, -42], [-80, -16], [-78, 14], [-76, 34], [-64, 56],
+      [-38, 64],
+    ],
+  },
+  {
+    // One huge wide bowl: long constant-radius sweepers to hold a slide,
+    // with an S-kink north and west so the drift has to change direction.
+    id: "bowl", name: "The Bowl", width: 14, seed: 20261230,
+    blurb: "Huge wide sweepers. Hold one long slide, then flick the kinks.",
+    points: [
+      [0, 66], [44, 64], [72, 52], [86, 28], [84, 0], [70, -22], [50, -36],
+      [30, -30], [14, -42], [0, -52], [-24, -56], [-48, -48], [-66, -30],
+      [-60, -12], [-72, 6], [-76, 28], [-68, 50], [-44, 64], [-20, 68],
+    ],
+  },
+  {
+    // Linked S-curves the whole lap: the road never stops changing
+    // direction, so a good lap is one continuous linked drift.
+    id: "esses", name: "Esses", width: 12, seed: 20261231,
+    blurb: "Linked S-curves all lap. One continuous drift if you nail it.",
+    points: [
+      [0, 64], [36, 64], [58, 54], [52, 36], [62, 20], [78, 30], [88, 12],
+      [78, -6], [70, -28], [50, -36], [52, -56], [28, -66], [10, -52],
+      [-8, -64], [-30, -58], [-36, -40], [-58, -42], [-76, -28], [-68, -10],
+      [-80, 6], [-70, 26], [-52, 30], [-46, 46], [-34, 60], [-14, 64],
+    ],
+  },
 ];
-const trackCurve = new THREE.CatmullRomCurve3(
-  TRACK_POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)),
-  true, "centripetal"
-);
-const TRACK_SPAWN = {
-  x: TRACK_CENTER.x + TRACK_POINTS[0][0],
-  z: TRACK_CENTER.z + TRACK_POINTS[0][1], // start line on the south straight
-  heading: Math.PI * 0.5, // +X, along the south straight
-  onTrack: true,
-};
+const TRACK_STORAGE_KEY = "turbo-vice-test-track";
+let currentTrack = TRACKS[0];
+try {
+  const saved = TRACKS.find((t) => t.id === window.localStorage.getItem(TRACK_STORAGE_KEY));
+  if (saved) currentTrack = saved;
+} catch {}
+let trackCurve = null;
+let trackSpawn = null;
+let trackCentrelineSamples = [];
+function applyTrack(track) {
+  currentTrack = track;
+  trackCurve = new THREE.CatmullRomCurve3(
+    track.points.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    true, "centripetal"
+  );
+  const tangent = trackCurve.getTangentAt(0);
+  trackSpawn = {
+    x: TRACK_CENTER.x + track.points[0][0],
+    z: TRACK_CENTER.z + track.points[0][1],
+    heading: Math.atan2(tangent.x, tangent.z), // along the south straight
+    onTrack: true,
+  };
+  trackCentrelineSamples = trackCurve.getSpacedPoints(960)
+    .map((point) => [TRACK_CENTER.x + point.x, TRACK_CENTER.z + point.z]);
+}
+applyTrack(currentTrack);
 
 // Flat ribbon following the centreline between two lateral offsets
 // (negative = left of travel direction, positive = right).
@@ -210,7 +267,7 @@ function trackRibbonGeometry(offsetA, offsetB, segments = 420) {
 function buildTestTrack() {
   const group = new THREE.Group();
   group.name = "TestTrack";
-  const half = TRACK_WIDTH / 2;
+  const half = currentTrack.width / 2;
 
   const asphalt = new THREE.Mesh(
     trackRibbonGeometry(-half, half),
@@ -247,7 +304,7 @@ function buildTestTrack() {
   // 16 squares across the width, 4 rows along the driving direction.
   const startTangent = trackCurve.getTangentAt(0);
   const startNormal = new THREE.Vector3(-startTangent.z, 0, startTangent.x).normalize();
-  const sq = TRACK_WIDTH / 16;
+  const sq = currentTrack.width / 16;
   const sqGeo = new THREE.PlaneGeometry(sq, sq);
   sqGeo.rotateX(-Math.PI * 0.5);
   const sqBlack = createPixelMaterial("#17181c");
@@ -258,9 +315,9 @@ function buildTestTrack() {
       const across = (col - 7.5) * sq;
       const tile = new THREE.Mesh(sqGeo, (row + col) % 2 === 0 ? sqBlack : sqWhite);
       tile.position.set(
-        TRACK_SPAWN.x + startTangent.x * along + startNormal.x * across,
+        trackSpawn.x + startTangent.x * along + startNormal.x * across,
         0.045,
-        TRACK_SPAWN.z + startTangent.z * along + startNormal.z * across
+        trackSpawn.z + startTangent.z * along + startNormal.z * across
       );
       tile.rotation.y = Math.atan2(-startTangent.z, startTangent.x);
       group.add(tile);
@@ -270,7 +327,8 @@ function buildTestTrack() {
   return group;
 }
 
-renderer.scene.add(buildTestTrack());
+let trackGroup = buildTestTrack();
+renderer.scene.add(trackGroup);
 
 // Roadside dressing: seeded random map-editor buildings and trees scattered
 // alongside the track. Pure decoration (no collision); the road's
@@ -280,7 +338,7 @@ renderer.scene.add(buildTestTrack());
 function buildTrackScenery() {
   const group = new THREE.Group();
   group.name = "TestTrackScenery";
-  let seed = 20261228;
+  let seed = currentTrack.seed;
   const rng = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -309,14 +367,14 @@ function buildTrackScenery() {
   // Buildings: one every ~34 units, alternating sides, set back from road.
   for (let d = 24, i = 0; d < length; d += 26, i++) {
     const side = i % 2 === 0 ? 1 : -1;
-    const offset = TRACK_WIDTH / 2 + 6 + rng() * 4;
+    const offset = currentTrack.width / 2 + 6 + rng() * 4;
     const u = d / length;
     const point = trackCurve.getPointAt(u);
     const tangent = trackCurve.getTangentAt(u);
     const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
     const x = TRACK_CENTER.x + point.x + normal.x * side * offset;
     const z = TRACK_CENTER.z + point.z + normal.z * side * offset;
-    if (!clearOfTrack(x, z, TRACK_WIDTH / 2 + 3.5)) continue;
+    if (!clearOfTrack(x, z, currentTrack.width / 2 + 3.5)) continue;
     const house = buildProceduralHouse(generateRecipeFromSeed(1000 + i * 37, null)).group;
     place(house, d, side, offset, true);
   }
@@ -325,14 +383,14 @@ function buildTrackScenery() {
   for (let d = 6; d < length; d += 8) {
     for (const side of [-1, 1]) {
       if (rng() > 0.8) continue;
-      const offset = TRACK_WIDTH / 2 + 2.5 + rng() * 4.5;
+      const offset = currentTrack.width / 2 + 2.5 + rng() * 4.5;
       const u = ((d + rng() * 6) % length) / length;
       const point = trackCurve.getPointAt(u);
       const tangent = trackCurve.getTangentAt(u);
       const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
       const x = TRACK_CENTER.x + point.x + normal.x * side * offset;
       const z = TRACK_CENTER.z + point.z + normal.z * side * offset;
-      if (!clearOfTrack(x, z, TRACK_WIDTH / 2 + 1.8)) continue;
+      if (!clearOfTrack(x, z, currentTrack.width / 2 + 1.8)) continue;
       const roll = rng();
       const tree = roll < 0.45
         ? createPalmTree(0.85 + rng() * 0.5, rng() * Math.PI * 2)
@@ -346,13 +404,12 @@ function buildTrackScenery() {
   }
   return group;
 }
-renderer.scene.add(buildTrackScenery());
+let trackSceneryGroup = buildTrackScenery();
+renderer.scene.add(trackSceneryGroup);
 
 // White edge lines are walls: while on the track, the car centre may not
 // cross half-width minus its radius from the centreline. Pushes the car
 // back in with a bump-and-keep-going slide, like the brick wall.
-const trackCentrelineSamples = trackCurve.getSpacedPoints(960)
-  .map((point) => [TRACK_CENTER.x + point.x, TRACK_CENTER.z + point.z]);
 function resolveTrackEdgeCollision(entry) {
   const none = { collided: false, impactSpeed: 0, nx: 0, nz: 0, frontFactor: 0 };
   if (!entry.onTrack) return none;
@@ -364,7 +421,7 @@ function resolveTrackEdgeCollision(entry) {
   }
   const radius = entry.spec?.radius
     ?? Math.max(1.25, Math.min(2.0, (entry.meta?.length ?? 3.2) * 0.44));
-  const limit = TRACK_WIDTH / 2 - radius;
+  const limit = currentTrack.width / 2 - radius;
   const dist = Math.sqrt(nearestDistSq);
   if (dist <= limit || dist === 0) return none;
   const ox = (entry.x - nearest[0]) / dist, oz = (entry.z - nearest[1]) / dist;
@@ -378,13 +435,21 @@ function resolveTrackEdgeCollision(entry) {
 }
 
 const crashWall = createCrashBrickWall({
-  x: TRACK_SPAWN.x + 26,
-  z: TRACK_SPAWN.z - TRACK_WIDTH / 4, // north half only, south half open
+  x: trackSpawn.x + 26,
+  z: trackSpawn.z - currentTrack.width / 4, // north half only, south half open
   thickness: 1.6,
-  width: TRACK_WIDTH / 2,
+  width: 5, // base width; placeCrashWall scales it to half the road
   height: 2.4,
 });
 renderer.scene.add(crashWall.group);
+function placeCrashWall() {
+  crashWall.group.position.set(trackSpawn.x + 26, 0, trackSpawn.z - currentTrack.width / 4);
+  crashWall.group.scale.z = (currentTrack.width / 2) / 5;
+  crashWall.collider.x = trackSpawn.x + 26;
+  crashWall.collider.z = trackSpawn.z - currentTrack.width / 4;
+  crashWall.collider.halfD = currentTrack.width / 4;
+}
+placeCrashWall();
 
 const carEntries = [];
 const bikeGlowTex = radialGlowTexture();
@@ -906,7 +971,7 @@ function addCarControls(item, idx, options, list) {
   list.appendChild(btn);
 }
 
-const studioEngine = createStudioEngine();
+const studioEngine = createVehicleAudio();
 const driveKeys = {
   up: false,
   down: false,
@@ -1286,7 +1351,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key.toLowerCase() === "r" && !e.repeat) {
-    resetEntryPose(activeEntry, activeEntry.onTrack ? TRACK_SPAWN : null);
+    resetEntryPose(activeEntry, activeEntry.onTrack ? trackSpawn : null);
     if (riderNpc) {
       applySeatedRiderTransform(riderNpc.group, activeEntry);
     }
@@ -1398,7 +1463,7 @@ function focusTarget(val) {
       e.group.visible = e.index === idx;
     });
     // Place selected car on the test track facing the crash-test brick wall
-    resetEntryPose(entry, TRACK_SPAWN);
+    resetEntryPose(entry, trackSpawn);
     mountRandomNpc(entry);
     els.carTitle.textContent = entry.meta.label;
     if (els.hudHint) {
@@ -1478,7 +1543,7 @@ function spawnOnTestTrack() {
   if (!activeEntry) focusTarget("0"); // default to the first car
   const entry = activeEntry;
   if (!entry) return;
-  resetEntryPose(entry, TRACK_SPAWN);
+  resetEntryPose(entry, trackSpawn);
   if (riderNpc) {
     applySeatedRiderTransform(riderNpc.group, entry);
   }
@@ -1495,7 +1560,12 @@ function viewTestTrack() {
   const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
   const target = TRACK_CENTER.clone().addScaledVector(right, 20);
   target.y = 0.5;
-  renderer.setFocus(target, 0.10);
+  // Fit the whole loop: Akina's 155-unit span frames at 0.10, wider tracks
+  // zoom out in proportion so no corner hides under the HUD/panel.
+  const xs = currentTrack.points.map(([x]) => x);
+  const zs = currentTrack.points.map(([, z]) => z);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+  renderer.setFocus(target, Math.min(0.10, 15.5 / span));
 }
 
 els.btnTrackSpawn?.addEventListener("click", (e) => {
@@ -1508,6 +1578,47 @@ els.btnTrackView?.addEventListener("click", (e) => {
   viewTestTrack();
 });
 
+function syncTrackUi() {
+  if (els.trackSelect) els.trackSelect.value = currentTrack.id;
+  if (els.trackBlurb) {
+    els.trackBlurb.textContent =
+      `${currentTrack.blurb} (${Math.round(trackCurve.getLength())} long, road ${currentTrack.width} wide)`;
+  }
+}
+function setTrack(id) {
+  const track = TRACKS.find((t) => t.id === id);
+  if (!track || track === currentTrack) { syncTrackUi(); return; }
+  applyTrack(track);
+  renderer.scene.remove(trackGroup);
+  trackGroup.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
+  renderer.scene.remove(trackSceneryGroup); // shared scenery materials: just drop it
+  trackGroup = buildTestTrack();
+  trackSceneryGroup = buildTrackScenery();
+  renderer.scene.add(trackGroup, trackSceneryGroup);
+  placeCrashWall();
+  try { window.localStorage.setItem(TRACK_STORAGE_KEY, track.id); } catch {}
+  syncTrackUi();
+  if (activeEntry?.onTrack) {
+    resetEntryPose(activeEntry, trackSpawn);
+    if (riderNpc) applySeatedRiderTransform(riderNpc.group, activeEntry);
+  }
+  if (els.crashStatus) els.crashStatus.textContent = `${track.name}: ${track.blurb}`;
+  viewTestTrack();
+}
+if (els.trackSelect) {
+  for (const track of TRACKS) {
+    const option = document.createElement("option");
+    option.value = track.id;
+    option.textContent = track.name;
+    els.trackSelect.append(option);
+  }
+  els.trackSelect.addEventListener("change", () => {
+    setTrack(els.trackSelect.value);
+    els.trackSelect.blur();
+  });
+}
+syncTrackUi();
+
 els.btnCrashCorrala?.addEventListener("click", (e) => {
   e.currentTarget.blur();
   const idx = carEntries.findIndex((entry) => entry.carId === DEFORMATION_PROTOTYPE_CAR_ID);
@@ -1517,7 +1628,7 @@ els.btnCrashCorrala?.addEventListener("click", (e) => {
 els.btnCrashReset?.addEventListener("click", (e) => {
   e.currentTarget.blur();
   if (!activeEntry) return;
-  resetEntryPose(activeEntry, activeEntry.onTrack ? TRACK_SPAWN : null);
+  resetEntryPose(activeEntry, activeEntry.onTrack ? trackSpawn : null);
   if (riderNpc) applySeatedRiderTransform(riderNpc.group, activeEntry);
 });
 
@@ -1546,14 +1657,9 @@ els.rngSun.addEventListener("input", () => {
   renderer.setSunAngle(v);
 });
 
-// Driving camera settings (persisted). Defaults: close to the car, lots
-// of road ahead, slow gentle swing so it is easy on the eyes.
-const CAMERA_SETTINGS_KEY = "cars3d.camera.v3";
-const cameraSettings = {
-  // Professional chase cam: behind + slightly above, look ahead of car.
-  follow: true, distance: 5.5, tilt: 2, speed: 3, lead: 4, fov: 60,
-  ...JSON.parse(window.localStorage.getItem(CAMERA_SETTINGS_KEY) || "{}"),
-};
+// Driving camera settings (persisted). Legacy defaults upgrade automatically
+// to calmer framing; custom slider choices are preserved.
+const cameraSettings = loadCameraSettings();
 const saveCameraSettings = () =>
   window.localStorage.setItem(CAMERA_SETTINGS_KEY, JSON.stringify(cameraSettings));
 const camEls = {
@@ -1687,9 +1793,8 @@ function togglePolyBadges() {
 }
 
 studioRenderGate=createStudioRenderGate();
+const chaseRig = createChaseCameraRig();
 let canvasPointerDown = false;
-let chaseHeading = null;
-let chasePosition = null;
 canvas.addEventListener("pointerdown", () => { canvasPointerDown = true; });
 window.addEventListener("pointerup", () => { canvasPointerDown = false; });
 let lastFrameAt = performance.now();
@@ -1706,8 +1811,8 @@ function animateStudio(now) {
   }
 
   if(!activeEntry){
+    chaseRig.reset();
     renderer.clearChaseCamera();
-    chaseHeading = null; chasePosition = null;
     // Exhaust emitted just before returning to the lots still has to expire;
     // paint its remaining life (including the last removal) then idle.
     const vfx=studioVfx.group.children.length>0;
@@ -1744,44 +1849,19 @@ function animateStudio(now) {
       wheel.rotation.z -= activeEntry.speed * dt / wheel.position.y;
     }
   }
-  // Chase camera (perspective, professional third-person): low behind
-  // the car, looking ahead of it, horizon in frame. Camera heading lags
-  // the car heading in turns instead of snapping. Distance and FOV are
-  // exact at all speeds. Engages on the track / while moving; drag-orbit pauses
-  // it, lots view and follow-off return to the iso camera.
+  // Chase camera (perspective third-person): one damped heading drives both
+  // the camera position and its look-at through the car, with capped yaw rate
+  // and acceleration so turns never whip the horizon around. Distance and FOV
+  // stay exact at all speeds. Engages on the track / while moving; drag-orbit
+  // pauses it, lots view and follow-off return to the iso camera.
   const chaseWanted = cameraSettings.follow && !canvasPointerDown
     && (activeEntry.onTrack || Math.abs(activeEntry.speed) > 0.5);
   if (chaseWanted) {
-    if (chaseHeading === null) chaseHeading = activeEntry.heading;
-    let delta = (activeEntry.heading - chaseHeading) % (Math.PI * 2);
-    if (delta > Math.PI) delta -= Math.PI * 2;
-    if (delta < -Math.PI) delta += Math.PI * 2;
-    const step = delta * Math.min(1, dt * cameraSettings.speed);
-    const cap = dt * 1.8;
-    chaseHeading += Math.max(-cap, Math.min(cap, step));
-    const fx = Math.sin(chaseHeading), fz = Math.cos(chaseHeading);
-    const carY = activeEntry.groundY + (activeEntry.altitude || 0);
-    const desired = new THREE.Vector3(
-      activeEntry.x - fx * cameraSettings.distance,
-      carY + cameraSettings.tilt,
-      activeEntry.z - fz * cameraSettings.distance,
-    );
-    // Exact distance: no positional lag, the camera sits precisely
-    // cameraSettings.distance behind the car at all speeds. (Heading
-    // smoothing above still softens turns.)
-    if (!chasePosition) chasePosition = desired.clone();
-    chasePosition.copy(desired);
-    const lookAt = new THREE.Vector3(
-      activeEntry.x + Math.sin(activeEntry.heading) * cameraSettings.lead,
-      carY + 1.1,
-      activeEntry.z + Math.cos(activeEntry.heading) * cameraSettings.lead,
-    );
-    // Exact FOV too: no speed widening shrinking the car.
-    renderer.setChaseCamera(chasePosition, lookAt, cameraSettings.fov);
+    const pose = chaseRig.step(activeEntry, cameraSettings, dt);
+    renderer.setChaseCamera(pose.position, pose.lookAt, pose.fov);
   } else {
+    chaseRig.reset();
     renderer.clearChaseCamera();
-    chaseHeading = null;
-    chasePosition = null;
     renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 4);
     renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 4);
   }

@@ -73,8 +73,70 @@ export function casinoLighting(group,lamps,groundWalls,upperWalls){
     return lamp;
   });
   const sources=lamps.map(l=>({...l,blockers:nearbyWalls(l.level==="mezzanine"?upperWalls:groundWalls,l,l.radius)}));
+  // Static furniture uses baked lighting; dynamic guests need their own
+  // local bounce, independent of the two player-following scene lights.
+  // Diffuse color includes the actual atlas, fabric and vertex colors.
+  // One uniform per actor keeps this cheap, with no extra point lights.
+  const actorLights=new Map();
+  function bindActor(entry){
+    const {built}=entry, root=built.group;
+    const bounce={value:new THREE.Color(.18,.17,.21)}, copies=new Map(), changed=[];
+    const materialFor=original=>{
+      if(!original?.emissive||(!original.isMeshLambertMaterial&&!original.isMeshStandardMaterial&&!original.isMeshPhongMaterial))return original;
+      if(copies.has(original))return copies.get(original);
+      const material=original.clone();
+      material.onBeforeCompile=shader=>{
+        shader.uniforms.casinoActorBounce=bounce;
+        shader.fragmentShader="uniform vec3 casinoActorBounce;\n"+shader.fragmentShader.replace(
+          "#include <emissivemap_fragment>",
+          "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * casinoActorBounce;"
+        );
+      };
+      material.customProgramCacheKey=()=>"casinoActorBounce-v1";
+      copies.set(original,material);
+      return material;
+    };
+    root.traverse(mesh=>{
+      if(!mesh.isMesh||!mesh.material)return;
+      const original=mesh.material;
+      const replacement=Array.isArray(original)?original.map(materialFor):materialFor(original);
+      if(Array.isArray(original)?replacement.some((m,i)=>m!==original[i]):replacement!==original){
+        changed.push({mesh,original});mesh.material=replacement;
+      }
+    });
+    const state={bounce,release(){
+      if(!actorLights.has(root))return;
+      actorLights.delete(root);
+      for(const {mesh,original} of changed)mesh.material=original;
+      copies.forEach(m=>m.dispose());
+    }};
+    actorLights.set(root,state);
+    const oldDispose=built.dispose;
+    built.dispose=()=>{state.release();oldDispose();};
+    return state;
+  }
+  function updateActors(entries){
+    for(const entry of entries??[]){
+      const {actor,built}=entry, root=built.group;
+      if(!root.visible)continue;
+      const state=actorLights.get(root)??bindActor(entry);
+      const {x,y,z}=root.position, upstairs=(actor.elevY??0)>1.5;
+      // Preserve a faint readable silhouette in shadow, add actual tinted
+      // nearby lamp bounce, and do not leak light through private-room walls.
+      let r=.22,g=.20,b=.25;
+      for(const l of sources){
+        if((l.level==="mezzanine")!==upstairs)continue;
+        const q=1-((x-l.x)**2+(z-l.z)**2+(y+.86-l.y)**2*.45)/(l.radius*l.radius);
+        if(q<=0||l.blockers.some(w=>wallBlocks(x,z,l,w)))continue;
+        const amount=q*q*l.strength*1.18;
+        r+=l.color.r*amount;g+=l.color.g*amount;b+=l.color.b*amount;
+      }
+      state.bounce.value.setRGB(Math.min(.95,r),Math.min(.95,g),Math.min(.95,b));
+    }
+  }
   const cutVectors={rear:[0,-1],left:[-1,0],right:[1,0],front:[0,1]};
   return {
+    updateActors,
     update(viewX,viewZ,hideUpper,player){
       for(const {sprite,side,upstairs} of halos){
         const n=cutVectors[side];
@@ -99,6 +161,7 @@ export function casinoLighting(group,lamps,groundWalls,upperWalls){
       });
     },
     dispose(){
+      for(const state of actorLights.values())state.release();
       map.dispose();materials.forEach(mat=>mat.dispose());
       for(const {sprite} of halos)sprite.removeFromParent();
       for(const l of lights){l.removeFromParent();l.dispose();}

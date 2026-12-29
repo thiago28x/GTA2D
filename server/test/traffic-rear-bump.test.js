@@ -69,4 +69,46 @@ test("authoritative vehicle registry keeps NPC lane offset and player health aft
   expect(Math.abs(b.x)).toBeGreaterThan(1);
   expect(b.trafficData.x).toBe(b.x);
   expect(b.dirtyTick).toBe(123);
+  expect(b.trafficData.yieldTime).toBeGreaterThan(0);
+  expect(b.trafficData.tailSwing * b.x).toBeLessThan(0);
+  expect(registry.serializeHot(b).rb * b.x).toBeGreaterThan(0);
+});
+
+test("moving traffic yields progressively, gives one bump and lets the player through", () => {
+  for (const fps of [20, 60, 120]) {
+    for (const speed of [13, 20, 32]) {
+      const a = driver({ speed }), b = npc({ z: 7 });
+      let warnings = 0, bumps = 0, lastX = 0;
+      for (let i = 0; i < fps * 3 && a.z < b.z + 5; i++) {
+        a.z += a.speed / fps;
+        b.z += b.speed / fps;
+        const hit = contact(a, b);
+        if (hit.yielding) {
+          expect(hit.collided).toBe(false);
+          expect(b.x).toBeGreaterThan(lastX);
+          warnings++;
+        }
+        if (hit.firstRearBump) bumps++;
+        expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThanOrEqual(2 * spec.radius * 0.88);
+        lastX = b.x;
+      }
+      expect(warnings).toBeGreaterThan(0);
+      expect(bumps).toBe(1);
+      expect(a.z).toBeGreaterThan(b.z);
+      expect(a.speed).toBe(speed);
+      expect(b.x).toBeLessThan(2.8);
+    }
+  }
+});
+
+test("yielding avoids a wall, respects an open passing line and ignores oncoming traffic", () => {
+  const right = { x: 1.86, z: 3, halfW: 0.44, halfD: 1 };
+  const b = npc({ z: 3 });
+  expect(contact(driver(), b, [right]).yielding).toBe(true);
+  expect(b.x).toBeLessThan(0);
+  for (const other of [npc({ z: 3, heading: Math.PI }), npc({ z: 3, x: 3 }), npc({ z: 3, speed: 0 })]) {
+    const before = { ...other };
+    expect(contact(driver(), other).yielding).toBeFalsy();
+    expect(other).toEqual(before);
+  }
 });

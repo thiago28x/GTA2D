@@ -940,7 +940,7 @@ function advanceVehicle(vehicle, path, distance, graph, rng, prevLateralOffset =
     if (Math.abs(vehicle.mergeAngle) < 0.01) vehicle.mergeAngle = 0;
   }
   const steerAngle = Math.atan(vehicle.lateralSlope || 0);
-  vehicle.heading = point.heading + steerAngle + (vehicle.mergeAngle || 0);
+  vehicle.heading = point.heading + steerAngle + (vehicle.mergeAngle || 0) + (vehicle.tailSwing || 0);
   vehicle.pathId = current.id;
 }
 
@@ -1003,7 +1003,7 @@ export function resetTrafficRoute(v, graph, vehicles, obstacles, rng) {
     plannedTurnId: null, currentTurnType: null, currentTurnId: null, lastTurnId: null, grant: null,
     lateralOffset: 0, targetLateralOffset: 0, lateralSlope: 0, reverseRemaining: 0, passAttempts: 0, collisionBypassTimer: 0, honkTimer: 0, honkCooldown: 0, passRemaining: 0, squeezeRemaining: 0, mergeAngle: 0,
     knockbackVx: 0, knockbackVz: 0, knockbackX: 0, knockbackZ: 0,
-    waitTime: 0, blockedTimer: 0, wreckTimer: 0, damage: null, speedMultiplier: 1,
+    yieldTime: 0, tailSwing: 0, waitTime: 0, blockedTimer: 0, wreckTimer: 0, damage: null, speedMultiplier: 1,
   });
   return true;
 }
@@ -1217,6 +1217,11 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
     }
     if (wreck) continue;
 
+    if (vehicle.yieldTime > 0) vehicle.yieldTime = Math.max(0, vehicle.yieldTime - step);
+    if (vehicle.tailSwing) {
+      vehicle.tailSwing *= Math.exp(-6 * step);
+      if (Math.abs(vehicle.tailSwing) < 0.001) vehicle.tailSwing = 0;
+    }
     // Smoothly apply & decay any knockback bump from player collisions
     if (Math.abs(vehicle.knockbackVx || 0) > 0.05 || Math.abs(vehicle.knockbackVz || 0) > 0.05) {
       vehicle.knockbackX = Math.max(-4.5, Math.min(4.5, (vehicle.knockbackX || 0) + vehicle.knockbackVx * step));
@@ -1226,7 +1231,7 @@ export function stepTraffic(vehicles, graph, dt, playerVehicles = [], rng = Math
       vehicle.knockbackVz *= decay;
     } else if (Math.abs(vehicle.knockbackX || 0) > 0.02 || Math.abs(vehicle.knockbackZ || 0) > 0.02) {
       // Gently steer back toward the lane center
-      const returnRate = Math.exp(-1.4 * step);
+      const returnRate = vehicle.yieldTime > 0 ? 1 : Math.exp(-1.4 * step);
       vehicle.knockbackX *= returnRate;
       vehicle.knockbackZ *= returnRate;
     } else {

@@ -175,9 +175,12 @@ describe("mobile thumb controls", () => {
     expect(readMobileDriving(storage)).toEqual({ steering: 240, acceleration: 40, roadAssist: 0 });
     const assist = panel.querySelector("#mobileRoadAssistStrength");
     expect(assist.value).toBe("0");
-    assist.valueAsNumber = 180;
+    expect(assist.max).toBe("100");
+    assist.valueAsNumber = 80;
     assist.input();
-    expect(readMobileDriving(storage).roadAssist).toBe(180);
+    expect(readMobileDriving(storage).roadAssist).toBe(80);
+    backing.set("turboVice.mobileDriving.v1", JSON.stringify({ roadAssist: 200, acceleration: 40 }));
+    expect(readMobileDriving(storage)).toEqual({ steering: 240, acceleration: 40, roadAssist: 100 });
     panel.querySelector("#resetMobileDrivingTuning").click();
     expect(readMobileDriving(storage)).toEqual({ steering: 240, acceleration: 35, roadAssist: 100 });
     expect(backing.get("turboViceRoadAssistV1")).toBe("off");
@@ -192,4 +195,15 @@ describe("mobile thumb controls", () => {
     expect(usesTouchRoadControls(hatch)).toBe(true);
     expect(touchLegacyInput({}, sampleTouchStick(36, -15, 40))).toEqual({ up: true, down: false, left: false, right: true });
   });
+});
+
+test("stock Jeep leaves room to steer on launch and still pulls past traffic at 35%", () => {
+  const jeep = getVehicleSpec("offroadJeep"), s = car(), p = { ...createTouchPedals(), gas: true };
+  for (let i = 1; i <= 160; i++) {
+    stepVehicle(s, touchDriveInput({}, null, p, s.speed, 0.05), 0.05, [], jeep);
+    if (i === 40) expect(s.speed).toBeLessThan(6);
+    if (i === 80) expect(s.speed).toBeLessThan(12);
+  }
+  expect(s.speed).toBeGreaterThan(jeep.trafficCruiseSpeed + 5);
+  expect(jeep.maxSpeed).toBeLessThan(getVehicleSpec("blueSportGT").maxSpeed * 0.75);
 });

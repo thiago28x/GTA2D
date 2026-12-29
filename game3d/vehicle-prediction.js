@@ -1,3 +1,4 @@
+import { restoreHandbrakeDrift } from "../shared/handbrake-drift.js";
 import { stepVehicle, resolveVehiclePairCollision } from "../shared/vehicle-physics.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 
@@ -7,6 +8,7 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
     spec: v.spec,
     state: VEHICLE_STATE.DRIVEN,
     driverNetId: v.driverNetId || 1,
+    washLeft: serverState.wash ?? 0,
     x: serverState.x,
     z: serverState.z,
     heading: serverState.h,
@@ -22,6 +24,8 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
     speedMultiplier: v.speedMultiplier,
   };
 
+  restoreHandbrakeDrift(sim, serverState.df, serverState.dl);
+
   // Replay contacts against copies. Replaying throttle alone can put the
   // predicted car several metres through a parked vehicle after a crash.
   const nearby = [];
@@ -34,6 +38,7 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
       other, spec: other.spec, x: other.targetX, z: other.targetZ,
       speed: other.targetSpeed, heading: other.targetHeading,
       bumpVx: other.targetBumpX ?? 0, bumpVz: other.targetBumpZ ?? 0,
+      driftFactor: other.driftFactor, velHeading: other.velHeading,
       netState: other.netState,
       driverNetId: other.driverNetId || 0,
       riderDead: Boolean(other.riderDead),
@@ -45,7 +50,7 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
     stepVehicle(sim, input, input.dt, colliders, v.spec, map);
     for (const body of nearby) {
       if ((sim.altitude || 0) > 3.5 || (body.altitude || 0) > 3.5) continue;
-      const hit = resolveVehiclePairCollision(sim, body, map, colliders, input);
+      const hit = resolveVehiclePairCollision(sim, body, map, colliders, input, nearby);
       if (hit.collided && body.other.netState === VEHICLE_STATE.PARKED) body.coasting = true;
       if (body.coasting) stepVehicle(body, { brake: true }, input.dt, colliders, body.spec, map);
     }
