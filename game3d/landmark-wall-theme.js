@@ -11,12 +11,29 @@ const profiles=Object.freeze({
   splitDecisionLanes:{background:"#11222a",sunColor:0xa7e9dd,sunIntensity:.16,hemiIntensity:.43,mesh:.62,floor:.71,finish:"wood"},
   santaPalomaChapel:{background:"#25222c",sunColor:0xffd897,sunIntensity:.18,hemiIntensity:.46,mesh:.70,floor:.77,finish:"tile"},
 });
-export const landmarkTheme=plan=>profiles[plan.exterior?.presetKey]??profiles.velvetHour;
+export const landmarkTheme=plan=>plan.studioTheme??profiles[plan.exterior?.presetKey]??profiles.velvetHour;
 const localWidths=(l,span)=>
   Array.from({length:Math.max(0,Math.floor(l/span)-1)},(_,i)=>(i+1)*l/Math.floor(l/span)-l/2);
 const line=(b,l,y,t,c,glow=0)=>b.box(l,t,.067,0,y,.112,c,{glow});
 export function landmarkWallTrim(b,l,h,plan,p){
   const type=plan.exterior?.presetKey;
+  if(plan.studioAero){
+    // Studio-only ceramic wainscot, saturated acrylic bands, inset
+    // illuminated portholes and slender polished structural ribs.
+    b.box(l,.65,.056,0,.83,.10,"#76d7dd");
+    line(b,l,1.18,.075,"#f0ffff");
+    line(b,l,1.28,.035,"#4ce0e9",.72);
+    line(b,l,h-.25,.10,"#51c5df");
+    line(b,l,h-.12,.05,"#bffaff",.72);
+    for(const x of localWidths(l,3.05)){
+      b.box(.16,h-1.51,.082,x,(h+1.16)*.5,.118,"#e7ffff");
+      b.box(.046,h-1.64,.048,x+.13,(h+1.15)*.5,.159,"#41bbd9");
+      b.cyl(.49,.49,.06,x+1.12,2.42,.16,"#f2ffff",{rotX:Math.PI/2});
+      b.cyl(.42,.42,.075,x+1.12,2.42,.19,"#268fc5",{rotX:Math.PI/2});
+      b.cyl(.34,.34,.085,x+1.12,2.42,.23,"#91e6ef",{rotX:Math.PI/2,glow:.38});
+    }
+    return;
+  }
   if(type==="deepEndAquarium"){
     buildAquariumBasaltWall(b,l,h);
     line(b,l,h-.08,.15,"#152b2d");

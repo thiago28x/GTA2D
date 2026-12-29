@@ -205,7 +205,7 @@ export class InteriorWorld {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = home ? HOME_ATMOSPHERE : landmark ? landmarkAtmosphere(interiorRoom(type)) : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
+    this.atmosphere = placement.previewAtmosphere ?? (home ? HOME_ATMOSPHERE : landmark ? landmarkAtmosphere(interiorRoom(type)) : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
@@ -213,7 +213,7 @@ export class InteriorWorld {
         hemiIntensity: 0.0,
       }
       // The seafood shack keeps its daytime atmosphere.
-      : isBarInterior(type) && type !== "fishBar" ? NIGHT_BAR_ATMOSPHERE : null;
+      : isBarInterior(type) && type !== "fishBar" ? NIGHT_BAR_ATMOSPHERE : null);
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
@@ -270,7 +270,7 @@ export class InteriorWorld {
     this._clear();
     const plan = BAR_LAYOUTS[type];
     if (isServiceInterior(type)) {
-      this.homeRoom = buildServiceInterior(interiorRoom(type), this.group);
+      this.homeRoom = placement.previewBuilder ? placement.previewBuilder(this.group) : buildServiceInterior(interiorRoom(type), this.group);
     } else if (isHomeInterior(type)) {
       this.homeRoom = buildHomeInterior(interiorRoom(type), this.group);
       for (const pv of placement.parkedVehicles ?? []) {

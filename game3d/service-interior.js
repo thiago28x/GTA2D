@@ -264,7 +264,7 @@ export function buildServicePropMesh(b,p){
     throw Error("No renderer for "+p.type);
 }
 
-export function buildServiceInterior(plan,parent,{motion=true}={}){
+export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServicePropMesh}={}){
   const group=new THREE.Group();group.name=plan.label+" · service interior";parent.add(group);
   const p=serviceFurniturePalette(plan.palette);
   const props=plan.props.map(o=>{
@@ -392,12 +392,12 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     const layer=cinema?.layer(o);
     if(layer){
       const batch=layer==="house"?cinema.houseFurn:cinema.facade;
-      buildServicePropMesh(batch.api(o),motion?{...o,liveLandmark:true}:o);
+      propMesh(batch.api(o),motion?{...o,liveLandmark:true}:o);
       continue;
     }
     if(o.type==="aqCanopy"){
       const own=new Batch(groundLights,groundWalls,ambient);
-      buildServicePropMesh(own.api(o),o);
+      propMesh(own.api(o),o);
       const mesh=own.addTo(group,"Hanging aquarium canopy");
       if(mesh)overhangs.push({mesh,x:o.x,z:o.z,w:o.w,d:o.d});
       continue;
@@ -405,14 +405,14 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     if(focus&&o.cutawayGroup){
       const section=cutawayGroup(o.cutawayGroup);
       section.batch??=new Batch(groundLights,groundWalls,ambient);
-      buildServicePropMesh(section.batch.api(o),o);
+      propMesh(section.batch.api(o),o);
       continue;
     }
     const side=mountedSide(o,plan), upstairs=Boolean(cutawayLevel&&o.level==="mezzanine");
     const roomWall=focus&&(side||o.type==="noticeBoard"||o.type==="wallSconce")&&closestFocusWall(o,focusMounts);
     if(roomWall){
       const b=new Batch(upstairs?upperLights:groundLights,upstairs?upperWalls:groundWalls,ambient);
-      buildServicePropMesh(b.api(o),o);
+      propMesh(b.api(o),o);
       b.addTo(roomWall,"Fixtures attached to a room cutaway");
       continue;
     }
@@ -420,14 +420,14 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
       const key=focus.layer(o);
       if(!focusBatches.has(key))focusBatches.set(key,new Batch(upstairs?upperLights:groundLights,
         upstairs?upperWalls:groundWalls,ambient));
-      buildServicePropMesh(focusBatches.get(key).api(o),motion?{...o,liveCasino:true}:o);
+      propMesh(focusBatches.get(key).api(o),motion?{...o,liveCasino:true}:o);
       continue;
     }
     const key=side?side+":"+upstairs:null;
     if(side&&!mounts.has(key))mounts.set(key,{side,upstairs,
       batch:new Batch(upstairs?upperLights:cutawayLevel?groundLights:lights,upstairs?upperWalls:groundWalls,ambient)});
     const batch=side?mounts.get(key).batch:upstairs?upperFurniture:furniture;
-    buildServicePropMesh(batch.api(o),casino&&motion?{...o,liveCasino:true}:landmark&&motion?{...o,liveLandmark:true}:o);
+    propMesh(batch.api(o),casino&&motion?{...o,liveCasino:true}:landmark&&motion?{...o,liveLandmark:true}:o);
   }
   furniture.addTo(group,"Shared furniture catalog");
   for(const [key,b] of focusBatches){
