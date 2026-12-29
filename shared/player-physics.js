@@ -288,6 +288,32 @@ export function getCameraRelativeMoveDir(input, azimuth = Math.PI * 0.25) {
   return { x: rawX / len, z: rawZ / len, moving: true, ...(analog ? { strength: Math.min(1, len) } : {}) };
 }
 
+// Only help a straight push where ordinary axis sliding would stand still.
+// Look for the nearest clear lane, but spend only this frame's movement.
+function tryInteriorSidestep(state, dir, dx, dz, colliders, vehicles, spec, opts) {
+  if (!dir.moving || opts.elevY || Math.min(Math.abs(dir.x), Math.abs(dir.z)) > .001) return false;
+  const forward = dx * dir.x + dz * dir.z;
+  if (forward <= 0 || Math.abs(dx * dir.z - dz * dir.x) > .001) return false;
+  const clear = (side, ahead) => {
+    const x = state.x + side * dir.z + ahead * dir.x;
+    const z = state.z - side * dir.x + ahead * dir.z;
+    const move = tryPlayerMoveTo(x, z, colliders, vehicles, spec.radius, spec.boundsMargin, opts);
+    return move.ok && !move.elevY;
+  };
+  for (let i = 1; i <= 6; i++) {
+    for (const sign of [-1, 1]) {
+      const offset = sign * i * .09;
+      if (!clear(offset, Math.max(.45, forward)) || !clear(offset, 0)) continue;
+      const step = sign * Math.min(forward * .7, Math.abs(offset));
+      if (!clear(step, 0)) continue;
+      state.x += step * dir.z;
+      state.z -= step * dir.x;
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Advances on-foot player physics and animation state by dt seconds.
  * Mutates state.x, state.z, state.vx, state.vz, state.heading, state.speed,
@@ -353,6 +379,9 @@ export function stepPlayerOnFoot(
     state.x = nextX;
     state.z = nextZ;
     state.elevY = fullMove.elevY;
+  } else if (interior && tryInteriorSidestep(state, dir, nextX - state.x, nextZ - state.z,
+      colliders, vehicleObstacles, spec, moveOpts)) {
+    collided = true;
   } else {
     const xMove = tryPlayerMoveTo(nextX, state.z, colliders, vehicleObstacles, spec.radius, spec.boundsMargin, moveOpts);
     if (xMove.ok) {

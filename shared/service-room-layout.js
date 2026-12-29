@@ -1,6 +1,6 @@
 // Mission-location architecture only. The shared furniture catalog owns the
 // footprints. Room data can be authored without importing Three.js.
-import {homePropSpec} from "./home-prop-catalog.js";
+import {homePropCollisionSpec} from "./home-prop-catalog.js";
 
 export const serviceProp=(type,x,z,heading=0,extra={})=>({type,x,z,heading,...extra});
 export const segment=(x1,z1,x2,z2,extra={})=>({x1,z1,x2,z2,...extra});
@@ -15,7 +15,7 @@ function mezzanineCollider(level,props,partitions){
   const rel=(x,z,w,d)=>({minX:x-s.x-w/2,maxX:x-s.x+w/2,minZ:z-s.z-d/2,maxZ:z-s.z+d/2});
   const deck=rel(level.x,level.z,level.w,level.d);
   const obstacles=props.flatMap(o=>{
-    const p=homePropSpec(o);
+    const p=homePropCollisionSpec(o);
     const elevated=p.solid&&p.level==="mezzanine";
     const column=p.type==="steelColumn"&&p.h>level.y+.30&&Math.abs(p.x-level.x)<level.w/2&&Math.abs(p.z-level.z)<level.d/2;
     if(!elevated&&!column)return [];
@@ -64,7 +64,7 @@ export function serviceRoom({
   const hull=[collision(0,hd+t/2,hw+t,t/2),collision(0,-hd-t/2,hw+t,t/2),
     collision(-hw-t/2,0,t/2,hd+t),collision(hw+t/2,0,t/2,hd+t)];
   const furnishing=props.map(p=>{
-    const spec=homePropSpec(p);
+    const spec=homePropCollisionSpec(p);
     if(!spec)throw Error("Unknown service room prop: "+p.type);
     return spec;
   }).filter(p=>p.solid&&p.level!=="mezzanine"&&!(mezzanine&&p.type===(mezzanine.stairType??"steelStair"))).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));

@@ -1,4 +1,4 @@
-import { homePropSpec } from "./home-prop-catalog.js";
+import { homePropCollisionSpec } from "./home-prop-catalog.js";
 
 export const TRAVIS_MOTORHOME_PRESET = "travis_motorhome_70s";
 export const TRAVIS_MOTORHOME_SCALE = .7;
@@ -50,7 +50,7 @@ function obstacle(x,z,halfW,halfD,rotY) {
 const colliders = walls.map(({x1,z1,x2,z2})=>obstacle(
   (x1+x2)/2,(z1+z2)/2,Math.hypot(x2-x1,z2-z1)/2,.065,Math.atan2(z1-z2,x2-x1)));
 for(const prop of props){
-  const spec=homePropSpec(prop);
+  const spec=homePropCollisionSpec(prop);
   if(spec.solid)colliders.push(obstacle(prop.x,prop.z,spec.w/2,spec.d/2,prop.heading));
 }
 

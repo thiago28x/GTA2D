@@ -1,4 +1,4 @@
-import { homePropSpec } from "./home-prop-catalog.js";
+import { homePropSpec, homePropCollisionSpec } from "./home-prop-catalog.js";
 import { homeUpgradesWest } from "./home-interior-upgrades-west.js";
 import { homeUpgradesNew } from "./home-interior-upgrades-new.js";
 import { homeUpgradesAngle } from "./home-interior-upgrades-angle.js";
@@ -335,7 +335,7 @@ function garageProps(part,portal){
 }
 
 function furnishCollider(p) {
-  const {w,d,solid}=homePropSpec(p);
+  const {w,d,solid}=homePropCollisionSpec(p);
   if(!solid) return null;
   const halfW=w/2,halfD=d/2,rotY=p.heading??0;
   return {x:p.x,z:p.z,rotY,halfW,halfD,body:{halfW,halfD,offsetZ:0}};

@@ -128,6 +128,22 @@ export function homePropSpec(placement) {
   if (!placement || !Object.hasOwn(HOME_PROP_CATALOG, placement.type)) return null;
   return { ...HOME_PROP_CATALOG[placement.type], ...placement };
 }
+
+// Walkers can brush past leaves and lamp shades. Keep the pot or post
+// solid and leave the rendered dimensions and editor bounds alone.
+const baseScale = {
+  plant: .65, snakePlant: .65, parlorPalm: .6, floorLamp: .55,
+  aqFernGarden: .55, aqBasaltPlanter: .8, aqTrailLantern: .55,
+};
+export function homePropCollisionSpec(placement) {
+  const spec = homePropSpec(placement);
+  const scale = baseScale[spec?.type];
+  if (scale) {
+    spec.w *= scale;
+    spec.d *= scale;
+  }
+  return spec;
+}
 export const isHomeTelevision=type=>type==="mediaConsole" || type==="trailerTV";
 
 // Local contacts on the actual front stove ring and sink basin. Both the
