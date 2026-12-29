@@ -292,7 +292,7 @@ export function buildServiceInterior(plan,parent){
     return hideUpper;
   };
   updateCutaway();
-  return {group,updateCutaway,dispose(){
+  return {group,updateCutaway,updateActorLighting:localLights?.updateActors,dispose(){
     localLights?.dispose();textures.forEach(tex=>tex.dispose());
     group.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});group.removeFromParent();
   }};

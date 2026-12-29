@@ -753,6 +753,7 @@ export class InteriorWorld {
       }
     }
     this.people?.tick(this.time,player,hideUpper,speakerId);
+    this.homeRoom?.updateActorLighting?.(this.people?.actors);
     this.localSeat.tick(dt,player);
     this.cashRain?.tick(dt, player);
   }
