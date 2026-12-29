@@ -1,6 +1,6 @@
 # Android APK Plan (Capacitor)
 
-Status: **Phase 0 spike APK implemented — awaiting real-phone Go / No-Go test**  
+Status: **Phases 0–3 core implemented on `dev` — next: deploy `dev` CORS to test bundled APK live, then Phase 4 (Google Play Billing) & Phase 5 (FCM Push)**  
 Scope: **Android APK / Play Store only** (iOS is intentionally deferred).  
 Stack: Bun + Express/HTTP + WebSockets + Vanilla ES Modules + Three.js backend/client (`vice-key-mmo` / Turbo Vice).  
 Billing policy: **Stripe stays on Web**, **Google Play Billing** is used inside the Android store APK.
@@ -62,6 +62,12 @@ Test on your target phone (ideally also a lower-end/older Android phone if avail
 - **GO:** Playable frame rate on target phone, no frequent WebGL context loss/crashes, acceptable touch latency, audio works, WebSockets stay stable. → Proceed to Phases 1–7.
 - **NO-GO / Investigate first:** Severe WebView-only slowdown, crashes/OOMs, or broken WebGL driver behavior that doesn't happen in Chrome. → Profile and fix root cause (or evaluate TWA fallback) *before* doing Phases 1–7.
 
+### Phase 0 Real-Phone Result (Samsung Galaxy A25 — GO)
+- **Performance / gameplay:** Runs fine on low-end Galaxy A25; in-game settings menu inside `game.html` works well in landscape.
+- **Findings to fix in Phases 1–2:**
+  1. **Signup & desktop-style landing/lobby menus are cramped in forced landscape** (the Android soft keyboard covers most of the screen when typing). **Fix in Phase 1:** unlock orientation on landing/lobby/signup/menu pages (portrait-friendly) and switch natively to `sensorLandscape` + immersive mode only when entering `game.html`.
+  2. **App-switch reload / loading speed:** Switching away and back on a lower-RAM phone occasionally triggers a full WebView reload/loading screen. **Fix:** add `android:alwaysRetainTaskState="true"` + keep WebView state intact on focus changes (Phase 1), and bundle the JS/CSS/HTML shell locally inside the APK so reloads don't wait on network fetches (Phase 2).
+
 ---
 
 ## Phase 1 — Production Capacitor Shell & Repo Setup
@@ -89,7 +95,7 @@ Only start after Phase 0 passes.
 - On web, `apiBaseUrl` remains same-origin (`""`) so zero web behavior changes.
 
 ### Orientation & Fullscreen
-- Lock native landscape in `AndroidManifest.xml` for the game activity (`sensorLandscape`).
+- Lock native landscape in `AndroidManifest.xml` for the game activity (`sensorLandscape`). (index.html , landing.html , lobby.html, etc, are still portrait!)
 - Update `game3d/mobile-orientation.js` so that when running inside Capacitor Android:
   - Skip the CSS-rotated `#landscapeGame` iframe wrapper and fullscreen prompt button (`setupLoadingFullscreen`), since the native app is already fullscreen and landscape.
   - Verify `game3d/page-entry.js` loads `bootstrap.js` directly inside the native WebView.

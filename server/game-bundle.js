@@ -69,7 +69,8 @@ export function useGameBundle(html, assetRoot, directory = "bundle") {
   // large graph in the outer mobile shell (the landscape frame owns it).
   const preload = `<script>
     (() => {
-      if (window === window.top && navigator.maxTouchPoints > 0 &&
+      const isNative = Boolean(window.Capacitor?.isNativePlatform?.() || window.__GAME_CONFIG__?.platform === "android");
+      if (!isNative && window === window.top && navigator.maxTouchPoints > 0 &&
           matchMedia("(pointer: coarse)").matches) return;
       const base = ${JSON.stringify(base)};
       const entries = [${JSON.stringify(bootEntry)}, "main.js"];

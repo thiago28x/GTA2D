@@ -1,5 +1,6 @@
 param(
     [string]$ServerUrl = "",
+    [switch]$Bundled,
     [switch]$Install,
     [switch]$Launch
 )
@@ -73,12 +74,34 @@ if ($ServerUrl) {
     $env:CAPACITOR_SERVER_URL = $ServerUrl
 }
 $effectiveUrl = if ($env:CAPACITOR_SERVER_URL) { $env:CAPACITOR_SERVER_URL } else { "https://turbovice.online" }
+if ($Bundled) {
+    $env:CAPACITOR_MODE = "bundled"
+    $env:MOBILE_API_URL = $effectiveUrl
+} else {
+    $env:CAPACITOR_MODE = "remote"
+}
+Write-Host "Build mode: $($env:CAPACITOR_MODE)"
 Write-Host "Target server URL: $effectiveUrl"
 Write-Host "JAVA_HOME: $env:JAVA_HOME"
 Write-Host "ANDROID_HOME: $env:ANDROID_HOME"
 
 Push-Location $mobileRoot
 try {
+    if ($Bundled) {
+        Write-Host "Building local mobile web bundle..."
+        & bun (Join-Path (Split-Path -Parent $mobileRoot) "scripts\build-mobile-web.mjs")
+        if ($LASTEXITCODE -ne 0) {
+            throw "build-mobile-web.mjs failed with exit code $LASTEXITCODE"
+        }
+    } else {
+        $wwwDir = Join-Path $mobileRoot "www"
+        if (Test-Path $wwwDir) {
+            Remove-Item -Recurse -Force $wwwDir
+        }
+        New-Item -ItemType Directory -Force -Path $wwwDir | Out-Null
+        Set-Content -Path (Join-Path $wwwDir "index.html") -Encoding UTF8 -Value '<!doctype html><html><body style="margin:0;background:#17142b"></body></html>'
+    }
+
     & npx cap sync android
     if ($LASTEXITCODE -ne 0) {
         throw "npx cap sync android failed with exit code $LASTEXITCODE"

@@ -1,4 +1,5 @@
 import { gamePage, setupLoadingFullscreen } from "./mobile-orientation.js";
+import { isBundledCapacitorOrigin, setNativeGameMode } from "../shared/platform-runtime.js";
 import { currentLanguage, translateStaticUi } from "../shared/ui-locale.js";
 import { bootText } from "./boot-copy.js";
 import { setLoadProgress, finishLoading, waitForFirstFrame } from "./loading.js";
@@ -10,7 +11,8 @@ import { prepareDevResume } from "./dev-resume.js";
 function fetchMap(regionId) {
   performance.mark("tv:map-request-start");
   const config = window.__GAME_CONFIG__;
-  return requestRegionMap(regionId, { baseUrl: config?.missionStudioMount ? config.apiUrl : undefined }).then(result => {
+  const baseUrl = (config?.missionStudioMount || isBundledCapacitorOrigin()) ? config?.apiUrl : undefined;
+  return requestRegionMap(regionId, { baseUrl }).then(result => {
     performance.mark("tv:map-request-end");
     return result;
   });
@@ -21,7 +23,10 @@ export async function startGame() {
   const language = currentLanguage();
   document.documentElement.lang = language === "pt" ? "pt-BR" : language;
   const page = gamePage();
-  document.getElementById("changeIslandBtn").onclick = () => page.location.assign("lobby.html");
+  document.getElementById("changeIslandBtn").onclick = () => {
+    setNativeGameMode(false);
+    page.location.assign("lobby.html");
+  };
   const loadingScreen = document.getElementById("loadingScreen");
   if (loadingScreen) translateStaticUi(loadingScreen, (copy) => bootText(copy));
   setupLoadingFullscreen(document.getElementById("loadingFullscreen"), bootText("Retry fullscreen"));

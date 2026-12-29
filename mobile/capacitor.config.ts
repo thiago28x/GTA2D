@@ -1,5 +1,11 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+// Mode selection:
+// - "remote" (default until production deploys https://localhost CORS): loads live HTTPS server directly.
+// - "bundled" (Phase 2): loads local mobile/www bundle from https://localhost for fast cold boots & resumes.
+const mode = (process.env.CAPACITOR_MODE || 'remote').trim().toLowerCase();
+const isBundled = mode === 'bundled';
+
 const serverUrl = (process.env.CAPACITOR_SERVER_URL || 'https://turbovice.online').trim().replace(/\/+$/, '');
 const isCleartext = serverUrl.startsWith('http://');
 const serverHost = (() => {
@@ -15,17 +21,23 @@ const config: CapacitorConfig = {
   appName: 'Turbo Vice',
   webDir: 'www',
   backgroundColor: '#17142b',
-  server: {
-    url: serverUrl,
-    cleartext: isCleartext,
-    allowNavigation: Array.from(
-      new Set([serverHost, 'turbovice.online', '*.turbovice.online']),
-    ),
-  },
+  server: isBundled
+    ? {
+        androidScheme: 'https',
+        allowNavigation: Array.from(
+          new Set([serverHost, 'turbovice.online', '*.turbovice.online']),
+        ),
+      }
+    : {
+        url: serverUrl,
+        cleartext: isCleartext,
+        allowNavigation: Array.from(
+          new Set([serverHost, 'turbovice.online', '*.turbovice.online']),
+        ),
+      },
   android: {
-    // Phase 0 spike: allow chrome://inspect WebView profiling on debug builds.
     webContentsDebuggingEnabled: true,
-    allowMixedContent: isCleartext,
+    allowMixedContent: !isBundled && isCleartext,
     backgroundColor: '#17142b',
   },
 };

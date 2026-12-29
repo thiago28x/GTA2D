@@ -9,8 +9,11 @@
     "sync": "cap sync android",
     "copy": "cap copy android",
     "open:android": "cap open android",
+    "build:web": "bun ../scripts/build-mobile-web.mjs",
     "build:debug": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1",
-    "install:debug": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1 -Install"
+    "build:debug:bundled": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1 -Bundled",
+    "install:debug": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1 -Install -Launch",
+    "install:debug:bundled": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1 -Bundled -Install -Launch"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

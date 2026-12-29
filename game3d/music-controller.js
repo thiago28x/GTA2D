@@ -1,6 +1,21 @@
 import { isOnLandOrBridge } from "../shared/island-math.js";
 import { isHomeInterior } from "../shared/interiors.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+import { getPlatformConfig, isBundledCapacitorOrigin } from "../shared/platform-runtime.js";
+
+function resolveMusicSrc(src) {
+  if (!isBundledCapacitorOrigin()) return src;
+  const { apiBaseUrl } = getPlatformConfig();
+  if (!apiBaseUrl) return src;
+  try {
+    const parsed = new URL(src);
+    if (parsed.pathname.includes("/assets/music/")) {
+      const idx = parsed.pathname.indexOf("/assets/music/");
+      return apiBaseUrl + parsed.pathname.slice(idx);
+    }
+  } catch {}
+  return src;
+}
 
 const MUSIC_TRACKS = {
   safehouse: {
@@ -286,9 +301,10 @@ export function createMusicController({
     if (!same) {
       player.pause();
       saveBeachTime(player);
-      const alreadyLoaded = deckTracks.get(player) === track.id && player.src === track.src;
+      const trackSrc = resolveMusicSrc(track.src);
+      const alreadyLoaded = deckTracks.get(player) === track.id && player.src === trackSrc;
       if (!alreadyLoaded) {
-        player.src = track.src;
+        player.src = trackSrc;
         deckTracks.set(player, track.id);
         if (isBeach(track.id)) {
           const resumeAt = savedTimes.get(track.id);
