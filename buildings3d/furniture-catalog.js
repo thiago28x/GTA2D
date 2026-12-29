@@ -5,7 +5,7 @@ import {isServiceInterior} from "../shared/service-interiors.js";
 // Only reusable, individually modeled items are catalog entries. Bespoke
 // furniture baked into an older room stays visible in that room's preview.
 export const FURNITURE_GROUPS = new Map();
-export const FURNITURE_CATALOG = new Map(Object.entries(HOME_PROP_CATALOG).map(([type, spec]) => {
+export const FURNITURE_CATALOG = new Map(Object.entries(HOME_PROP_CATALOG).filter(([,spec])=>!spec.catalogHidden).map(([type, spec]) => {
   const item = {type, ...spec, variants: [], rooms: new Set()};
   if (!FURNITURE_GROUPS.has(item.category)) FURNITURE_GROUPS.set(item.category, []);
   FURNITURE_GROUPS.get(item.category).push(item);
@@ -21,7 +21,7 @@ for (const [roomId, {label}] of Object.entries(INTERIOR_TYPES)) {
     const entry = FURNITURE_CATALOG.get(placement.type);
     if (!entry) continue;
     const spec = homePropSpec(placement);
-    const {type,x,y,z,heading,level,solid,...props} = placement;
+    const {type,x,y,z,heading,level,solid,spots,...props} = placement;
     const key = JSON.stringify([type,roomId,props]);
     if (!roomVariants.has(key)) {
       const variant = {roomId, label, spec, home, palette: plan.palette, instances: 1};

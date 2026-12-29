@@ -5,6 +5,8 @@ import {buildCasinoGown} from "../npcs3d/casino-look.js";
 import { routinePose } from "../shared/interior-life.js";
 import {interiorRoom} from "../shared/interiors.js";
 import {CasinoActivities} from "./casino-activities.js";
+import {LandmarkActivities} from "./landmark-activities.js";
+import {isLandmarkActorType} from "../shared/landmark-interior-cast.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
 import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from "./date-scene.js";
@@ -39,12 +41,13 @@ function handProp(built, routine, serving) {
 }
 
 export class InteriorPeople {
-  constructor(parent, cast, type, casinoVisuals=null) {
+  constructor(parent, cast, type, casinoVisuals=null, landmarkVisuals=null) {
     this.cast = cast;
     this.parent=parent;
     this.type=type;
     this.actors = cast.map(actor => this.makeActor(actor));
     this.casino=type==="luckyTideCasino"?new CasinoActivities(interiorRoom(type),this.actors,casinoVisuals):null;
+    this.landmark=isLandmarkActorType(type)?new LandmarkActivities(type,interiorRoom(type),this.actors,landmarkVisuals):null;
     this.dateScene=new DateSceneVisual(parent);
     this.ambientService=new AmbientInteriorService(parent,type,cast);
   }
@@ -58,11 +61,11 @@ export class InteriorPeople {
       built.group.position.set(actor.x,actor.seat || (actor.elevY ?? 0) + NPC_FLOOR_OFFSET,actor.z);
       built.group.rotation.y = actor.heading;
       this.parent.add(built.group);
-      const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
+      const dance = actor.routine === "dance" && !actor.landmarkGuest && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
       const tag = actor.companion && actor.name ? createNameTag(actor.name, {y:tagHeight(actor), maxDist:16}) : null;
       if (tag) built.group.add(tag);
       const browseProfile=!actor.companion && actor.routine==="browse"?interiorBrowseProfile(this.type,actor):null;
-      return {actor,built,outfitId,tag,browseProfile,browseSample:createBrowseSample(built,browseProfile),prop:actor.companion ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
+      return {actor,built,outfitId,tag,browseProfile,browseSample:createBrowseSample(built,browseProfile),prop:actor.companion || actor.landmarkGuest ? null : handProp(built,actor.routine,actor.serving),dance,speakingFrom:0,speakingUntil:0,rainFrom:0,rainUntil:0,rainLook:0,rainPower:1};
   }
 
   removeCompanion(id) {
@@ -165,8 +168,9 @@ export class InteriorPeople {
     this.dateScene.tick(dateTime,player);
     const ambientHost=this.ambientService.tick(time,dt,player,this.actors,Boolean(this.dateScene.scene));
     this.casino?.tick(time,dt,player,hideUpper,speakerId);
+    this.landmark?.tick(time,dt,player,hideUpper,speakerId);
     this.actors.forEach((entry,i) => {
-      if(this.casino&&entry.actor.casinoGuest)return;
+      if((this.casino&&entry.actor.casinoGuest)||(this.landmark&&entry.actor.landmarkGuest))return;
       if(entry.missionStaged)return;
       const {actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving}=entry;
       if(entry===ambientHost || this.dateScene.actorService(entry,dateTime))return;
@@ -296,6 +300,7 @@ export class InteriorPeople {
   dispose() {
     this.stopServing();
     this.casino?.dispose();
+    this.landmark?.dispose();
     for (const entry of this.actors) {
       const {built,prop,browseSample,tag}=entry;
       clearHomeAccessories(entry);

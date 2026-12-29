@@ -1,7 +1,12 @@
 // Shared, versioned furnishing definitions. Footprints are metres; local +Z
 // faces the room. Keep visual recipes out of this module: server movement and
 // editor tools can consume the same metadata without a renderer.
-export const HOME_PROP_CATALOG_VERSION = 6;
+import {NIGHTLIFE_FIXTURES} from "./landmark-nightlife-fixtures.js";
+import {ENTERTAINMENT_FIXTURES} from "./landmark-entertainment-fixtures.js";
+import {AQUARIUM_CHAPEL_FIXTURES} from "./landmark-aquarium-chapel-fixtures.js";
+import {CHAPEL_FIXTURES} from "./landmark-chapel-fixtures.js";
+
+export const HOME_PROP_CATALOG_VERSION = 7;
 
 const prop = (label, category, w, d, h, extra = {}) =>
   Object.freeze({ label, category, w, d, h, solid: true, ...extra });
@@ -9,6 +14,8 @@ const decorative = { solid: false };
 const light = (y, radius, color, strength) => Object.freeze({ y, radius, color, strength });
 
 export const HOME_PROP_CATALOG = Object.freeze({
+  ...NIGHTLIFE_FIXTURES, ...ENTERTAINMENT_FIXTURES, ...AQUARIUM_CHAPEL_FIXTURES, ...CHAPEL_FIXTURES,
+  landmarkActivity:prop("Landmark activity marker","Landmarks",.01,.01,.01,{solid:false,catalogHidden:true}),
   sofa: prop("Three-seat sofa", "Living", 2.12, .82, .85),
   loungeChair: prop("Lounge chair", "Living", .84, .78, .81),
   coffeeTable: prop("Coffee table", "Living", 1.10, .56, .38),

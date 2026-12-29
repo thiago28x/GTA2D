@@ -7,7 +7,7 @@ import { interactionAt } from "../shared/interior-life.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
-import { SERVICE_INTERIORS, isServiceInterior } from "../shared/service-interiors.js";
+import { SERVICE_INTERIORS, isServiceInterior, isLandmarkInterior } from "../shared/service-interiors.js";
 import { interiorRoom, INTERIOR_TYPES, isHomeInterior } from "../shared/interiors.js";
 import { updateNameTags } from "../game3d/nametag.js";
 import { curatedHomePalettes, randomBuildingSeed, seedCuratedHome } from "./building-options.js";
@@ -1283,7 +1283,7 @@ for (const [type, { label, storyHome, premiumHome }] of Object.entries(INTERIOR_
     if (location.hash === "#" + type) frameInterior();
     else location.hash = type;
   };
-  (storyHome ? storyHomeButtons : premiumHome ? premiumHomeButtons : isHomeInterior(type) ? homeButtons : isServiceInterior(type) && type !== "luckyTideCasino" ? missionButtons : venueButtons).append(button);
+  (storyHome ? storyHomeButtons : premiumHome ? premiumHomeButtons : isHomeInterior(type) ? homeButtons : isServiceInterior(type) && type !== "luckyTideCasino" && !isLandmarkInterior(type) ? missionButtons : venueButtons).append(button);
 }
 const showHomeInterior = document.getElementById("showHomeInterior");
 function selectedHome() {
@@ -1294,7 +1294,7 @@ function selectedHome() {
 function syncHomeLink() {
   const type=selectedHome();
   showHomeInterior.hidden = !type;
-  showHomeInterior.textContent=type==="luckyTideCasino"?"View Casino Interior":isServiceInterior(type)?"View Mission Interior":"View Ground-Floor Interior";
+  showHomeInterior.textContent=type==="luckyTideCasino"?"View Casino Interior":isLandmarkInterior(type)?"View Landmark Interior":isServiceInterior(type)?"View Mission Interior":"View Ground-Floor Interior";
 }
 showHomeInterior.onclick = () => {
   const key = selectedHome();

@@ -2,8 +2,8 @@ import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar, buildJukebox } from "./bar-interiors.js";
-import { buildServiceInterior, CASINO_ATMOSPHERE, SERVICE_ATMOSPHERE } from "./service-interior.js";
-import { isServiceInterior } from "../shared/service-interiors.js";
+import { buildServiceInterior, CASINO_ATMOSPHERE, SERVICE_ATMOSPHERE, landmarkAtmosphere } from "./service-interior.js";
+import { isServiceInterior, isLandmarkInterior } from "../shared/service-interiors.js";
 import { buildPelicanBankInterior, BANK_ATMOSPHERE } from "./pelican-bank-interior.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
 import {HomeSeatVisual} from "./home-seat-visual.js";
@@ -196,7 +196,8 @@ export class InteriorWorld {
     this.type = type;
     this._build(type, placement);
     const home = isHomeInterior(type);
-    const emissiveLift = type === "luckyTideCasino" ? .10 : type === "tikiBar" ? .13 : .38;
+    const landmark=isLandmarkInterior(type);
+    const emissiveLift = type === "luckyTideCasino" || landmark ? .10 : type === "tikiBar" ? .13 : .38;
     if (!home) this.group.traverse((node) => {
       const m = node.material;
       // Instanced trim has a white base material and individual tint colors.
@@ -204,7 +205,7 @@ export class InteriorWorld {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = home ? HOME_ATMOSPHERE : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
+    this.atmosphere = home ? HOME_ATMOSPHERE : landmark ? landmarkAtmosphere(interiorRoom(type)) : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
@@ -216,7 +217,7 @@ export class InteriorWorld {
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
-    this.people = new InteriorPeople(this.group, cast, type, this.homeRoom?.casinoVisuals);
+    this.people = new InteriorPeople(this.group, cast, type, this.homeRoom?.casinoVisuals,this.homeRoom?.landmarkVisuals);
     this.cashRain = isBarInterior(type) ? new CashRainFX(this.group) : null;
     this.group.visible = true;
     this.tick(0);
@@ -742,6 +743,7 @@ export class InteriorWorld {
       this.partition.visible = !inside;
     }
     this.time += dt;
+    this.homeRoom?.landmarkVisuals?.update(this.time);
     this.bar?.animate?.(this.time);
     if (this.exitRing && player) {
       const dx = player.x - this.exitRing.position.x;

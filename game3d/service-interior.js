@@ -8,6 +8,19 @@ import {homePropSpec} from "../shared/home-prop-catalog.js";
 import {createSignPanel} from "../buildings3d/world-sign.js";
 import {bakeCasinoLightPools,casinoLighting} from "./casino-lighting.js";
 import {casinoFixtureVisuals} from "./casino-fixture-visuals.js";
+import {buildNightlifeFurniture,buildNightlifeMotion} from "./landmark-nightlife-furniture.js";
+import {buildEntertainmentFurniture,buildEntertainmentMotion} from "./landmark-entertainment-furniture.js";
+import {buildAquariumChapelFurniture,buildAquariumChapelMotion} from "./landmark-aquarium-chapel-furniture.js";
+import {buildChapelFurniture,buildChapelMotion} from "./landmark-chapel-furniture.js";
+import {landmarkTheme,landmarkWallTrim} from "./landmark-wall-theme.js";
+import {LANDMARK_COPY} from "../shared/landmark-copy.js";
+import {makeUiTranslator} from "../shared/ui-locale.js";
+
+const landmarkText=makeUiTranslator(LANDMARK_COPY);
+export function landmarkAtmosphere(plan){
+  const theme=landmarkTheme(plan);
+  return {...theme,background:new THREE.Color(theme.background)};
+}
 
 export const SERVICE_ATMOSPHERE=Object.freeze({
   background:new THREE.Color("#20252d"),sunColor:0xffe8c5,
@@ -37,8 +50,8 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
   const zones=[{x:cx,z:cz,w:plan.width,d:plan.depth,finish:baseFinish,color:p.floor},...plan.zones]
     .map(z=>({...z,rgb:channels(z.color??p.floor)}));
   const obstacles=props.filter(p=>p.solid).map(p=>({...p,c:Math.cos(p.heading||0),s:Math.sin(p.heading||0)}));
-  const casino=plan.style==="casino";
-  const lampColors=casino?[]:lamps.map(l=>({...l,colors:channels(l.tintCss)}));
+  const casino=plan.style==="casino", landmark=plan.style==="landmark", usePools=casino||landmark;
+  const lampColors=usePools?[]:lamps.map(l=>({...l,colors:channels(l.tintCss)}));
   for(let j=0;j<pz;j++)for(let i=0;i<px;i++){
     const x=cx+(i+.5)*plan.width/px-hw,z=cz+(pz-j-.5)*plan.depth/pz-hd;
     let zone=zones[0];for(let k=1;k<zones.length;k++)if(inside(x,z,zones[k]))zone=zones[k];
@@ -54,9 +67,16 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
       const row=Math.floor(fz/.24);
       if(mod(fz,.24)<.019||mod(fx+row*.57,1.28)<.016)shade*=.66;
       else shade*=.92+noise(row,Math.floor(fx/1.2))*.17;
+    }else if(zone.finish==="terrazzo"){
+      const chip=noise(i*5,j*7);
+      shade*=chip>.979?1.22:chip<.034?.78:1.02;
+      if(mod(fx,.89)<.020||mod(fz,.89)<.020)shade*=.82;
+    }else if(zone.finish==="dance"){
+      const cell=.54,gap=Math.min(mod(fx,cell),mod(fz,cell));
+      shade*=gap<.021?.57:((Math.floor(fx/cell)+Math.floor(fz/cell))%2?.96:1.18);
     }else if(zone.finish==="carpet"){
       shade*=n>.84?1.04:.98;
-      if(plan.style==="casino"){
+      if(usePools){
         const diamond=Math.abs(mod(fx,.74)-.37)+Math.abs(mod(fz,.74)-.37);
         if(Math.abs(diamond-.245)<.022)shade*=1.25;
         if(diamond<.086)shade*=1.36;
@@ -75,6 +95,7 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
       if(Math.abs(u)<o.w/2+.11&&Math.abs(v)<o.d/2+.11){shade*=.75;break;}
     }
     if(casino)shade*=.28;
+    else if(landmark)shade*=landmarkTheme(plan).floor;
     let r=zone.rgb[0]*shade,g=zone.rgb[1]*shade,b=zone.rgb[2]*shade;
     for(const l of lampColors){
       const a=Math.max(0,1-((x-l.x)**2+(z-l.z)**2)/(l.radius*l.radius))**2*l.strength*.19;
@@ -83,7 +104,7 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
     const k=(j*px+i)*4;
     data[k]=clamp(r,0,255);data[k+1]=clamp(g,0,255);data[k+2]=clamp(b,0,255);data[k+3]=255;
   }
-  if(casino)bakeCasinoLightPools(data,px,pz,{width:plan.width,depth:plan.depth,x:cx,z:cz},lamps,walls);
+  if(usePools)bakeCasinoLightPools(data,px,pz,{width:plan.width,depth:plan.depth,x:cx,z:cz},lamps,walls);
   const tex=new THREE.DataTexture(data,px,pz);tex.colorSpace=THREE.SRGBColorSpace;
   tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;
   tex.generateMipmaps=false;tex.needsUpdate=true;return tex;
@@ -154,6 +175,8 @@ function wallMesh(w,plan,p,lights,group,uppers,lowBatch,ambient=1){
       b.box(.034,h-1.34,.073,x,(h+1.04)/2,.139,"#c69878");
       b.box(.31,.10,.099,x,1.18,.118,"#c69878");
     }
+  }else if(plan.style==="landmark"){
+    landmarkWallTrim(b,l,h,plan,p);
   }else if(plan.style==="gallery" || plan.style==="retail"){
     // Public venues get painted paneling, a clean dado, and fine crown trim.
     b.box(l,.48,.045,0,.80,.096,tint(p.accent,24));
@@ -200,24 +223,26 @@ function mountedSide(p,plan){
 }
 
 export function buildServicePropMesh(b,p){
-  if(!buildServiceFurniture(p.type,b,p)&&!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildJakeProp(p.type,b,p))
+  if(p.type==="landmarkActivity")return;
+  if(!buildNightlifeFurniture(p.type,b,p)&&!buildEntertainmentFurniture(p.type,b,p)&&!buildAquariumChapelFurniture(p.type,b,p)&&!buildChapelFurniture(p.type,b,p)&&
+      !buildServiceFurniture(p.type,b,p)&&!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildJakeProp(p.type,b,p))
     throw Error("No renderer for "+p.type);
 }
 
-export function buildServiceInterior(plan,parent){
+export function buildServiceInterior(plan,parent,{motion=true}={}){
   const group=new THREE.Group();group.name=plan.label+" · service interior";parent.add(group);
   const p=serviceFurniturePalette(plan.palette);
   const props=plan.props.map(o=>({...homePropSpec(o),palette:p}));
-  const casino=plan.style==="casino";
+  const casino=plan.style==="casino",landmark=plan.style==="landmark",usePools=casino||landmark;
   const lights=props.flatMap(o=>{
     if(!o.light)return [];
-    const l=o.light, offset=casino?(l.forward??0):0, heading=o.heading??0;
+    const l=o.light, offset=usePools?(l.forward??0):0, heading=o.heading??0;
     const tintCss=o.color??l.color,color=new THREE.Color(tintCss);
     return [{...l,x:o.x+Math.sin(heading)*offset,z:o.z+Math.cos(heading)*offset,
       y:(o.y??0)+l.y,tint:color.toArray(),tintCss,color,level:o.level,side:mountedSide(o,plan)}];
   });
   const cutawayLevel=plan.mezzanine?.floorCutaway?plan.mezzanine:null;
-  const ambient=casino?.18:1, uppers=[],upperPieces=[];
+  const ambient=casino?.18:landmark?landmarkTheme(plan).mesh:1, uppers=[],upperPieces=[];
   const groundLights=lights.filter(l=>l.level!=="mezzanine"),upperLights=lights.filter(l=>l.level==="mezzanine");
   const groundWalls=plan.walls.filter(w=>w.level!=="mezzanine");
   const upperWalls=plan.walls.filter(w=>w.level==="mezzanine"||w.side!=="partition");
@@ -247,7 +272,7 @@ export function buildServiceInterior(plan,parent){
     mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);group.add(mesh);return mesh;
   };
   texturedFloor(plan.width,plan.depth,0,.003,0,
-    floorTexture(plan,p,props.filter(o=>o.level!=="mezzanine"),groundLights,{walls:groundWalls}));
+    floorTexture(plan,p,props.filter(o=>o.level!=="mezzanine"),groundLights,{walls:groundWalls,baseFinish:landmark?landmarkTheme(plan).finish:"concrete"}));
   if(casino&&cutawayLevel){
     const {x,z,w,d,y,floorColor,floorZones}=cutawayLevel;
     const tex=floorTexture({width:w,depth:d,style:"casino",zones:floorZones??[]},
@@ -255,8 +280,15 @@ export function buildServiceInterior(plan,parent){
       {x,z,walls:upperWalls,baseFinish:"carpet"});
     upperPieces.push(texturedFloor(w-.08,d-.08,x,y+.0035,z,tex));
   }
-  const localLights=casino?casinoLighting(group,lights,groundWalls,upperWalls):null;
-  const casinoVisuals=casino?casinoFixtureVisuals(group,props):null;
+  const localLights=usePools?casinoLighting(group,lights,groundWalls,upperWalls):null;
+  const casinoVisuals=casino&&motion?casinoFixtureVisuals(group,props):null;
+  const venueMotion=landmark&&motion?[buildNightlifeMotion(group,plan,props),
+    buildEntertainmentMotion(group,plan,props),buildAquariumChapelMotion(group,plan,props),buildChapelMotion(group,plan,props)].filter(Boolean):[];
+  const landmarkVisuals=venueMotion.length?{
+    update:time=>venueMotion.forEach(m=>m.update?.(time)),
+    trigger:(kind,index,time,actorId,spot)=>venueMotion.forEach(m=>m.trigger?m.trigger(kind,index,time,actorId,spot):m.activate?.(index,kind,time,actorId,spot)),
+    dispose:()=>venueMotion.forEach(m=>m.dispose?.()),
+  }:null;
   const furniture=new Batch(cutawayLevel?groundLights:lights,groundWalls,ambient), mounts=new Map();
   for(const o of props){
     const side=mountedSide(o,plan), upstairs=Boolean(cutawayLevel&&o.level==="mezzanine");
@@ -264,7 +296,7 @@ export function buildServiceInterior(plan,parent){
     if(side&&!mounts.has(key))mounts.set(key,{side,upstairs,
       batch:new Batch(upstairs?upperLights:cutawayLevel?groundLights:lights,upstairs?upperWalls:groundWalls,ambient)});
     const batch=side?mounts.get(key).batch:upstairs?upperFurniture:furniture;
-    buildServicePropMesh(batch.api(o),casino?{...o,liveCasino:true}:o);
+    buildServicePropMesh(batch.api(o),casino&&motion?{...o,liveCasino:true}:landmark&&motion?{...o,liveLandmark:true}:o);
   }
   furniture.addTo(group,"Shared furniture catalog");
   const upperMesh=upperFurniture.addTo(group,"Mezzanine furniture and deck");
@@ -274,7 +306,10 @@ export function buildServiceInterior(plan,parent){
     if(mesh)uppers.push({mesh,side,upstairs});
   }
   for(const s of plan.signs){
-    const panel=createSignPanel(s.text,s.w,s.h,{bgColor:plan.style==="hotel"?"#284e4c":"#2b393d",textColor:s.color??"#f4e5c3",depth:.045,compact:true});
+    const panel=createSignPanel(landmark?landmarkText(s.text):s.text,s.w,s.h,{
+      bgColor:s.bgColor??(plan.style==="hotel"?"#284e4c":landmark?p.trim:"#2b393d"),
+      textColor:s.color??"#f4e5c3",depth:.045,compact:true,face:s.face,
+    });
     const heading=s.heading||0;panel.position.set(s.x+Math.sin(heading)*.096,s.y,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;group.add(panel);
     const side=mountedSide(s,plan), upstairs=Boolean(cutawayLevel&&s.level==="mezzanine");
     if(side)uppers.push({mesh:panel,side,upstairs});
@@ -295,8 +330,8 @@ export function buildServiceInterior(plan,parent){
     return hideUpper;
   };
   updateCutaway();
-  return {group,updateCutaway,casinoVisuals,updateActorLighting:localLights?.updateActors,dispose(){
-    casinoVisuals?.dispose();localLights?.dispose();textures.forEach(tex=>tex.dispose());
+  return {group,updateCutaway,casinoVisuals,landmarkVisuals,updateActorLighting:localLights?.updateActors,dispose(){
+    casinoVisuals?.dispose();landmarkVisuals?.dispose();localLights?.dispose();textures.forEach(tex=>tex.dispose());
     group.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});group.removeFromParent();
   }};
 }
