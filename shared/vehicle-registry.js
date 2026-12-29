@@ -358,7 +358,7 @@ export class VehicleRegistry {
   // next snapshot doesn't drive through a car or restore its old parking spot.
   resolveDrivenContacts(driver, tick, colliders = [], input = null) {
     if ((driver.altitude || 0) > 3.5) return;
-    const contactIds = this.grid.queryRadius(driver.x, driver.z, 8);
+    const contactIds = this.grid.queryRadius(driver.x, driver.z, 10);
     const nearby = contactIds.map(id => this.get(id)).filter(v => v &&
       (!v.storyVehicleOwner || v.storyVehicleOwner === driver.driverId));
     for (const id of contactIds) {
@@ -374,7 +374,14 @@ export class VehicleRegistry {
         other.knockbackVz = traffic.knockbackVz;
       }
       const hit = resolveVehiclePairCollision(driver, other, this.map, colliders, input, nearby);
-      if (!hit.collided) continue;
+      if (!hit.collided && !hit.yielding) continue;
+      if (traffic && (hit.trafficRearBump || hit.yielding)) {
+        traffic.yieldTime = hit.trafficRearBump ? 0.5 : 0.2;
+        if (hit.firstRearBump) {
+          // Kick the rear toward the free side, then let the lane follower settle it.
+          traffic.tailSwing = -hit.bumpSide * Math.min(0.25, 0.07 + hit.closingSpeed * 0.01);
+        }
+      }
       // Tank crush: driving over a non-tank vehicle wrecks it outright.
       if (driver.modelId === "tank" && other.modelId !== "tank" &&
           Math.abs(driver.speed) > 2 && other.damage &&

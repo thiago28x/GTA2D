@@ -304,7 +304,7 @@ export class WorldVehiclesManager {
         v.suspension?.animateWheels(v.wheels, v.speed, dt);
       }
       if (v.suspension && v.bodyGroup && (
-        Math.abs(v.suspension.pitch) > 1e-4 || Math.abs(v.suspension.roll) > 1e-4 ||
+        Math.abs(v.suspension.pitchVel) > 1e-4 || Math.abs(v.suspension.pitch) > 1e-4 || Math.abs(v.suspension.roll) > 1e-4 ||
         Math.abs(v.suspension.bounceY) > 1e-4 || Math.abs(v.suspension.wheelie) > 1e-4 ||
         Math.abs(v.suspension.stoppie) > 1e-4
       )) {

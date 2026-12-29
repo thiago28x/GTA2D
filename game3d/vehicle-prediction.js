@@ -50,7 +50,7 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
     stepVehicle(sim, input, input.dt, colliders, v.spec, map);
     for (const body of nearby) {
       if ((sim.altitude || 0) > 3.5 || (body.altitude || 0) > 3.5) continue;
-      const hit = resolveVehiclePairCollision(sim, body, map, colliders, input);
+      const hit = resolveVehiclePairCollision(sim, body, map, colliders, input, nearby);
       if (hit.collided && body.other.netState === VEHICLE_STATE.PARKED) body.coasting = true;
       if (body.coasting) stepVehicle(body, { brake: true }, input.dt, colliders, body.spec, map);
     }

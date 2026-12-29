@@ -5,7 +5,6 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
-- [ ] Codex driving — tuning stock car speeds, road assist offsets, traffic yielding and glancing hits.
 - [x] Codex bounded stale controls and ordered boarding/exit acknowledgements. Touch Chrome 2px delayed snapshots and real WS passed. 102 pass, 3 baseline failures (solo diner, wall escape, garage SERVER_BUSY). Verify on A25 with updated room and client.
 - [x] Codex editor performance on dev. Chrome road click 7 ms, keyboard undo/redo 80–92 ms. Terrain, poles, road drawing and transforms batch detail work. Mixed edits matched history after idle.
 - [ ] Map 1 route gap in rays_beach_rescue from vicekey.beach_rescue to vicekey.beach_checkpoint_4 on both committed and working maps (editor-story-routes.test.js). Verify authored access before release.
@@ -21,7 +20,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
-- Codex game driving — ee20ba05 handbrake drift and sample SFX, plus Road Assist (desktop opt-in, mobile 100% default, keyboard turn and reload verified). Bundled Chrome touch, gas through S-bends, replay, bikes, jet ski and mute verified. Wall-escape distance test also fails on baseline ad8a2205.
+- Codex game driving — ee20ba05 handbrake drift and sample SFX, plus Road Assist (desktop opt-in, mobile 100% default, keyboard turn and reload verified). Bundled Chrome touch, gas through S-bends, replay, bikes, jet ski and mute verified. Wall escape fixed. fb521b5b scales 94 cars equally, e06353d4 enables passing. NPC spacing tests on Vice Key, Rust Harbor and Miami Core also fail identically on 16f8ae10.
 
 - Authored interaction range stays unchanged; green interior mission cues point to the actual NPC, with small ground cues reserved for non-NPC targets. Positive mission and interaction UI uses Vice Green, not the warning/selection palette.
 

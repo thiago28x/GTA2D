@@ -5829,7 +5829,13 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
 
       activeVehicle.syncTransform();
       b.syncTransform?.();
-      if (pair.firstRearBump && !vehicleAudio?.active) playVehicleSound("bump", 0.3);
+      if (pair.firstRearBump) {
+        const strength = Math.min(1, pair.closingSpeed / 20);
+        activeVehicle.suspension?.triggerImpact(0.20 + 0.16 * strength, -pair.bumpSide * 0.25);
+        b.suspension?.triggerImpact(0.35 + 0.46 * strength, pair.bumpSide);
+        if (vehicleAudio?.active) impactSpeed = Math.max(impactSpeed, 3 + 4 * strength);
+        else playVehicleSound("bump", 0.3);
+      }
 
       if (isTwoWheeler(b) && !bIsPlayerBike && pair.impactSpeed > 1.8) {
         npcManager?.ejectRiderFromCrash?.(b.id, pair.nx, pair.nz, pair.impactSpeed);
