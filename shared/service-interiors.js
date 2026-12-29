@@ -5,6 +5,13 @@ import {bobGarageRoom} from "./service-room-bob.js";
 import {laurelRoom} from "./service-room-laurel.js";
 import {baitRoom} from "./service-room-bait.js";
 import {luckyTideCasinoRoom} from "./service-room-lucky-tide.js";
+import {NIGHTLIFE_ROOMS} from "./landmark-nightlife-rooms.js";
+import {ENTERTAINMENT_ROOMS} from "./landmark-entertainment-rooms.js";
+import {AQUARIUM_CHAPEL_ROOMS} from "./landmark-aquarium-chapel-rooms.js";
+import {CHAPEL_ROOMS} from "./landmark-chapel-rooms.js";
+
+export const LANDMARK_INTERIORS=Object.freeze({...NIGHTLIFE_ROOMS,...ENTERTAINMENT_ROOMS,...AQUARIUM_CHAPEL_ROOMS,...CHAPEL_ROOMS});
+export const isLandmarkInterior=type=>Object.hasOwn(LANDMARK_INTERIORS,type);
 
 export const SERVICE_INTERIORS=Object.freeze({
   fishPacking:fishPackingRoom,
@@ -17,5 +24,6 @@ export const SERVICE_INTERIORS=Object.freeze({
   outfitters:outfittersRoom,
   fishMarket:fishMarketRoom,
   luckyTideCasino:luckyTideCasinoRoom,
+  ...LANDMARK_INTERIORS,
 });
 export const isServiceInterior=type=>Object.hasOwn(SERVICE_INTERIORS,type);
