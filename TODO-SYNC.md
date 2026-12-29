@@ -20,7 +20,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Verified / regression traps
 
-- Codex game driving — ee20ba05 handbrake drift and sample SFX, plus Road Assist (desktop opt-in, mobile 100% default, keyboard turn and reload verified). Bundled Chrome touch, gas through S-bends, replay, bikes, jet ski and mute verified. Wall escape fixed. fb521b5b scales 94 cars equally, e06353d4 enables passing. NPC spacing tests on Vice Key, Rust Harbor and Miami Core also fail identically on 16f8ae10.
+- Codex game driving — ee20ba05 handbrake drift and sample SFX, plus Road Assist (desktop opt-in, mobile 100% default, keyboard turn and reload verified). Bundled Chrome touch, gas through S-bends, replay, bikes, jet ski and mute verified. Wall escape fixed. Chrome taxi rear bump verified with both right tires lifting 0.52 m. fb521b5b scales 94 cars equally, e06353d4 enables passing. NPC spacing tests on Vice Key, Rust Harbor and Miami Core also fail identically on 16f8ae10.
 
 - Authored interaction range stays unchanged; green interior mission cues point to the actual NPC, with small ground cues reserved for non-NPC targets. Positive mission and interaction UI uses Vice Green, not the warning/selection palette.
 

@@ -95,6 +95,7 @@ export class WorldVehiclesManager {
       const v = this.byNetId.get(id);
       if (!v) continue;
       this.closeups.remove(v);
+      v.bumpTip = null;
       this.group.remove(v.group);
       v.yachtWake?.clear();
       this.byNetId.delete(id);
@@ -183,6 +184,10 @@ export class WorldVehiclesManager {
         v.repairVersion = sv.rv;
       }
       v.netState = sv.st || v.netState;
+      // If the room resolved contact before local prediction, play it once.
+      if (sv.rb && !v.lastRearBump) v.tipFromBump(Math.sign(sv.rb), Math.abs(sv.rb));
+      v.lastRearBump = sv.rb;
+      if (v.netState !== VEHICLE_STATE.TRAFFIC) v.bumpTip = null;
       v.riderDead = Boolean(sv.rd);
       v.driverNetId = sv.d || 0;
       v.targetX = sv.x;
@@ -287,6 +292,7 @@ export class WorldVehiclesManager {
       const prevAlt = v.altitude || 0;
       const prevFall = v.fallAngle || 0;
       const prevBounce = v.bounceY || 0;
+      if (v.bumpTip) v.advanceBumpTip(dt);
       updateRemoteVehiclePose(v, localDrivenNetId ? v.contactTarget : null, alpha, now);
       v.altitude = prevAlt + ((v.targetAltitude || 0) - prevAlt) * alpha;
       v.fallAngle = prevFall + ((v.targetFallAngle || 0) - prevFall) * alpha;

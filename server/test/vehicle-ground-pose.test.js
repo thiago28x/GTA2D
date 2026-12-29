@@ -68,3 +68,26 @@ test("real authored terrain: cached vehicle transforms exactly match uncached ac
     v.dispose();
   }
 });
+
+test("a taxi shoved left lifts both right tires, rebounds once and settles without changing physics", () => {
+  for (const side of [1, -1]) {
+    const v = new DrivableVehicle({ carId: "yellowTaxiCab", built: built(), heading: 1.2, speed: 8 });
+    const initial = snapshot(v);
+    const height = (x, z) => v.group.localToWorld(new THREE.Vector3(x, 0, z)).y - v.groundY;
+    v.tipFromBump(side, 0.8);
+    const advance = dt => { v.advanceBumpTip(dt); v.syncTransform(); };
+    advance(0.09);
+    for (const z of [-1.3, 1.3]) {
+      expect(height(-side * v.halfW, z)).toBeGreaterThan(0.55);
+      expect(height(side * v.halfW, z)).toBeCloseTo(0, 5);
+    }
+    v.tipFromBump(side, 0.8); // delayed room confirmation must not restart it
+    advance(0.15);
+    expect(height(-side * v.halfW, 1.3)).toBeCloseTo(0, 5);
+    advance(0.05);
+    expect(height(-side * v.halfW, 1.3)).toBeGreaterThan(0.05);
+    advance(0.06);
+    expect(snapshot(v)).toEqual(initial);
+    expect(v.speed).toBe(8);
+  }
+});

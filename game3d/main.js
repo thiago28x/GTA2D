@@ -5823,7 +5823,7 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
       if (pair.firstRearBump) {
         const strength = Math.min(1, pair.closingSpeed / 20);
         activeVehicle.suspension?.triggerImpact(0.20 + 0.16 * strength, -pair.bumpSide * 0.25);
-        b.suspension?.triggerImpact(0.35 + 0.46 * strength, pair.bumpSide);
+        b.tipFromBump(pair.bumpSide, strength);
         if (vehicleAudio?.active) impactSpeed = Math.max(impactSpeed, 3 + 4 * strength);
         else playVehicleSound("bump", 0.3);
       }

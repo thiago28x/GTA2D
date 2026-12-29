@@ -71,6 +71,7 @@ test("authoritative vehicle registry keeps NPC lane offset and player health aft
   expect(b.dirtyTick).toBe(123);
   expect(b.trafficData.yieldTime).toBeGreaterThan(0);
   expect(b.trafficData.tailSwing * b.x).toBeLessThan(0);
+  expect(registry.serializeHot(b).rb * b.x).toBeGreaterThan(0);
 });
 
 test("moving traffic yields progressively, gives one bump and lets the player through", () => {

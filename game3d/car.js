@@ -117,6 +117,7 @@ export class DrivableVehicle {
     this.spinVel = 0;
     this.bounceY = 0;
     this.bounceVy = 0;
+    this.bumpTip = null;
     this.waveY = 0;
     this.waveSurfaceY = 0;
     this.wavePitch = 0;
@@ -391,6 +392,28 @@ export class DrivableVehicle {
     this.syncTransform();
   }
 
+  // Roll the entire model, including the wheels, around the outer tire
+  // contact line. Local +X is left when looking forward from behind.
+  tipFromBump(side, strength) {
+    if (this.bumpTip || this.sinking) return;
+    this.bumpTip = { time: 0, peak: -side * (0.28 + 0.18 * strength), angle: 0 };
+  }
+
+  advanceBumpTip(dt) {
+    const tip = this.bumpTip;
+    tip.time += dt;
+    const t = tip.time;
+    if (t >= 0.34 || this.sinking) {
+      this.bumpTip = null;
+      return;
+    }
+    // Snap up in 90 ms, slap down, then one much smaller tire rebound.
+    const arc = t < 0.09 ? Math.sin(t / 0.09 * Math.PI / 2)
+      : t < 0.24 ? Math.cos((t - 0.09) / 0.15 * Math.PI / 2)
+      : 0.16 * Math.sin((t - 0.24) / 0.10 * Math.PI);
+    tip.angle = tip.peak * arc;
+  }
+
   syncTransform() {
     const waterCapable = isWaterCapableVehicle(this.spec);
     const terrainGraded = hasTerrainGrade(this.map);
@@ -421,13 +444,15 @@ export class DrivableVehicle {
         roll = Math.atan2(h(g*.84,-f*.84)-h(-g*.84,f*.84),1.68);
       }
     }
+    const tip = this.bumpTip?.angle || 0;
+    const tipLift = tip ? this.halfW * Math.abs(Math.sin(tip)) : 0;
     const fallLift = Math.abs(Math.sin(fallAngle)) * 0.22;
     const waveY = this.sinking ? 0 : (this.waveY || 0);
     const wavePitch = this.sinking ? 0 : (this.wavePitch || 0);
     const waveRoll = this.sinking ? 0 : (this.waveRoll || 0);
     this.group.position.set(
       this.x,
-      this.groundY + (this.altitude || 0) + (this.bounceY || 0) + waveY + fallLift,
+      this.groundY + (this.altitude || 0) + (this.bounceY || 0) + waveY + fallLift + tipLift,
       this.z
     );
     this.group.rotation.y = this.heading;
@@ -438,7 +463,7 @@ export class DrivableVehicle {
         this.group.rotation.order = "YXZ";
         this.group.rotation.x = pitch + wavePitch;
       }
-      this.group.rotation.z = fallAngle + roll + waveRoll;
+      this.group.rotation.z = fallAngle + roll + waveRoll + tip;
     }
   }
 

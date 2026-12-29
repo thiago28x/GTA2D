@@ -379,6 +379,7 @@ export class VehicleRegistry {
         traffic.yieldTime = hit.trafficRearBump ? 0.5 : 0.2;
         if (hit.firstRearBump) {
           // Kick the rear toward the free side, then let the lane follower settle it.
+          traffic.bumpTip = hit.bumpSide * Math.min(1, hit.closingSpeed / 20);
           traffic.tailSwing = -hit.bumpSide * Math.min(0.25, 0.07 + hit.closingSpeed * 0.01);
         }
       }
@@ -925,6 +926,7 @@ export class VehicleRegistry {
       dl: v.driftFactor ? round3(v.heading - v.velHeading) : undefined,
       bx: v.bumpVx ? round2(v.bumpVx) : undefined,
       bz: v.bumpVz ? round2(v.bumpVz) : undefined,
+      rb: Math.abs(v.trafficData?.tailSwing) > 0.025 ? round2(v.trafficData.bumpTip) : undefined,
       fa: v.fallAngle ? round2(v.fallAngle) : undefined,
       by: v.bounceY ? round2(v.bounceY) : undefined,
       st: v.state,
