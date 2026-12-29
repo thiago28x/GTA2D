@@ -6008,7 +6008,7 @@ function tick(now) {
           roadAssistIndex ??= buildTouchRoadAssist(regionMap, world.colliders);
           const assist = touchRoadControl(roadAssistIndex, roadAssistState, activeVehicle, {
             axis: isTouchDevice ? touchStick?.roadAxis : vehicleSteer(baseInput),
-            dt: seconds, strength: isTouchDevice ? mobileDriveTuning.roadAssist / 100 : 1,
+            dt: seconds, mobile: isTouchDevice, vehicles: simVehicles, strength: isTouchDevice ? mobileDriveTuning.roadAssist / 100 : 1,
           });
           if (isTouchDevice) {
             activeInput = touchDriveInput(baseInput, touchStick, touchPedals, activeVehicle.speed, seconds, assist, mobileDriveTuning);

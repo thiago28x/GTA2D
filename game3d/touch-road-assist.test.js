@@ -151,3 +151,50 @@ test("a fast right flick on a tight Rust Harbor turn holds the exit lane at 20 f
   expect(state.path.id).toBe(turn.toLane);
   expect(state.s).toBeGreaterThan(10);
 });
+
+function drivePastTraffic({ mobile, wall = false, hold = 0.35, axis = 1 }) {
+  const path = { id: "pass", kind: "lane", halfWidth: 3, laneOffset: 1.5, length: 80,
+    samples: [0, 80].map(s => ({ x: 0, z: s - 40, heading: 0, s, dx: 0, dz: 1 })) };
+  const car = carAt(path, 5, 19);
+  const state = { ...createTouchRoadState(), path, car, blend: 1, s: 5 };
+  const colliders = wall ? [{ x: 3.3, z: -14, halfW: 0.9, halfD: 24 }] : [];
+  const track = { turns: new Map(), colliders };
+  const traffic = { state: "traffic", heading: 0, x: 0, z: -24, speed: 9 };
+  const dt = 1 / 60;
+  let clearance = Infinity, peak = 0, collided = false;
+  for (let i = 0; i < 180; i++) {
+    const cmd = touchRoadControl(track, state, car, {
+      mobile, vehicles: [traffic], axis: i * dt < hold ? axis : 0, dt,
+    });
+    if (!cmd) return { released: true, time: i * dt };
+    const hit = stepVehicle(car, { throttle: 1, steer: cmd.steer, roadAssist: true }, dt,
+      colliders, { ...car.spec, maxSpeed: 19 });
+    collided ||= hit.collided;
+    traffic.z += traffic.speed * dt;
+    if (Math.abs(traffic.z - car.z) < 2) clearance = Math.min(clearance, car.x);
+    peak = Math.max(peak, Math.abs(car.x));
+  }
+  return { clearance, peak, collided, final: car.x, speed: car.speed };
+}
+
+test("a passing gesture holds a clear line, then eases back without lifting", () => {
+  for (const mobile of [false, true]) {
+    const run = drivePastTraffic({ mobile });
+    expect(run.clearance).toBeGreaterThan(2.6);
+    expect(Math.abs(run.final)).toBeLessThan(0.45);
+    expect(run.speed).toBeCloseTo(19);
+    const edge = drivePastTraffic({ mobile, wall: true });
+    expect(edge.collided).toBe(false);
+    expect(edge.peak).toBeLessThan(1);
+  }
+});
+
+test("partial steering adjusts position and mobile gives the thumb longer before release", () => {
+  const partial = drivePastTraffic({ mobile: true, axis: 0.52 });
+  expect(partial.peak).toBeGreaterThan(0.65);
+  expect(partial.peak).toBeLessThan(2);
+  const desktop = drivePastTraffic({ mobile: false, hold: 1 });
+  const mobile = drivePastTraffic({ mobile: true, hold: 1 });
+  expect(desktop.released && mobile.released).toBe(true);
+  expect(mobile.time).toBeGreaterThan(desktop.time);
+});
