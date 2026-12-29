@@ -10,7 +10,7 @@ const upper=(type,x,z,heading=0,extra={})=>p(type,x,z,heading,{
 
 const cabinets=["flamingo","pearl","moon"];
 const slots=(slotBank,points,phase=0)=>points.map(([x,z,heading],i)=>
-  p("casinoSlot",x,z,heading,{slotBank,variant:cabinets[(i+phase)%cabinets.length]}));
+  p("casinoSlot",x,z,heading,{slotBank,variant:cabinets[(i+phase)%cabinets.length],h:[1.63,1.53,1.80][(i+phase)%cabinets.length]}));
 const west=slots("tidepool",Array.from({length:11},(_,i)=>[-9.15,-4.78+i*.88,PI/2]));
 const islands=slots("island",[-6.61,-5.79,-4.97,-4.15,-3.33].flatMap(x=>[
   [x,-2.95,PI],[x,-2.13,0],[x,2.52,PI],
