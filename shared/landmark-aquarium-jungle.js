@@ -12,7 +12,7 @@ export const AQUARIUM_JUNGLE_FIXTURES=Object.freeze({
   aqMangrove:fixture("Twisted mangrove with spreading roots",2.74,1.66,3.74,{light:foliageLight(.28,3.35)}),
   aqCanopy:fixture("Suspended monstera and liana canopy",3.17,1.68,1.40,{solid:false}),
   aqBasaltSpire:fixture("Faceted basalt grotto outcrop",1.34,1.01,2.86),
-  aqTrailLantern:fixture("Bronze and glass jungle trail lantern",.36,.35,1.25,{light:amberLight()}),
+  aqTrailLantern:fixture("Bronze and glass jungle trail lantern",.36,.35,1.25,{solid:false,light:amberLight()}),
   aqWoodCrossing:fixture("Weathered mangrove boardwalk",2.24,2.67,.095,{solid:false}),
   aqJungleArch:fixture("Vine-covered basalt passage arch",3.44,.73,3.88,{solid:false,
     light:light(2.94,2.2,.54,"#78c692",.25,[.83,.16])}),

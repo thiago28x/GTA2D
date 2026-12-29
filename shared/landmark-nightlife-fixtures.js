@@ -19,7 +19,7 @@ export const NIGHTLIFE_FIXTURES=Object.freeze({
   nightGrandPiano:item("Baby grand piano","Nightlife",1.49,1.58,1.18),
   nightDrumKit:item("Live jazz drum kit","Nightlife",1.86,1.35,1.45),
   nightStandingBass:item("Upright double bass","Nightlife",.72,.54,1.68),
-  nightMicStand:item("Vintage standing microphone","Nightlife",.52,.50,1.37),
+  nightMicStand:item("Vintage standing microphone","Nightlife",.52,.50,1.37,{solid:false}),
   nightDecoFan:item("Art Deco glass sunburst lamp","Lighting",.64,.30,.93,{solid:false,light:light(.25,2.8,"#ffbb88",.92)}),
   nightChandelier:item("Stacked crystal ballroom chandelier","Lighting",2.42,2.42,1.02,{solid:false,light:light(.14,4.2,"#ffc48b",1.07)}),
   nightGlassBlocks:item("Art Deco glass-block panel","Architecture",2.86,.22,2.40,deco),

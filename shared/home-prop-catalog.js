@@ -22,13 +22,13 @@ export const HOME_PROP_CATALOG = Object.freeze({
   mediaConsole: prop("TV and stereo cabinet", "Living", 1.30, .39, 1.14),
   bookshelf: prop("Bookshelf", "Living", .94, .29, 1.48),
   rug: prop("Woven area rug", "Decor", 2.30, 1.52, .012, decorative),
-  plant: prop("Potted rubber plant", "Decor", .42, .42, .86),
-  snakePlant: prop("Potted snake plant", "Decor", .36, .36, 1.02),
-  parlorPalm: prop("Potted parlor palm", "Decor", .62, .62, 1.35),
+  plant: prop("Potted rubber plant", "Decor", .42, .42, .86, decorative),
+  snakePlant: prop("Potted snake plant", "Decor", .36, .36, 1.02, decorative),
+  parlorPalm: prop("Potted parlor palm", "Decor", .62, .62, 1.35, decorative),
   artwork: prop("Framed print", "Decor", .72, .045, .50, decorative),
   entryBench: prop("Entry bench and cubbies", "Living", .94, .36, .75),
   floorLamp: prop("Shaded floor lamp", "Lighting", .31, .31, 1.60,
-    { light: light(1.45, 2.55, "#ffd397", .83) }),
+    { ...decorative, light: light(1.45, 2.55, "#ffd397", .83) }),
   tableLamp: prop("Ceramic table lamp", "Lighting", .28, .28, .55,
     { solid:false, light: light(.46, 1.65, "#ffbd77", .70) }),
   wallSconce: prop("Frosted wall sconce", "Lighting", .24, .18, .35,
@@ -54,14 +54,14 @@ export const HOME_PROP_CATALOG = Object.freeze({
   tackleRack: prop("Rod rack and tackle shelf", "Living", .80, .29, 1.92),
   boatingBoard: prop("Tide chart and family snapshots", "Decor", .87, .08, .63, decorative),
   dockCrate: prop("Dock crate and folded life vest", "Living", .49, .38, .46),
-  boxFan: prop("Aqua box fan", "Utility", .44, .24, .46),
+  boxFan: prop("Aqua box fan", "Utility", .44, .24, .46, decorative),
   trailerBench: prop("Patched motorhome bench", "Living", 1.55, .65, .87),
   trailerBunk: prop("Sagging trailer bunk", "Bedroom", .96, 1.47, .57),
   trailerGalley: prop("Grimy compact trailer galley", "Kitchen", 1.81, .56, 1.52),
   trailerTV: prop("Old CRT on a milk crate", "Living", .57, .40, .87),
   trailerDash: prop("Parked motorhome dashboard", "Utility", 2.04, .33, .77),
   trailerLaundry: prop("Slumped laundry basket", "Utility", .54, .38, .42),
-  trailerTrash: prop("Overfilled trailer trash", "Utility", .37, .38, .49),
+  trailerTrash: prop("Overfilled trailer trash", "Utility", .37, .38, .49, decorative),
   trailerLitter: prop("Flattened floor litter", "Decor", .76, .56, .095, decorative),
   patioSet: prop("Lanai chairs and side table", "Porch", 1.45, 1.43, .80),
   // Shared service and industrial furniture. The same mesh and footprint
@@ -129,11 +129,10 @@ export function homePropSpec(placement) {
   return { ...HOME_PROP_CATALOG[placement.type], ...placement };
 }
 
-// Walkers can brush past leaves and lamp shades. Keep the pot or post
-// solid and leave the rendered dimensions and editor bounds alone.
+// Leave room to brush past foliage and seat edges without moving the art.
 const baseScale = {
-  plant: .65, snakePlant: .65, parlorPalm: .6, floorLamp: .55,
-  aqFernGarden: .55, aqBasaltPlanter: .8, aqTrailLantern: .55,
+  casinoStool: .65, nightCafeChair: .7, officeChair: .75,
+  aqFernGarden: .55, aqBasaltPlanter: .8,
 };
 export function homePropCollisionSpec(placement) {
   const spec = homePropSpec(placement);

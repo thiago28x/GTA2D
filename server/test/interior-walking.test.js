@@ -12,12 +12,19 @@ function walk(colliders, x, hz = 60, input = { up: true }) {
   return p;
 }
 
-test("walk between overhanging foliage and a lamp while their bases stay solid", () => {
+test("lightweight decor cannot seal a one-person aisle", () => {
+  for (const type of ["floorLamp", "aqTrailLantern", "plant", "parlorPalm", "nightMicStand"]) {
+    const { colliders } = serviceRoom({ width: 1.1, depth: 20, props: [serviceProp(type, 0, 0)] });
+    const end = walk(colliders, 0);
+    expect(end.x).toBeCloseTo(0);
+    expect(end.z).toBeLessThan(-2);
+  }
+});
+
+test("walk past overhanging foliage while the planting bed stays solid", () => {
   const props = [serviceProp("aqFernGarden", -.89, 0), serviceProp("aqTrailLantern", .57, 0)];
   const { colliders } = serviceRoom({ width: 12, depth: 20, props });
-  for (const p of props) {
-    expect(canPlayerMoveTo(p.x, p.z, colliders, [], undefined, 0, { interior: true })).toBe(false);
-  }
+  expect(canPlayerMoveTo(props[0].x, 0, colliders, [], undefined, 0, { interior: true })).toBe(false);
   const end = walk(colliders, 0);
   expect(end.x).toBeCloseTo(0);
   expect(end.z).toBeLessThan(-2);
