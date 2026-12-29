@@ -35,6 +35,18 @@ const MUSIC_TRACKS = {
     title: "Rusty Anchor",
     src: new URL("../assets/music/interior/rusty-anchor/Rusty Anchor.m4a", import.meta.url).href,
   },
+  casino: [
+    {
+      id: "casino-1",
+      title: "Casino 1",
+      src: new URL("../assets/music/interior/casino/casino1.m4a", import.meta.url).href,
+    },
+    {
+      id: "casino-2",
+      title: "Casino 2",
+      src: new URL("../assets/music/interior/casino/casino2.m4a", import.meta.url).href,
+    },
+  ],
   morning: [{
     id: "morning",
     title: "Miami Sunrise Loop",
@@ -119,7 +131,7 @@ export function createMusicController({
   translate = text => text, getStorage = () => localStorage,
   now = () => performance.now(), onError = error => console.warn("Could not play background music.", error),
 } = {}) {
-  const indexes = { morning: 0, day: 0, night: 0, beach: 0 }, heard = new Set();
+  const indexes = { morning: 0, day: 0, night: 0, beach: 0, casino: 0 }, heard = new Set();
   const reported = new Set();
   const deckTracks = new WeakMap(), savedTimes = new Map();
   const isBeach = id => (tracks.beach ?? []).some(item => item.id === id);
@@ -143,6 +155,14 @@ export function createMusicController({
     } else if (interiorType === "tikiBar") {
       track = tracks.saltyParrot;
       nextStation = "tikiBar";
+    } else if (interiorType === "luckyTideCasino") {
+      const choices = tracks.casino;
+      if (station !== "casino") {
+        if (heard.has("casino")) indexes.casino = (indexes.casino + 1) % choices.length;
+        heard.add("casino");
+      }
+      track = choices[indexes.casino];
+      nextStation = "casino";
     } else if (onWater) {
       const choices = tracks.beach;
       if (station !== "beach") {
