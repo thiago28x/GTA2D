@@ -130,7 +130,7 @@ class MemoryStore {
     if (!player) return;
     if (!this.positions.has(playerId)) this.positions.set(playerId, new Map());
     this.positions.get(playerId).set(state.regionId ?? DEFAULT_REGION_ID, {
-      x: state.x, z: state.z, heading: state.heading,
+      x: state.x, z: state.z, heading: state.heading, interior: state.interior ?? null,
     });
     player.x = state.x;
     player.z = state.z;
@@ -431,7 +431,8 @@ class PostgresStore {
       UPDATE players
       SET island_positions = island_positions || jsonb_build_object(
             ${state.regionId ?? DEFAULT_REGION_ID}::text,
-            jsonb_build_object('x', ${state.x}::float8, 'z', ${state.z}::float8, 'heading', ${state.heading}::float8)),
+            jsonb_build_object('x', ${state.x}::float8, 'z', ${state.z}::float8, 'heading', ${state.heading}::float8,
+              'interior', ${JSON.stringify(state.interior ?? null)}::jsonb)),
           pos_x = ${state.x},
           pos_z = ${state.z},
           heading = ${state.heading},
@@ -484,16 +485,16 @@ class PostgresStore {
     const tuples = [];
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      const base = i * 5;
-      tuples.push(`($${base + 1}::text, $${base + 2}::double precision, $${base + 3}::double precision, $${base + 4}::double precision, $${base + 5}::text)`);
-      params.push(e.playerId, e.x, e.z, e.heading, e.regionId ?? DEFAULT_REGION_ID);
+      const base = i * 6;
+      tuples.push(`($${base + 1}::text, $${base + 2}::double precision, $${base + 3}::double precision, $${base + 4}::double precision, $${base + 5}::text, $${base + 6}::jsonb)`);
+      params.push(e.playerId, e.x, e.z, e.heading, e.regionId ?? DEFAULT_REGION_ID, JSON.stringify(e.interior ?? null));
     }
     await this.sql.unsafe(
       `UPDATE players AS p
        SET island_positions = p.island_positions || jsonb_build_object(
-             v.region_id, jsonb_build_object('x', v.pos_x, 'z', v.pos_z, 'heading', v.heading)),
+             v.region_id, jsonb_build_object('x', v.pos_x, 'z', v.pos_z, 'heading', v.heading, 'interior', v.interior)),
            pos_x = v.pos_x, pos_z = v.pos_z, heading = v.heading, updated_at = NOW()
-       FROM (VALUES ${tuples.join(",")}) AS v(id, pos_x, pos_z, heading, region_id)
+       FROM (VALUES ${tuples.join(",")}) AS v(id, pos_x, pos_z, heading, region_id, interior)
        WHERE p.id = v.id`,
       params
     );

@@ -33,19 +33,21 @@ export class GameRoom extends SimulationRoom {
 
   // Each entrance is already its own player/visit instance. Never look up an
   // owner from a door or from client data: shared exteriors are not shared deeds.
-  configurePropertyVisit(player, door, visit) {
+  configurePropertyVisit(player, door, visit, {publish = true} = {}) {
     const property = this.propertiesByDoor.get(door.doorId);
     if (!property) return;
     if (this.store?.housingPlaytest) visit.propertyAccess = "tour"; // read-only while verifying
     if ((player.isImpersonation && !this.store?.housingPlaytest) || (!this.store?.sql && !this.store?.housingPlaytest)) return;
-    void Promise.resolve(this.store.sql ? ownsProperty(this.store.sql,player.id,property.id) : this.store.sessionHousing.owns(player.id,property.id)).then(owned => {
+    return Promise.resolve(this.store.sql ? ownsProperty(this.store.sql,player.id,property.id) : this.store.sessionHousing.owns(player.id,property.id)).then(owned => {
       if (this.players.get(player.id) !== player || player.interior !== visit) return;
       if (!owned && !this.store.housingPlaytest) return; // original unowned visits unchanged when off
       visit.propertyAccess = owned ? "owner" : "tour";
       visit.property = {id:property.id,name:property.name,access:visit.propertyAccess};
       const resumed=owned && this.companions.resumeHome(player,visit);
-      this._sendInteriorState(player);
-      if(resumed)this.companions.entered(player);
+      if(publish){
+        this._sendInteriorState(player);
+        if(resumed)this.companions.entered(player);
+      }
     }).catch(error => console.warn("[housing] Could not verify a home visit:", error.message));
   }
 }

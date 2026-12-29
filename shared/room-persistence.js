@@ -120,6 +120,18 @@ export function persistPlayerCrime(room, player) {
   return pending;
 }
 
+// The world anchor stays outside for map/legacy consumers. Private-room
+// coordinates have their own namespace and must not be treated as street coordinates.
+export function checkpointPose(player) {
+  const visit = player.pendingRespawn ? null : player.interior;
+  const at = player.pendingRespawn?.spawn ?? visit?.returnAnchor ?? player;
+  const pos = visit?.position;
+  return { x: at.x, z: at.z, heading: at.heading,
+    interior: visit && pos ? { doorId: visit.doorId, type: visit.type,
+      x: pos.x, z: pos.z, heading: pos.heading, elevY: pos.elevY ?? 0,
+      viaGarage: Boolean(visit.enteredViaGarage) } : null };
+}
+
 export function checkpointRoom(room) {
   if (room._checkpointInFlight) return room._checkpointInFlight;
   const operation = (async () => {
@@ -127,13 +139,10 @@ export function checkpointRoom(room) {
       const dirty = [];
       for (const player of room.players.values()) {
         if (!player.dirtyCheckpoint) continue;
-        const at = player.pendingRespawn?.spawn ?? player.interior?.returnAnchor ?? player;
         dirty.push({
           regionId: room.regionId,
           playerId: player.id,
-          x: at.x,
-          z: at.z,
-          heading: at.heading,
+          ...checkpointPose(player),
           _ref: player,
         });
       }
@@ -149,8 +158,9 @@ export function checkpointRoom(room) {
         p.lastSavedZ = saved.z;
         // Never clear movement that happened while a database write was
         // pending. Compare the same authoritative position representation.
-        const now = p.pendingRespawn?.spawn ?? p.interior?.returnAnchor ?? p;
-        p.dirtyCheckpoint = now.x !== saved.x || now.z !== saved.z || now.heading !== saved.heading;
+        const now = checkpointPose(p);
+        p.dirtyCheckpoint = now.x !== saved.x || now.z !== saved.z || now.heading !== saved.heading ||
+          JSON.stringify(now.interior) !== JSON.stringify(saved.interior);
       }
     } catch (e) {
       console.error("[room] checkpointAll failed:", e);
@@ -181,8 +191,7 @@ export async function checkpointDepartedPlayer(room, player, challengeDone) {
   // already detached from simulation; the earlier periodic batch still
   // must finish before writing this position.
   const previousCheckpoint = room._checkpointInFlight;
-  const pose = player.interior?.returnAnchor ?? player;
-  const finalPose = { x: pose.x, z: pose.z, heading: pose.heading, regionId: room.regionId };
+  const finalPose = { ...checkpointPose(player), regionId: room.regionId };
   const missionDone = Promise.resolve().then(() => room.missions?.detach(player));
   // Actor is already removed and cannot enqueue a new action. Drain every
   // accepted transaction before a replacement connection reads its wallet,

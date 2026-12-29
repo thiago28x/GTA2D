@@ -1,7 +1,7 @@
 import { joinTasks,cancelledJoin,invalidFriendJoin,discardPreparedPlayer } from "./room-join.js";
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
 import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, queueLevelRewards, checkpointRoom, checkpointDepartedPlayer, trackPlayerWork } from "./room-persistence.js";
-import { createVisit, moveInside, interactInside } from "./interior-service.js";
+import { createVisit, moveInside, interactInside, restoreInteriorPosition } from "./interior-service.js";
 import {COMPANION_WARDROBE_ACTION,loadCompanionOutfits} from "./companion-wardrobe.js";
 import { createRoomCompanions } from "./room-companions.js";
 import { buyAtShop } from "./shop-service.js";
@@ -530,7 +530,18 @@ export class GameRoom {
 
     this.players.set(player.id, player);
     this.playersByNetId.set(player.netId, player);
-    this.grid.upsert(player.id, player.x, player.z);
+    const resume = !spawnOverride && !spawnNearPlayerId && !playtestMissionId &&
+      !player.storyFreeze && !player.pendingRespawn && player.mode === PLAYER_MODE.ON_FOOT
+      ? saved.interior : null;
+    const resumeDoor = resume && this.doorsById.get(resume.doorId);
+    if (resumeDoor && resumeDoor.type === resume.type) {
+      await this._openInteriorVisit(player, resumeDoor, {viaGarage: Boolean(resume.viaGarage), resume});
+      this.companions.enter(player, player.interior);
+    } else {
+      this.grid.upsert(player.id, player.x, player.z);
+      // Invalidate stale saved doors and intentional friend/editor spawns.
+      if (saved.interior) player.dirtyCheckpoint = true;
+    }
 
     const nowMs = Date.now();
     return {
@@ -583,6 +594,7 @@ export class GameRoom {
           armor: player.armor,
         },
         ...vehicleWelcome,
+        ...(player.interior ? { interior: this._interiorStatePayload(player) } : {}),
       },
     };
   }
@@ -802,9 +814,8 @@ export class GameRoom {
     return !!p && !p.interior && !p.storyFreeze && !p.pendingRespawn && !missionCurbsideLocked(p) && this.combat.attack(p, message);
   }
 
-  _sendInteriorState(player, extra = {}) {
-    try {
-      player.sendFn(encodeMessage({
+  _interiorStatePayload(player, extra = {}) {
+    return {
         type: S2C.INTERIOR_STATE,
         inside: Boolean(player.interior),
         interiorType: player.interior?.type ?? null,
@@ -821,12 +832,16 @@ export class GameRoom {
         z: round2(player.z),
         heading: round3(player.heading),
         elevY: player.elevY ?? 0,
+        ...(player.interior ? { interiorPosition: { ...player.interior.position } } : {}),
         money: player.money,
         hp: player.law.hp,
         armor: player.armor,
         ...extra,
-      }));
-    } catch {}
+    };
+  }
+
+  _sendInteriorState(player, extra = {}) {
+    try { player.sendFn(encodeMessage(this._interiorStatePayload(player, extra))); } catch {}
   }
 
   handleInteriorEnter(playerId, doorId, { viaGarage = false, bayIndex = null } = {}) {
@@ -904,6 +919,14 @@ export class GameRoom {
         return reject("TOO_FAR");
       }
     }
+    this._openInteriorVisit(player, door, {viaGarage, tidiedVehicle});
+    this.companions.enter(player, player.interior);
+    this._sendInteriorState(player, tidiedVehicle ? { tidiedVehicle } : {});
+    this.companions.entered(player);
+    return { ok: true, type: door.type, doorId: door.doorId, ...(tidiedVehicle ? { tidiedVehicle } : {}) };
+  }
+
+  _openInteriorVisit(player, door, {viaGarage = false, tidiedVehicle = null, resume = null} = {}) {
     const home= isHomeInterior(door.type)?this.homePropsByDoor.get(door.doorId):null;
     const homeEntry=home?this.mapObjectsById.get(home.placementId):null;
     const garageMats=interiorRoom(door.type)?.garageMats??[];
@@ -914,10 +937,11 @@ export class GameRoom {
       enteredViaGarage: Boolean(viaGarage),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
-    this.configurePropertyVisit?.(player,door,player.interior);
+    if (resume) restoreInteriorPosition(player.interior, resume);
+    const propertyReady = this.configurePropertyVisit?.(player,door,player.interior,{publish: !resume});
     player.interior.collectionDrops=collectionVisitDrops(player,player.interior);
-    // Park at the doorstep: street position, checkpoint and grid all keep
-    // pointing at the door while the client runs the room locally.
+    // Park street coordinates at the threshold. Interior movement and
+    // persistence use the separate authoritative visit position.
     player.x = door.x;
     player.z = door.z;
     player.elevY = door.elevY ?? 0;
@@ -928,15 +952,14 @@ export class GameRoom {
     resetMovement(player);
     this.grid.remove(player.id);
     player.dirtyCheckpoint = true;
-    this.companions.enter(player, player.interior);
-    this._sendInteriorState(player, tidiedVehicle ? { tidiedVehicle } : {});
-    this.companions.entered(player);
-    return { ok: true, type: door.type, doorId: door.doorId, ...(tidiedVehicle ? { tidiedVehicle } : {}) };
+    return propertyReady;
   }
 
   handleInteriorMove(playerId, msg) {
     const player = this.players.get(playerId);
-    return moveInside(player?.interior, msg);
+    const moved = moveInside(player?.interior, msg);
+    if (moved) player.dirtyCheckpoint = true;
+    return moved;
   }
 
   handleInteriorExit(playerId, visitId, { vehicleId = null } = {}) {

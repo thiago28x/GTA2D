@@ -1318,12 +1318,12 @@ function enterInteriorLocal(msg) {
     const room = interiorRoom(msg.interiorType);
     visit.floorProfile=room.floorProfile;
     visit.cameraRooms=room.roomFocus?.rooms;
-    const spawn = msg.viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn;
-    player.setPosition(spawn.x, spawn.z, spawn.heading);
+    const spawn = msg.interiorPosition ?? (msg.viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn);
+    player.setPosition(spawn.x, spawn.z, spawn.heading, spawn.elevY ?? 0);
     renderer.setInteriorCamera(true);
     renderer.azimuth = 0; // behind player, looking toward the counter (-Z)
     renderer.elevation = 0.78;
-    renderer.target.set(player.x, 1.1, player.z);
+    renderer.target.set(player.x, player.y + 1.1, player.z);
     renderer.desiredTarget.copy(renderer.target);
     updateControlsHud();
   });
@@ -2848,6 +2848,11 @@ const net = new NetClient({
         renderer.target.set(player.x, (returningFromInterior ? player.y : 0) + 0.6, player.z);
         renderer.desiredTarget.copy(renderer.target);
       }
+    }
+    if (msg.interior?.inside) {
+      // Build the restored room before the loading cover is lifted; the
+      // ordinary interior transition marks the first actual indoor frame.
+      net.onInteriorState(msg.interior);
     }
     if (firstWelcome) markSpawnSettled("server");
     updateStatsHud();
@@ -4500,6 +4505,7 @@ window.addEventListener("focus", () => {
   syncAudioWithTabState();
 });
 window.addEventListener("pagehide", () => {
+  net.flushInteriorInput();
   if (inLocalStoryPlaytest) net.disconnect();
   else if (net.isOnline) rememberDevRegion(authUser?.id, net.resumeRegionId);
   tabHidden = true;

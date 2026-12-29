@@ -12,7 +12,8 @@ import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { interiorCast, guestLines, canTalk, residentColliders } from "./interior-life.js";
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
 import { residentialGarageCarCollider } from "./residential-garage-vehicles.js";
-import { stepPlayerOnFoot } from "./player-physics.js";
+import { stepPlayerOnFoot, canPlayerMoveTo, DEFAULT_PLAYER_SPEC } from "./player-physics.js";
+import { interiorFloorHeight } from "./interior-floor-profile.js";
 import { NET_DEFAULTS } from "./protocol.js";
 
 export const MAKE_IT_RAIN_ACTION = "make_it_rain";
@@ -50,6 +51,39 @@ export function createVisit(type, doorId, { viaGarage = false, garageParkedVehic
     garageParkedVehicles, conversations:new Map(),
     credit:.2, lastMove:enteredAt, busy:false, hostSeat:null,
   };
+}
+
+// Recreate a fresh visit and only restore a saved pose still on that room's
+// current floor and clear of its furniture. Never reuse old visit IDs.
+export function restoreInteriorPosition(visit, saved) {
+  if (![saved?.x, saved?.z, saved?.heading, saved?.elevY].every(Number.isFinite)) return false;
+  const room = interiorRoom(visit.type);
+  const floor = { minX: (room.centerX ?? 0) - room.width / 2,
+    maxX: (room.centerX ?? 0) + room.width / 2,
+    minZ: (room.centerZ ?? 0) - room.depth / 2,
+    maxZ: (room.centerZ ?? 0) + room.depth / 2 };
+  const inFloor = (x,z) => [floor,...(room.floorExtensions ?? [])].some(r =>
+    x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ);
+  const { radius, boundsMargin } = DEFAULT_PLAYER_SPEC;
+  const legal = (x,z) => {
+    if (!inFloor(x,z) || !canPlayerMoveTo(x,z,visit.obstacles,[], radius,boundsMargin,
+          {interior:true,elevY:saved.elevY})) return null;
+    const pose = {...visit.position,x,z,heading:saved.heading,elevY:saved.elevY,vx:0,vz:0};
+    stepPlayerOnFoot(pose,{},1/60,{interior:true,colliders:visit.obstacles,floorProfile:room.floorProfile});
+    const expected = room.floorProfile ? interiorFloorHeight(room.floorProfile,x,z) : saved.elevY;
+    return Math.abs(pose.elevY-expected) <= .38 ? pose : null;
+  };
+  const exact = legal(saved.x,saved.z);
+  if (exact) { visit.position = exact; return true; }
+  // A moved cabinet or a newly parked car may occupy the previous spot.
+  // Prefer the nearest clear spot on the same floor over the entrance.
+  for(let distance=.15;distance<=1.5;distance+=.15)
+    for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8;
+      const pose=legal(saved.x+Math.cos(angle)*distance,saved.z+Math.sin(angle)*distance);
+      if(pose){visit.position=pose;return true;}
+    }
+  return false;
 }
 
 // Same substeps as UserPlayer.update. Only inputs cross the wire, never
