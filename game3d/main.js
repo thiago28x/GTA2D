@@ -3114,10 +3114,6 @@ function openAuthoredVehicleSpot() {
   return true;
 }
 
-function isLandscapeTouchRail() {
-  return isTouchDevice && window.matchMedia("(orientation: landscape) and (pointer: coarse)").matches;
-}
-
 function setSettingsView(view) {
   if (settingsModal) settingsModal.dataset.view = view;
   if (settingsSubnav) settingsSubnav.hidden = view !== "panel";
@@ -3144,7 +3140,7 @@ function setSettingsOpen(open) {
 }
 
 function closeOrBackSettings() {
-  if (settingsModal?.dataset.view === "panel" && !isLandscapeTouchRail()) {
+  if (settingsModal?.dataset.view === "panel") {
     sfxUiClick("back");
     setSettingsView("menu");
     const activeTab = settingsTabs.find((tab) => tab.getAttribute("aria-selected") === "true") || settingsTabs[0];
@@ -3192,8 +3188,7 @@ function activateSettingsTab(tab, focus = false) {
     loadLeaderboard(authUser?.username);
   }
   if (focus) {
-    if (isLandscapeTouchRail()) tab.focus();
-    else settingsBackBtn?.focus();
+    settingsBackBtn?.focus();
   }
 }
 
@@ -3222,14 +3217,10 @@ for (const tab of settingsTabs) {
     event.preventDefault();
     sfxUiClick("tab");
     const nextTab = settingsTabs[nextIndex];
-    if (isLandscapeTouchRail()) {
-      activateSettingsTab(nextTab, true);
-    } else {
-      for (const item of settingsTabs) {
-        item.tabIndex = item === nextTab ? 0 : -1;
-      }
-      nextTab.focus();
+    for (const item of settingsTabs) {
+      item.tabIndex = item === nextTab ? 0 : -1;
     }
+    nextTab.focus();
   });
 }
 
