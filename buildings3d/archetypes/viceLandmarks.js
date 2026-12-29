@@ -100,255 +100,286 @@ function kit(recipe,textures) {
     box(1.27,.065,.83,x,y+.36,z,cover);
     for(const u of [-.33,-.11,.11,.33])box(.055,.15,.034,x+u,y+.16,z+.38,cover);
   };
-  return {g,w,d,h,x,z,front,back,box,round,face,label,board,wrap,pave,tiles,pane,arch,beam,taper,planter,vents,material};
+  return {g,w,d,h,x,z,front,back,box,prism,round,face,label,board,wrap,pave,tiles,pane,arch,beam,taper,planter,vents,material};
+}
+
+// A faceted roof from cross sections [x, rearZ, frontZ, rearLift, frontLift].
+// The hard folds, overhang and colored fascia stay legible at gameplay size.
+function foldRoof(prism, sections, floor, thick, material, follow = true, name = "") {
+  for(let i=1;i<sections.length;i++){
+    const [ax,ab,af,ar,al]=sections[i-1], [bx,bb,bf,br,bl]=sections[i];
+    const slab=prism([[ax,ab],[bx,bb],[bx,bf],[ax,af]],thick,0,floor,0,material,name);
+    const pts=slab.geometry.getAttribute("position");
+    for(let j=0;j<pts.count;j++){
+      const t=(pts.getX(j)-ax)/(bx-ax);
+      const back=THREE.MathUtils.lerp(ab,bb,t),front=THREE.MathUtils.lerp(af,bf,t);
+      const u=Math.max(0,Math.min(1,(pts.getZ(j)-back)/(front-back)));
+      const lift=THREE.MathUtils.lerp(THREE.MathUtils.lerp(ar,br,t),THREE.MathUtils.lerp(al,bl,t),u);
+      const y=pts.getY(j);
+      pts.setY(j,y+lift*(follow?1:y/thick));
+    }
+    pts.needsUpdate=true;slab.geometry.computeVertexNormals();
+  }
 }
 
 function nightclub(recipe,textures) {
   const k=kit(recipe,textures);
-  const {g,front:f,back,w,d,h,z,box,round,face,label,wrap,pave,pane,taper,beam,planter,vents}=k;
+  const {g,front:f,back,h,z,box,round,prism,face,label,wrap,pave,pane,taper,beam,planter,vents}=k;
   const {lounge:l,entryX:ex,columns,obstacles}=recipe.viceLandmark;
-  const m=k.material({wall:"#484457",shadow:"#272637",charcoal:"#343041",roof:"#353247",
-    stone:"#656172",frost:"#9ba9a6",glass:["#3d747a",.11],deepGlass:["#2f505c",.13],
-    brass:"#987b61",rust:"#805962",pink:["#f8a7b4",.55],warm:["#ffd59a",.40],
-    carpet:"#724050",plant:"#547469",soil:"#52545b"});
-  pave("#979494");
-  wrap(.12,.22,.024,m.stone,"Dark terrazzo plinth");
-  wrap(0,h-.21,.21,m.wall,"Low stucco club volume");
-  wrap(.16,.17,h-.05,m.charcoal,"Rear roof parapet");
-
-  // The upper room is an offset volume, not a lit outline on the lower box.
-  // It projects over the entrance and turns the street corner on its own pier.
-  const lf=l.z+l.d/2, lr=l.x+l.w/2;
-  const lower=h-.015, upper=lower+l.h;
-  round(l.w+.05,l.d+.07,l.r+.025,.22,l.x,lower,l.z,m.shadow,"Cantilever underside");
-  round(l.w,l.d,l.r,l.h-.31,l.x,lower+.22,l.z,m.deepGlass,"Wraparound upstairs lounge glass");
-  round(l.w+.24,l.d+.21,l.r+.12,.26,l.x,upper-.15,l.z,m.charcoal,"Projecting lounge cap");
-  round(l.w+.09,l.d+.08,l.r+.04,.53,l.x,lower+.21,l.z,m.roof,"Lounge sill");
-  round(l.w+.08,l.d+.08,l.r+.04,.26,l.x,upper-.33,l.z,m.roof);
-  const mullion=(x,z,a)=>{
-    const metal=box(.115,1.53,.087,x,lower+1.42,z,m.brass);
-    metal.rotation.y=a;
+  const m=k.material({wall:"#402641",base:"#282038",shadow:"#21172d",roof:"#392440",
+    violet:"#633153",plum:"#7f3157",pink:["#ec487b",.41],flare:["#ffa3b4",.52],
+    gold:"#b67b59",warm:["#fac790",.50],glass:["#35324d",.10],violetGlass:["#58405f",.13],
+    magentaGlass:["#9f476a",.14],matte:"#493744",carpet:"#892e54",leaf:"#56837a"});
+  pave("#847984");
+  wrap(.105,.19,.033,m.base);
+  wrap(0,h-.20,.20,m.wall,"Miami club base");
+  wrap(.13,.33,h-.18,m.shadow);
+  const floor=h-.035, top=floor+l.h;
+  const corners=[[-3.87,-3.03],[2.04,-3.19],[3.86,-1.59],[3.89,1.77],
+    [2.32,3.18],[-2.78,2.45],[-3.89,.84]];
+  const slab=(scale,thickness,y,mat,name)=>prism(corners.map(([x,z])=>[x*scale,z*scale]),
+    thickness,l.x,y,l.z,mat,name);
+  slab(1.015,.24,floor,m.shadow,"Cantilever over the corner");
+  slab(1.009,.57,floor+.22,m.plum,"Angled plum lounge fascia");
+  slab(1,.60,floor+.772,m.shadow);
+  slab(.984,1.46,floor+.76,m.glass,"Swept dark lounge volume");
+  slab(1,.32,top-.43,m.violet);
+  slab(1.027,.22,top-.115,m.roof,"Overhanging clipped-edge roof");
+  slab(1.034,.073,top+.07,m.plum);
+  // Thin satin cap with a small machined shoulder instead of a luminous roof.
+  slab(.893,.13,top+.134,m.violet);
+  const edge=(i)=>{
+    const a=corners[i], b=corners[(i+1)%corners.length];
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const nx=(b[1]-a[1])/len,nz=(a[0]-b[0])/len;
+    return {a,b,len,nx,nz,rot:Math.atan2(nx,nz)};
   };
-  for(const u of [-2.87,-1.69,-.57,.55,1.67,2.79])mullion(l.x+u,lf+.031,0);
-  for(const v of [-2.12,-.97,.18,1.33,2.17])mullion(lr+.029,l.z+v,Math.PI/2);
-  for(const deg of [22.5,45,67.5]){
-    const a=deg*Math.PI/180, r=l.r+.039;
-    mullion(lr-l.r+r*Math.cos(a),lf-l.r+r*Math.sin(a),Math.PI/2-a);
-  }
-  for(const p of columns){
-    box(p.w,lower-.08,p.d,p.x,(lower+.08)/2,p.z,m.shadow,"Concrete lounge support");
-    box(p.w+.09,.16,p.d+.11,p.x,.115,p.z,m.stone);
-  }
-
-  const door=f+.14;
-  box(3.37,2.86,.14,ex,1.51,f+.028,m.shadow,"Recessed corner entrance");
-  for(const i of [-1,0,1])pane(.99,2.42,ex+i*1.013,1.34,door,m.charcoal,m.glass,m.warm);
-  for(const s of [-1,1]){
-    box(.34,3.03,.56,ex+s*1.85,1.55,f+.244,m.charcoal,"Entrance reveal");
-    box(.075,.77,.12,ex+s*1.85,2.16,f+.544,m.warm);
-  }
-  box(3.91,.21,.64,ex,2.98,f+.25,m.shadow);
-  box(3.19,.042,.18,ex,2.865,f+.45,m.warm,"Recessed canopy light");
-  // A single warm pink sign sits on the dark upper sill instead of competing
-  // with equalizer bars or neon piping around all four elevations.
-  box(4.05,.52,.085,ex-.14,lower+.56,lf+.049,m.shadow);
-  label(recipe.signText,3.76,.365,ex-.14,lower+.56,lf+.103,"#ffc3ce");
-  box(4.07,.039,.028,ex-.14,lower+.297,lf+.107,m.pink);
-  for(const x of [-5.88,-4.67,-3.46,-2.25,-1.04,.17]){
-    box(.20,3.12,.19,x,1.77,f+.033,m.charcoal,"Vertical stucco bay");
-    if(x<-.80)box(.75,.061,.030,x+.55,.73,f+.123,m.rust);
-  }
-  box(3.13,.58,.16,-3.19,2.75,f+.108,m.shadow);
-  label("DANCE FLOOR",2.68,.24,-3.19,2.75,f+.205,"#c4b8af");
-  for(const p of obstacles)planter(p,m.stone,m.soil,m.plant);
-  box(2.73,.014,3.48,ex,.045,f+2.04,m.carpet,"Velvet-rope approach");
-  for(const side of [-1,1]){
-    const sx=ex+side*1.53;
-    for(const dz of [.93,2.04,3.15]){
-      taper(.113,.109,.04,sx,.038,f+dz,m.shadow,8);
-      taper(.038,.027,.81,sx,.07,f+dz,m.brass,8);
-      if(dz<3){
-        beam([sx,.84,f+dz],[sx,.68,f+dz+.555],.045,.045,m.carpet);
-        beam([sx,.68,f+dz+.555],[sx,.84,f+dz+1.11],.045,.045,m.carpet);
-      }
+  const edgePoint=(e,t,n=0)=>[l.x+THREE.MathUtils.lerp(e.a[0],e.b[0],t)+n*e.nx,
+    l.z+THREE.MathUtils.lerp(e.a[1],e.b[1],t)+n*e.nz];
+  for(const i of [2,3,4,5]){
+    const e=edge(i),n=Math.ceil(e.len/1.04);
+    for(let j=0;j<n;j++){
+      const [x,z]=edgePoint(e,(j+.5)/n,.023);
+      pane(e.len/n-.035,1.03,x,floor+1.59,z,m.violet,j%3===0?m.magentaGlass:m.violetGlass,
+        null,e.rot);
     }
   }
-  pane(1.08,2.12,-4.76,1.15,back-.076,m.charcoal,m.deepGlass,m.frost,Math.PI);
-  for(const x of [-5.39,-2.13,.58])vents(h+.11,x,z-2.63,m.shadow,m.stone);
+  const street=edge(4);
+  const [sx,sz]=edgePoint(street,.39,.101);
+  label(recipe.signText,3.48,.37,sx,floor+.502,sz,"#ffbac7",street.rot);
+  const [ax,az]=edgePoint(street,.033,.096),[bx,bz]=edgePoint(street,.83,.096);
+  beam([ax,floor+.274,az],[bx,floor+.274,bz],.060,.049,m.pink,"Single neon underline");
+  const bevel=edge(3),[v1,vz1]=edgePoint(bevel,.11,.086),[v2,vz2]=edgePoint(bevel,.93,.086);
+  beam([v1,floor+.31,vz1],[v2,floor+.72,vz2],.12,.097,m.flare,"Diagonal luminous corner");
+  // Structural fin anchors the overhang. Recessed doorway and rope lane
+  // remain player scale and open on both sides of the approach.
+  for(const p of columns){
+    box(p.w,floor-.04,p.d,p.x,(floor+.04)/2,p.z,m.shadow,"Deep corner pier");
+    box(.115,3.14,.069,p.x,1.83,p.z+p.d/2+.037,m.gold);
+  }
+  box(3.80,2.85,.155,ex,1.499,f+.043,m.shadow,"Recessed dark entry");
+  for(const dx of [-1.04,0,1.04])pane(.972,2.42,ex+dx,1.303,f+.165,m.base,m.glass,m.warm);
+  const canopy=[[-2.05,.02],[-1.62,.52],[1.96,.65],[2.28,.48],[1.91,.07]];
+  face(canopy,1.23,ex,2.72,f+.33,m.plum,"Sculpted blade canopy");
+  beam([ex-1.94,2.78,f+1.58],[ex+1.90,2.83,f+1.58],.065,.070,m.warm);
+  for(const dx of [-1.74,1.74])box(.121,.53,.14,ex+dx,1.91,f+.233,m.warm);
+  for(const i of [0,1,2,3,4]){
+    const x=-5.14+i*1.14;
+    box(.173,3.39,.23,x,1.95,f+.062,i%2?m.plum:m.violet,"Dark masonry pilaster");
+    box(.093,2.68,.039,x,2.07,f+.199,m.gold);
+  }
+  box(3.22,.82,.122,-2.81,2.73,f+.199,m.shadow,"Subtle side plaque");
+  label("NIGHTCLUB",2.49,.27,-2.81,2.755,f+.272,"#deb293");
+  for(const p of obstacles)planter(p,m.matte,m.shadow,m.leaf);
+  box(2.46,.012,2.51,ex,.046,f+1.57,m.carpet,"Entry runner");
+  for(const side of [-1,1])for(const dz of [.56,1.46,2.36]){
+    const sx=ex+side*1.27;
+    taper(.103,.099,.036,sx,.039,f+dz,m.base,8);
+    taper(.035,.025,.79,sx,.072,f+dz,m.gold,8);
+    if(dz<2.00){
+      beam([sx,.83,f+dz],[sx,.70,f+dz+.45],.047,.047,m.carpet);
+      beam([sx,.70,f+dz+.45],[sx,.83,f+dz+.90],.047,.047,m.carpet);
+    }
+  }
+  pane(1.02,2.11,-3.5,1.16,back-.031,m.shadow,m.glass,null,Math.PI);
+  vents(h+.15,-3.22,z-1.55,m.base,m.matte);
   return g;
 }
 
 function cinema(recipe,textures) {
   const k=kit(recipe,textures);
-  const {g,front:f,back,w,h,z,box,round,label,wrap,pave,pane,vents}=k;
-  const l=recipe.viceLandmark.lobby, lf=l.z+l.d/2, side=l.x+l.w/2;
-  const m=k.material({cream:"#f0d9b8",sand:"#c3a48d",shadow:"#ac806e",maroon:"#994d63",
-    ivory:"#f9e5be",teal:"#356575",ink:"#324650",glass:["#577e86",.08],
-    trim:"#b99174",mint:["#b4eedb",.43],amber:["#ffe4af",.42],red:["#ff9f9b",.22]});
-  pave("#cab8a4");
-  // Auditorium mass recedes both sideways and behind the corner lobby.
-  wrap(.08,.19,.033,m.shadow);
-  wrap(0,h-.18,.18,m.sand,"Setback cinema auditorium");
-  wrap(.15,.23,h-.16,m.shadow,"Low auditorium roofline");
-  for(const x of [-6.63,-5.10,-3.57,-2.04,-.51]){
-    box(.14,4.09,.14,x,2.28,f+.033,m.shadow);
-    box(1.23,.09,.10,x+.57,.95,f+.058,m.trim);
+  const {g,front:f,back,w,h,z,box,round,label,wrap,pave,pane,face,beam,vents}=k;
+  const l=recipe.viceLandmark.lobby, lf=l.z+l.d/2, right=l.x+l.w/2;
+  const m=k.material({cream:"#f3d7a5",ivory:"#ffedc3",tan:"#cc9973",shadow:"#a96555",
+    copper:"#b45449",coral:"#df6e5f",tile:"#316b73",ink:"#29424d",
+    dark:"#64394a",wood:"#593c46",glass:["#4f7677",.11],mint:["#a6e0c9",.26],
+    amber:["#ffe2a6",.48],yellow:"#d5a56c",maroon:"#8f3c4e"});
+  pave("#bfab88");
+  wrap(.10,.27,.028,m.tile);
+  wrap(0,h-.26,.26,m.tan,"Compact rear auditorium");
+  wrap(.19,.18,h-.038,m.copper,"Auditorium parapet");
+  for(const xx of [-5.82,-4.57,-3.32,-2.07,-.82]){
+    box(.165,3.71,.19,xx,2.08,f+.063,m.shadow,"Terracotta pilaster");
+    box(.22,.087,.213,xx,3.94,f+.08,m.cream);
   }
-  for(const dz of [-3.00,-1.00,1.02,3.08]){
-    box(.15,4.15,.16,-1.56-w/2-.028,2.34,z+dz,m.shadow);
+  for(const [i,x] of [-4.93,-3.34].entries()){
+    box(1.10,1.51,.121,x,1.83,f+.119,m.dark,"Framed movie poster");
+    box(.88,1.26,.031,x,1.83,f+.19,i?m.coral:m.tile);
+    box(.67,.44,.028,x,2.02,f+.213,i?m.cream:m.mint);
+    label(i?"NIGHT TIDE":"DOUBLE BILL",.78,.180,x,1.49,f+.235);
   }
-  for(const [i,x] of [-5.72,-3.67].entries()){
-    box(1.06,1.47,.12,x,1.74,f+.103,m.ink,"Auditorium poster case");
-    box(.86,1.24,.038,x,1.74,f+.176,i?m.teal:m.maroon);
-    box(.61,.47,.030,x,1.89,f+.205,i?m.mint:m.amber);
-    label(i?"THE TIDE":"DOUBLE BILL",.79,.183,x,1.40,f+.232);
-  }
-  pane(1.24,2.09,-4.42,1.19,back-.046,m.shadow,m.ink,null,Math.PI);
-  for(const x of [-5.16,-2.61,.17])vents(h+.085,x,z-2.03,m.shadow,m.trim);
-  round(l.w,l.d,l.r,l.h-.15,l.x,.16,l.z,m.cream,"Rounded street-corner lobby");
-  round(l.w+.14,l.d+.15,l.r+.07,.19,l.x,.03,l.z,m.teal);
-  round(l.w+.24,l.d+.22,l.r+.12,.24,l.x,l.h-.13,l.z,m.ivory);
-  round(l.w+.09,l.d+.12,l.r+.055,.09,l.x,l.h+.11,l.z,m.maroon);
-  const loggia=3.79;
-  round(l.w+.078,l.d+.078,l.r+.039,.85,l.x,loggia,l.z,m.glass,"Upper curved lobby glazing");
-  const slender=(x,z,angle)=>{
-    const part=box(.077,.82,.065,x,loggia+.42,z,m.trim);part.rotation.y=angle;
-  };
-  for(const x of [-2.65,-1.55,-.44,.69,1.81,2.80])slender(l.x+x,lf+.060,0);
-  for(const dz of [-2.2,-1.05,.11,1.26,2.20])slender(side+.060,l.z+dz,Math.PI/2);
-  for(const theta of [22.5,45,67.5]){
-    const a=theta*Math.PI/180,r=l.r+.065;
-    slender(side-l.r+r*Math.cos(a),lf-l.r+r*Math.sin(a),Math.PI/2-a);
-  }
-  // The curved canopy wraps three faces. It follows the lobby mass, so the
-  // marquee is visible from either road rather than a floating flat sign.
-  const mw=l.w+1.18,md=l.d+1.32,mr=l.r+.60;
-  round(mw,md,mr,.22,l.x,2.77,l.z,m.teal,"Wraparound marquee soffit");
-  round(mw+.06,md+.06,mr+.03,.048,l.x,2.98,l.z,m.amber);
-  round(mw-.07,md-.07,mr-.035,.63,l.x,3.024,l.z,m.maroon,"Three-sided movie marquee");
-  round(mw+.10,md+.10,mr+.05,.124,l.x,3.66,l.z,m.ivory);
-  const signF=l.z+md/2,signR=l.x+mw/2;
-  box(5.16,.47,.104,l.x,3.36,signF+.024,m.ink);
-  label(recipe.signText,4.83,.329,l.x,3.36,signF+.091,"#ffe8b3");
-  box(.103,.47,4.58,signR+.021,3.36,l.z,m.ink);
-  label(recipe.signText,4.19,.324,signR+.089,3.36,l.z,"#ffe8b3",Math.PI/2);
-  box(4.68,.43,.103,l.x,3.365,l.z-md/2-.021,m.ink);
-  label("NOW SHOWING",4.16,.284,l.x,3.365,l.z-md/2-.086,"#ffe8b3",Math.PI);
-  for(let i=0;i<13;i++){
-    box(.069,.045,.069,l.x+(i-6)*.435,2.80,signF-.13,m.amber);
-    box(.069,.045,.069,signR-.12,2.80,l.z+(i-6)*.385,m.amber);
-  }
+  for(const dz of [-2.58,-.72,1.04,2.59])
+    box(.13,3.77,.15,-.81-w/2-.042,2.12,z+dz,m.shadow);
+  pane(1.08,2.09,-4.13,1.16,back-.062,m.shadow,m.wood,null,Math.PI);
+  vents(h+.13,-3.51,z-1.46,m.shadow,m.copper);
 
-  // The ticket counter is tucked into the frontage, not a pair of islands
-  // interrupting the sidewalk. Glass doors read below the marquee in motion.
-  const tx=l.x-2.18;
-  box(1.69,2.41,.095,tx,1.36,lf+.033,m.shadow,"Ticket alcove");
-  pane(1.35,.94,tx,1.56,lf+.113,m.maroon,m.glass,m.amber);
-  box(1.66,.10,.29,tx,1.029,lf+.25,m.trim);
-  for(const s of [-1,1])box(.21,2.46,.34,tx+s*.85,1.35,lf+.204,m.cream);
-  label("TICKETS",1.25,.18,tx,2.29,lf+.179);
-  for(const dx of [-.74,.26,1.26,2.26])pane(.94,2.22,l.x+dx,1.22,lf+.061,m.teal,m.glass,m.mint);
-  for(const dz of [1.58,.24,-1.10])pane(1.16,1.62,side+.037,1.65,l.z+dz,m.teal,m.glass,m.mint,Math.PI/2);
-  const bx=side-1.30,bz=lf-.68;
-  // The blade is anchored into the high lobby facade, with stepped fins
-  // integrated through the roof instead of another independent pole.
-  round(1.54,1.39,.30,4.06,bx,3.71,bz,m.maroon,"Integrated Deco cinema blade");
-  round(.97,1.44,.28,4.29,bx,3.79,bz+.018,m.ivory);
-  box(.65,3.12,.087,bx,5.98,bz+.772,m.teal);
-  [..."CINEMA"].forEach((char,i)=>label(char,.49,.337,bx,7.17-i*.462,bz+.825,"#fff0c8"));
-  for(const [j,dx] of [-.78,.78].entries())
-    box(.138,3.11-j*.44,1.05,bx+dx,5.72-j*.20,bz+.064,m.ivory);
+  // Cream fluted corner forms the landmark body. The dark auditorium
+  // is pushed a storey lower, so the tower actually organizes the volume.
+  round(l.w,l.d,l.r,l.h-.18,l.x,.17,l.z,m.cream,"Masonry corner lobby");
+  round(l.w+.11,l.d+.11,l.r+.055,.18,l.x,.028,l.z,m.tile);
+  round(l.w+.20,l.d+.19,l.r+.10,.37,l.x,l.h-.18,l.z,m.ivory,"Tall Deco cornice");
+  round(l.w+.21,l.d+.21,l.r+.105,.061,l.x,l.h+.125,l.z,m.coral);
+  round(l.w-.21,l.d-.24,l.r-.105,.14,l.x,l.h+.188,l.z,m.copper);
+  round(l.w+.075,l.d+.08,l.r+.038,.79,l.x,3.85,l.z,m.glass,"Rounded projection lobby glazing");
+  for(const x of [-2.56,-1.63,-.71,.23,1.15,2.10,2.71])
+    box(.083,.84,.071,l.x+x,4.22,lf+.063,m.yellow);
+  for(const zz of [-1.52,-.48,.57,1.48])
+    box(.071,.84,.083,right+.064,4.22,l.z+zz,m.yellow);
+  const ft=3.793;
+  round(l.w+.11,l.d+.11,l.r+.055,.088,l.x,ft,l.z,m.tile);
+  round(l.w+.10,l.d+.10,l.r+.05,.091,l.x,4.65,l.z,m.tile);
+
+  const mw=l.w+.64,md=l.d+.73, r=l.r+.32;
+  const mz=lf+.365,sx=right+.32;
+  round(mw,md,r,.23,l.x,2.64,l.z,m.tile,"Three-sided theatre canopy");
+  round(mw+.07,md+.07,r+.035,.049,l.x,2.861,l.z,m.amber);
+  round(mw-.035,md-.035,r-.018,.61,l.x,2.903,l.z,m.coral);
+  round(mw+.09,md+.09,r+.045,.135,l.x,3.482,l.z,m.ivory);
+  box(5.35,.452,.112,l.x,3.196,mz+.023,m.dark);
+  label(recipe.signText,4.89,.326,l.x,3.20,mz+.091,"#ffe5b0");
+  box(.109,.44,3.81,sx+.022,3.194,l.z,m.dark);
+  label(recipe.signText,3.45,.270,sx+.088,3.195,l.z,"#ffe5b0",Math.PI/2);
+  box(3.81,.40,.10,l.x,3.192,l.z-md/2-.022,m.dark);
+  label("NOW SHOWING",3.35,.267,l.x,3.19,l.z-md/2-.086,"#ffe5b0",Math.PI);
+  for(let i=0;i<13;i++){
+    box(.066,.050,.068,l.x+(i-6)*.38,2.711,mz-.086,m.amber);
+    if(i<9)box(.068,.050,.066,sx-.084,2.711,l.z+(i-4)*.414,m.amber);
+  }
+  const ticket=l.x-2.00;
+  box(1.64,2.29,.105,ticket,1.30,lf+.057,m.shadow);
+  pane(1.32,.77,ticket,1.54,lf+.128,m.tile,m.glass,m.amber);
+  for(const s of [-1,1])box(.19,2.31,.41,ticket+s*.83,1.27,lf+.182,m.cream);
+  box(1.42,.092,.25,ticket,1.11,lf+.24,m.yellow);
+  label("TICKETS",1.17,.181,ticket,2.135,lf+.176);
+  for(const x of [-.73,.22,1.17,2.12])
+    pane(.899,2.15,l.x+x,1.177,lf+.071,m.tile,m.glass,m.mint);
+  for(const zz of [-.64,.47,1.54])pane(.918,1.46,right+.051,1.64,l.z+zz,m.tile,m.glass,m.mint,Math.PI/2);
+  box(3.94,.015,1.32,l.x+.67,.047,lf+.57,m.tan,"Street lobby approach");
+
+  // Original picture-palace pylon, with heavy stepped masonry and a small
+  // sun fan carved into the crown. Its silhouette works even without text.
+  const px=right-1.40,pz=lf-.73,tz=pz+.13;
+  round(2.82,1.86,.39,2.88,px,4.35,pz,m.copper,"Stepped pylon shoulders");
+  round(2.04,1.81,.33,3.79,px,4.25,pz+.026,m.cream,"Masonry pylon center");
+  round(1.51,1.61,.27,4.21,px,4.30,pz+.11,m.coral,"Tall Deco blade");
+  round(1.17,1.52,.228,.288,px,8.49,pz+.13,m.ivory);
+  for(const s of [-1,1]){
+    box(.134,3.07,1.37,px+s*.81,6.31,pz+.178,m.ivory);
+    box(.124,2.29,1.11,px+s*1.13,5.89,pz+.233,m.cream);
+    box(.110,2.94,.054,px+s*.635,6.31,tz+.843,m.amber);
+  }
+  box(.878,2.87,.097,px,6.12,tz+.830,m.tile);
+  [..."CINEMA"].forEach((ch,i)=>label(ch,.59,.345,px,7.273-i*.454,tz+.891,"#ffebc6"));
+  const disk=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6)*.256,Math.sin(i*Math.PI/6)*.256]);
+  face(disk,.029,px,8.047,tz+.825,m.ivory,"Rising sun crown");
+  for(const a of [.25,.785,1.57,2.35,2.89])
+    beam([px+Math.cos(a)*.21,8.038+Math.sin(a)*.19,tz+.864],
+      [px+Math.cos(a)*.37,8.038+Math.sin(a)*.36,tz+.864],.043,.050,m.yellow);
   return g;
 }
 
 function aquarium(recipe,textures) {
   const k=kit(recipe,textures);
-  const {g,front:f,w,h,z,box,round,face,label,wrap,pave,pane,beam,planter,vents}=k;
+  const {g,front:f,h,z,box,round,prism,face,label,wrap,pave,pane,beam,planter}=k;
   const spec=recipe.viceLandmark,t=spec.tankWing,e=spec.entryRecess;
-  const m=k.material({shell:"#b5c8bc",roof:"#8ca59f",sand:"#cec3a9",white:"#e0e9d9",
-    tide:"#488c91",ink:"#284958",riser:"#537977",gasket:"#284956",
-    glass:["#39768c",.08],upperGlass:["#79b5b6",.09],deepBlue:"#376376",wave:"#70a7a5",
-    spring:"#9bd5c4",warm:["#e9dea8",.38],fish:"#9ecfc0",reef:"#4b8482",
-    slate:"#5f8185",plant:"#597d69",soil:"#6b746a"});
-  pave("#b8c3b9");
-
-  // Leave a real void in the grade-level shell. Wide, flat paving runs
-  // uninterrupted across the old mouth location and back to the glass line.
-  const entryZ=f-e.d;
+  const m=k.material({ivory:"#f4e8cd",limestone:"#d7d4b6",sand:"#d7c3a1",slate:"#738a8b",
+    deep:"#24475e",cobalt:"#226083",blue:"#2a819c",aqua:"#71b8b0",
+    glass:["#307a97",.095],topGlass:["#4fa9b7",.105],navy:"#264968",
+    bright:["#9dd4c8",.25],ambient:["#fde1a6",.32],plaque:"#387b8c",
+    fish:"#9cc8bb",reef:"#397078",soil:"#536f68",plant:"#628d74"});
+  pave("#bdc9b9");
+  const doorZ=f-e.d;
   for(const p of viceLandmarkGroundShells(spec)){
-    box(p.w,h-.13,p.d,p.x,h*.5+.055,p.z,m.shell,"Aquarium main wall");
+    box(p.w,h-.14,p.d,p.x,h*.5+.039,p.z,m.limestone,"Rear gallery and entry walls");
   }
-  wrap(.12,.18,h-.15,m.roof,"Setback public hall roof");
-  for(const x of [-5.61,-2.01]){
-    box(.30,2.71,.11,x,1.39,entryZ+.045,m.riser);
-  }
-  for(const dx of [-1.63,-.55,.55,1.63])
-    pane(1.05,2.44,e.x+dx,1.31,entryZ+.085,m.ink,m.glass,m.spring);
-  box(4.42,.011,4.48,e.x,.046,f+1.05,m.sand,"Level walk to the recessed doors");
+  wrap(.24,.20,h-.129,m.ivory,"Low limestone entry gallery");
+  wrap(.13,.099,h+.059,m.aqua);
+  box(3.69,.012,3.68,e.x,.044,f+.929,m.sand,"Level street approach to recessed doors");
   for(const s of [-1,1]){
-    box(.059,.012,4.41,e.x+s*2.30,.047,f+1.00,m.wave);
-    const lamp=box(.12,.27,.108,e.x+s*2.17,2.42,entryZ+.111,m.warm);
-    lamp.castShadow=false;
+    box(.070,.012,3.58,e.x+s*1.94,.046,f+.915,m.blue);
+    box(.18,2.56,.17,e.x+s*1.82,1.409,doorZ+.121,m.deep);
   }
+  for(const dx of [-1.24,-.42,.42,1.24])
+    pane(.794,2.43,e.x+dx,1.305,doorZ+.135,m.deep,m.glass,m.ambient);
+  // A low wave canopy continues the high roof using the inverse curve.
+  const ey=2.92,ce=f+1.77,es=[
+    [e.x-2.61,doorZ-.19,ce-.56,.076,.12],
+    [e.x-1.76,doorZ-.22,ce-.18,.055,.05],
+    [e.x-.65,doorZ-.24,ce,.037,.0],
+    [e.x+.70,doorZ-.15,ce+.05,.19,.21],
+    [e.x+1.96,doorZ-.05,ce-.05,.42,.49],
+    [e.x+2.67,doorZ+.42,ce-.40,.54,.57],
+  ];
+  foldRoof(prism,es,ey,.19,m.cobalt,true,"Shadowed entry canopy");
+  foldRoof(prism,es,ey+.183,.108,m.ivory,true,"Glazed-entry wave canopy");
+  box(3.59,.66,.11,e.x,3.52,f+.088,m.deep);
+  label(recipe.signText,3.32,.321,e.x,3.624,f+.158,"#e7f3d9");
+  label("AQUARIUM",2.20,.165,e.x,3.359,f+.158,"#b7e2d0");
 
-  // A shallow curved plate shades the lobby. It is an architectural motif,
-  // not obstructive sculpture: all of it is above head height.
-  const profile=Array.from({length:12},(_,i)=>{
-    const x=(i/11-.5)*6.64;
-    return [x,3.19+.22*Math.sin((i/11-.15)*Math.PI*1.58)+.08*Math.cos(i/11*Math.PI*3)];
-  });
-  const startZ=entryZ-.032, canopyD=2.89;
-  const strip=profile.concat([...profile].reverse().map(([x,y])=>[x,y-.23]));
-  face(strip,canopyD,e.x,0,startZ,m.white,"Shallow wave entrance canopy");
-  for(let i=1;i<profile.length;i++){
-    const [a,ay]=profile[i-1],[b,by]=profile[i];
-    beam([e.x+a,ay-.03,startZ+canopyD+.019],[e.x+b,by-.03,startZ+canopyD+.019],.060,.063,m.wave);
-  }
-  box(4.43,.697,.104,e.x,3.68,f+.061,m.ink);
-  label(recipe.signText,3.76,.325,e.x,3.79,f+.134,"#d8eee2");
-  label("AQUARIUM",2.38,.169,e.x,3.497,f+.134,"#adcfc1");
-
-  // A rounded glass tank bay, distinct from the low entrance gallery.
-  // Layered trims and lighter top glazing read as glass even without bloom.
   const tf=t.z+t.d/2,tr=t.x+t.w/2;
-  round(t.w,t.d,t.r,t.h-.25,t.x,.17,t.z,m.deepBlue,"Curved tank gallery");
-  round(t.w+.055,t.d+.064,t.r+.031,2.20,t.x,1.13,t.z,m.glass,"Continuous blue viewing glass");
-  round(t.w+.066,t.d+.075,t.r+.035,.44,t.x,2.90,t.z,m.upperGlass);
-  round(t.w+.17,t.d+.18,t.r+.085,.28,t.x,.041,t.z,m.riser);
-  round(t.w+.10,t.d+.10,t.r+.05,.17,t.x,1.02,t.z,m.tide,"Tank window sill");
-  round(t.w+.16,t.d+.16,t.r+.08,.33,t.x,3.30,t.z,m.white,"Deep window head");
-  round(t.w+.27,t.d+.26,t.r+.135,.22,t.x,t.h-.155,t.z,m.roof,"Rounded roof rim");
-  round(t.w+.16,t.d+.17,t.r+.080,.15,t.x,t.h-.025,t.z,m.shell);
-  const glassJoint=(x,z,a)=>{
-    const mull=box(.084,2.20,.083,x,2.21,z,m.gasket);mull.rotation.y=a;
+  round(t.w+.08,t.d+.08,t.r+.04,.31,t.x,.033,t.z,m.deep);
+  round(t.w,t.d,t.r,3.25,t.x,.339,t.z,m.cobalt,"Curved oceanarium pavilion");
+  round(t.w+.07,t.d+.078,t.r+.037,2.63,t.x,.755,t.z,m.glass,"Tall curved tank glass");
+  round(t.w+.084,t.d+.09,t.r+.043,.48,t.x,2.924,t.z,m.topGlass);
+  round(t.w+.137,t.d+.145,t.r+.071,.17,t.x,.67,t.z,m.aqua);
+  round(t.w+.149,t.d+.153,t.r+.078,.15,t.x,3.344,t.z,m.aqua);
+  const post=(x,zz,rot)=>{
+    const o=box(.088,2.57,.065,x,2.055,zz,m.navy);o.rotation.y=rot;
   };
-  for(const dx of [-2.39,-1.20,0,1.20,2.39])glassJoint(t.x+dx,tf+.049,0);
-  for(const dz of [-1.80,-.53,.74,1.96])glassJoint(tr+.048,t.z+dz,Math.PI/2);
-  for(const deg of [22.5,45,67.5]){
-    const a=deg*Math.PI/180,r=t.r+.066;
-    glassJoint(tr-t.r+r*Math.cos(a),tf-t.r+r*Math.sin(a),Math.PI/2-a);
+  for(const dx of [-2.89,-1.93,-.96,0,.96,1.93,2.89])post(t.x+dx,tf+.063,0);
+  for(const dz of [-2.10,-1.19,-.22,.75,1.70,2.26])post(tr+.062,t.z+dz,Math.PI/2);
+  for(const a of [Math.PI/8,Math.PI/4,3*Math.PI/8]){
+    const r=t.r+.072;
+    post(tr-t.r+r*Math.cos(a),tf-t.r+r*Math.sin(a),Math.PI/2-a);
   }
-  // A few muted silhouettes on the glazing suggest an aquarium from the
-  // street. They’re façade graphics rather than a rendered tank interior.
-  const fish=[[-.28,0],[-.44,.18],[-.43,-.17],[-.25,-.05],[-.08,-.12],[.25,-.067],[.36,0],[.22,.084],[-.07,.12]];
-  for(const [x,y,sz,s] of [[1.93,2.29,.83,1],[3.07,1.92,.59,-1],[4.57,2.53,1.15,-1],[5.33,2.23,.56,1]]){
-    face(fish.map(([u,v])=>[u*sz*s,v*sz]),.011,x,y,tf+.038,m.fish,"Subtle fish frit");
+  const fish=[[-.26,0],[-.44,.17],[-.41,-.16],[-.24,-.044],[-.06,-.134],[.27,-.065],[.38,0],[.19,.085],[-.06,.12]];
+  for(const [dx,y,sz,s] of [[-2.40,2.10,1.0,1],[-1.74,1.85,.50,1],[-.63,2.58,.70,-1],[.91,2.035,1.36,-1],[2.25,1.94,.63,-1]]){
+    face(fish.map(([u,v])=>[u*sz*s,v*sz]),.010,t.x+dx,y,tf+.045,m.fish,"Ceramic fish frit");
   }
-  for(const x of [1.34,2.44,4.14,5.55]){
-    face([[-.34,0],[-.16,.30],[-.04,.15],[.06,.38],[.12,.11],[.26,.19],[.29,0]],
-      .011,x,1.20,tf+.037,m.reef,"Etched reef border");
+  for(const dx of [-2.65,-1.57,-.37,.74,1.81,2.69]){
+    face([[-.39,0],[-.19,.25],[-.075,.17],[.055,.41],[.17,.15],[.28,.29],[.37,0]],
+      .010,t.x+dx,.83,tf+.048,m.reef,"Decorative reef at sill");
   }
 
-  // Keep one small shark emblem by the entry as a nod to the original idea.
-  const mx=-7.24,mz=f+.071;
-  box(1.83,.99,.091,mx,2.25,mz,m.tide,"Ceramic shark emblem");
-  face([[-.70,-.02],[-.49,.07],[-.38,.13],[-.19,.13],[.02,.38],
-    [.005,.15],[.27,.12],[.53,.02],[.67,.21],[.65,-.16],[.48,-.060],
-    [.23,-.13],[.04,-.16],[-.11,-.27],[-.09,-.112],[-.48,-.097]],
-    .028,mx,2.31,mz+.058,m.white,"Ceramic side-profile shark");
-  box(1.27,.035,.025,mx,1.933,mz+.084,m.spring);
-  for(const p of spec.obstacles)planter(p,m.tide,m.soil,m.plant);
-  for(const x of [-6.55,-2.89,.76])vents(h+.085,x,z-1.21,m.riser,m.roof);
+  // The high crest rises out of the glass wing, then falls toward the far
+  // corner. Cobalt structure and a limestone cap read as architecture, not
+  // a giant mascot or a neon line on a generic square roof.
+  const crest=[
+    [-1.82,-2.82,2.88,.09,.16],[-1.07,-3.67,4.07,.214,.246],
+    [.81,-3.93,4.516,.39,.52],[2.77,-4.08,4.64,.64,1.07],
+    [4.61,-4.02,4.61,.88,1.68],[6.22,-3.65,4.21,.83,1.98],[7.91,-2.33,3.22,.61,1.46],
+  ];
+  foldRoof(prism,crest,3.49,.224,m.cobalt,false,"Blue wave roof body");
+  foldRoof(prism,crest,3.711,.231,m.ivory,true,"Faceted limestone wave crest");
+  const lip=crest.map(([x,b,f,br,fr])=>[x,f-.119,f+.052,fr-.026,fr]);
+  foldRoof(prism,lip,3.61,.092,m.aqua,true,"Sea-glass crest trim");
+  const stampX=-6.54,stampZ=f+.076;
+  box(1.16,.71,.095,stampX,1.74,stampZ,m.plaque,"Small shark tile");
+  face([[-.47,-.020],[-.28,.045],[-.17,.091],[-.084,.092],[.067,.247],
+    [.055,.092],[.19,.082],[.315,.032],[.457,.152],[.444,-.111],
+    [.29,-.026],[.139,-.098],[-.015,-.118],[-.108,-.186],[-.095,-.092],[-.31,-.079]],
+    .018,stampX,1.775,stampZ+.057,m.ivory,"Small shark mosaic");
+  for(const p of spec.obstacles)planter(p,m.plaque,m.soil,m.plant);
   return g;
 }
 
@@ -448,74 +479,88 @@ function socialClub(recipe,textures) {
 }
 function bowling(recipe,textures) {
   const k=kit(recipe,textures);
-  const {g,front:f,w,d,h,z,box,round,face,label,board,wrap,pave,pane,beam,taper,vents}=k;
-  const m=k.material({blue:"#426d7d",dusk:"#2d4155",ink:"#242d42",gray:"#a3acaf",
-    coral:"#dd6e64",cream:"#e8dcbd",chrome:"#bdbcb0",glass:["#476a7c",.15],
-    turquoise:["#78f6cc",.72],pink:["#ff858e",.74],lemon:["#ffd273",.62],
-    tire:"#343647",white:"#f7e7ce",red:"#ba434f"});
-  pave("#a9b2ae");
-  wrap(.09,.28,.04,m.dusk);
-  wrap(0,h-.28,.28,m.blue,"Wide bowling hall");
-  wrap(.15,.17,1.02,m.dusk);
-  const fold=w/4;
-  for(let i=0;i<4;i++){
-    const x=(i-1.5)*fold,wd=fold/2;
-    const profile=[[-wd,0],[-wd,.09],[wd,.70],[wd,0]];
-    face(profile,d+.33,x,h-.071,z-d/2-.165,i%2?m.gray:m.chrome,"Folded bowling hall roof");
-    const wt=Math.hypot(fold,.61);
-    const cap=box(wt,.114,d+.53,x,h+.29,z,m.dusk);
-    cap.rotation.z=Math.atan2(.61,fold);
-    box(.095,.26,d+.53,x+wd,h+.63,z,m.gray);
-  }
-  for(const s of [-1,1]) {
-    for(const x of [4.93,6.37,7.80]){
-      pane(1.19,.79,s*x,1.89,f+.101,m.dusk,m.glass,m.turquoise);
-      box(1.28,.09,.18,s*x,1.45,f+.106,m.cream);
+  const {g,front:f,back,w,d,h,z,box,round,prism,face,label,wrap,pave,pane,beam,taper,vents}=k;
+  const m=k.material({blue:"#368f91",teal:"#30686f",night:"#304c5a",roof:"#6e9f93",
+    cream:"#f3deb2",lemon:["#f8cc8c",.28],pink:["#f5a09c",.37],coral:"#e87965",
+    coralDeep:"#b6515c",glass:["#367786",.115],frost:["#98d4c6",.26],
+    chrome:"#d0c6a7",white:"#f9e6c7",red:"#c24755"});
+  pave("#a7b9af");
+  wrap(.09,.24,.038,m.teal);
+  wrap(0,h-.19,.19,m.blue,"Compact mid-century bowling hall");
+  wrap(.137,.104,.57,m.cream,"Enameled storefront base");
+  const hip=[
+    [-w/2-.42,back-.18,f+.36,1.03,1.66],
+    [-w/2-.17,back-.43,f+.56,1.025,1.64],
+    [-.16,back-.36,f+.67,.14,.19],
+    [w/2+.17,back-.43,f+.56,1.08,1.43],
+    [w/2+.42,back-.18,f+.36,1.11,1.44],
+  ];
+  // Wide and light at the edges, low at the center: the butterfly shape
+  // reads before the bowling sign does, even from a roof-level view.
+  foldRoof(prism,hip,h-.51,.189,m.teal,false,"Glazed clerestory mass");
+  foldRoof(prism,hip,h-.331,.238,m.roof,true,"Butterfly roof");
+  const roofEdge=hip.map(([x,b,f,br,fr])=>[x,f-.131,f+.043,fr-.022,fr]);
+  foldRoof(prism,roofEdge,h-.285,.166,m.cream,true,"Butterfly roof light edge");
+  // Warm angled clerestory band echoes the roof without a neon wash.
+  const cf=f+.09;
+  for(const side of [-1,1]){
+    const dx=side*3.67;
+    const shape=[[-3.04,0],[3.04,0],[3.04,.22+Math.max(0,side)*.90],[-3.04,.22+Math.max(0,-side)*1.09]];
+    face(shape,.063,dx,h-.31,cf,m.night,"Angled clerestory");
+    for(let i=0;i<8;i++){
+      const x=dx+(i-3.5)*.73;
+      const ht=.18+(side<0?(7-i):(i))*.134;
+      box(.064,ht,.048,x,h-.30+ht/2,cf+.078,m.chrome);
     }
-    for(const dz of [-2.97,-.94,1.09,3.12]) pane(1.33,.59,s*(w/2+.049),2.48,z+dz,m.ink,m.glass,m.lemon,s*Math.PI/2);
   }
-  // Project the Googie shelter over the walk and repeat its upturned
-  // profile in the transom instead of ending on a rectangular shopfront.
-  const edge=f+2.54;
-  face([[-4.45,0],[-3.71,.57],[2.76,.55],[4.92,1.12],[4.06,.19]],
-    2.45,0,2.68,f+.083,m.coral,"Deep Googie boomerang canopy");
-  beam([-4.41,2.72,edge],[4.08,2.90,edge],.072,.080,m.pink);
-  beam([2.79,3.228,edge],[4.92,3.80,edge],.064,.080,m.turquoise);
-  box(5.69,.025,2.28,0,.046,f+1.27,m.cream);
-  face([[-2.72,.14],[2.72,.14],[2.72,2.78],[.91,2.43],[-2.72,2.30]],
-    .115,0,0,f+.064,m.ink,"Angled bowling entry surround");
-  face([[-2.54,.20],[2.54,.20],[2.54,2.63],[.91,2.31],[-2.54,2.19]],
-    .052,0,0,f+.188,m.glass,"Stepped entry transom glass");
-  for(const x of [-2.12,-1.09,-.36,.36,1.09,2.12]){
-    const top=x>.91?2.31+(x-.91)*.195:2.19+(x+2.54)*.0348;
-    box(.067,top-.20,.063,x,(top+.20)/2,f+.256,m.cream);
+
+  const frontZ=f+2.31,ey=2.80;
+  const sweep=[[-5.58,.78],[-2.42,.335],[.09,.0],[3.63,.67],[5.12,1.12],
+    [4.61,.65],[3.62,.291],[.09,-.218],[-2.68,.072],[-5.31,.563]];
+  face(sweep,2.14,0,ey,f+.167,m.coral,"Deep swept Googie butterfly canopy");
+  beam([-5.44,3.365,frontZ],[.10,2.607,frontZ],.078,.069,m.lemon);
+  beam([.11,2.606,frontZ],[4.66,3.468,frontZ],.079,.069,m.pink);
+  box(6.70,.014,1.98,0,.044,f+1.02,m.cream,"Walk under the angled canopy");
+
+  face([[-3.70,.20],[3.70,.20],[3.70,2.89],[.05,2.33],[-3.70,2.70]],
+    .116,0,0,f+.077,m.night,"Butterfly glazing surround");
+  face([[-3.46,.255],[3.46,.255],[3.46,2.739],[.05,2.212],[-3.46,2.557]],
+    .063,0,0,f+.199,m.glass,"Angled forecourt glazing");
+  for(const x of [-3.11,-2.35,-1.51,-.80,.80,1.51,2.35,3.11]){
+    const y=x<.05?2.212+(.05-x)*.098:2.212+(x-.05)*.1546;
+    box(.061,y-.25,.066,x,(y+.25)/2,f+.281,m.chrome);
   }
-  for(const x of [-.71,.71]){
-    pane(.66,1.96,x,1.19,f+.224,m.cream,m.glass,m.turquoise);
-    box(.054,.27,.082,x+Math.sign(x)*.23,1.11,f+.348,m.chrome);
+  for(const s of [-1,1]){
+    pane(.73,1.93,s*.401,1.229,f+.29,m.night,m.glass,m.frost);
+    box(.055,.233,.076,s*.284,1.116,f+.431,m.cream);
+    const x=s*5.47;
+    pane(2.05,.881,x,1.645,f+.074,m.night,m.glass,m.frost);
+    box(2.20,.093,.15,x,1.159,f+.085,m.cream);
+    for(const dz of [-2.31,-.56,1.15,2.84])pane(1.19,.73,s*(w/2+.035),2.38,z+dz,m.teal,m.glass,m.frost,s*Math.PI/2);
   }
-  beam([-2.58,2.19,f+.263],[.91,2.31,f+.263],.056,.06,m.chrome);
-  beam([.91,2.31,f+.263],[2.54,2.63,f+.263],.056,.06,m.chrome);
-  label("LANES",2.22,.295,-.21,2.986,edge+.037,"#fff2cb");
+  label("BOWL",1.36,.288,3.83,3.315,frontZ+.031,"#fff0be");
+
+  // A normal roadside identity sign at the parcel edge, not another
+  // oversize lawn or a joke structure in front of the entrance.
   const p=recipe.viceLandmark.signBase;
-  round(p.w,p.d,.18,.32,p.x,.042,p.z,m.dusk);
-  taper(.24,.19,2.40,p.x,.34,p.z,m.gray,10,"Bowling sign pylon");
-  const pin=[[.27,0],[.52,.14],[.64,.71],[.54,1.30],[.33,1.82],[.26,2.11],[.29,2.31],[.39,2.62],[.34,2.92],[.18,3.08],[.07,3.15]];
+  round(p.w,p.d,.17,.23,p.x,.041,p.z,m.teal);
+  taper(.184,.149,2.37,p.x,.25,p.z,m.teal,9,"Sign pylon");
+  const pin=[[.22,0],[.43,.18],[.51,.64],[.42,1.13],[.26,1.50],[.22,1.72],[.235,1.93],[.296,2.137],[.230,2.323],[.068,2.40]];
   for(let i=1;i<pin.length;i++) {
     const [[a,y],[b,yy]]=[pin[i-1],pin[i]];
-    taper(a,b,yy-y,p.x,2.60+y,p.z,i===6||i===8?m.red:m.white,14,"Oversized bowling pin");
+    taper(a,b,yy-y,p.x,2.546+y,p.z,[6,8].includes(i)?m.red:m.white,14,"Bowling-pin sign");
   }
-  const sz=p.z+.49;
-  face([[-1.99,-.44],[-1.60,.49],[1.83,.54],[2.27,-.15],[1.60,-.58]],
-    .20,p.x+.55,2.45,sz,m.ink,"Roadside bowling marquee");
-  label(recipe.signText,3.44,.321,p.x+.60,2.52,sz+.22,"#fff0c3");
-  label("BOWLING",2.05,.208,p.x+.54,2.12,sz+.224,"#86f5dc");
-  for(let i=0;i<9;i++) box(.079,.074,.071,p.x-1.03+i*.384,2.88,sz+.21,i%2?m.pink:m.lemon);
-  for(const x of [-4.3,4.3]){
-    for(const s of [-1,1])box(.079,.012,2.32,x+s*.96,.065,f+2.63,m.cream);
-    box(1.92,.012,.075,x,.066,f+1.47,m.cream);
+  const sz=p.z+.40;
+  face([[-1.57,-.49],[-1.31,.31],[1.23,.47],[1.63,.102],[1.22,-.48]],
+    .221,p.x+.688,2.395,sz,m.coralDeep,"Retro roadside sign");
+  label(recipe.signText,2.74,.297,p.x+.706,2.493,sz+.241,"#fff0c6");
+  label("LANES",1.34,.185,p.x+.677,2.147,sz+.242,"#d4efe0");
+  for(const x of [-5.57,5.67]){
+    box(2.23,.011,.071,x,.05,f+2.27,m.cream);
+    box(.063,.012,.94,x-1.06,.05,f+2.72,m.cream);
+    box(.063,.012,.94,x+1.06,.05,f+2.72,m.cream);
   }
-  vents(h+.18,4.5,z-2.93,m.ink,m.gray);
+  vents(h+.61,4.47,z-2.92,m.teal,m.chrome);
   return g;
 }
 

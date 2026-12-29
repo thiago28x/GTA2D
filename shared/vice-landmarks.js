@@ -4,24 +4,24 @@ const rect = (w, d, x, z) => ({ w, d, x, z });
 
 export const VICE_LANDMARKS = Object.freeze({
   badInfluence: {
-    label: "Bad Influence Nightclub", sign: "BAD INFLUENCE", lot: [18.6, 16.2],
-    main: shell(13.8, 8.8, 4.57, -.57, -1.51, .47), roof: "#353247",
-    lounge: shell(8.22, 6.62, 2.48, 3.14, .89, 1.08),
-    entryX: 4.55,
-    columns: [rect(.71,.79,6.73,3.87)],
-    obstacles: [rect(2.42,.75,-5.16,3.87),rect(1.90,.71,-.94,3.87)],
+    label: "Bad Influence Nightclub", sign: "BAD INFLUENCE", lot: [15.0, 12.2],
+    main: shell(11.6, 7.2, 4.25, -.55, -.91, .39), roof: "#34213d",
+    lounge: shell(7.80, 6.50, 2.68, 1.91, .61),
+    entryX: 2.98,
+    columns: [rect(.62,.68,5.16,3.38)],
+    obstacles: [rect(2.53,.57,-4.53,3.31)],
   },
   matineeVice: {
-    label: "Matinee Vice Cinema", sign: "MATINEE VICE", lot: [17, 15.6],
-    main: shell(11.65, 8.50, 4.92, -1.56, -2.65, .30), roof: "#ad8267",
-    lobby: shell(7.82, 6.77, 5.33, 3.12, 1.47, 1.10),
+    label: "Matinee Vice Cinema", sign: "MATINEE VICE", lot: [13.6, 11.9],
+    main: shell(10.65, 7.0, 4.36, -.81, -1.82, .23), roof: "#99494c",
+    lobby: shell(8.22, 5.88, 5.48, 1.88, 1.18, 1.37),
   },
   deepEndAquarium: {
-    label: "Deep End Aquarium", sign: "DEEP END", lot: [21.6, 17.7],
-    main: shell(16.8, 9.55, 3.92, -.20, -2.41), roof: "#8fa79f",
-    entryRecess: {x:-3.81,w:4.56,d:1.21},
-    tankWing: shell(7.98, 6.94, 4.44, 3.70, .67, 1.47),
-    obstacles: [rect(1.66,.79,-7.23,4.75),rect(1.65,.77,7.84,5.19)],
+    label: "Deep End Aquarium", sign: "DEEP END", lot: [17.2, 13.3],
+    main: shell(8.96, 7.85, 3.82, -2.67, -1.16), roof: "#e6e5c8",
+    entryRecess: {x:-4.03,w:3.62,d:.83},
+    tankWing: shell(9.08, 7.83, 4.00, 2.98, .18, 1.58),
+    obstacles: [rect(1.34,.59,-6.28,3.71)],
   },
   clubMarea: {
     label: "Club Marea Social", sign: "CLUB MAREA", lot: [16.8, 15.8],
@@ -30,9 +30,9 @@ export const VICE_LANDMARKS = Object.freeze({
     dominoTables: [-3.18,3.18].map(x=>rect(1.12,1.13,x,5.48)),
   },
   splitDecisionLanes: {
-    label: "Split Decision Lanes", sign: "SPLIT DECISION", lot: [22.6, 17.5],
-    main: shell(18, 10, 3.91, 0, -2.18), roof: "#455562",
-    signBase: rect(1.16,1.18,-7.10,5.18),
+    label: "Split Decision Lanes", sign: "SPLIT DECISION", lot: [17.6, 13.6],
+    main: shell(14.60, 8.38, 3.84, 0, -1.78), roof: "#5a8e89",
+    signBase: rect(.94,.94,-6.19,4.34),
   },
   santaPalomaChapel: {
     label: "Santa Paloma Chapel", sign: "SANTA PALOMA", lot: [20.6, 17.2],
