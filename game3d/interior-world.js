@@ -734,9 +734,9 @@ export class InteriorWorld {
     return this.people?.celebrateRain(player, radius, duration, intensity) ?? [];
   }
 
-  tick(dt, player, azimuth = 0, speakerId = null) {
+  tick(dt, player, azimuth = 0, speakerId = null, camera = null) {
     if (!this.group.visible) return;
-    const hideUpper=this.homeRoom?.updateCutaway?.(azimuth,player);
+    const hideUpper=this.homeRoom?.updateCutaway?.(azimuth,player,camera);
     this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge,this.localTv);
     if (this.partition && player) {
       const inside = player.z < STOCKROOM.partitionZ;
@@ -755,6 +755,7 @@ export class InteriorWorld {
       }
     }
     this.people?.tick(this.time,player,hideUpper,speakerId);
+    this.homeRoom?.updateActorVisibility?.(this.people?.actors,player);
     this.homeRoom?.updateActorLighting?.(this.people?.actors);
     this.localSeat.tick(dt,player);
     this.cashRain?.tick(dt, player);

@@ -29,8 +29,16 @@ const cinemaSeats=Array.from({length:7},(_,row)=>{
       spots:[seated("watch",0,.02,0,.43,{x:0,z:.73})]});
   }));
 }).flat();
+const houseFace=5.65,theatreHeight=5.58;
+const houseDoors=[[-10.25,-8.60],[-1.56,1.56],[8.60,10.25]];
 const cinemaPartitions=[
-  ...[[-13,-10.25],[-8.60,-1.56],[1.56,8.60],[10.25,13]].map(([a,b])=>divider(a,5.65,b,5.65)),
+  ...[[-13,-10.25],[-8.60,-1.56],[1.56,8.60],[10.25,13]]
+    .map(([a,b])=>divider(a,houseFace,b,houseFace,"cinemaLobby",theatreHeight)),
+  // Offset sound-lock baffles keep a walkable dogleg at all three doors.
+  // The central aisles, side aisles and the projectionist’s station stay put.
+  divider(-10.78,3.72,-8.50,3.72,"cinemaAcoustic",theatreHeight),
+  divider(-2.08,4.06,2.08,4.06,"cinemaAcoustic",theatreHeight),
+  divider(8.00,3.70,10.78,3.70,"cinemaAcoustic",theatreHeight),
   // Backstage wall with a corridor on either side of the big screen.
   ...[[-13,-10.87],[-9.23,9.23],[10.87,13]].map(([a,b])=>divider(a,-13.72,b,-13.72,"service")),
   divider(-6.55,-16,-6.55,-13.72,"service"),divider(6.56,-16,6.56,-13.72,"service"),
@@ -102,13 +110,15 @@ const cinemaSigns=[
   text("STAFF",-10.35,-13.60,2.97,0,1.07),text("STAFF",10.35,-13.60,2.97,0,1.07),
 ];
 export const matineeViceRoom=serviceRoom({
-  label:"Matinee Vice Cinema",width:26,depth:32,wallHeight:5.58,entryX:0,entryWidth:2.76,
+  label:"Matinee Vice Cinema",width:26,depth:32,wallHeight:theatreHeight,entryX:0,entryWidth:2.76,
+  cinemaPrivacy:{divider:houseFace,revealAt:3.57,returnAt:5.93,doors:houseDoors},
   style:"landmark",previewElevation:.75,previewAzimuth:.27,
   palette:{wall:"#7f4256",trim:"#d19a67",accent:"#594d66",floor:"#5e4452",textile:"#a45b67",wood:"#ad7853"},
   exterior:{presetKey:"matineeVice"},partitions:cinemaPartitions,props:cinemaProps,signs:cinemaSigns,
   zones:[
     zone(0,-4.1,26,19.4,"carpet","#47364c"),zone(0,-4.1,3.05,19.4,"carpet","#a45154"),
     zone(-10.65,-4.0,2.24,19.3,"carpet","#92535c"),zone(10.65,-4.0,2.24,19.3,"carpet","#92535c"),
+    ...[-9.41,0,9.41].map(x=>zone(x,4.88,x===0?3.25:1.72,1.83,"carpet","#754154")),
     zone(0,10.82,26,10.36,"tile","#c5aa8d"),zone(0,11.25,3.45,9.14,"carpet","#9b4b52"),
     zone(-11.1,8.74,3.65,5.43,"tile","#91aca5"),zone(11.7,8.1,2.5,4.1,"tile","#a0aca1"),
     zone(0,-14.84,26,2.3,"concrete","#776d67"),

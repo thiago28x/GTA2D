@@ -6183,7 +6183,7 @@ function tick(now) {
   }
   casinoAudio.tick(now,(!crossingDoor&&interiorState?.type==="luckyTideCasino")
     ? interiorWorld.homeRoom?.casinoVisuals : null,player,renderer.azimuth,interiorWorld.people?.actors);
-  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id);
+  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id,renderer.camera?.position);
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
       player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||

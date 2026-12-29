@@ -18,6 +18,7 @@ import {aquariumJungleFloor,buildAquariumJungleMotion,isJungleAquarium} from "./
 import {LANDMARK_COPY} from "../shared/landmark-copy.js";
 import {currentLanguage,makeUiTranslator} from "../shared/ui-locale.js";
 import {translationText} from "../shared/translation-overrides.js";
+import {cinemaRoomLayer,makeCinemaPrivacy} from "./cinema-privacy.js";
 
 const landmarkDefaults=makeUiTranslator(LANDMARK_COPY);
 const landmarkText=(source,locale=currentLanguage())=>{
@@ -258,7 +259,8 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     const l=o.light, offset=usePools?(l.forward??0):0, heading=o.heading??0;
     const tintCss=o.color??l.color,color=new THREE.Color(tintCss);
     return [{...l,x:o.x+Math.sin(heading)*offset,z:o.z+Math.cos(heading)*offset,
-      y:(o.y??0)+l.y,tint:color.toArray(),tintCss,color,level:o.level,side:mountedSide(o,plan)}];
+      y:(o.y??0)+l.y,tint:color.toArray(),tintCss,color,level:o.level,side:mountedSide(o,plan),
+      cinemaLayer:cinemaRoomLayer(plan.cinemaPrivacy,o)}];
   });
   const cutawayLevel=plan.mezzanine?.floorCutaway?plan.mezzanine:null;
   const ambient=casino?.18:landmark?landmarkTheme(plan).mesh:1, uppers=[],upperPieces=[];
@@ -267,9 +269,18 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
   const upperWalls=plan.walls.filter(w=>w.level==="mezzanine"||w.side!=="partition");
   const base=new Batch(groundLights,groundWalls,ambient);
   const upperFurniture=new Batch(upperLights,upperWalls,ambient);
+  const cinema=makeCinemaPrivacy(plan,group,groundLights,groundWalls,ambient);
   for(const w of plan.walls){
-    if(w.side==="partition"&&w.height)partitionMesh(w,plan,p,w.level==="mezzanine"?upperFurniture:base);
-    else wallMesh(w,plan,p,lights,group,uppers,base,ambient);
+    if(cinema?.addWall(w,base))continue;
+    const inHouse=cinema&&Math.max(w.z1,w.z2)<plan.cinemaPrivacy.divider;
+    if(w.side==="partition"&&w.height)partitionMesh(w,plan,p,inHouse?cinema.houseFurn:w.level==="mezzanine"?upperFurniture:base);
+    else if(cinema&&(w.side==="left"||w.side==="right")){
+      // Treat the lobby and auditorium perimeter as two render pieces.
+      // The wall colliders and the floor still span the full depth.
+      const z=plan.cinemaPrivacy.divider;
+      wallMesh({...w,z2:z},plan,p,lights,cinema.house,uppers,base,ambient);
+      wallMesh({...w,z1:z},plan,p,lights,group,uppers,base,ambient);
+    }else wallMesh(w,plan,p,lights,inHouse?cinema.house:group,uppers,base,ambient);
   }
   // Door lintels are cut away to show furniture; the bait counter's
   // suspended signage has a real header across the timber partition.
@@ -302,7 +313,7 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
   const localLights=usePools?casinoLighting(group,lights,groundWalls,upperWalls):null;
   const casinoVisuals=casino&&motion?casinoFixtureVisuals(group,props):null;
   const venueMotion=landmark&&motion?[buildNightlifeMotion(group,plan,props),
-    buildEntertainmentMotion(group,plan,props),buildAquariumChapelMotion(group,plan,props),
+    buildEntertainmentMotion(cinema?.house??group,plan,props),buildAquariumChapelMotion(group,plan,props),
     buildAquariumJungleMotion(group,plan,props),buildChapelMotion(group,plan,props)].filter(Boolean):[];
   const landmarkVisuals=venueMotion.length?{
     update:time=>venueMotion.forEach(m=>m.update?.(time)),
@@ -311,6 +322,12 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
   }:null;
   const furniture=new Batch(cutawayLevel?groundLights:lights,groundWalls,ambient), mounts=new Map(),overhangs=[];
   for(const o of props){
+    const layer=cinema?.layer(o);
+    if(layer){
+      const batch=layer==="house"?cinema.houseFurn:cinema.facade;
+      buildServicePropMesh(batch.api(o),motion?{...o,liveLandmark:true}:o);
+      continue;
+    }
     if(o.type==="aqCanopy"){
       const own=new Batch(groundLights,groundWalls,ambient);
       buildServicePropMesh(own.api(o),o);
@@ -326,6 +343,7 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     buildServicePropMesh(batch.api(o),casino&&motion?{...o,liveCasino:true}:landmark&&motion?{...o,liveLandmark:true}:o);
   }
   furniture.addTo(group,"Shared furniture catalog");
+  cinema?.finish();
   const upperMesh=upperFurniture.addTo(group,"Mezzanine furniture and deck");
   if(upperMesh)upperPieces.push(upperMesh);
   for(const {side,upstairs,batch} of mounts.values()){
@@ -337,12 +355,15 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
       bgColor:s.bgColor??(plan.style==="hotel"?"#284e4c":landmark?p.trim:"#2b393d"),
       textColor:s.color??"#f4e5c3",depth:.045,compact:true,face:s.face,
     });
-    const heading=s.heading||0;panel.position.set(s.x+Math.sin(heading)*.096,s.y,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;group.add(panel);
+    const heading=s.heading||0;panel.position.set(s.x+Math.sin(heading)*.096,s.y,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;
+    const layer=cinema?.layer(s);
+    (layer?cinema[layer]:group).add(panel);
+    if(layer)continue;
     const side=mountedSide(s,plan), upstairs=Boolean(cutawayLevel&&s.level==="mezzanine");
     if(side)uppers.push({mesh:panel,side,upstairs});
     else if(upstairs)upperPieces.push(panel);
   }
-  const updateCutaway=(angle=0,player=null)=>{
+  const updateCutaway=(angle=0,player=null,camera=null)=>{
     const x=Math.sin(angle),z=Math.cos(angle);
     // Keep the full showroom model on arrival. When exploring underneath,
     // lift the deck cutaway so the actual lower-floor tables stay visible.
@@ -359,12 +380,14 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
       p.mesh.visible=!(player&&forward>-.27&&forward<1.74&&Math.abs(side)<Math.min(1.45,(p.w+p.d)*.30));
     }
     for(const layer of venueMotion)layer.cutaway?.(x,z);
-    localLights?.update(x,z,hideUpper,player);
+    cinema?.update(x,z,player,camera);
+    localLights?.update(x,z,hideUpper,player,cinema?.allowsHalo);
     casinoVisuals?.update(hideUpper);
     return hideUpper;
   };
   updateCutaway();
-  return {group,updateCutaway,casinoVisuals,landmarkVisuals,updateActorLighting:localLights?.updateActors,dispose(){
+  return {group,updateCutaway,casinoVisuals,landmarkVisuals,updateActorLighting:localLights?.updateActors,
+    updateActorVisibility:cinema?.actorVisibility,dispose(){
     casinoVisuals?.dispose();landmarkVisuals?.dispose();localLights?.dispose();textures.forEach(tex=>tex.dispose());
     group.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});group.removeFromParent();
   }};

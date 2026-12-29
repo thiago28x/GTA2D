@@ -63,7 +63,7 @@ export function casinoLighting(group,lamps,groundWalls,upperWalls){
     sprite.position.set(l.x,l.y,l.z);
     sprite.scale.set(size,size,1);
     sprite.layers.set(1);
-    group.add(sprite);halos.push({sprite,side:l.side,upstairs:l.level==="mezzanine"});
+    group.add(sprite);halos.push({sprite,side:l.side,layer:l.cinemaLayer,upstairs:l.level==="mezzanine"});
   }
   // Light dynamic actors with only the two strongest fixtures at their
   // position. All static surfaces are already baked; there are no shadow maps.
@@ -137,10 +137,10 @@ export function casinoLighting(group,lamps,groundWalls,upperWalls){
   const cutVectors={rear:[0,-1],left:[-1,0],right:[1,0],front:[0,1]};
   return {
     updateActors,
-    update(viewX,viewZ,hideUpper,player){
-      for(const {sprite,side,upstairs} of halos){
+    update(viewX,viewZ,hideUpper,player,allowsHalo=null){
+      for(const {sprite,side,upstairs,layer} of halos){
         const n=cutVectors[side];
-        sprite.visible=(!upstairs||!hideUpper)&&(!n||(side!=="front"&&n[0]*viewX+n[1]*viewZ<.28));
+        sprite.visible=(!layer||!allowsHalo||allowsHalo(layer))&&(!upstairs||!hideUpper)&&(!n||(side!=="front"&&n[0]*viewX+n[1]*viewZ<.28));
       }
       const a=[null,null], scores=[0,0];
       if(player){
