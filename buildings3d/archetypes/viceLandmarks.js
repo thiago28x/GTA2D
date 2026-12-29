@@ -33,8 +33,8 @@ function kit(recipe,textures) {
     const mesh=prism(points.map(([px,py])=>[px,-py]),d,x,y,z,m,name);
     mesh.rotation.set(Math.PI/2,yaw,0,"YXZ");return mesh;
   };
-  const label=(value,w,h,x,y,z,color="#fff1cf",yaw=0)=>{
-    const mesh=add(createSignLettering(value,w,h,{color,depth:.026,compact:true}),x,y,z,value);
+  const label=(value,w,h,x,y,z,color="#fff1cf",yaw=0,face=recipe.viceLandmark.signFace)=>{
+    const mesh=add(createSignLettering(value===recipe.signText?(recipe.shopSignText??value):value,w,h,{color,depth:.026,compact:true,face}),x,y,z,value);
     mesh.rotation.y=yaw;return mesh;
   };
   const board=(value,w,h,x,y,z,mat,ink)=>{
@@ -124,85 +124,121 @@ function foldRoof(prism, sections, floor, thick, material, follow = true, name =
 
 function nightclub(recipe,textures) {
   const k=kit(recipe,textures);
-  const {g,front:f,back,h,z,box,round,prism,face,label,wrap,pave,pane,taper,beam,planter,vents}=k;
-  const {lounge:l,entryX:ex,columns,obstacles}=recipe.viceLandmark;
-  const m=k.material({wall:"#402641",base:"#282038",shadow:"#21172d",roof:"#392440",
-    violet:"#633153",plum:"#7f3157",pink:["#ec487b",.41],flare:["#ffa3b4",.52],
-    gold:"#b67b59",warm:["#fac790",.50],glass:["#35324d",.10],violetGlass:["#58405f",.13],
-    magentaGlass:["#9f476a",.14],matte:"#493744",carpet:"#892e54",leaf:"#56837a"});
-  pave("#847984");
-  wrap(.105,.19,.033,m.base);
-  wrap(0,h-.20,.20,m.wall,"Miami club base");
-  wrap(.13,.33,h-.18,m.shadow);
-  const floor=h-.035, top=floor+l.h;
-  const corners=[[-3.87,-3.03],[2.04,-3.19],[3.86,-1.59],[3.89,1.77],
-    [2.32,3.18],[-2.78,2.45],[-3.89,.84]];
-  const slab=(scale,thickness,y,mat,name)=>prism(corners.map(([x,z])=>[x*scale,z*scale]),
-    thickness,l.x,y,l.z,mat,name);
-  slab(1.015,.24,floor,m.shadow,"Cantilever over the corner");
-  slab(1.009,.57,floor+.22,m.plum,"Angled plum lounge fascia");
-  slab(1,.60,floor+.772,m.shadow);
-  slab(.984,1.46,floor+.76,m.glass,"Swept dark lounge volume");
-  slab(1,.32,top-.43,m.violet);
-  slab(1.027,.22,top-.115,m.roof,"Overhanging clipped-edge roof");
-  slab(1.034,.073,top+.07,m.plum);
-  // Thin satin cap with a small machined shoulder instead of a luminous roof.
-  slab(.893,.13,top+.134,m.violet);
-  const edge=(i)=>{
-    const a=corners[i], b=corners[(i+1)%corners.length];
-    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    const nx=(b[1]-a[1])/len,nz=(a[0]-b[0])/len;
-    return {a,b,len,nx,nz,rot:Math.atan2(nx,nz)};
-  };
-  const edgePoint=(e,t,n=0)=>[l.x+THREE.MathUtils.lerp(e.a[0],e.b[0],t)+n*e.nx,
-    l.z+THREE.MathUtils.lerp(e.a[1],e.b[1],t)+n*e.nz];
-  for(const i of [2,3,4,5]){
-    const e=edge(i),n=Math.ceil(e.len/1.04);
-    for(let j=0;j<n;j++){
-      const [x,z]=edgePoint(e,(j+.5)/n,.023);
-      pane(e.len/n-.035,1.03,x,floor+1.59,z,m.violet,j%3===0?m.magentaGlass:m.violetGlass,
-        null,e.rot);
+  const {g,front:f,back,h,z,box,round,face,label,wrap,pave,pane,taper,beam,planter,vents}=k;
+  const {rotunda:l,entryX:ex,obstacles}=recipe.viceLandmark;
+  const c=k.material({plum:"#492b47",charcoal:"#352541",ribbon:"#864264",cream:"#f3d1a6",
+    pearl:"#ffebc4",sand:"#c49d80",soft:"#9f6d80",shadow:"#473653",jam:"#753950",
+    window:["#6f5372",.09],glass:["#584d68",.12],lilac:["#ae83af",.14],
+    rose:["#dd98a8",.20],violet:["#bb96c7",.24],honey:["#e6b191",.23],
+    blush:["#eeafaa",.28],warm:["#ffe2a4",.46],amber:"#ceaa79",
+    tile:"#b9868a",carpet:"#92445e",earth:"#664957",leaf:"#668677"});
+  pave("#ae9fa2");
+
+  // A low stucco wing meets a tall glass-block rotunda. Cream eyebrows
+  // trace the curve in daylight, rather than relying on a black box and neon.
+  wrap(.10,.18,.03,c.charcoal);
+  wrap(0,h-.16,.16,c.plum,"Low plum masonry wing");
+  wrap(.14,.23,h-.16,c.cream,"Masonry wing edge");
+  wrap(.17,.078,h+.031,c.pearl);
+  for(const [i,x] of [-5.35,-4.32,-3.29,-2.26,-1.23].entries()){
+    box(.165,3.28,.18,x,1.92,f+.065,c.soft);
+    box(.063,2.35,.053,x,2.15,f+.172,i%2?c.amber:c.blush);
+  }
+  const name=recipe.shopSignText??recipe.signText;
+  const wingSignZ=f+.145;
+  box(3.12,.56,.116,-3.58,2.99,wingSignZ,c.charcoal);
+  label("DANCING",2.61,.309,-3.58,2.995,wingSignZ+.076,"#f4c6a0",0,"decoCondensed");
+  pane(1.01,2.08,-4.61,1.16,back-.068,c.charcoal,c.glass,null,Math.PI);
+  vents(h+.13,-4.21,z-1.59,c.charcoal,c.soft);
+
+  const lf=l.z+l.d/2, rad=l.r;
+  const ring=(extra,thick,y,mat,name)=>
+    round(l.w+extra,l.d+extra,rad+.5*extra,thick,l.x,y,l.z,mat,name);
+  ring(.12,.30,.031,c.jam,"Dark terrazzo plinth");
+  ring(0,3.45,.24,c.cream,"Cream curved ground-floor shell");
+  ring(.24,.27,2.95,c.ribbon,"Curved, wine-red entrance frieze");
+  ring(.16,.062,3.19,c.amber);
+  ring(.14,.27,3.263,c.pearl,"Projecting streamline eyebrow");
+  ring(0,2.03,3.53,c.lilac,"Curved glass-block ballroom");
+  ring(.21,.11,3.54,c.sand);
+  ring(.28,.27,5.45,c.cream);
+  ring(.33,.060,5.685,c.pearl);
+  ring(.04,.272,5.734,c.plum,"Rounded opaque roof parapet");
+  round(5.84,4.85,1.75,.45,l.x-.02,5.98,l.z-.31,c.soft,"Clerestory roof setback");
+  round(5.91,4.92,1.785,.15,l.x-.02,6.37,l.z-.31,c.cream);
+  const pattern=[c.rose,c.lilac,c.violet,c.blush,c.lilac,c.honey,c.violet,c.rose];
+  const panes=[];
+  for(let j=0;j<6;j++)panes.push([l.x+(j-2.5)*.414,lf+.035,0,.398]);
+  for(const s of [-1,1]){
+    for(let j=0;j<10;j++){
+      const a=(j+.5)*Math.PI/20,r=rad+.071;
+      const cx=l.x+s*(l.w/2-rad),zz=lf-rad;
+      const angle=s*(Math.PI/2-a);
+      panes.push([cx+s*r*Math.cos(a),zz+r*Math.sin(a),angle,.409]);
+    }
+    for(let j=0;j<4;j++){
+      const dz=(j-1.5)*.435;
+      panes.push([l.x+s*(l.w/2+.038),l.z+dz,s*Math.PI/2,.407]);
     }
   }
-  const street=edge(4);
-  const [sx,sz]=edgePoint(street,.39,.101);
-  label(recipe.signText,3.48,.37,sx,floor+.502,sz,"#ffbac7",street.rot);
-  const [ax,az]=edgePoint(street,.033,.096),[bx,bz]=edgePoint(street,.83,.096);
-  beam([ax,floor+.274,az],[bx,floor+.274,bz],.060,.049,m.pink,"Single neon underline");
-  const bevel=edge(3),[v1,vz1]=edgePoint(bevel,.11,.086),[v2,vz2]=edgePoint(bevel,.93,.086);
-  beam([v1,floor+.31,vz1],[v2,floor+.72,vz2],.12,.097,m.flare,"Diagonal luminous corner");
-  // Structural fin anchors the overhang. Recessed doorway and rope lane
-  // remain player scale and open on both sides of the approach.
-  for(const p of columns){
-    box(p.w,floor-.04,p.d,p.x,(floor+.04)/2,p.z,m.shadow,"Deep corner pier");
-    box(.115,3.14,.069,p.x,1.83,p.z+p.d/2+.037,m.gold);
-  }
-  box(3.80,2.85,.155,ex,1.499,f+.043,m.shadow,"Recessed dark entry");
-  for(const dx of [-1.04,0,1.04])pane(.972,2.42,ex+dx,1.303,f+.165,m.base,m.glass,m.warm);
-  const canopy=[[-2.05,.02],[-1.62,.52],[1.96,.65],[2.28,.48],[1.91,.07]];
-  face(canopy,1.23,ex,2.72,f+.33,m.plum,"Sculpted blade canopy");
-  beam([ex-1.94,2.78,f+1.58],[ex+1.90,2.83,f+1.58],.065,.070,m.warm);
-  for(const dx of [-1.74,1.74])box(.121,.53,.14,ex+dx,1.91,f+.233,m.warm);
-  for(const i of [0,1,2,3,4]){
-    const x=-5.14+i*1.14;
-    box(.173,3.39,.23,x,1.95,f+.062,i%2?m.plum:m.violet,"Dark masonry pilaster");
-    box(.093,2.68,.039,x,2.07,f+.199,m.gold);
-  }
-  box(3.22,.82,.122,-2.81,2.73,f+.199,m.shadow,"Subtle side plaque");
-  label("NIGHTCLUB",2.49,.27,-2.81,2.755,f+.272,"#deb293");
-  for(const p of obstacles)planter(p,m.matte,m.shadow,m.leaf);
-  box(2.46,.012,2.51,ex,.046,f+1.57,m.carpet,"Entry runner");
-  for(const side of [-1,1])for(const dz of [.56,1.46,2.36]){
-    const sx=ex+side*1.27;
-    taper(.103,.099,.036,sx,.039,f+dz,m.base,8);
-    taper(.035,.025,.79,sx,.072,f+dz,m.gold,8);
-    if(dz<2.00){
-      beam([sx,.83,f+dz],[sx,.70,f+dz+.45],.047,.047,m.carpet);
-      beam([sx,.70,f+dz+.45],[sx,.83,f+dz+.90],.047,.047,m.carpet);
+  // Each row is thick translucent-looking glass relief, not a printed grid;
+  // a quiet pink/amber mosaic can be seen from both the street and the roof.
+  for(const [i,[x,zz,a,wd]] of panes.entries()){
+    const nX=Math.sin(a),nZ=Math.cos(a);
+    for(let j=0;j<5;j++){
+      const y=3.78+j*.342;
+      const block=box(wd,.313,.105,x,y,zz,pattern[(i*5+j*3+Math.floor(i/3))%pattern.length],"Faceted glass block");
+      block.rotation.y=a;
+      if((i+j)%3===0){
+        const glint=box(wd*.64,.041,.028,x+nX*.060,y+.090,zz+nZ*.060,c.pearl);
+        glint.rotation.y=a;
+      }
     }
   }
-  pane(1.02,2.11,-3.5,1.16,back-.031,m.shadow,m.glass,null,Math.PI);
-  vents(h+.15,-3.22,z-1.55,m.base,m.matte);
+  // Tall fluted fin intercepts the curving glass and gives the club a civic-
+  // scale profile without raising the dim service volume or widening its lot.
+  const finX=l.x-2.50, finZ=lf-.57;
+  const fin=[
+    [-.75,.16], [.58,.16], [.58,6.13], [.43,6.74], [.21,7.18],
+    [-.11,7.61], [-.40,7.71], [-.65,7.55], [-.75,7.25],
+  ];
+  face(fin,.51,finX,0,finZ,c.cream,"Curving Deco eyebrow fin");
+  face(fin.map(([x,y])=>[x*.83,y*.995]),.171,finX,0,finZ+.428,c.pearl,"Carved cream fin reveal");
+  for(const [i,x] of [-.38,-.08,.22].entries())
+    box(.081,4.22-i*.28,.081,finX+x,4.71-i*.09,finZ+.632,i===0?c.jam:c.amber);
+  box(.58,.143,.37,finX-.098,7.585,finZ+.21,c.jam);
+
+  // Marquee projects where the front turns towards the sidewalk. It carries
+  // a real editable Bézier script, brought forward under its amber soffit.
+  const canopyZ=lf+.59;
+  round(5.34,1.55,.70,.30,ex,2.71,canopyZ,c.jam,"Crescent entrance marquee");
+  round(5.51,1.63,.738,.139,ex,2.989,canopyZ,c.pearl);
+  round(5.53,1.65,.744,.044,ex,2.715,canopyZ,c.warm);
+  round(5.46,1.58,.725,.072,ex,3.11,canopyZ,c.cream);
+  const plateZ=canopyZ+.775;
+  box(4.28,.804,.137,ex+.06,3.05,plateZ,c.jam,"Wine-red script signboard");
+  box(4.26,.047,.17,ex+.06,3.454,plateZ,c.cream);
+  box(4.26,.047,.17,ex+.06,2.65,plateZ,c.cream);
+  label(name,4.02,.695,ex+.06,3.053,plateZ+.084,"#ffe0b1",0,"electricScript");
+  for(const s of [-1,1]){
+    const x=ex+s*1.87;
+    box(.193,2.62,.16,x,1.37,lf+.052,c.charcoal);
+    box(.127,.601,.148,x,1.844,lf+.149,c.warm);
+  }
+  box(3.56,2.70,.12,ex,1.41,lf+.035,c.charcoal,"Recessed vestibule");
+  for(const dx of [-1.27,-.425,.425,1.27])pane(.790,2.29,ex+dx,1.25,lf+.128,c.jam,c.window,c.warm);
+  const queueEnd=lf+1.77;
+  box(2.43,.012,1.56,ex,.047,lf+.95,c.carpet,"Compact velvet-rope approach");
+  for(const s of [-1,1]){
+    const sx=ex+s*1.26,start=lf+.37;
+    for(const zz of [start,queueEnd]){
+      taper(.104,.098,.034,sx,.041,zz,c.charcoal,8);
+      taper(.034,.027,.79,sx,.074,zz,c.amber,8);
+    }
+    beam([sx,.814,start],[sx,.661,(start+queueEnd)*.5],.042,.042,c.carpet);
+    beam([sx,.661,(start+queueEnd)*.5],[sx,.814,queueEnd],.042,.042,c.carpet);
+  }
+  for(const p of obstacles)planter(p,c.soft,c.earth,c.leaf);
   return g;
 }
 
@@ -256,9 +292,9 @@ function cinema(recipe,textures) {
   round(mw-.035,md-.035,r-.018,.61,l.x,2.903,l.z,m.coral);
   round(mw+.09,md+.09,r+.045,.135,l.x,3.482,l.z,m.ivory);
   box(5.35,.452,.112,l.x,3.196,mz+.023,m.dark);
-  label(recipe.signText,4.89,.326,l.x,3.20,mz+.091,"#ffe5b0");
+  label(recipe.signText,4.89,.388,l.x,3.20,mz+.091,"#ffe5b0");
   box(.109,.44,3.81,sx+.022,3.194,l.z,m.dark);
-  label(recipe.signText,3.45,.270,sx+.088,3.195,l.z,"#ffe5b0",Math.PI/2);
+  label(recipe.signText,3.45,.328,sx+.088,3.195,l.z,"#ffe5b0",Math.PI/2);
   box(3.81,.40,.10,l.x,3.192,l.z-md/2-.022,m.dark);
   label("NOW SHOWING",3.35,.267,l.x,3.19,l.z-md/2-.086,"#ffe5b0",Math.PI);
   for(let i=0;i<13;i++){
@@ -443,7 +479,7 @@ function socialClub(recipe,textures) {
   }
   box(1.96,.09,.37,-3.40,.96,f+.20,m.jade,"Cafecito window ledge");
   label("CAFECITO",1.63,.225,-3.40,2.29,f+.17);
-  board(recipe.signText,4.61,.61,0,5.21,f+.123,m.jade,"#fff2c6");
+  board(recipe.signText,4.61,.74,0,5.24,f+.123,m.jade,"#fff2c6");
   box(4.15,.052,.042,0,4.87,f+.20,m.pink);
   // Outside domino tables only. No enterable rooms or minigame.
   for(const {w,d,x,z} of recipe.viceLandmark.dominoTables) {
@@ -545,7 +581,7 @@ function bowling(recipe,textures) {
   const sz=p.z+.40;
   face([[-1.57,-.49],[-1.31,.31],[1.23,.47],[1.63,.102],[1.22,-.48]],
     .221,p.x+.688,2.395,sz,m.coralDeep,"Retro roadside sign");
-  label(recipe.signText,2.74,.297,p.x+.706,2.493,sz+.241,"#fff0c6");
+  label(recipe.signText,2.84,.365,p.x+.706,2.493,sz+.241,"#fff0c6");
   label("LANES",1.34,.185,p.x+.677,2.147,sz+.242,"#d4efe0");
   for(const x of [-5.57,5.67]){
     box(2.23,.011,.071,x,.05,f+2.27,m.cream);
@@ -624,7 +660,7 @@ function chapel(recipe,textures) {
   taper(.99,.68,.43,t.x,6.82,t.z,m.roof,8);
   taper(.69,.15,.51,t.x,7.24,t.z,m.gable,8,"Terracotta cupola");
   cross(t.x,7.72,t.z,.59,.85,m.brass,"Tower cross");
-  board(recipe.signText,2.85,.35,t.x-.26,1.68,towerFront+.108,m.stucco,"#48382f");
+  board(recipe.signText,2.85,.43,t.x-.26,1.68,towerFront+.108,m.stucco,"#48382f");
 
   // Real gaps in short courtyard and cemetery walls, with no giant lot collider.
   const wall=(p,cemetery)=>{

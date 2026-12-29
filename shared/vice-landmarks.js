@@ -4,38 +4,37 @@ const rect = (w, d, x, z) => ({ w, d, x, z });
 
 export const VICE_LANDMARKS = Object.freeze({
   badInfluence: {
-    label: "Bad Influence Nightclub", sign: "BAD INFLUENCE", lot: [15.0, 12.2],
-    main: shell(11.6, 7.2, 4.25, -.55, -.91, .39), roof: "#34213d",
-    lounge: shell(7.80, 6.50, 2.68, 1.91, .61),
-    entryX: 2.98,
-    columns: [rect(.62,.68,5.16,3.38)],
-    obstacles: [rect(2.53,.57,-4.53,3.31)],
+    label: "Bad Influence Nightclub", sign: "Bad Influence", signFace: "electricScript", lot: [15.0, 12.2],
+    main: shell(8.85, 6.80, 4.17, -1.61, -1.07, .39), roof: "#59314f",
+    rotunda: shell(8.12, 7.34, 5.78, 2.02, .50, 2.78),
+    entryX: 2.49,
+    obstacles: [rect(2.29,.56,-4.10,3.22)],
   },
   matineeVice: {
-    label: "Matinee Vice Cinema", sign: "MATINEE VICE", lot: [13.6, 11.9],
+    label: "Matinee Vice Cinema", sign: "MATINEE VICE", signFace: "decoCondensed", lot: [13.6, 11.9],
     main: shell(10.65, 7.0, 4.36, -.81, -1.82, .23), roof: "#99494c",
     lobby: shell(8.22, 5.88, 5.48, 1.88, 1.18, 1.37),
   },
   deepEndAquarium: {
-    label: "Deep End Aquarium", sign: "DEEP END", lot: [17.2, 13.3],
+    label: "Deep End Aquarium", sign: "DEEP END", signFace: "roundModern", lot: [17.2, 13.3],
     main: shell(8.96, 7.85, 3.82, -2.67, -1.16), roof: "#e6e5c8",
     entryRecess: {x:-4.03,w:3.62,d:.83},
     tankWing: shell(9.08, 7.83, 4.00, 2.98, .18, 1.58),
     obstacles: [rect(1.34,.59,-6.28,3.71)],
   },
   clubMarea: {
-    label: "Club Marea Social", sign: "CLUB MAREA", lot: [16.8, 15.8],
+    label: "Club Marea Social", sign: "Club Marea", signFace: "habanaScript", lot: [16.8, 15.8],
     main: shell(12.1, 7.9, 5.34, 0, -2.37), roof: "#a14d47",
     columns: [-5.17,-1.73,1.73,5.17].map(x=>rect(.44,.47,x,3.20)),
     dominoTables: [-3.18,3.18].map(x=>rect(1.12,1.13,x,5.48)),
   },
   splitDecisionLanes: {
-    label: "Split Decision Lanes", sign: "SPLIT DECISION", lot: [17.6, 13.6],
+    label: "Split Decision Lanes", sign: "SPLIT DECISION", signFace: "streamlineItalic", lot: [17.6, 13.6],
     main: shell(14.60, 8.38, 3.84, 0, -1.78), roof: "#5a8e89",
     signBase: rect(.94,.94,-6.19,4.34),
   },
   santaPalomaChapel: {
-    label: "Santa Paloma Chapel", sign: "SANTA PALOMA", lot: [20.6, 17.2],
+    label: "Santa Paloma Chapel", sign: "SANTA PALOMA", signFace: "oldStyleSerif", lot: [20.6, 17.2],
     main: shell(8.05, 9.6, 4.04, -3.13, -2.42), roof: "#aa5346",
     tower: rect(2.38,2.54,1.63,.30),
     courtWalls: [rect(.34,4.54,-7.42,4.70),rect(2.68,.34,-6.25,6.96),
@@ -69,7 +68,7 @@ export function viceLandmarkFootprint(landmark, scale = 1) {
   const [w,d] = lot.map(value=>value*scale);
   const solids = [
     ...viceLandmarkGroundShells(landmark).flatMap(shellFootprint),
-    ...[landmark.lobby,landmark.tankWing].filter(Boolean).flatMap(shellFootprint),
+    ...[landmark.lobby,landmark.tankWing,landmark.rotunda].filter(Boolean).flatMap(shellFootprint),
     ...[landmark.signBase,landmark.tower].filter(Boolean),
     ...[landmark.obstacles,landmark.columns,landmark.dominoTables,
       landmark.courtWalls,landmark.cemeteryWalls,landmark.graves].flatMap(parts=>parts??[]),
