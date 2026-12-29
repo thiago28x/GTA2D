@@ -59,7 +59,8 @@ export class InteriorPeople {
   makeActor(actor){
       const outfitId=actor.companion?readyOutfit(actor.outfitId):null;
       const options={outfitId,articulated:true};
-      const fitted=this.type==="luckyTideCasino"&&!actor.companion?buildCasinoGown(actor.presetId,options):null;
+      const fitted=this.type==="luckyTideCasino"&&!actor.companion?
+        buildCasinoGown(actor.presetId,{...options,casinoWardrobe:actor.casinoWardrobe}):null;
       const built=fitted??buildWorldNpc(actor.presetId,options);
       built.group.name = actor.id;
       const floor=this.floorProfile?interiorFloorHeight(this.floorProfile,actor.x,actor.z):0;

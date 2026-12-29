@@ -1,7 +1,8 @@
 // Preview in NPC Studio without adding these looks to outdoor or player pools.
+import {CASINO_DRESS_STYLES,CASINO_DRESS_COLORS,casinoDressConfig} from "../shared/casino-wardrobe.js";
 const gown={body:"glam",bustShape:"contoured",topStyle:"dress",bottomStyle:"skirt",shoesStyle:"heels",makeup:"glam"};
 const tux={body:"regular",topStyle:"jacket",bottomStyle:"pants",undershirtColor:"#f7edda",shoesColor:"#231f2b",formalTie:"bow"};
-export const CASINO_NPC_PRESETS=Object.freeze([
+const corePresets=[
   {...gown,id:"casino_velvet_rose",name:"Casino: Velvet Rose",skin:"#d69a6c",
     hair:"bun",hairColor:"#211822",lipColor:"#bd243e",topColor:"#a22946",bottomColor:"#a6314b",
     shoesColor:"#531525",atelierDress:"xmas-velvet-kiss",clutchColor:"#341d2e"},
@@ -37,4 +38,13 @@ export const CASINO_NPC_PRESETS=Object.freeze([
   {...tux,id:"casino_staff_server",name:"Casino: Floor Attendant",skin:"#916145",
     hair:"short",hairColor:"#2d2028",topColor:"#cfb992",bottomColor:"#333046",
     patternColor:"#944761",undershirtColor:"#fff0d0"},
-].map(p=>Object.freeze(p)));
+];
+const studioWardrobe=CASINO_DRESS_STYLES.flatMap(style=>{
+  const muse=corePresets.find(p=>p.id===style.muse);
+  return CASINO_DRESS_COLORS.map(color=>({
+    ...muse,...casinoDressConfig(style.id,color.id),
+    id:"casino_dress_"+style.id+"_"+color.id,
+    name:"Casino: "+style.name+" · "+color.name,
+  }));
+});
+export const CASINO_NPC_PRESETS=Object.freeze([...corePresets,...studioWardrobe].map(Object.freeze));

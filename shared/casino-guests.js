@@ -1,8 +1,10 @@
+import {CASINO_DRESS_OPTIONS} from "./casino-wardrobe.js";
+
 // Local extras, not street spawns, contacts or vendors. Coordinates seed
 // each guest near a suitable fixture when this private visit begins.
 export const CASINO_GUESTS=Object.freeze([
   {key:"celeste",name:"Celeste",presetId:"casino_velvet_rose",x:-2.26,z:-1.32,heading:1.10,preferred:"watch",
-    line:"The red is vintage. The chips aren't."},
+    line:"The dress is vintage. The chips aren't."},
   {key:"imani",name:"Imani",presetId:"casino_champagne_deco",x:.87,z:.70,heading:-1.06,preferred:"watch",
     line:"I dress for dinner. This is just where dinner ended up."},
   {key:"sloane",name:"Sloane",presetId:"casino_emerald_silk",x:7.90,z:-2.11,heading:-1.09,preferred:"slots",
@@ -18,7 +20,7 @@ export const CASINO_GUESTS=Object.freeze([
   {key:"marco",name:"Marco",presetId:"casino_ivory_dinner",x:-1.58,z:-7.18,heading:Math.PI/2,preferred:"cards",upstairs:true,
     line:"Ivory jacket, no tomato sauce. That's the whole strategy."},
   {key:"mara",name:"Mara",presetId:"casino_sapphire_beads",x:-7.13,z:.45,heading:-1.4,preferred:"slots",
-    line:"The sapphire goes with the little blue lights."},
+    line:"The little blue lights make everything look expensive."},
   {key:"dorian",name:"Dorian",presetId:"casino_black_tie",x:-4.23,z:5.48,heading:.94,preferred:"cards",
     line:"My cufflinks cost more than my first car."},
   {key:"iris",name:"Iris",presetId:"casino_velvet_rose",x:-.31,z:-.68,heading:-1.62,preferred:"drink",upstairs:true,
@@ -71,10 +73,55 @@ const STAFF=[
   a.casinoStaff==="cashier"?"Play chips stay in the casino.":"May I get you a drink?"}));
 const socialize=new Set(["imani","winston","marisol","nadine","ines","elena","iris","renata","melina","bianca","andre","amara"]);
 const circulate=new Set(["sloane","dorian","jules","valentina","lucia","giovanni","fiona"]);
+const dressPresets=new Set(["casino_velvet_rose","casino_champagne_deco","casino_emerald_silk",
+  "casino_sapphire_beads","casino_amethyst_velvet"]);
+const visitors=[...CASINO_GUESTS,...EXTRA_CASINO_GUESTS];
+const sameLevel=(a,b)=>Boolean(a.upstairs)===Boolean(b.upstairs);
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const slotNeighbors=(a,b)=>a.preferred==="slots"&&b.preferred==="slots";
+const crowdWeight=(a,b)=>Math.max(0,1-distance(a,b)/(slotNeighbors(a,b)?11:7))**2;
+// Stable tie breaker based on the guest and ensemble, not visit timing.
+const bias=s=>{
+  let n=17;
+  for(const c of s)n=(Math.imul(n,31)+c.charCodeAt(0))>>>0;
+  return (n%997)*.00043;
+};
+function assignWardrobe(crowd){
+  const clients=crowd.filter(g=>dressPresets.has(g.presetId))
+    .map(g=>({guest:g,density:crowd.reduce((d,q)=>q!==g&&sameLevel(g,q)?d+crowdWeight(g,q):d,0)}))
+    .sort((a,b)=>b.density-a.density||bias(a.guest.key)-bias(b.guest.key));
+  const unused=new Set(CASINO_DRESS_OPTIONS),assigned=[];
+  const out=new Map();
+  for(const {guest} of clients){
+    const same=assigned.filter(a=>sameLevel(guest,a.guest));
+    const owned=new Set(same.map(a=>a.option.pair));
+    // Deal every combination once before reusing any, then reuse only
+    // across floors unless a future cast grows larger than this wardrobe.
+    const free=[...unused].filter(o=>!owned.has(o.pair));
+    const crossFloor=CASINO_DRESS_OPTIONS.filter(o=>!owned.has(o.pair));
+    const pool=free.length?free:crossFloor.length?crossFloor:CASINO_DRESS_OPTIONS;
+    const cost=o=>bias(guest.key+"/"+o.pair)+same.reduce((sum,a)=>{
+      const w=crowdWeight(guest,a.guest),v=a.option;
+      return sum+(v.color===o.color?1.35+14*w:v.group===o.group?2.1*w:0)
+        +(v.style===o.style ? .45+5.5*w : 0)+(v.pair===o.pair?32*w:0);
+    },0);
+    let best=pool[0],score=cost(best);
+    for(let i=1;i<pool.length;i++){
+      const value=cost(pool[i]);
+      if(value<score){best=pool[i];score=value;}
+    }
+    unused.delete(best);assigned.push({guest,option:best});
+    out.set(guest.key,Object.freeze({style:best.style,color:best.color}));
+  }
+  return out;
+}
+const wardrobe=assignWardrobe(visitors);
+
 export function casinoGuestCast(floorY){
-  return [...STAFF,...CASINO_GUESTS,...EXTRA_CASINO_GUESTS].map(({key,upstairs,...guest})=>({
+  return [...STAFF,...visitors].map(({key,upstairs,...guest})=>({
     ...guest,id:"luckyTideCasino/"+key,role:guest.casinoStaff??"Guest",vendor:false,seat:0,routine:"wait",
     crowdRole:guest.casinoStaff??(circulate.has(key)?"circulate":socialize.has(key)?"social":"gaming"),
     elevY:upstairs?floorY:0,casinoGuest:true,
+    ...(wardrobe.has(key)?{casinoWardrobe:wardrobe.get(key)}:{}),
   }));
 }
