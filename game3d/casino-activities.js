@@ -87,7 +87,7 @@ function prop(state,kind){
 // Small groups form facing inward at open patches, not in the center aisle.
 function socialSpots(work,plan){
   const upper=plan.mezzanine?.y??0;
-  return [[-10.6,6.05,0],[4.72,7.6,0],[11.18,6.6,0],[11.2,9.12,0],[-7.33,-2.0,upper],[7.88,-2.55,upper]]
+  return [[-10.6,6.05,0],[4.72,7.6,0],[11.18,6.6,0],[11.2,9.12,0],[-10.8,2.78,0],[-7.33,-2.0,upper],[7.88,-2.55,upper],[3.8,-5.24,upper]]
     .flatMap(([x,z,y],i)=>[0,1,2].map(j=>{
       const angle=j*Math.PI*2/3+i*.52, approach={x:x+Math.sin(angle)*.82,z:z+Math.cos(angle)*.82};
       const focus={x,z,y:.94}, activities=["chat","drink","roam","service"];

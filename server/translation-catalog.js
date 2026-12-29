@@ -5,6 +5,7 @@ import { TRANSLATION_LANGUAGES } from "../shared/translation-overrides.js";
 import { BOOT_COPY } from "../game3d/boot-copy.js";
 import { GAME_UI_COPY } from "../game3d/game-ui-copy.js";
 import { GAME_SERVICE_COPY } from "../game3d/game-service-copy.js";
+import { CASINO_COPY } from "../game3d/casino-copy.js";
 import { GAME_EXTRA_COPY } from "../game3d/game-extra-copy.js";
 import { GAME_MAP_COPY } from "../game3d/game-map-copy.js";
 import { NPC_UI_COPY } from "../game3d/npc-ui-copy.js";
@@ -89,6 +90,7 @@ export function createTranslationCatalog(root) {
   exact("game", "Game UI", BOOT_COPY);
   exact("game", "Game UI", GAME_UI_COPY);
   exact("game", "Game services", GAME_SERVICE_COPY);
+  exact("game", "Lucky Tide casino", CASINO_COPY);
   exact("game", "Game UI", GAME_EXTRA_COPY);
   exact("game", "Map and editor", GAME_MAP_COPY);
   exact("game", "Street NPCs", NPC_UI_COPY);

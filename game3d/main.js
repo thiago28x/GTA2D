@@ -1376,7 +1376,7 @@ function interiorPrompt() {
   if(stand)return stand;
   const prompt = interactionAt(interiorState.type, interiorState.cast, player);
   if(interiorState.type==="luckyTideCasino"&&prompt?.kind!=="exit"&&!npcUi.conversation&&
-      !worldSpeech.talking&&!docksidePhone.isOpen&&!missionBlocksSocialMessages()){
+      !worldSpeech.talking&&!docksidePhone.isOpen){
     const fixture=casinoFixtureAt(interiorRoom(interiorState.type),player);
     if(fixture){
       const label=t("Play")+" "+t(CASINO_TITLES[fixture.kind]);
