@@ -18,7 +18,7 @@ function texture(width,height,paint){
   return {ctx,tex};
 }
 
-export function casinoFixtureVisuals(parent,props){
+export function casinoFixtureVisuals(parent,props,focusLayer=null){
   const geo=new Set(),mats=new Set(),maps=new Set(),fixtures=new Map(),slotShow=casinoSlotShow(parent,props);
   const material=o=>{const m=new THREE.MeshBasicMaterial({toneMapped:false,...o});mats.add(m);return m;};
   const image=(w,h,paint)=>{
@@ -86,7 +86,7 @@ export function casinoFixtureVisuals(parent,props){
   for(const [id,p] of props.entries()){
     const kind=CASINO_GAMES[p.type];if(!kind)continue;
     const g=new THREE.Group();g.name="Animated "+p.type;g.position.set(p.x,p.y??0,p.z);g.rotation.y=p.heading??0;parent.add(g);
-    const {w,d,h}=p, f={g,p,kind,event:null,last:0,up:p.level==="mezzanine"};
+    const {w,d,h}=p, f={g,p,kind,event:null,last:0,up:p.level==="mezzanine",layer:focusLayer?.(p)};
     if(kind==="slots"){
       f.screen=image(96,32);
       mesh(g,plane,f.screen.mat,w*.552,h*.153,1,0,h*.746,d*.346);
@@ -176,10 +176,10 @@ export function casinoFixtureVisuals(parent,props){
     const locked=f.event?f.event.reels.filter((_,i)=>elapsed>=slotReelStop(f.event.ms,i)).length:3;
     slotShow.tickSlot(f,now,Boolean(f.event),locked);
   }
-  function update(hideUpper){
+  function update(hideUpper,allowsLayer=null){
     const now=performance.now();slotShow.begin(now);
     for(const [id,f] of fixtures){
-      f.g.visible=!hideUpper||!f.up;
+      f.g.visible=(!hideUpper||!f.up)&&(!f.layer||!allowsLayer||allowsLayer(f.layer));
       if(f.kind==="slots"){updateSlot(f,id,now);continue;}
       const e=f.event;if(!e)continue;
       const t=Math.min(1,(now-e.start)/e.ms),{p,kind}=f;

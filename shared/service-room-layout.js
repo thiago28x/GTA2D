@@ -43,7 +43,7 @@ function mezzanineCollider(level,props,partitions){
 export function serviceRoom({
   label,width,depth,wallHeight=3,entryX=0,entryWidth=1.3,previewElevation=.84,previewAzimuth=.35,
   palette={},style="industrial",props=[],partitions=[],zones=[],signs=[],regions=[],
-  exterior=null,mezzanine=null,cinemaPrivacy=null,floorProfile=null,perimeter=null,
+  exterior=null,mezzanine=null,cinemaPrivacy=null,floorProfile=null,perimeter=null,roomFocus=null,
 }){
   const hw=width/2,hd=depth/2, t=.16;
   const outer=perimeter??[
@@ -70,7 +70,7 @@ export function serviceRoom({
     return spec;
   }).filter(p=>p.solid&&p.level!=="mezzanine"&&!(mezzanine&&p.type===(mezzanine.stairType??"steelStair"))).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));
   return Object.freeze({label,width,depth,wallHeight,entryX,entryWidth,palette,style,props,walls,zones,signs,regions,exterior,mezzanine,
-    ...(cinemaPrivacy?{cinemaPrivacy}:{}),...(floorProfile?{floorProfile}:{}),
+    ...(cinemaPrivacy?{cinemaPrivacy}:{}),...(floorProfile?{floorProfile}:{}),...(roomFocus?{roomFocus}:{}),
     previewElevation,previewAzimuth,
     spawn:Object.freeze({x:entryX,z:hd-.82,heading:Math.PI}),
     exit:Object.freeze({x:entryX,z:hd-.52,radius:Math.min(1.05,entryWidth*.69)}),

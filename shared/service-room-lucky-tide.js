@@ -41,6 +41,19 @@ const pokerRooms=[
   {label:"Coral Room",x:0,min:-3.60,max:3.60,color:"#986383",light:"#ffb1c7"},
   {label:"Moon Room",x:7.20,min:3.60,max:10.79,color:"#5e7894",light:"#99dfda"},
 ];
+// Visibility is authored separately from collision and routines. Only the
+// staff suites can drop the far public wing, and only at a pulled-back view.
+const viewRooms=[
+  {id:"cleaning",level:"ground",minX:-16,maxX:-11.40,minZ:-11,maxZ:-6.31,ceiling:2.33,perimeter:"left",
+    far:[{minX:5.7,maxX:16,minZ:-11,maxZ:11}],surface:"#8e8a8c"},
+  {id:"supplies",level:"ground",minX:-16,maxX:-11.40,minZ:-6.31,maxZ:-2.68,ceiling:2.33,perimeter:"left",
+    far:[{minX:5.7,maxX:16,minZ:-11,maxZ:11}],surface:"#9d9090"},
+  {id:"restroom",level:"ground",minX:10.65,maxX:16,minZ:-8.40,maxZ:-2.40,ceiling:2.33,perimeter:"right",
+    surface:"#b8c7bd"},
+  ...pokerRooms.map((r,i)=>({id:["pearl","coral","moon"][i],level:"mezzanine",
+    minX:r.min,maxX:r.max,minZ:-10.79,maxZ:-6.40,ceiling:deck.y+2.33,
+    collection:"private-poker",surface:["#8293a7","#a9869d","#879eb0"][i]})),
+];
 const pokerWall=(x1,z1,x2,z2)=>divider(x1,z1,x2,z2,"poker","mezzanine");
 const pokerWalls=[
   ...[-10.79,-3.60,3.60,10.79].map(x=>pokerWall(x,-10.79,x,-6.40)),
@@ -76,8 +89,8 @@ const groundLamps=[
   pendant(p,2.78,-9.40,"#ffc783"),
   pendant(p,13.40,6.65,"#ffab80",2.88),
   pendant(p,13.40,8.94,"#f9aa92",2.71),
-  ...[-8.22,-4.12,.18,5.07,9.44].map((z,i)=>sconce(p,-15.86,z,PI/2,2.05,i%2?"#82deda":"#ffc48d")),
-  ...[-7.36,-4.98,-.24,4.41,8.96].map((z,i)=>sconce(p,15.86,z,-PI/2,2.00,i%2?"#f9b0cc":"#8de4d6")),
+  ...[-8.22,-4.12,.18,5.07,9.44].map((z,i)=>sconce(p,-15.86,z,PI/2,i<2?1.75:2.05,i%2?"#82deda":"#ffc48d")),
+  ...[-7.36,-4.98,-.24,4.41,8.96].map((z,i)=>sconce(p,15.86,z,-PI/2,i<2?1.76:2.00,i%2?"#f9b0cc":"#8de4d6")),
   ...[-8.1,-4.5,-1.0,3.7,8.0].map((x,i)=>sconce(p,x,-10.86,0,2.04,i%2?"#fbb3c9":"#ffcc98")),
   ...[[-10.5,-3.15,"#ffca98"],[-7.75,4.23,"#f7a9ce"],[-3.1,8.3,"#ffcb9e"],[4.19,6.83,"#ffd49e"],
        [7.88,-4.01,"#a2e6d5"],[10.02,3.05,"#ffb1cf"],[4.35,-7.51,"#ffbe93"]]
@@ -94,16 +107,16 @@ const supportRooms=[
   p("storageShelf",-15.54,-4.36,PI/2),
   p("plasticTotes",-13.26,-5.78),
   p("handTruck",-15.29,-3.27),
-  ...[-8.62,-4.43].map(z=>p("serviceStrip",-14.00,z,0,{y:2.10,color:"#cdede7"})),
+  ...[-8.62,-4.43].map(z=>p("serviceStrip",-14.00,z,0,{y:2.06,color:"#cdede7"})),
   ...[11.60,13.31,15.02].map(x=>p("toilet",x,-7.86,0)),
   ...[-5.40,-4.34,-3.29].map(z=>p("vanity",15.59,z,-PI/2,{color:"#b4d1cd"})),
   p("entryBench",13.48,-2.77,PI,{color:"#789f9b"}),
   p("floorDrain",13.42,-5.87),
-  p("serviceStrip",13.12,-5.79,0,{y:2.18,color:"#d5f2e7"}),
+  p("serviceStrip",13.12,-5.79,0,{y:2.06,color:"#d5f2e7"}),
 ];
 const privatePokerFurniture=pokerRooms.flatMap(({x,color,light})=>[
   upper("casinoPokerTable",x,-8.54,0,{color}),
-  pendant(upper,x,-8.54,"#ffd494",2.86),
+  pendant((type,lx,lz,rot,extra)=>upper(type,lx,lz,rot,{...extra,y:1.91}),x,-8.54,"#ffd494",2.86),
   ...[-.74,.74].flatMap((dx)=>[-1.09,1.09].map(dz=>upper("casinoStool",x+dx,-8.54+dz,0,{color:"#8f5d7b"}))),
   ...[-1.50,1.50].map(dx=>upper("casinoStool",x+dx,-8.54,0,{color:"#a67086"})),
   upper("coffeeTable",x-2.21,-9.99,0,{w:.96,color:"#997674"}),
@@ -129,6 +142,7 @@ export const luckyTideCasinoRoom=serviceRoom({
   entryX:LUCKY_TIDE_CASINO.canopyX,entryWidth:3.50,
   previewElevation:.88,previewAzimuth:.13,
   style:"casino",
+  roomFocus:{rooms:viewRooms,farCamera:8.6},
   exterior:{presetKey:"luckyTideCasino"},
   palette:{wall:"#76c3bb",trim:"#28545f",accent:"#dc7488",floor:"#4e3c50",wood:"#745058",textile:"#77526a"},
   mezzanine:{
