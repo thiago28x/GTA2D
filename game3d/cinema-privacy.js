@@ -112,8 +112,11 @@ export function makeCinemaPrivacy(plan,root,lights,walls,ambient){
     if(t<=0||t>1)return false;
     const x=p.x+(eye.x-p.x)*t;
     const y=(p.elevY??0)+.81+((eye.y??3)-(p.elevY??0)-.81)*t;
-    const extra=wasCut?.19:.025;
-    return x>=w.x1-extra&&x<=w.x2+extra&&y>=w.bottom-extra&&y<=w.top+extra;
+    // The avatar and their near look-ahead occupy more than a single ray.
+    // A header grazing the ray can otherwise fill the center of the view.
+    // Hold a slightly wider margin for already cut-away pieces.
+    const edge=wasCut?.25:.09, vertical=wasCut?.38:.23;
+    return x>=w.x1-edge&&x<=w.x2+edge&&y>=w.bottom-vertical&&y<=w.top+vertical;
   }
   function capBlocks(p,eye){
     const feet=p.elevY??0,head=feet+.88,h=plan.wallHeight;
