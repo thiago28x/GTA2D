@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { createGroundPad, createWorldBox, createWorldPolygonPrism } from "../geometry.js";
 import { createConcreteTexture, createPixelMaterial, createShingleTexture } from "../textures.js";
 import { createSignLettering } from "../world-sign.js";
+import { viceLandmarkGroundShells } from "../../shared/vice-landmarks.js";
 
 // All six face +Z. The short runs of faceted curvature survive the pixel
 // pass, while the silhouettes and illuminated lettering read from the road.
@@ -104,184 +105,250 @@ function kit(recipe,textures) {
 
 function nightclub(recipe,textures) {
   const k=kit(recipe,textures);
-  const {g,front:f,back,w,d,h,z,box,round,face,label,board,wrap,pave,pane,taper,beam,planter,vents}=k;
-  const m=k.material({ink:"#101728",black:"#1f2033",violet:"#42284e",blue:"#28425d",
-    glass:["#2b3958",.11],ice:["#64f6e8",.76],pink:["#ff4c9f",.80],lilac:["#a587f3",.4],
-    steel:"#79819b",carpet:"#803555",stone:"#77758a",surf:"#4e576e",plant:"#426956"});
-  pave("#9a919e");
-  wrap(.10,.22,.03,m.stone,"Black terrazzo foundation");
-  wrap(0,h-.20,.20,m.black,"Two-storey club shell");
-  wrap(.28,.24,2.90,m.violet,"Wraparound mezzanine fascia");
-  wrap(.32,.065,3.12,m.ice);
-  wrap(.37,.33,h-.14,m.ink,"Roof band");
-  wrap(.43,.063,h+.11,m.pink,"Magenta roofline");
-  round(10.4,5.66,1.12,.63,.65,h+.13,z-.43,m.violet,"Roof monitor");
-  round(10.62,5.85,1.22,.105,.65,h+.73,z-.43,m.black);
-  for(const x of [-3.2,-1.43,.34,2.11,3.88]) pane(1.42,.38,x,h+.43,z+2.42,m.ink,m.glass,m.lilac);
-  for(const s of [-1,1]) {
-    for(const depth of [-3.10,-1.54,.02,1.58,3.13]) pane(1.23,1.39,s*(w/2+.028),4.26,z+depth,m.ink,m.glass,m.ice,s*Math.PI/2);
-    for(const x of [3.33,4.88,6.18]) {
-      pane(1.03,1.42,s*x,4.21,f+.044,m.ink,m.glass,m.lilac);
-      box(.10,1.84,.096,s*(x+.49),4.24,f+.149,m.pink);
-      box(.91,.81,.09,s*x,1.81,f+.042,m.ink);
-      box(.69,.046,.035,s*x,1.86,f+.108,m.ice);
+  const {g,front:f,back,w,d,h,z,box,round,face,label,wrap,pave,pane,taper,beam,planter,vents}=k;
+  const {lounge:l,entryX:ex,columns,obstacles}=recipe.viceLandmark;
+  const m=k.material({wall:"#484457",shadow:"#272637",charcoal:"#343041",roof:"#353247",
+    stone:"#656172",frost:"#9ba9a6",glass:["#3d747a",.11],deepGlass:["#2f505c",.13],
+    brass:"#987b61",rust:"#805962",pink:["#f8a7b4",.55],warm:["#ffd59a",.40],
+    carpet:"#724050",plant:"#547469",soil:"#52545b"});
+  pave("#979494");
+  wrap(.12,.22,.024,m.stone,"Dark terrazzo plinth");
+  wrap(0,h-.21,.21,m.wall,"Low stucco club volume");
+  wrap(.16,.17,h-.05,m.charcoal,"Rear roof parapet");
+
+  // The upper room is an offset volume, not a lit outline on the lower box.
+  // It projects over the entrance and turns the street corner on its own pier.
+  const lf=l.z+l.d/2, lr=l.x+l.w/2;
+  const lower=h-.015, upper=lower+l.h;
+  round(l.w+.05,l.d+.07,l.r+.025,.22,l.x,lower,l.z,m.shadow,"Cantilever underside");
+  round(l.w,l.d,l.r,l.h-.31,l.x,lower+.22,l.z,m.deepGlass,"Wraparound upstairs lounge glass");
+  round(l.w+.24,l.d+.21,l.r+.12,.26,l.x,upper-.15,l.z,m.charcoal,"Projecting lounge cap");
+  round(l.w+.09,l.d+.08,l.r+.04,.53,l.x,lower+.21,l.z,m.roof,"Lounge sill");
+  round(l.w+.08,l.d+.08,l.r+.04,.26,l.x,upper-.33,l.z,m.roof);
+  const mullion=(x,z,a)=>{
+    const metal=box(.115,1.53,.087,x,lower+1.42,z,m.brass);
+    metal.rotation.y=a;
+  };
+  for(const u of [-2.87,-1.69,-.57,.55,1.67,2.79])mullion(l.x+u,lf+.031,0);
+  for(const v of [-2.12,-.97,.18,1.33,2.17])mullion(lr+.029,l.z+v,Math.PI/2);
+  for(const deg of [22.5,45,67.5]){
+    const a=deg*Math.PI/180, r=l.r+.039;
+    mullion(lr-l.r+r*Math.cos(a),lf-l.r+r*Math.sin(a),Math.PI/2-a);
+  }
+  for(const p of columns){
+    box(p.w,lower-.08,p.d,p.x,(lower+.08)/2,p.z,m.shadow,"Concrete lounge support");
+    box(p.w+.09,.16,p.d+.11,p.x,.115,p.z,m.stone);
+  }
+
+  const door=f+.14;
+  box(3.37,2.86,.14,ex,1.51,f+.028,m.shadow,"Recessed corner entrance");
+  for(const i of [-1,0,1])pane(.99,2.42,ex+i*1.013,1.34,door,m.charcoal,m.glass,m.warm);
+  for(const s of [-1,1]){
+    box(.34,3.03,.56,ex+s*1.85,1.55,f+.244,m.charcoal,"Entrance reveal");
+    box(.075,.77,.12,ex+s*1.85,2.16,f+.544,m.warm);
+  }
+  box(3.91,.21,.64,ex,2.98,f+.25,m.shadow);
+  box(3.19,.042,.18,ex,2.865,f+.45,m.warm,"Recessed canopy light");
+  // A single warm pink sign sits on the dark upper sill instead of competing
+  // with equalizer bars or neon piping around all four elevations.
+  box(4.05,.52,.085,ex-.14,lower+.56,lf+.049,m.shadow);
+  label(recipe.signText,3.76,.365,ex-.14,lower+.56,lf+.103,"#ffc3ce");
+  box(4.07,.039,.028,ex-.14,lower+.297,lf+.107,m.pink);
+  for(const x of [-5.88,-4.67,-3.46,-2.25,-1.04,.17]){
+    box(.20,3.12,.19,x,1.77,f+.033,m.charcoal,"Vertical stucco bay");
+    if(x<-.80)box(.75,.061,.030,x+.55,.73,f+.123,m.rust);
+  }
+  box(3.13,.58,.16,-3.19,2.75,f+.108,m.shadow);
+  label("DANCE FLOOR",2.68,.24,-3.19,2.75,f+.205,"#c4b8af");
+  for(const p of obstacles)planter(p,m.stone,m.soil,m.plant);
+  box(2.73,.014,3.48,ex,.045,f+2.04,m.carpet,"Velvet-rope approach");
+  for(const side of [-1,1]){
+    const sx=ex+side*1.53;
+    for(const dz of [.93,2.04,3.15]){
+      taper(.113,.109,.04,sx,.038,f+dz,m.shadow,8);
+      taper(.038,.027,.81,sx,.07,f+dz,m.brass,8);
+      if(dz<3){
+        beam([sx,.84,f+dz],[sx,.68,f+dz+.555],.045,.045,m.carpet);
+        beam([sx,.68,f+dz+.555],[sx,.84,f+dz+1.11],.045,.045,m.carpet);
+      }
     }
   }
-  // Satin-black entry portal, layered zigzag frame and covered rope queue.
-  const mouth=[[-2.69,0],[-2.69,5.35],[-1.98,6.30],[1.98,6.30],[2.69,5.35],[2.69,0]];
-  face(mouth,.30,0,.10,f+.10,m.violet,"Faceted neon entrance portal");
-  for(const s of [-1,1]) {
-    beam([s*2.48,.26,f+.43],[s*2.48,5.27,f+.43],.077,.077,m.pink);
-    beam([s*2.48,5.27,f+.43],[s*1.88,6.13,f+.43],.077,.077,m.pink);
-    beam([s*2.24,.43,f+.43],[s*2.24,4.93,f+.43],.039,.039,m.ice);
-  }
-  box(3.76,.052,.069,0,6.13,f+.43,m.pink);
-  round(5.06,1.80,.38,.26,0,2.89,f+.88,m.ink,"Queue canopy");
-  round(5.10,1.86,.40,.058,0,3.10,f+.88,m.ice);
-  for(const x of [-1.04,0,1.04]) pane(.97,2.25,x,1.28,f+.43,m.ink,m.glass,m.ice);
-  label(recipe.signText,4.03,.53,0,4.70,f+.425,"#ffd1ec");
-  board("NIGHTCLUB",2.47,.46,0,4.04,f+.45,m.ink,"#81ffee");
-  const eq=[.19,.36,.64,.39,.82,.51,.72,.35,.54,.41,.19];
-  eq.forEach((high,i)=>box(.138,high,.069,(i-5)*.23,5.45-high/2+.20,f+.425,i%3===1?m.pink:m.ice));
-  box(2.80,.026,3.14,0,.063,f+1.87,m.carpet);
-  for(const s of [-1,1]) for(const dz of [.92,2.08,3.24]) {
-    taper(.134,.121,.054,s*1.61,.05,f+dz,m.ink,8);
-    taper(.037,.028,.81,s*1.61,.105,f+dz,m.steel,8);
-    if(dz<3) {
-      const x=s*1.61;
-      beam([x,.86,f+dz],[x,.70,f+dz+.58],.048,.048,m.carpet);
-      beam([x,.70,f+dz+.58],[x,.86,f+dz+1.16],.048,.048,m.carpet);
-    }
-  }
-  for(const p of recipe.viceLandmark.obstacles)planter(p,m.ink,m.stone,m.plant);
-  box(1.15,2.18,.12,4.85,1.16,back-.052,m.blue,"Rear service door");
-  for(const x of [-4.66,.22,5.82]) vents(h+.20,x,z-2.78,m.blue,m.steel);
+  pane(1.08,2.12,-4.76,1.15,back-.076,m.charcoal,m.deepGlass,m.frost,Math.PI);
+  for(const x of [-5.39,-2.13,.58])vents(h+.11,x,z-2.63,m.shadow,m.stone);
   return g;
 }
 
 function cinema(recipe,textures) {
   const k=kit(recipe,textures);
-  const {g,front:f,d,h,z,box,round,label,board,wrap,pave,pane,beam,vents}=k;
-  const m=k.material({cream:"#f1d9ba",pearl:"#ffedce",rose:"#c87679",red:"#a13758",
-    shade:"#405968",tile:"#39777c",glass:["#516d79",.12],dark:"#273745",metal:"#d6b489",
-    neon:["#ff83a8",.72],mint:["#9effe1",.62],warm:["#ffe1a2",.64]});
-  pave("#c9b7ad");
-  wrap(.13,.20,.02,m.tile);
-  wrap(0,h-.20,.20,m.cream,"Rounded cinema auditorium");
-  wrap(.30,.22,h-.04,m.pearl,"Deco roof coping");
-  wrap(.40,.06,h+.12,m.rose);
-  wrap(.16,.13,1.06,m.rose);
-  const {frontBay,ticketBooths}=recipe.viceLandmark;
-  round(frontBay.w,frontBay.d,.48,4.76,0,.05,frontBay.z,m.pearl,"Curved theater front");
-  const bayFront=frontBay.z+frontBay.d/2;
-  for(const s of [-1,1]) {
-    for(const dx of [3.84,5.56]) {
-      box(.19,4.62,.17,s*dx,2.44,bayFront+.04,m.rose);
-      box(.087,4.18,.073,s*dx,2.53,bayFront+.15,m.mint);
-    }
-    const x=s*5.68;
-    box(1.08,1.62,.13,x,1.49,f+.075,m.dark,"Movie poster case");
-    box(.86,1.37,.037,x,1.49,f+.155,m.red);
-    box(.64,.56,.024,x,1.66,f+.182,s<0?m.mint:m.warm);
-    label(s<0?"GALAXY":"LOVE BITES",.67,.22,x,1.19,f+.201);
+  const {g,front:f,back,w,h,z,box,round,label,wrap,pave,pane,vents}=k;
+  const l=recipe.viceLandmark.lobby, lf=l.z+l.d/2, side=l.x+l.w/2;
+  const m=k.material({cream:"#f0d9b8",sand:"#c3a48d",shadow:"#ac806e",maroon:"#994d63",
+    ivory:"#f9e5be",teal:"#356575",ink:"#324650",glass:["#577e86",.08],
+    trim:"#b99174",mint:["#b4eedb",.43],amber:["#ffe4af",.42],red:["#ff9f9b",.22]});
+  pave("#cab8a4");
+  // Auditorium mass recedes both sideways and behind the corner lobby.
+  wrap(.08,.19,.033,m.shadow);
+  wrap(0,h-.18,.18,m.sand,"Setback cinema auditorium");
+  wrap(.15,.23,h-.16,m.shadow,"Low auditorium roofline");
+  for(const x of [-6.63,-5.10,-3.57,-2.04,-.51]){
+    box(.14,4.09,.14,x,2.28,f+.033,m.shadow);
+    box(1.23,.09,.10,x+.57,.95,f+.058,m.trim);
   }
-  for(const x of [-1.67,-.56,.56,1.67])pane(1.06,2.20,x,1.19,bayFront+.078,m.tile,m.glass,m.mint);
-  for(const [i,p] of ticketBooths.entries()){
-    const {w,d,x,z}=p;
-    round(w,d,.16,2.22,x,.045,z,m.rose,"Exterior ticket booth");
-    round(w+.13,d+.13,.21,.115,x,2.25,z,m.pearl);
-    pane(.73,.83,x,1.42,z+d/2+.027,m.metal,m.glass,m.mint);
-    box(.79,.081,.16,x,1.03,z+d/2+.11,m.metal);
-    label(i?"TICKETS":"BOX OFFICE",.87,.169,x,2.06,z+d/2+.035);
+  for(const dz of [-3.00,-1.00,1.02,3.08]){
+    box(.15,4.15,.16,-1.56-w/2-.028,2.34,z+dz,m.shadow);
   }
-  const signZ=f+1.56;
-  round(9.99,3.01,.81,.26,0,2.75,signZ,m.tile,"Curved marquee canopy");
-  round(10.15,3.13,.87,.072,0,2.92,signZ,m.neon);
-  round(9.74,2.94,.82,.77,0,2.98,signZ,m.red,"Marquee body");
-  round(9.98,3.07,.86,.13,0,3.71,signZ,m.pearl);
-  const signFront=signZ+1.49;
-  box(7.7,.65,.14,0,3.32,signFront,m.dark);
-  label(recipe.signText,6.67,.47,0,3.35,signFront+.087,"#ffe7b6");
-  for(let i=0;i<22;i++) box(.069,.050,.035,(i-10.5)*.36,3.017,signFront+.091,m.warm);
-  board("NOW SHOWING",4.03,.45,0,4.23,bayFront+.16,m.tile,"#fff0d2");
-  const tx=-3.05,tz=f-.18;
-  round(1.64,1.62,.25,4.28,tx,3.37,tz,m.rose,"Stacked cinema blade");
-  round(1.20,1.64,.23,4.66,tx,3.55,tz+.08,m.pearl);
-  box(.80,3.20,.12,tx,5.84,tz+.96,m.tile);
-  [..."CINEMA"].forEach((char,i)=>label(char,.54,.38,tx,7.03-i*.48,tz+1.044,"#fff2be"));
-  for(const s of [-1,1])beam([tx+s*.66,4.32,tz+.88],[tx+s*.66,7.40,tz+.88],.068,.068,m.neon);
-  for(const x of [-4.8,2.1,5.05]) vents(h+.01,x,z-2.75,m.metal,m.tile);
-  for(const s of [-1,1]) for(const i of [0,1,2]){
-    const x=s*6.4;
-    box(.12,.12,1.37,x,h-.81,z-2.86+i*1.88,m.rose);
+  for(const [i,x] of [-5.72,-3.67].entries()){
+    box(1.06,1.47,.12,x,1.74,f+.103,m.ink,"Auditorium poster case");
+    box(.86,1.24,.038,x,1.74,f+.176,i?m.teal:m.maroon);
+    box(.61,.47,.030,x,1.89,f+.205,i?m.mint:m.amber);
+    label(i?"THE TIDE":"DOUBLE BILL",.79,.183,x,1.40,f+.232);
   }
+  pane(1.24,2.09,-4.42,1.19,back-.046,m.shadow,m.ink,null,Math.PI);
+  for(const x of [-5.16,-2.61,.17])vents(h+.085,x,z-2.03,m.shadow,m.trim);
+  round(l.w,l.d,l.r,l.h-.15,l.x,.16,l.z,m.cream,"Rounded street-corner lobby");
+  round(l.w+.14,l.d+.15,l.r+.07,.19,l.x,.03,l.z,m.teal);
+  round(l.w+.24,l.d+.22,l.r+.12,.24,l.x,l.h-.13,l.z,m.ivory);
+  round(l.w+.09,l.d+.12,l.r+.055,.09,l.x,l.h+.11,l.z,m.maroon);
+  const loggia=3.79;
+  round(l.w+.078,l.d+.078,l.r+.039,.85,l.x,loggia,l.z,m.glass,"Upper curved lobby glazing");
+  const slender=(x,z,angle)=>{
+    const part=box(.077,.82,.065,x,loggia+.42,z,m.trim);part.rotation.y=angle;
+  };
+  for(const x of [-2.65,-1.55,-.44,.69,1.81,2.80])slender(l.x+x,lf+.060,0);
+  for(const dz of [-2.2,-1.05,.11,1.26,2.20])slender(side+.060,l.z+dz,Math.PI/2);
+  for(const theta of [22.5,45,67.5]){
+    const a=theta*Math.PI/180,r=l.r+.065;
+    slender(side-l.r+r*Math.cos(a),lf-l.r+r*Math.sin(a),Math.PI/2-a);
+  }
+  // The curved canopy wraps three faces. It follows the lobby mass, so the
+  // marquee is visible from either road rather than a floating flat sign.
+  const mw=l.w+1.18,md=l.d+1.32,mr=l.r+.60;
+  round(mw,md,mr,.22,l.x,2.77,l.z,m.teal,"Wraparound marquee soffit");
+  round(mw+.06,md+.06,mr+.03,.048,l.x,2.98,l.z,m.amber);
+  round(mw-.07,md-.07,mr-.035,.63,l.x,3.024,l.z,m.maroon,"Three-sided movie marquee");
+  round(mw+.10,md+.10,mr+.05,.124,l.x,3.66,l.z,m.ivory);
+  const signF=l.z+md/2,signR=l.x+mw/2;
+  box(5.16,.47,.104,l.x,3.36,signF+.024,m.ink);
+  label(recipe.signText,4.83,.329,l.x,3.36,signF+.091,"#ffe8b3");
+  box(.103,.47,4.58,signR+.021,3.36,l.z,m.ink);
+  label(recipe.signText,4.19,.324,signR+.089,3.36,l.z,"#ffe8b3",Math.PI/2);
+  box(4.68,.43,.103,l.x,3.365,l.z-md/2-.021,m.ink);
+  label("NOW SHOWING",4.16,.284,l.x,3.365,l.z-md/2-.086,"#ffe8b3",Math.PI);
+  for(let i=0;i<13;i++){
+    box(.069,.045,.069,l.x+(i-6)*.435,2.80,signF-.13,m.amber);
+    box(.069,.045,.069,signR-.12,2.80,l.z+(i-6)*.385,m.amber);
+  }
+
+  // The ticket counter is tucked into the frontage, not a pair of islands
+  // interrupting the sidewalk. Glass doors read below the marquee in motion.
+  const tx=l.x-2.18;
+  box(1.69,2.41,.095,tx,1.36,lf+.033,m.shadow,"Ticket alcove");
+  pane(1.35,.94,tx,1.56,lf+.113,m.maroon,m.glass,m.amber);
+  box(1.66,.10,.29,tx,1.029,lf+.25,m.trim);
+  for(const s of [-1,1])box(.21,2.46,.34,tx+s*.85,1.35,lf+.204,m.cream);
+  label("TICKETS",1.25,.18,tx,2.29,lf+.179);
+  for(const dx of [-.74,.26,1.26,2.26])pane(.94,2.22,l.x+dx,1.22,lf+.061,m.teal,m.glass,m.mint);
+  for(const dz of [1.58,.24,-1.10])pane(1.16,1.62,side+.037,1.65,l.z+dz,m.teal,m.glass,m.mint,Math.PI/2);
+  const bx=side-1.30,bz=lf-.68;
+  // The blade is anchored into the high lobby facade, with stepped fins
+  // integrated through the roof instead of another independent pole.
+  round(1.54,1.39,.30,4.06,bx,3.71,bz,m.maroon,"Integrated Deco cinema blade");
+  round(.97,1.44,.28,4.29,bx,3.79,bz+.018,m.ivory);
+  box(.65,3.12,.087,bx,5.98,bz+.772,m.teal);
+  [..."CINEMA"].forEach((char,i)=>label(char,.49,.337,bx,7.17-i*.462,bz+.825,"#fff0c8"));
+  for(const [j,dx] of [-.78,.78].entries())
+    box(.138,3.11-j*.44,1.05,bx+dx,5.72-j*.20,bz+.064,m.ivory);
   return g;
 }
+
 function aquarium(recipe,textures) {
   const k=kit(recipe,textures);
-  const {g,front:f,w,z,h,box,round,face,label,board,wrap,pave,pane,taper,planter,vents}=k;
-  const m=k.material({lagoon:"#3c788a",white:"#d8eadf",ink:"#25354c",sand:"#d0bfaa",
-    deep:"#315c66",sea:"#56a9a6",glass:["#315e77",.18],cyan:["#76edd5",.72],
-    steel:"#697d91",slate:"#536779",belly:"#cad6d3",mouth:"#583d54",
-    gums:"#b16369",tooth:["#fff4d6",.16],eye:"#172b3b",pupil:["#ecede8",.14],plant:"#4e776e"});
-  pave("#b3c9c1");
-  wrap(.12,.24,.018,m.deep);
-  wrap(0,h-.20,.20,m.lagoon,"Tropical oceanarium shell");
-  wrap(.27,.27,h-.075,m.white);
-  wrap(.32,.061,h+.145,m.cyan);
-  round(13.1,7.7,1.31,.42,0,h+.174,z-.20,m.deep,"Set-back roof bulkhead");
-  for(const s of [-1,1]) {
-    for(const x of [4.92,6.31,7.64]) {
-      pane(1.23,1.57,s*x,1.70,f+.048,m.deep,m.glass,m.cyan);
-      box(1.30,.096,.20,s*x,.84,f+.068,m.white);
-    }
-    for(const dz of [-3.66,-1.89,-.12,1.65,3.42])pane(1.56,1.13,s*(w/2+.026),2.0,z+dz,m.deep,m.glass,m.cyan,s*Math.PI/2);
-    board(s<0?recipe.signText:"AQUARIUM",3.96,.67,s*6.26,3.38,f+.079,m.deep,"#bdf4df");
-    for(const dz of [-2.15,1.26])vents(h+.19,s*4.59,z+dz,m.deep,m.steel);
+  const {g,front:f,w,h,z,box,round,face,label,wrap,pave,pane,beam,planter,vents}=k;
+  const spec=recipe.viceLandmark,t=spec.tankWing,e=spec.entryRecess;
+  const m=k.material({shell:"#b5c8bc",roof:"#8ca59f",sand:"#cec3a9",white:"#e0e9d9",
+    tide:"#488c91",ink:"#284958",riser:"#537977",gasket:"#284956",
+    glass:["#39768c",.08],upperGlass:["#79b5b6",.09],deepBlue:"#376376",wave:"#70a7a5",
+    spring:"#9bd5c4",warm:["#e9dea8",.38],fish:"#9ecfc0",reef:"#4b8482",
+    slate:"#5f8185",plant:"#597d69",soil:"#6b746a"});
+  pave("#b8c3b9");
+
+  // Leave a real void in the grade-level shell. Wide, flat paving runs
+  // uninterrupted across the old mouth location and back to the glass line.
+  const entryZ=f-e.d;
+  for(const p of viceLandmarkGroundShells(spec)){
+    box(p.w,h-.13,p.d,p.x,h*.5+.055,p.z,m.shell,"Aquarium main wall");
   }
-  // The entrance is a walk-up shark mouth, not a shark printed on a box.
-  // Two piers support the hollow ring; the closed lobby doors sit behind it.
-  for(const p of recipe.viceLandmark.piers)
-    round(p.w,p.d,.32,1.38,p.x,.045,p.z,m.steel,"Shark jaw abutment");
-  for(const p of recipe.viceLandmark.obstacles)planter(p,m.deep,m.sand,m.plant);
-  const jf=f+2.70, cy=2.64;
-  const ring=(z,rx,ry,insideW,insideH,depth,name)=>{
-    const ell=(a,xx,yy)=>[Math.cos(a)*xx,Math.sin(a)*yy];
-    const N=18;
-    for(let i=0;i<N;i++){
-      const a=2*Math.PI*i/N, b=2*Math.PI*(i+1)/N;
-      const top=Math.sin((a+b)*.5)>0;
-      face([ell(a,rx,ry),ell(b,rx,ry),ell(b,insideW,insideH),ell(a,insideW,insideH)],
-        depth,0,cy,z,top?(i%3===1?m.steel:m.slate):m.belly,name);
-    }
+  wrap(.12,.18,h-.15,m.roof,"Setback public hall roof");
+  for(const x of [-5.61,-2.01]){
+    box(.30,2.71,.11,x,1.39,entryZ+.045,m.riser);
+  }
+  for(const dx of [-1.63,-.55,.55,1.63])
+    pane(1.05,2.44,e.x+dx,1.31,entryZ+.085,m.ink,m.glass,m.spring);
+  box(4.42,.011,4.48,e.x,.046,f+1.05,m.sand,"Level walk to the recessed doors");
+  for(const s of [-1,1]){
+    box(.059,.012,4.41,e.x+s*2.30,.047,f+1.00,m.wave);
+    const lamp=box(.12,.27,.108,e.x+s*2.17,2.42,entryZ+.111,m.warm);
+    lamp.castShadow=false;
+  }
+
+  // A shallow curved plate shades the lobby. It is an architectural motif,
+  // not obstructive sculpture: all of it is above head height.
+  const profile=Array.from({length:12},(_,i)=>{
+    const x=(i/11-.5)*6.64;
+    return [x,3.19+.22*Math.sin((i/11-.15)*Math.PI*1.58)+.08*Math.cos(i/11*Math.PI*3)];
+  });
+  const startZ=entryZ-.032, canopyD=2.89;
+  const strip=profile.concat([...profile].reverse().map(([x,y])=>[x,y-.23]));
+  face(strip,canopyD,e.x,0,startZ,m.white,"Shallow wave entrance canopy");
+  for(let i=1;i<profile.length;i++){
+    const [a,ay]=profile[i-1],[b,by]=profile[i];
+    beam([e.x+a,ay-.03,startZ+canopyD+.019],[e.x+b,by-.03,startZ+canopyD+.019],.060,.063,m.wave);
+  }
+  box(4.43,.697,.104,e.x,3.68,f+.061,m.ink);
+  label(recipe.signText,3.76,.325,e.x,3.79,f+.134,"#d8eee2");
+  label("AQUARIUM",2.38,.169,e.x,3.497,f+.134,"#adcfc1");
+
+  // A rounded glass tank bay, distinct from the low entrance gallery.
+  // Layered trims and lighter top glazing read as glass even without bloom.
+  const tf=t.z+t.d/2,tr=t.x+t.w/2;
+  round(t.w,t.d,t.r,t.h-.25,t.x,.17,t.z,m.deepBlue,"Curved tank gallery");
+  round(t.w+.055,t.d+.064,t.r+.031,2.20,t.x,1.13,t.z,m.glass,"Continuous blue viewing glass");
+  round(t.w+.066,t.d+.075,t.r+.035,.44,t.x,2.90,t.z,m.upperGlass);
+  round(t.w+.17,t.d+.18,t.r+.085,.28,t.x,.041,t.z,m.riser);
+  round(t.w+.10,t.d+.10,t.r+.05,.17,t.x,1.02,t.z,m.tide,"Tank window sill");
+  round(t.w+.16,t.d+.16,t.r+.08,.33,t.x,3.30,t.z,m.white,"Deep window head");
+  round(t.w+.27,t.d+.26,t.r+.135,.22,t.x,t.h-.155,t.z,m.roof,"Rounded roof rim");
+  round(t.w+.16,t.d+.17,t.r+.080,.15,t.x,t.h-.025,t.z,m.shell);
+  const glassJoint=(x,z,a)=>{
+    const mull=box(.084,2.20,.083,x,2.21,z,m.gasket);mull.rotation.y=a;
   };
-  ring(f+.17,3.72,2.47,2.41,1.82,2.38,"Shark head tunnel");
-  ring(jf-.32,3.53,2.35,2.58,1.87,.32,"Faceted shark muzzle");
-  for(const s of [-1,1]) {
-    const e=[[s*3.07,2.75],[s*4.63,2.53],[s*4.07,3.37],[s*3.12,3.70]];
-    face(e,.86,0,0,f+.31,m.slate,"Shark pectoral fin");
-    const x=s*2.84;
-    face([[-.25,-.09],[-.17,.19],[.12,.25],[.28,.08],[.15,-.14],[-.10,-.18]],
-      .084,x,3.84,jf-.037,m.eye,"Shark eye");
-    box(.122,.108,.05,x-.048,3.91,jf+.048,m.pupil);
-    box(.40,.061,.065,s*3.39,3.14,f+1.49,m.deep,"Gill slit");
-    box(.43,.061,.065,s*3.39,3.34,f+1.49,m.deep);
+  for(const dx of [-2.39,-1.20,0,1.20,2.39])glassJoint(t.x+dx,tf+.049,0);
+  for(const dz of [-1.80,-.53,.74,1.96])glassJoint(tr+.048,t.z+dz,Math.PI/2);
+  for(const deg of [22.5,45,67.5]){
+    const a=deg*Math.PI/180,r=t.r+.066;
+    glassJoint(tr-t.r+r*Math.cos(a),tf-t.r+r*Math.sin(a),Math.PI/2-a);
   }
-  // The tall hooked fin points out of the roofline even from the side.
-  face([[-.90,4.60],[-.65,5.94],[.59,6.90],[.34,5.93],[1.43,4.64]],
-    .79,0,0,f+.71,m.slate,"Shark dorsal fin");
-  for(let i=0;i<9;i++){
-    const x=(i-4)*.543;
-    const factor=Math.sqrt(1-(x/2.72)**2);
-    const top=cy+1.87*factor,bottom=cy-1.87*factor;
-    face([[x-.20,top+.03],[x+.21,top+.03],[x+.014,top-.45]],.16,0,0,jf-.075,m.tooth,"Upper shark tooth");
-    face([[x-.17,bottom-.06],[x+.19,bottom-.06],[x-.033,bottom+.30]],.16,0,0,jf-.072,m.tooth,"Lower shark tooth");
+  // A few muted silhouettes on the glazing suggest an aquarium from the
+  // street. They’re façade graphics rather than a rendered tank interior.
+  const fish=[[-.28,0],[-.44,.18],[-.43,-.17],[-.25,-.05],[-.08,-.12],[.25,-.067],[.36,0],[.22,.084],[-.07,.12]];
+  for(const [x,y,sz,s] of [[1.93,2.29,.83,1],[3.07,1.92,.59,-1],[4.57,2.53,1.15,-1],[5.33,2.23,.56,1]]){
+    face(fish.map(([u,v])=>[u*sz*s,v*sz]),.011,x,y,tf+.038,m.fish,"Subtle fish frit");
   }
-  round(5.75,2.94,.49,.14,0,.034,f+1.68,m.belly,"Shark mouth boarding ramp");
-  box(4.75,.055,2.63,0,.176,f+1.35,m.deep);
-  box(4.24,2.91,.20,0,1.68,f+.07,m.mouth);
-  for(const x of [-1.28,0,1.28])pane(1.20,2.53,x,1.55,f+.20,m.ink,m.glass,m.cyan);
-  box(3.67,.064,.10,0,3.00,f+.18,m.cyan);
+  for(const x of [1.34,2.44,4.14,5.55]){
+    face([[-.34,0],[-.16,.30],[-.04,.15],[.06,.38],[.12,.11],[.26,.19],[.29,0]],
+      .011,x,1.20,tf+.037,m.reef,"Etched reef border");
+  }
+
+  // Keep one small shark emblem by the entry as a nod to the original idea.
+  const mx=-7.24,mz=f+.071;
+  box(1.83,.99,.091,mx,2.25,mz,m.tide,"Ceramic shark emblem");
+  face([[-.70,-.02],[-.49,.07],[-.38,.13],[-.19,.13],[.02,.38],
+    [.005,.15],[.27,.12],[.53,.02],[.67,.21],[.65,-.16],[.48,-.060],
+    [.23,-.13],[.04,-.16],[-.11,-.27],[-.09,-.112],[-.48,-.097]],
+    .028,mx,2.31,mz+.058,m.white,"Ceramic side-profile shark");
+  box(1.27,.035,.025,mx,1.933,mz+.084,m.spring);
+  for(const p of spec.obstacles)planter(p,m.tide,m.soil,m.plant);
+  for(const x of [-6.55,-2.89,.76])vents(h+.085,x,z-1.21,m.riser,m.roof);
   return g;
 }
 
@@ -407,15 +474,29 @@ function bowling(recipe,textures) {
     }
     for(const dz of [-2.97,-.94,1.09,3.12]) pane(1.33,.59,s*(w/2+.049),2.48,z+dz,m.ink,m.glass,m.lemon,s*Math.PI/2);
   }
-  // Long Googie canopy and a small arrow in the sign face point to the doors.
-  face([[-4.45,0],[-3.71,.58],[2.96,.60],[4.92,1.12],[4.06,.19]],
-    1.66,0,2.48,f+.083,m.coral,"Googie boomerang canopy");
-  beam([-4.43,2.53,f+1.80],[4.12,2.71,f+1.80],.062,.080,m.pink);
-  beam([3.10,3.05,f+1.80],[4.92,3.60,f+1.80],.062,.080,m.turquoise);
-  box(4.25,2.23,.19,0,1.24,f+.074,m.ink);
-  for(const x of [-1.55,-.51,.51,1.55])pane(.99,2.13,x,1.24,f+.20,m.cream,m.glass,m.turquoise);
-  label("LANES",2.22,.38,0,2.84,f+1.77,"#fff2cb");
-  box(5.17,.09,1.63,0,.087,f+.89,m.cream);
+  // Project the Googie shelter over the walk and repeat its upturned
+  // profile in the transom instead of ending on a rectangular shopfront.
+  const edge=f+2.54;
+  face([[-4.45,0],[-3.71,.57],[2.76,.55],[4.92,1.12],[4.06,.19]],
+    2.45,0,2.68,f+.083,m.coral,"Deep Googie boomerang canopy");
+  beam([-4.41,2.72,edge],[4.08,2.90,edge],.072,.080,m.pink);
+  beam([2.79,3.228,edge],[4.92,3.80,edge],.064,.080,m.turquoise);
+  box(5.69,.025,2.28,0,.046,f+1.27,m.cream);
+  face([[-2.72,.14],[2.72,.14],[2.72,2.78],[.91,2.43],[-2.72,2.30]],
+    .115,0,0,f+.064,m.ink,"Angled bowling entry surround");
+  face([[-2.54,.20],[2.54,.20],[2.54,2.63],[.91,2.31],[-2.54,2.19]],
+    .052,0,0,f+.188,m.glass,"Stepped entry transom glass");
+  for(const x of [-2.12,-1.09,-.36,.36,1.09,2.12]){
+    const top=x>.91?2.31+(x-.91)*.195:2.19+(x+2.54)*.0348;
+    box(.067,top-.20,.063,x,(top+.20)/2,f+.256,m.cream);
+  }
+  for(const x of [-.71,.71]){
+    pane(.66,1.96,x,1.19,f+.224,m.cream,m.glass,m.turquoise);
+    box(.054,.27,.082,x+Math.sign(x)*.23,1.11,f+.348,m.chrome);
+  }
+  beam([-2.58,2.19,f+.263],[.91,2.31,f+.263],.056,.06,m.chrome);
+  beam([.91,2.31,f+.263],[2.54,2.63,f+.263],.056,.06,m.chrome);
+  label("LANES",2.22,.295,-.21,2.986,edge+.037,"#fff2cb");
   const p=recipe.viceLandmark.signBase;
   round(p.w,p.d,.18,.32,p.x,.042,p.z,m.dusk);
   taper(.24,.19,2.40,p.x,.34,p.z,m.gray,10,"Bowling sign pylon");

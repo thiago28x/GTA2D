@@ -5,20 +5,23 @@ const rect = (w, d, x, z) => ({ w, d, x, z });
 export const VICE_LANDMARKS = Object.freeze({
   badInfluence: {
     label: "Bad Influence Nightclub", sign: "BAD INFLUENCE", lot: [18.6, 16.2],
-    main: shell(14.4, 9, 5.74, 0, -1.34, .92), roof: "#2b2442",
-    obstacles: [rect(1.46,.76,-5.54,4.52),rect(1.46,.76,5.54,4.52)],
+    main: shell(13.8, 8.8, 4.57, -.57, -1.51, .47), roof: "#353247",
+    lounge: shell(8.22, 6.62, 2.48, 3.14, .89, 1.08),
+    entryX: 4.55,
+    columns: [rect(.71,.79,6.73,3.87)],
+    obstacles: [rect(2.42,.75,-5.16,3.87),rect(1.90,.71,-.94,3.87)],
   },
   matineeVice: {
     label: "Matinee Vice Cinema", sign: "MATINEE VICE", lot: [17, 15.6],
-    main: shell(13.8, 9.5, 5.25, 0, -1.95, .78), roof: "#dab6a0",
-    frontBay: rect(9.6,1.04,0,2.53),
-    ticketBooths: [-2.58,2.58].map(x=>rect(1.03,.84,x,4.04)),
+    main: shell(11.65, 8.50, 4.92, -1.56, -2.65, .30), roof: "#ad8267",
+    lobby: shell(7.82, 6.77, 5.33, 3.12, 1.47, 1.10),
   },
   deepEndAquarium: {
     label: "Deep End Aquarium", sign: "DEEP END", lot: [21.6, 17.7],
-    main: shell(17.2, 10.5, 4.32, 0, -2.45, 1.22), roof: "#638d97",
-    piers: [-3.20,3.20].map(x=>rect(1.06,2.47,x,4.26)),
-    obstacles: [-7.65,7.65].map(x=>rect(2.02,.84,x,4.11)),
+    main: shell(16.8, 9.55, 3.92, -.20, -2.41), roof: "#8fa79f",
+    entryRecess: {x:-3.81,w:4.56,d:1.21},
+    tankWing: shell(7.98, 6.94, 4.44, 3.70, .67, 1.47),
+    obstacles: [rect(1.66,.79,-7.23,4.75),rect(1.65,.77,7.84,5.19)],
   },
   clubMarea: {
     label: "Club Marea Social", sign: "CLUB MAREA", lot: [16.8, 15.8],
@@ -43,22 +46,34 @@ export const VICE_LANDMARKS = Object.freeze({
   },
 });
 
+export function viceLandmarkGroundShells({main,entryRecess}) {
+  if (!entryRecess) return [main];
+  const {x,z,w,d}=main, left=x-w/2, right=x+w/2;
+  const {x:entryX,w:entryW,d:entryD}=entryRecess;
+  const a=entryX-entryW/2,b=entryX+entryW/2,front=z+d/2;
+  return [
+    rect(w,d-entryD,x,z-entryD/2),
+    rect(a-left,entryD,(left+a)/2,front-entryD/2),
+    rect(right-b,entryD,(b+right)/2,front-entryD/2),
+  ];
+}
+
+function shellFootprint({w,d,x,z,r}) {
+  // Approximate a faceted corner with two solid runs instead of blocking the
+  // walk beside curved glazing. A straight shell is already an exact box.
+  return r ? [rect(w-r*.60,d,x,z),rect(w,d-r*.60,x,z)] : [rect(w,d,x,z)];
+}
+
 export function viceLandmarkFootprint(landmark, scale = 1) {
   const { main, lot } = landmark;
   const [w,d] = lot.map(value=>value*scale);
-  const { r } = main;
-  // The corner chamfers leave open walking space beyond the rounded trim.
-  // Cover the rest of the shell with a full-depth spine and a side-to-side core.
-  const base = r ? [
-    rect(main.w-r*.60, main.d, main.x, main.z),
-    rect(main.w, main.d-r*.60, main.x, main.z),
-  ] : [main];
-  const solids = [...base, ...[
-    landmark.frontBay, landmark.signBase, landmark.tower,
-  ].filter(Boolean), ...[
-    landmark.obstacles, landmark.ticketBooths, landmark.piers, landmark.columns,
-    landmark.dominoTables, landmark.courtWalls, landmark.cemeteryWalls, landmark.graves,
-  ].flatMap(parts=>parts??[])];
+  const solids = [
+    ...viceLandmarkGroundShells(landmark).flatMap(shellFootprint),
+    ...[landmark.lobby,landmark.tankWing].filter(Boolean).flatMap(shellFootprint),
+    ...[landmark.signBase,landmark.tower].filter(Boolean),
+    ...[landmark.obstacles,landmark.columns,landmark.dominoTables,
+      landmark.courtWalls,landmark.cemeteryWalls,landmark.graves].flatMap(parts=>parts??[]),
+  ];
   return {
     w,d,
     body: {halfW:main.w*scale/2, halfD:main.d*scale/2,
