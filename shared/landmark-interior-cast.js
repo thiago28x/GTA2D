@@ -143,6 +143,9 @@ export function landmarkGuestCast(type,room){
   }
   const prospects=marks.filter(s=>!s.role);
   const amount=Math.min(Math.round(prospects.length*.69),roster.count);
+  // Keep each venue character distinctive: use every eligible look before repeating.
+  const lookPool=[...new Set([...roster.looks,...actorColors])];
+  const guestLooks=new Map();
   for(let i=0;i<amount;i++){
     const wish=roster.preferred[i%roster.preferred.length];
     const options=prospects.filter(free).sort((a,b)=>
@@ -151,8 +154,15 @@ export function landmarkGuestCast(type,room){
     const pick=options[0];
     if(!pick)break;
     taken.push(pick);
-    const index=i%roster.looks.length;
-    const presetId=i<roster.looks.length?roster.looks[index]:actorColors[(i+type.length*3)%actorColors.length];
+    const preferred=roster.looks[i%roster.looks.length];
+    // Avoid a cluster of identical generic extras without removing any look.
+    const cost=id=>{
+      const count=guestLooks.get(id)??0;
+      const nearby=actors.reduce((n,a)=>n+(a.presetId===id?Math.max(0,1-distance(a,pick.position)/6):0),0);
+      return count*12+nearby*3+(id===preferred?0:roster.looks.includes(id)?0.35:0.7);
+    };
+    const presetId=lookPool.reduce((best,id)=>cost(id)<cost(best)?id:best,lookPool[0]);
+    guestLooks.set(presetId,(guestLooks.get(presetId)??0)+1);
     actors.push({id:type+"/guest/"+i,name:locals[(i+type.length)%locals.length],presetId,
       role:"Guest",vendor:false,landmarkGuest:true,ambientOnly:true,landmarkSpot:pick.id,preferred:wish,
       routine:pick.kind,seat:pick.seat,...pick.position,heading:pick.heading,elevY:pick.rise});
