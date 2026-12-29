@@ -32,7 +32,7 @@ try{
   const mod=await import('/game3d/photo-gallery.js');window.mod=mod;
   window.store=mod.createPhotoStore('gallery-qa');
   window.THREE=await import('three');
-  const scene=new THREE.Scene();scene.background=new THREE.Color('#44bb88');
+  const scene=new THREE.Scene();window.scene=scene;scene.background=new THREE.Color('#44bb88');
   const camera=new THREE.PerspectiveCamera(50,1.6,.1,100);camera.position.set(0,2,-6);camera.lookAt(0,.3,0);
   const webgl=new THREE.WebGLRenderer({canvas:document.querySelector('canvas')});webgl.setSize(640,400,false);
   window.renderer={canvas:webgl.domElement,render:()=>webgl.render(scene,camera)};
@@ -43,23 +43,30 @@ try{
   scene.add(new THREE.HemisphereLight(0xffffff,0x777777,3));
   window.sent=[];window.statuses=[];
   window.view=createCollectionWildlifeView({scene,camera,player:{x:0,y:0,z:-2,heading:0,mode:'foot'},captureImage:()=>mod.captureGalleryImage(renderer),saveImage:p=>store.save(p),onPhoto:p=>{sent.push(p);return true;},onStatus:s=>statuses.push(s)});
-  view.sync({birds:[bird]},0);view.update({worldTime:.5});view.openCamera();view.update({worldTime:.5});
+  window.car=new THREE.Mesh(new THREE.BoxGeometry(1.8,.6,1),new THREE.MeshBasicMaterial({color:0xff2222}));car.position.y=.3;scene.add(car);
+  view.sync({birds:[]},0);view.update({worldTime:.5});view.openCamera();view.update({worldTime:.5});
  })()`);
- await check("view.capturePhoto()&&sent.length===1","shutter captures a framed bird");
- await evaluate("view.photoResult({ok:false,nonce:sent.at(-1).nonce})");
- await check("(async()=>{await new Promise(r=>setTimeout(r,100));return (await store.list()).length===0;})()","rejected capture stores no image");
- await check("view.capturePhoto()","retry shutter");
- await evaluate("view.photoResult({ok:true,nonce:sent[0].nonce,itemId})");
- await check("(async()=>!(await store.list()).length&&!view.capturePhoto())()","stale reply cannot accept or interrupt the current shutter");
- await evaluate("view.photoResult({ok:true,nonce:sent.at(-1).nonce,itemId})");
- for(let i=0;i<100;i++){if(await evaluate("store.list().then(p=>p.length===1)"))break;await Bun.sleep(50);}
+ const waitPhotos=async count=>{for(let i=0;i<100;i++){if(await evaluate(`(async()=> (await store.list()).length===${count}&&!document.querySelector('.shutter').disabled)()`))return;await Bun.sleep(50);}throw Error("Photo save timed out");};
+ await check("!document.querySelector('.shutter').disabled&&view.capturePhoto()&&sent.length===0","car shot works without a bird or museum request");
+ await waitPhotos(1);
  await check(`(async()=>{
   const rows=await store.list();window.photo=rows[0];
-  const image=await createImageBitmap(photo.blob);const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);const p=ctx.getImageData(0,0,1,1).data;
-  return rows.length===1&&image.width===640&&p[1]>p[0]&&p[1]>p[2];
- })()`,"accepted capture stores a real nonblank JPEG, without drawing-buffer preservation");
- await evaluate("view.photoResult({ok:true,nonce:sent.at(-1).nonce,itemId})");
- await check("store.list().then(p=>p.length===1)","duplicate acknowledgement does not add another image");
+  const image=await createImageBitmap(photo.blob);const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);const data=ctx.getImageData(0,0,image.width,image.height).data;
+  let red=0;for(let i=0;i<data.length;i+=4)if(data[i]>data[i+1]*2&&data[i]>data[i+2]*2)red++;
+  return rows.length===1&&photo.itemId===null&&image.width===640&&red>100;
+ })()`,"local JPEG contains the framed car, without drawing-buffer preservation");
+ await evaluate("scene.remove(car);view.sync({birds:[bird]},0);view.update({worldTime:.5})");
+ await check("view.capturePhoto()&&sent.length===1","bird shot also requests museum evidence");
+ await evaluate("view.photoResult({ok:false,nonce:sent.at(-1).nonce})");
+ await waitPhotos(2);
+ await check("store.list().then(p=>p.length===2)","museum rejection does not discard a local photo");
+ await check("view.capturePhoto()&&sent.length===2","bird image saves before museum acknowledgement");
+ await waitPhotos(3);
+ await evaluate("view.sync({birds:[]},0);view.update({worldTime:.5})");
+ await check("view.capturePhoto()&&sent.length===2","ordinary shutter remains available while bird evidence is pending");
+ await waitPhotos(4);
+ await evaluate("view.photoResult({ok:true,nonce:sent[0].nonce,itemId});view.photoResult({ok:true,nonce:sent.at(-1).nonce,itemId});view.photoResult({ok:true,nonce:sent.at(-1).nonce,itemId})");
+ await check("store.list().then(p=>p.length===4)","stale and duplicate museum replies never duplicate local photos");
  await check("mod.createPhotoStore('another-player').list().then(p=>p.length===0)","local images isolated by profile");
  await evaluate(`(async()=>{
   const {createDocksidePhone}=await import('/game3d/dockside-phone.js');
@@ -68,7 +75,8 @@ try{
   [...document.querySelectorAll('.dockside-tabs button')].find(b=>b.textContent==='Gallery').click();
  })()`);
  for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
- await check("document.querySelectorAll('.phone-gallery-tile').length===1&&!document.querySelector('#vice-key-phone').hidden","phone Gallery renders saved thumbnail");
+ await check("document.querySelectorAll('.phone-gallery-tile').length===4&&!document.querySelector('#vice-key-phone').hidden","phone Gallery renders bird and ordinary photo thumbnails");
+ await check("[...document.querySelectorAll('.phone-gallery-tile strong')].some(n=>n.textContent==='Photo')","ordinary snapshots have a gallery label");
  await evaluate("document.querySelector('.phone-gallery-tile').click()");
  await check("!document.querySelector('.phone-gallery-detail').hidden&&document.querySelector('.phone-gallery-detail img').complete","tap opens full image");
  await call("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -83,8 +91,12 @@ try{
  await evaluate("phone.close();phone.show()");
  for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
  await check("document.querySelector('#vice-key-phone').dataset.app==='gallery'","closing and reopening restores Gallery");
- await evaluate(`(async()=>{await Promise.all(Array.from({length:65},(_,i)=>store.save({blob:photo.blob,itemId,takenAt:1000+i})));})()`);
- await check("store.list().then(p=>p.length===60&&p[0].takenAt===photo.takenAt&&p.at(-1).takenAt===1006)","concurrent writes retain latest 60 images");
+ await evaluate(`(async()=>{
+  const prior=await store.list();
+  const added=await Promise.all(Array.from({length:65},(_,i)=>store.save({blob:photo.blob,itemId,takenAt:1000+i})));
+  window.expectedIds=[...prior,...added].sort((a,b)=>b.takenAt-a.takenAt||b.id.localeCompare(a.id)).slice(0,mod.GALLERY_LIMIT).map(p=>p.id);
+ })()`);
+ await check("store.list().then(p=>p.length===mod.GALLERY_LIMIT&&p.every((photo,i)=>photo.id===expectedIds[i]))","concurrent writes retain latest 60 images");
  await check(`(async()=>{
   const parent=document.createElement('div');document.body.append(parent);
   const el=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;n.textContent=text||'';return n;};

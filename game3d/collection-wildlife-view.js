@@ -93,9 +93,9 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     return {b,mesh:g,body,head,wingJoints,legs,wader,song};
   }
   const style=el("style");style.textContent=css;document.head.append(style);
-  const overlay=el("section","collection-camera");overlay.hidden=true;overlay.setAttribute("aria-label","Wildlife camera");
+  const overlay=el("section","collection-camera");overlay.hidden=true;overlay.setAttribute("aria-label","Camera");
   const marker=el("div","subject-marker");marker.hidden=true;
-  const frame=el("div","viewfinder"),copy=el("div","camera-copy","Find a bird · face the subject");
+  const frame=el("div","viewfinder"),copy=el("div","camera-copy","Frame your shot");
   const controls=el("div","camera-controls"),capture=el("button","shutter","Capture"),close=el("button","","Close");
   capture.type=close.type="button";capture.disabled=true;
   controls.append(close,capture);const flash=el("div","flash"); overlay.append(frame,marker,copy,controls,flash);document.body.append(overlay);
@@ -105,7 +105,7 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
   fishPanel.hidden=true;fishPanel.setAttribute("role","status");fishButton.type="button";fishButton.disabled=true;fishBody.append(fishTitle,fishCopy,fishButton,meter,fishResult);fishPanel.append(fishStripe,fishBody);const hudDock=document.querySelector(".hud-top-right");if(hudDock)hudDock.append(fishPanel);else{fishPanel.classList.add("is-undocked");document.body.append(fishPanel);}
   const presentation=createFishingPresentation(root);
   const project=new THREE.Vector3();
-  let birds=[],spots=[],worldTime=0,cameraOpen=false,interior=false,selected=null,photoPending=false,photoTimeout=0,fishSession=null,fishPending=false,fishTimeout=0,caught=null,noticeUntil=0,noticeMode=null,pendingSpot=null;
+  let birds=[],spots=[],worldTime=0,cameraOpen=false,interior=false,selected=null,photoPending=false,fishSession=null,fishPending=false,fishTimeout=0,caught=null,noticeUntil=0,noticeMode=null,pendingSpot=null;
   const getPlayer=()=>typeof player==="function"?player():player;
   const getCamera=()=>typeof camera==="function"?camera():camera;
   const usable=()=>{const p=getPlayer();return p&&!interior&&!p.isSwimming&&!p.isInVehicle&&(p.mode==null||p.mode==="foot");};
@@ -145,30 +145,34 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     cameraOpen=true;overlay.hidden=false;return true;
   }
   function closeCamera(){cameraOpen=false;overlay.hidden=true;selected=null;return true;}
-  let pendingImage=null;
+  const pendingBirdPhotos=new Map();
   function capturePhoto(){
-    if(!cameraOpen||photoPending)return false;
-    const subject=targetBird();if(!subject)return false;
-    photoPending=true;capture.disabled=true;photoTimeout=performance.now()+4500;
-    const takenAt=Date.now(),nonce=crypto.randomUUID();
-    try{pendingImage={nonce,takenAt,itemId:subject.itemId,image:Promise.resolve(captureImage?.()).catch(()=>null)};}
-    catch{pendingImage={nonce,takenAt,itemId:subject.itemId,image:Promise.resolve(null)};}
+    if(!cameraOpen||!usable()||photoPending)return false;
+    const subject=targetBird(),takenAt=Date.now();
+    photoPending=true;capture.disabled=true;
+    // Every shutter press saves locally; museum evidence is a separate request.
+    // Start copying the rendered scene before the flash and before any await.
+    void (async()=>{
+      try{
+        const blob=await captureImage?.();
+        if(!blob||!saveImage)throw new Error("Capture unavailable");
+        await saveImage({blob,itemId:subject?.itemId??null,takenAt});
+        onStatus("Photo saved to Gallery");
+      }catch{onStatus("The image could not be saved on this device");}
+      finally{photoPending=false;capture.disabled=false;}
+    })();
     flash.classList.add("on");setTimeout(()=>flash.classList.remove("on"),90);
-    try{const sent=onPhoto?.({birdId:subject.id,nonce});if(sent===false)photoResult({ok:false,code:"UNAVAILABLE"});}
-    catch{photoResult({ok:false,code:"UNAVAILABLE"});}
+    if(subject){
+      const nonce=crypto.randomUUID();
+      pendingBirdPhotos.set(nonce,performance.now()+4500);
+      try{const sent=onPhoto?.({birdId:subject.id,nonce});if(sent===false)photoResult({ok:false,nonce});}
+      catch{photoResult({ok:false,nonce});}
+    }
     return true;
   }
   function photoResult(result={}){
-    if(result.nonce&&result.nonce!==pendingImage?.nonce)return;
-    const image=pendingImage;pendingImage=null;
-    photoPending=false;
-    if(result.ok!==false&&result.itemId===image?.itemId&&image){
-      image.image.then(blob=>{
-        if(!blob)throw new Error("Capture unavailable");
-        return saveImage?.({blob,itemId:result.itemId,takenAt:image.takenAt});
-      }).catch(()=>onStatus("Photo recorded, but the image could not be saved on this device"));
-    }
-    if(result.ok===false)onStatus(result.code==="BAG_FULL"?"Bag full":"Couldn't capture the photograph");
+    if(!pendingBirdPhotos.delete(result.nonce))return;
+    if(result.ok===false)onStatus("Bird could not be registered with the museum");
     else if(result.itemId)onStatus((COLLECTION_BIRDS[result.itemId.replace(/^birdPhoto-/,"")]?.name??"Bird")+" photographed");
   }
   close.onclick=closeCamera;capture.onclick=capturePhoto;
@@ -259,13 +263,13 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
       }
     }
     if(cameraOpen&&!usable())closeCamera();
-    if(photoPending&&now>photoTimeout)photoResult({ok:false});
+    for(const [nonce,expires] of pendingBirdPhotos)if(now>expires)pendingBirdPhotos.delete(nonce);
     if(fishPending&&now>fishTimeout)failFish("Fishing timed out");
     if(cameraOpen){
       selected=targetBird();
       overlay.classList.toggle("target",Boolean(selected));marker.hidden=!selected;
-      capture.disabled=photoPending||!selected;
-      copy.textContent=photoPending?"Capturing…":selected?"Bird in frame":"Find a bird · face the subject";
+      capture.disabled=photoPending;
+      copy.textContent=photoPending?"Capturing…":selected?"Bird in frame":"Frame your shot";
     }
     if(caught){
       if(!usable()||args.blocked||p.speed>.6||p.isJumping||now-caught.start>=FISH_TROPHY_MS){endFish();return;}

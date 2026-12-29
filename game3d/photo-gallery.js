@@ -87,10 +87,10 @@ export function createPhotoGallery({ store, el, button, ui, itemName }) {
       const grid = el("div", "phone-gallery-grid");
       const detail = el("div", "phone-gallery-detail"); detail.hidden = true;
       parent.replaceChildren(note, grid, detail);
-      if (!photos.length) grid.append(el("p", "dockside-empty", ui("No photos yet. Use Phone → Camera to photograph a bird.")));
+      if (!photos.length) grid.append(el("p", "dockside-empty", ui("No photos yet. Use Phone → Camera to take a photo.")));
       for (const photo of photos) {
         const url = URL.createObjectURL(photo.blob); urls.push(url);
-        const name = itemName(photo.itemId);
+        const name = photo.itemId ? itemName(photo.itemId) : ui("Photo");
         const tile = button("phone-gallery-tile", "");
         const image = el("img", ""); image.src = url; image.alt = name; image.loading = "lazy";
         tile.append(image, el("strong", "", name));
