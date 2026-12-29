@@ -1,6 +1,7 @@
 import {canPlayerMoveTo} from "./player-physics.js";
 import {LANDMARK_COPY} from "./landmark-copy.js";
 import {homePropSpec} from "./home-prop-catalog.js";
+import {fixtureSeat} from "./furniture-seating.js";
 
 const actorColors=[
   "garota_cidade","downtown_exec","barista_girl","postman_al","night_clubber",
@@ -64,13 +65,30 @@ export function landmarkSpots(room){
     return Math.abs(dx*c-dz*s)<p.w/2&&Math.abs(dx*s+dz*c)<p.d/2
       ?Math.max(height,(p.y??0)+p.h):height;
   },0);
+  const seating=room.props.filter(p=>p.type==="nightCafeChair").map(homePropSpec);
   for(const [fixture,raw] of room.props.entries()){
     for(const [i,s] of (raw.spots??[]).entries()){
       if(typeof s.kind!=="string")continue;
       const a=raw.heading??0, c=Math.cos(a), n=Math.sin(a);
       const local=(x=0,z=0)=>({x:raw.x+x*c+z*n,z:raw.z+z*c-x*n});
       const position=local(s.x,s.z),heading=a+(s.heading??0);
-      const seat=Number(s.seat??0),rise=Number(s.elevY??supportHeight(position));
+      const rise=Number(s.elevY??supportHeight(position));
+      let fit=null;
+      if(s.seat){
+        fit=fixtureSeat(homePropSpec(raw),s.x,s.z,s.heading);
+        // Musicians and the sacristy reader have distinct work and chair
+        // props. Fit to the chair without changing their work attachment.
+        if(!fit){
+          const chair=seating.find(p=>distance(p,position)<.34);
+          if(chair){
+            const angle=chair.heading??0;
+            const dz=(position.x-chair.x)*Math.sin(angle)+(position.z-chair.z)*Math.cos(angle);
+            fit=fixtureSeat(chair,0,dz,heading-angle);
+          }
+        }
+        fit??={height:Number(s.seat),edge:.19};
+      }
+      const seat=fit?.height??0;
       let approach=s.approach?local(s.approach.x,s.approach.z):position;
       if(!s.approach&&seat){
         const nx=Math.sin(heading),nz=Math.cos(heading);
@@ -81,7 +99,7 @@ export function landmarkSpots(room){
       }
       if(!landmarkWalkable(room,approach)||(!seat&&!landmarkWalkable(room,position)))continue;
       if(distance(approach,room.spawn)<1.75||distance(position,room.exit)<1.42)continue;
-      marks.push({id:fixture+":"+i,fixture,fixtureType:raw.type,position,approach,heading,seat,rise,
+      marks.push({id:fixture+":"+i,fixture,fixtureType:raw.type,position,approach,heading,seat,rise,fit,
         kind:s.kind,role:s.role??null,focus:s.focus?local(s.focus.x,s.focus.z):null});
     }
   }

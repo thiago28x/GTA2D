@@ -286,7 +286,8 @@ export class NpcRenderer {
           entry.built.group.position.set(npc.x, floor + NPC_FLOOR_OFFSET, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
           if(benchPose&&(!entry.ambientBench||entry.ambientBench.map!==this.map)){
-            entry.ambientBench={map:this.map,height:nearestAmbientBench(this.map,npc)?.height};
+            const station=nearestAmbientBench(this.map,npc);
+            entry.ambientBench={map:this.map,height:station?.height,edge:station?.edge};
           }else if(!benchPose&&entry.ambientBench)entry.ambientBench=null;
           const towelPose=outdoorVisible&&ambientTowelPose(npc.pose);
           if(towelPose&&(!entry.ambientTowel||entry.ambientTowel.map!==this.map)){
@@ -297,7 +298,7 @@ export class NpcRenderer {
           } else if (entry.dance) {
             entry.built.setPose("idle",npc.animPhase);
             applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
-          } else if (!outdoorVisible || !applyAmbientLifePose(entry,npc,addSceneryProp,entry.ambientBench?.height??entry.ambientTowel?.height)) {
+          } else if (!outdoorVisible || !applyAmbientLifePose(entry,npc,addSceneryProp,entry.ambientBench?.height??entry.ambientTowel?.height,entry.ambientBench?.edge)) {
             entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
               ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
             // Emit car-price-scaled hearts when beckoning and random disgusted

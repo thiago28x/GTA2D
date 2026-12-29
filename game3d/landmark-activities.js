@@ -3,7 +3,8 @@ import {dateRoute} from "../shared/date-venues.js";
 import {landmarkSpots,landmarkWalkable} from "../shared/landmark-interior-cast.js";
 import {activityGap as gap,activityHeading as face,turnToward} from "./furniture-activities.js";
 import {NPC_FLOOR_OFFSET} from "./world-npc-look.js";
-import {applyDateSeat,disposeDateProp,makeDateServing} from "./date-scene.js";
+import {disposeDateProp,makeDateServing} from "./date-scene.js";
+import {applyFurnitureSeat,retainFurnitureFeet} from "./furniture-seat-pose.js";
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import {applyDancePose,dancerTiming} from "./interior-dance.js";
 
@@ -315,10 +316,11 @@ export class LandmarkActivities {
     built.setPose(walking?"walk":"idle",walking?s.move:t+s.phase);
     const parts=built.parts;
     if(!parts.bodyPivot)return;
-    if(seatWeight>0)applyDateSeat(parts,seatWeight);
+    if(seatWeight>0)applyFurnitureSeat(parts,mark.fit,seatWeight);
     const speaking=Boolean(speaker===actor.id||t<(entry.speakingUntil??0));
     if(s.stage==="linger"&&mark)settlePose(s,t,Math.max(0,t-s.settledAt),speaking,this.visual);
     else if(!walking)parts.headPivot.rotation.y=.20*Math.sin(t*.93+s.phase);
+    retainFurnitureFeet(parts);
   }
   dispose(){
     this.routeCache.clear();this.gridCache.clear();this.claimed.clear();

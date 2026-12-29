@@ -160,6 +160,8 @@ export function buildNpc(configOrId = {}, options = {}) {
   const useSkirt =
     config.bottomStyle === "skirt" || config.bottomStyle === "miniSkirt" || config.bottomStyle === "sarong" ||
     config.topStyle === "dress" || config.topStyle === "sundress" || FASHION_DRESS_STYLES.includes(config.topStyle);
+  const seatSkirt=useSkirt&&options.articulated?new THREE.Group():null;
+  if(seatSkirt){seatSkirt.position.y=arch.pelvis.h*.61;bodyPivot.add(seatSkirt);}
   if (useSkirt) {
     const skirtH = arch.skirt.h *
       (config.bottomStyle === "miniSkirt" ? 0.62 : config.topStyle === "sundress" ? 1.18 : 1.0);
@@ -179,13 +181,15 @@ export function buildNpc(configOrId = {}, options = {}) {
       bodyPivot.add(knot);
       const tail = makeBox(.11,skirtH*.9,.04,pelvisMat);
       tail.position.set(arch.pelvis.w*.42,arch.pelvis.h-skirtH*.58,arch.skirt.d*.47); tail.rotation.z=.21;
-      bodyPivot.add(tail);
+      if(seatSkirt){tail.position.y-=seatSkirt.position.y;seatSkirt.add(tail);}
+      else bodyPivot.add(tail);
     }
     skirtMesh.userData.part = "bottom";
     skirtMesh.position.set(0, arch.pelvis.h - skirtH * 0.5 + 0.02, 0);
     skirtMesh.castShadow = true;
     skirtMesh.receiveShadow = true;
-    bodyPivot.add(skirtMesh);
+    if(seatSkirt){skirtMesh.position.y-=seatSkirt.position.y;seatSkirt.add(skirtMesh);}
+    else bodyPivot.add(skirtMesh);
   }
 
   // 2) Torso (glam archetype splits chest / narrow waist for the small-waist read)
@@ -458,7 +462,8 @@ export function buildNpc(configOrId = {}, options = {}) {
     leftPalm:leftArm.palm, rightPalm:rightArm.palm,
     leftLegPivot,
     rightLegPivot,
-    hipY,
+    hipY,seatSkirt,seatFrame:{active:false},
+    seatRig:{depth:arch.leg.d,heelDepth:arch.leg.d*(config.legWarmers?.58:.51)},
     leftElbow:leftArm.elbow, rightElbow:rightArm.elbow,
     leftKnee:leftLegPivot.getObjectByName("Knee"), rightKnee:rightLegPivot.getObjectByName("Knee"),
   };
@@ -694,6 +699,11 @@ export function buildNpc(configOrId = {}, options = {}) {
    */
   function setBasePose(state = "walk", phase = 0, opts = {}) {
     // Reset base transforms
+    if(parts.seatFrame.active){
+      parts.seatFrame.active=false;
+      if(seatSkirt)seatSkirt.rotation.x=0;
+      parts.seatDrape?.(0,0,0);
+    }
     bodyPivot.position.set(0, hipY, 0);
     bodyPivot.rotation.set(0, 0, 0);
     headPivot.rotation.set(0, 0, 0);

@@ -445,9 +445,9 @@ export function createRoomCompanions(room) {
       partyPose:{id:a.id,visitId:s.visitId,x:a.x,z:a.z,heading:a.heading,moving}})); } catch {}
   }
   function seatPartner(s) {
-    const {x,z,seat,heading}=s.table.partner;
+    const {x,z,seat,fit,heading}=s.table.partner;
     const browse=s.venue?.mode==="browse";
-    Object.assign(s.actor,{x,z,seat,heading,routine:browse?"browse":"wait",dance:null});
+    Object.assign(s.actor,{x,z,seat,fit,heading,routine:browse?"browse":"wait",dance:null});
     s.dirtyActor=true;s.escort=null;s.stage=browse?"browse":"table";
   }
   function enter(player,visit) {

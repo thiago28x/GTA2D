@@ -6188,7 +6188,7 @@ function tick(now) {
       player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||
       missionBlocksSocialMessages() || !companionUi.hasParty ||
       !activeCompanionEmote(playerCompanionEmote.clip,performance.now()/1000,player.npc,
-        {seated:Boolean(interiorState?.dateScene?.seated && player.group.position.y>.42)}))
+        {seated:Boolean(player.npc?.parts?.seatFrame?.active)}))
       playerCompanionEmote=null;
   }
 

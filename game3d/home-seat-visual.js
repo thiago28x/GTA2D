@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {applyDateSeat} from "./date-scene.js";
+import {applyFurnitureSeat} from "./furniture-seat-pose.js";
 import {dateSeatRigReady} from "./date-grips.js";
 // Same validated floor/actual cushion split as dining dates. Never move the
 // authoritative player or write a position checkpoint at the sofa.
@@ -33,6 +33,6 @@ export class HomeSeatVisual {
     const g=player.group,lerp=THREE.MathUtils.lerp;
     g.position.set(lerp(g.position.x,seat.x,ease),lerp(g.position.y,seat.seat,ease),lerp(g.position.z,seat.z,ease));
     g.rotation.y+=Math.atan2(Math.sin(seat.heading-g.rotation.y),Math.cos(seat.heading-g.rotation.y))*ease;
-    applyDateSeat(player.npc.parts,ease);
+    applyFurnitureSeat(player.npc.parts,seat.fit??{height:seat.seat,edge:.29},ease);
   }
 }

@@ -1,4 +1,5 @@
 import {COLLECTION_VENUES} from "./collection-venues.js";
+import {legacySeat} from "./furniture-seating.js";
 import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.js";
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
@@ -146,9 +147,11 @@ export function interiorCast(type) {
   const staff = { id:type+"/host", name, ...character(looks[0]), vendor:true, role, greeting, x, z, heading:0,
     routine:role === "Bartender" ? "pour" : "serve", seat:0,
     ...(missionCounterShift[type] ? {missionStandInFor:missionCounterShift[type]} : {}) };
-  return [staff, ...residents[type].map(([name,,routine,x,z,heading,seat], i) =>
-    ({id:type+"/"+i,name,...character(looks[i+1]),routine,x,z,heading,seat,
-      vendor:false,role:routine === "cut" ? "Stylist" : "Guest",serving:residentServing(type,routine)})),
+  return [staff, ...residents[type].map(([name,,routine,x,z,heading,seat], i) => {
+    const fit=seat?legacySeat(type,seat,routine):null;
+    return {id:type+"/"+i,name,...character(looks[i+1]),routine,x,z,heading,seat:fit?.height??0,fit,
+      vendor:false,role:routine === "cut" ? "Stylist" : "Guest",serving:residentServing(type,routine)};
+  }),
     ...(dancers[type] ?? []).map(([name,presetId,dance,x,z,heading],i) =>
       ({id:type+"/dancer/"+i,name,...character(presetId),routine:"dance",dance,x,z,heading,seat:0,
         vendor:false,role:"Guest"})),...collectionCast(type)];

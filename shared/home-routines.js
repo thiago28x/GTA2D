@@ -1,4 +1,5 @@
 import {isWardrobeFixture} from "./home-wardrobe.js";
+import {fixtureSeat} from "./furniture-seating.js";
 import { interiorRoom, isHomeInterior } from "./interiors.js";
 import { homePropSpec,mountHomeFixture,homeKitchenContacts,isHomeTelevision } from "./home-prop-catalog.js";
 import { insideWalkable, dateRoute } from "./date-venues.js";
@@ -151,16 +152,16 @@ function adjacent(type,p,x,seat,actionId,contact=null) {
   return Object.freeze(points);
 }
 function seatFor(p) {
-  // Align the hip pivot with the authored quilt, shower tray or porcelain lid.
+  // These mounted routine poses are not traditional upright seats.
   if(p.type==="bed")return {x:-p.w*.20,z:p.d*.05,y:p.h*.684+.01};
   if(p.type==="trailerBunk")return {x:0,z:p.d*.06,y:.39};
   if(p.type==="shower")return {x:p.w*.10,z:0,y:.078};
-  if(p.type==="toilet")return {x:0,z:p.d*.135,y:p.h*.619};
-  if(p.type==="trailerBench")return {x:0,z:p.d*.06,y:p.h*.52};
-  if(p.type==="entryBench")return {x:0,z:p.d*.04,y:p.h*.56};
-  // The upholstered cushion top is h * (.47 + .145/2).
+  // Put the rig on the real cushion (or porcelain), not a fraction of the
+  // overall furniture height, which includes backrests and storage cubbies.
   const x=p.type==="sofa" && p.w>1.3 ? -(p.w-2*Math.min(.24,p.w*.18))*.23 : 0;
-  return {x,z:p.d*.08,y:p.h*.5425};
+  const z=p.d*({toilet:.135,trailerBench:.06,entryBench:.04}[p.type]??.08);
+  const fit=fixtureSeat(p,x,z);
+  return fit?{x,z,y:fit.height,fit}:null;
 }
 function clearSight(room,from,to) {
   for(let i=1;i<12;i++){
@@ -214,13 +215,16 @@ export function homeFurnitureSites(type) {
       if(!approach.length)continue;
       const focal=toWorld(p,x,contact?.z??(id==="water"?0:p.d*.12));
       const workPoint=contact&&Object.freeze({...focal,y:(p.y??0)+contact.y+(id==="cook"?.062:id==="prep"?.047:0)});
-      const seat=mount && {...toWorld(p,x,mount.z),seat:mount.y+(p.y??0),heading:p.heading??0};
+      const seat=mount && {...toWorld(p,x,mount.z),seat:mount.fit?.height??(mount.y+(p.y??0)),heading:p.heading??0,fit:mount.fit};
       const tv=id==="watch" ? nearTv(type,seat,p,specs) : null;
       if(id==="watch" && !tv)continue;
       const litCorner=id==="read" && specs.some(o=>o.light && o.type!=="utilityLamp" &&
         distance(seat,o)<Math.min(2.05,o.light.radius*.83) && clearSight(room,seat,o));
       sites.push(Object.freeze({id:p.id+":"+id,fixtureId:p.id,triggers:tv?.id??p.id,fixtureType:p.type,
-        action,approach, target:focal,litCorner,workPoint,seat:seat&&{...seat,heading:tv?headingTo(seat,tv):seat.heading}}));
+        action,approach, target:focal,litCorner,workPoint,seat:seat&&{
+          ...seat,heading:tv?seat.heading+Math.max(-.29,Math.min(.29,
+            Math.atan2(Math.sin(headingTo(seat,tv)-seat.heading),Math.cos(headingTo(seat,tv)-seat.heading)))):seat.heading,
+        }}));
     }
   }
   const result=Object.freeze(sites);

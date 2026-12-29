@@ -208,7 +208,7 @@ export function buildNightlifeFurniture(type,b,p){
     case "nightVIPBooth":
     case "nightVelvetBanquette":{
       const curved=type==="nightVelvetBanquette",n=curved?9:7;
-      plan(b,clipped(w,d,.24),.04,.23,shade(color,-27));
+      plan(b,clipped(w,d*.69,.24),.04,.23,shade(color,-27));
       const front=d*.41,deep=d*.63;
       for(let i=0;i<n;i++){
         const x=(i+.5-n/2)*w/n, backZ=curved?-d*.36+d*.22*Math.pow(x/(w/2),2):-d*.40;

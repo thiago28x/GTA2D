@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import {applyDateSeat,disposeDateProp,makeDateServing} from "./date-scene.js";
+import {disposeDateProp,makeDateServing} from "./date-scene.js";
+import {applyFurnitureSeat,retainFurnitureFeet} from "./furniture-seat-pose.js";
+import {fixtureSeat} from "../shared/furniture-seating.js";
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import {reachNpcHand} from "../npcs3d/arm-reach.js";
 import {activityGap as gap,activityHeading as facing,furnitureActivities,turnToward} from "./furniture-activities.js";
@@ -13,14 +15,14 @@ const playing=new Set(["casinoPokerTable","casinoBlackjackTable","casinoBaccarat
 const sameFloor=(a,b)=>Math.abs((a.elevY??0)-(b.elevY??0))<.43;
 const near=(a,b,r)=>b&&sameFloor(a,b)&&gap(a,b)<r;
 const tableHeight=p=>p.h-(p.type==="casinoCrapsTable"?.125:0);
-const mark=(approach,focus,activities,seat=null,seatY=0,heading=facing(approach,focus))=>({approach,focus,activities,seat,seatY,heading});
+const mark=(approach,focus,activities,seat=null,fit=null,heading=facing(approach,focus))=>({approach,focus,activities,seat,seatY:fit?.height??0,fit,heading});
 const sideMark=(p,P,activities,x,side,goalX=x,goalZ=p.d*.40*side,y=tableHeight(p))=>
   mark(P(x,(p.d/2+.28)*side),{...P(goalX,goalZ),y},activities);
 function lounge(p,P){
   const a=p.heading??0;
   const spread=p.type==="sofa"?[-p.w*.205,p.w*.205]:[0];
   return spread.map(x=>mark(P(x,p.d/2+.24),{...P(x,1.15),y:.84},
-    ["drink","chat"],P(x,p.d*.055),p.h*.54,a));
+    ["drink","chat"],P(x,p.d*.055),fixtureSeat(p,x,p.d*.055),a));
 }
 const dealer=(p,P)=>sideMark(p,P,["dealer"],p.w*.07,-1,0,-p.d*.23);
 const cards=(p,P)=>[...[-1,1].map(s=>sideMark(p,P,["cards"],s*p.w*.20,s)),dealer(p,P)];
@@ -44,7 +46,7 @@ const rules={
     const back=Math.min(table.w/2/Math.max(.001,Math.abs(x)),table.d/2/Math.max(.001,Math.abs(z)))-.10;
     return [mark({x:p.x-dx*.49,z:p.z-dz*.49},
       {x:table.x-dx*back,z:table.z-dz*back,y:tableHeight(table)},
-      ["cards"],P(0,0),p.h*.97,Math.atan2(dx,dz))];
+      ["cards"],P(0,0),fixtureSeat(p,0,0),Math.atan2(dx,dz))];
   },
 };
 const frame=(t,period,start,hold,fade=.36)=>{
@@ -284,13 +286,13 @@ export class CasinoActivities {
       group.visible=!(hideUpper&&a.elevY>0);
       group.position.set(a.x,a.elevY+mix(NPC_FLOOR_OFFSET,seatY,w),a.z);
       group.rotation.y=a.heading;
-      if(group.visible)this.pose(s,time,moving,w,conversing,player);
+      if(group.visible){this.pose(s,time,moving,w,conversing,player);retainFurnitureFeet(s.entry.built.parts);}
     }
   }
   pose(s,time,moving,seat,conversing,player){
     const {entry,spot}=s,a=entry.actor,b=entry.built,p=b.parts;
     b.setPose(moving?"walk":"idle",moving?s.phase:time+s.i*.33);
-    if(seat>0)applyDateSeat(p,seat);
+    if(seat>0)applyFurnitureSeat(p,spot?.fit,seat);
     for(const g of Object.values(s.props))g.visible=false;
     if(moving){
       if(a.casinoStaff==="waiter"){

@@ -9,7 +9,9 @@ import {LandmarkActivities} from "./landmark-activities.js";
 import {isLandmarkActorType} from "../shared/landmark-interior-cast.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
-import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from "./date-scene.js";
+import { DateSceneVisual,disposeDateProp,makeDateServing } from "./date-scene.js";
+import {applyFurnitureSeat,retainFurnitureFeet} from "./furniture-seat-pose.js";
+import {legacySeat} from "../shared/furniture-seating.js";
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import {AmbientInteriorService} from "./ambient-interior-service.js";
@@ -92,7 +94,8 @@ export class InteriorPeople {
     const old=entry.actor,g=entry.built.group;
     if(Boolean(old.seat)!==Boolean(actor.seat)) {
       entry.seatMove={at:this.time??0,from:g.position.clone(),heading:g.rotation.y,
-        seated:Boolean(actor.seat),wasSeated:Boolean(old.seat),previous:old.homeRoutine?.id};
+        seated:Boolean(actor.seat),wasSeated:Boolean(old.seat),previous:old.homeRoutine?.id,
+        fit:old.fit??legacySeat(this.type,old.seat,old.routine)};
     } else if(!entry.seatMove && actor.routine!=="party_follow"){
       g.position.set(actor.x,actor.seat||.04,actor.z);g.rotation.y=actor.heading;
     }
@@ -178,10 +181,10 @@ export class InteriorPeople {
       const {seated,routine,beat,turn,responding}=motion;
       this.ambientService.guestGrip(entry,motion);
       const p = built.parts;
-      let seatWeight=1,standingWeight=0,previous;
+      let seatWeight=1,standingWeight=0,previous,previousFit;
       if(entry.seatMove){
         const m=entry.seatMove,g=built.group,lr=THREE.MathUtils.lerp;
-        previous=m.previous;
+        previous=m.previous;previousFit=m.fit;
         const ease=THREE.MathUtils.smoothstep(time-m.at,0,actor.homeRoutine?.id==="sleep"?.86:.43);
         g.position.set(lr(m.from.x,actor.x,ease),lr(m.from.y,actor.seat||.04,ease),lr(m.from.z,actor.z,ease));
         g.rotation.y=m.heading+Math.atan2(Math.sin(actor.heading-m.heading),Math.cos(actor.heading-m.heading))*ease;
@@ -197,7 +200,7 @@ export class InteriorPeople {
       built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
       if(standingWeight>0 && previous!=="shower"){
         if(previous==="sleep")reclineOnBed(p,standingWeight);
-        else applyDateSeat(p,standingWeight);
+        else applyFurnitureSeat(p,previousFit,standingWeight);
       }
       p.headPivot.rotation.y = responding ? look : turn;
       p.headPivot.rotation.x = responding ? .09*Math.sin(time*10) : .035;
@@ -220,19 +223,16 @@ export class InteriorPeople {
         if(responding)p.leftArmPivot.rotation.x=-.48-.12*Math.sin(time*5);
         return;
       }
-      if(!partyMoving && !raining && activeCompanionEmote(entry.socialEmote,time,built,{seated})){
+      const mountOnly=actor.homeRoutine?.id==="sleep"||actor.homeRoutine?.id==="shower";
+      const fit=seated&&!mountOnly?(actor.fit??legacySeat(this.type,actor.seat,routine)):null;
+      if(!partyMoving && !raining && !mountOnly &&
+        activeCompanionEmote(entry.socialEmote,time,built,{seated,fit,weight:seatWeight})){
         if(entry.homeHand)entry.homeHand.visible=false;
         return;
       }
       if(!raining && actor.homeRoutine && applyHomeActivityPose(entry,
         Math.max(0,time-(entry.homeActivityAt??=time)),seatWeight,responding))return;
-      if (seated) {
-        p.bodyPivot.position.y = .083 + .012*Math.sin(time*2+i);
-        p.leftLegPivot.rotation.x = p.rightLegPivot.rotation.x = -1.49;
-        p.leftKnee.rotation.x = p.rightKnee.rotation.x = 1.53;
-        p.leftArmPivot.rotation.x = p.rightArmPivot.rotation.x = -.18;
-        p.leftElbow.rotation.x = p.rightElbow.rotation.x = -1.14;
-      }
+      if(fit)applyFurnitureSeat(p,fit,seatWeight);
       if (routine === "sip" || routine === "eat") {
         if(!animateDateGrip(built,actor.serving,beat)){
           p.rightArmPivot.rotation.set(-.29-.56*beat,.18+.37*beat,0);
@@ -294,6 +294,7 @@ export class InteriorPeople {
           p.bodyPivot.rotation.z = THREE.MathUtils.lerp(p.bodyPivot.rotation.z, wave * (0.06 + 0.04 * (power - 1)), rainWeight);
         }
       }
+      retainFurnitureFeet(p);
     });
   }
 
