@@ -115,7 +115,7 @@ function linger(s,initial=false){
 export class CasinoActivities {
   constructor(plan,entries,visuals){
     this.work=furnitureActivities(plan,rules);this.work.spots.push(...socialSpots(this.work,plan));
-    this.visuals=visuals;this.claims=new Set();this.nextPlan=0;
+    this.visuals=visuals;this.claims=new Set();this.nextPlan=0;this.playerFixture=null;this.time=0;
     this.states=entries.filter(e=>e.actor.casinoGuest).map((entry,i)=>({
       entry,i,spot:null,next:null,activity:null,stage:"linger",until:2+i*.53,age:0,
       seat:0,path:[],phase:i*.73,blocked:0,props:{},
@@ -142,7 +142,7 @@ export class CasinoActivities {
   options(s,preferred=null,player=null){
     const a=s.entry.actor, from=s.spot?.approach??a;
     return this.work.spots
-      .filter(p=>p.elevY===a.elevY&&!this.claims.has(p.id)&&fitsRole(a,p)&&gap(from,p.approach)<15&&
+      .filter(p=>p.elevY===a.elevY&&p.fixture!==this.playerFixture&&!this.claims.has(p.id)&&fitsRole(a,p)&&gap(from,p.approach)<15&&
         !near({...p.approach,elevY:p.elevY},player,.9)&&
         !this.states.some(o=>{
           if(o===s||o.entry.actor.elevY!==a.elevY)return false;
@@ -153,6 +153,20 @@ export class CasinoActivities {
         +(preferred?(p.activities.includes(preferred)?-6:3):Math.random()*5+(p.fixture===s.spot?.fixture?8:0)
           +(a.crowdRole==="circulate"&&gap(from,p.approach)<3?6:0))}))
       .sort((a,b)=>a.score-b.score).map(({p})=>p);
+  }
+  // Players always get the cabinet. An arriving guest releases their claim;
+  // a guest already there immediately tries another reachable game spot.
+  playerUsesSlot(id,player){
+    this.playerFixture=id;
+    if(id==null)return;
+    for(const s of this.states){
+      if(s.next?.fixture===id){
+        this.claims.delete(s.next.id);s.next=null;s.path=[];s.stage="linger";s.until=this.time+.25;
+      }
+      if(s.spot?.fixture===id){
+        s.until=this.time;this.plan(s,this.time,player);
+      }
+    }
   }
   plan(s,time,player){
     const a=s.entry.actor, from=s.spot?.approach??a;
@@ -180,9 +194,10 @@ export class CasinoActivities {
     return closer(player,.62)||this.states.some(o=>o!==s&&closer(o.entry.actor,.47));
   }
   tick(time,dt,player,hideUpper,speakerId){
+    this.time=time;
     if(this.nextPlan<=time){
       const s=this.states.find(o=>o.stage==="linger"&&time>o.until&&
-        o.entry.actor.id!==speakerId&&!near(o.entry.actor,player,1.07));
+        o.entry.actor.id!==speakerId&&(o.spot?.fixture===this.playerFixture||!near(o.entry.actor,player,1.07)));
       if(s){this.nextPlan=time+.32;this.plan(s,time,player);}
     }
     for(const s of this.states){
@@ -240,7 +255,7 @@ export class CasinoActivities {
       p.leftArmPivot.rotation.x-=.19+.12*Math.sin(time*5);
       return;
     }
-    if(!spot||s.stage!=="linger")return;
+    if(!spot||s.stage!=="linger"||spot.fixture===this.playerFixture)return;
     const t=s.age+(s.i%3)*.54;
     const toward=(q)=>{p.headPivot.rotation.y=Math.max(-.65,Math.min(.65,turnToward(0,facing(a,q)-a.heading,1)));};
     const cycle=(duration,start)=>{

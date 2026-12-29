@@ -1064,9 +1064,16 @@ function updateArmorHud(armor) {
 }
 const interiorWorld = new InteriorWorld(renderer.scene);
 const casinoMenu=new CasinoMenu({
-  t,onOpen:fixture=>{clearGameplayInput();pointerAim.fireHeld=false;interiorWorld.homeRoom?.casinoVisuals?.reserve(fixture.id);},
+  t,onOpen:fixture=>{
+    clearGameplayInput();pointerAim.fireHeld=false;
+    interiorWorld.homeRoom?.casinoVisuals?.reserve(fixture.id);
+    if(fixture.kind==="slots")interiorWorld.people?.casino?.playerUsesSlot(fixture.id,player);
+  },
   onEvent:(fixture,event)=>interiorWorld.homeRoom?.casinoVisuals?.play(fixture.id,event),
-  onClose:()=>{clearGameplayInput();interiorWorld.homeRoom?.casinoVisuals?.reserve(null);},
+  onClose:()=>{
+    clearGameplayInput();interiorWorld.homeRoom?.casinoVisuals?.reserve(null);
+    interiorWorld.people?.casino?.playerUsesSlot(null,player);
+  },
 });
 const rainHud = new MakeItRainHUD();
 const shopMenu = new InteriorMenu(

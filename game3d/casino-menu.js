@@ -29,19 +29,21 @@ function casinoFixtures(plan){
 }
 
 export function casinoFixtureAt(plan,player){
-  if(!plan||player.isInVehicle||Math.abs(player.speed??0)>2.5)return null;
+  if(!plan||player.isInVehicle)return null;
   let best=null, distance=Infinity;
   for(const p of casinoFixtures(plan)){
     if(Math.abs((player.elevY??0)-p.elevY)>.42)continue;
     const dx=player.x-p.x,dz=player.z-p.z,a=p.heading??0,c=Math.cos(a),s=Math.sin(a);
     const u=dx*c-dz*s,v=dx*s+dz*c;
     const along=Math.max(0,Math.abs(u)-p.w/2), side=Math.max(0,Math.abs(v)-p.d/2);
-    // A cabinet's front row belongs to that row, never to the back of
-    // the adjacent machine. Tables accept interaction from any open side.
-    if(p.kind==="slots"&&(v<p.d*.23||Math.abs(u)>p.w*.66))continue;
+    // Resolve each cabinet in its own local frame. The player can use the
+    // front or side without having to look at it; a back-to-back row still
+    // prioritizes the front of the cabinet they can actually reach.
+    const cabinet=p.kind==="slots",sideAccess=along>0&&along<.29&&v>-.24*p.d;
+    if(cabinet&&(!sideAccess&&(v<-.07*p.d||Math.abs(u)>p.w*.70)))continue;
     const gap=Math.hypot(along,side);
-    if(gap>(p.kind==="slots"?.96:.91))continue;
-    const rank=gap+(p.kind==="slots"?Math.abs(u)*.72:Math.hypot(dx,dz)*.045);
+    if(gap>(cabinet?1.04:.91))continue;
+    const rank=gap+(cabinet?Math.abs(u)*.82+Math.max(0,p.d*.28-v)*1.2:Math.hypot(dx,dz)*.045);
     if(rank<distance){best=p;distance=rank;}
   }
   return best;
