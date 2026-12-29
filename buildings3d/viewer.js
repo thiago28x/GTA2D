@@ -1139,7 +1139,9 @@ for (const btn of [els.openBuildingMenu, els.closeBuildingMenu]) btn.addEventLis
 window.addEventListener("resize", () => furniture.fit());
 
 function fitRoom() {
-  const { width, depth, wallHeight, centerX = 0, centerZ = 0 } = interiorRoom(room.type);
+  const plan = interiorRoom(room.type);
+  const { wallHeight } = plan;
+  const { width, depth, centerX = 0, centerZ = 0 } = plan.viewBounds ?? plan;
   const sin = Math.abs(Math.sin(renderer.azimuth));
   const cos = Math.abs(Math.cos(renderer.azimuth));
   const projectedWidth = (width + .6) * cos + (depth + .6) * sin;

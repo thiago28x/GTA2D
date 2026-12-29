@@ -23,7 +23,7 @@ const wallBlocks=(x,z,l,wall)=>{
   const t=(dx*vz-dz*vx)/det,u=(dx*uz-dz*ux)/det;
   return t>.035&&t<.98&&u>=0&&u<=1;
 };
-const nearbyWalls=(walls,l,r)=>walls.filter(w=>w.side==="partition"&&
+const nearbyWalls=(walls,l,r)=>walls.filter(w=>!w.elevation&&(w.side==="partition"||w.annexWall||w.focusBoundary)&&
   Math.min(w.x1,w.x2)<=l.x+r&&Math.max(w.x1,w.x2)>=l.x-r&&
   Math.min(w.z1,w.z2)<=l.z+r&&Math.max(w.z1,w.z2)>=l.z-r);
 

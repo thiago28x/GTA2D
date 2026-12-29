@@ -22,7 +22,7 @@ import {cinemaRoomLayer,makeCinemaPrivacy} from "./cinema-privacy.js";
 import {auditoriumBank,interiorFloorHeight} from "../shared/interior-floor-profile.js";
 import {auditoriumFloorMesh,buildAuditoriumSkirting} from "./auditorium-floor.js";
 import {makeRoomFocus,roomFocusLayer} from "./interior-room-focus.js";
-import {closestFocusWall,roomFocusCeilings,roomPerimeterSections} from "./interior-focus-mesh.js";
+import {closestFocusWall,roomFocusCeilings} from "./interior-focus-mesh.js";
 
 const landmarkDefaults=makeUiTranslator(LANDMARK_COPY);
 const landmarkText=(source,locale=currentLanguage())=>{
@@ -151,7 +151,8 @@ function wallOrigin(w,plan){
 function partitionMesh(w,plan,p,batch,cut=0,plinth=null){
   const origin=wallOrigin(w,plan),{length:l}=origin;
   const upper=w.level==="mezzanine",h=w.height??.78;
-  const b=batch.api({...origin,y:upper?plan.mezzanine.y:interiorFloorHeight(plan.floorProfile,origin.x,origin.z)});
+  const floorY=upper?plan.mezzanine.y:interiorFloorHeight(plan.floorProfile,origin.x,origin.z);
+  const b=batch.api({...origin,y:floorY+(w.elevation??0)});
   const stall=w.finish==="stall", bath=w.finish==="bath", poker=w.finish==="poker", staff=w.finish==="service";
   if(w.finish==="basalt"){
     b.box(l,h,.16,0,h/2,0,"#28383b",{sampleVertices:true});
@@ -246,7 +247,7 @@ function wallMesh(w,plan,p,lights,group,uppers,lowBatch,ambient=1){
   }
   const mesh=batch.addTo(group,"Service wall · "+w.side);
   if(mesh)uppers.push({mesh,side:w.side,
-    focusWall:w.focusRoom?{...w,bottom:base,top:h,level:w.focusRoom.level}:null});
+    focusWall:w.focusBoundary?{...w,bottom:base,top:h}:null});
 }
 
 function mountedSide(p,plan){
@@ -295,14 +296,14 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
   if(cinema&&plan.floorProfile)buildAuditoriumSkirting(cinema.houseFurn,plan);
   for(const w of plan.walls){
     if(focus){
-      if(w.side==="partition"){
-        const up=w.level==="mezzanine",y=up?plan.mezzanine.y:0;
+      if(w.side==="partition"||w.annexWall){
+        const up=w.level==="mezzanine",y=(up?plan.mezzanine.y:0)+(w.elevation??0);
         const part=new Batch(up?upperLights:groundLights,up?upperWalls:groundWalls,ambient);
-        partitionMesh(w,plan,p,part,.27,up?upperPlinth:base);
+        const cut=w.elevation?0:.27;
+        partitionMesh(w,plan,p,part,cut,cut?(up?upperPlinth:base):null);
         const mesh=part.addTo(group,"Room cutaway - "+w.finish);
-        if(mesh)focusParts.push({mesh,wall:{...w,bottom:y+.27,top:y+w.height}});
-      }else for(const piece of roomPerimeterSections(w,plan.roomFocus))
-        wallMesh(piece,plan,p,lights,group,uppers,base,ambient);
+        if(mesh)focusParts.push({mesh,wall:{...w,bottom:y+cut,top:y+w.height}});
+      }else wallMesh(w,plan,p,lights,group,uppers,base,ambient);
       continue;
     }
     if(cinema?.addWall(w,base))continue;
@@ -345,6 +346,12 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     textures.push(groundTexture);
     group.add(auditoriumFloorMesh(plan,new THREE.MeshBasicMaterial({map:groundTexture,toneMapped:false})));
   }else texturedFloor(plan.width,plan.depth,0,.003,0,groundTexture);
+  for(const f of plan.floorExtensions??[]){
+    const wx=(f.minX+f.maxX)*.5,wz=(f.minZ+f.maxZ)*.5;
+    const patch={...plan,width:f.maxX-f.minX,depth:f.maxZ-f.minZ};
+    texturedFloor(patch.width,patch.depth,wx,.003,wz,
+      floorTexture(patch,p,props.filter(o=>o.level!=="mezzanine"),groundLights,{x:wx,z:wz,walls:groundWalls,baseFinish:f.baseFinish}));
+  }
   const wing=plan.cinemaPrivacy?.wing;
   if(wing){
     const wx=(wing.x1+wing.x2)*.5,wz=(wing.z1+wing.z2)*.5;
@@ -385,7 +392,7 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
       continue;
     }
     const side=mountedSide(o,plan), upstairs=Boolean(cutawayLevel&&o.level==="mezzanine");
-    const roomWall=side&&focus&&closestFocusWall(o,focusMounts);
+    const roomWall=focus&&(side||o.type==="noticeBoard"||o.type==="wallSconce")&&closestFocusWall(o,focusMounts);
     if(roomWall){
       const b=new Batch(upstairs?upperLights:groundLights,upstairs?upperWalls:groundWalls,ambient);
       buildServicePropMesh(b.api(o),o);

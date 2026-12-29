@@ -43,7 +43,7 @@ function mezzanineCollider(level,props,partitions){
 export function serviceRoom({
   label,width,depth,wallHeight=3,entryX=0,entryWidth=1.3,previewElevation=.84,previewAzimuth=.35,
   palette={},style="industrial",props=[],partitions=[],zones=[],signs=[],regions=[],
-  exterior=null,mezzanine=null,cinemaPrivacy=null,floorProfile=null,perimeter=null,roomFocus=null,
+  exterior=null,mezzanine=null,cinemaPrivacy=null,floorProfile=null,perimeter=null,roomFocus=null,floorExtensions=[],
 }){
   const hw=width/2,hd=depth/2, t=.16;
   const outer=perimeter??[
@@ -69,11 +69,19 @@ export function serviceRoom({
     if(!spec)throw Error("Unknown service room prop: "+p.type);
     return spec;
   }).filter(p=>p.solid&&p.level!=="mezzanine"&&!(mezzanine&&p.type===(mezzanine.stairType??"steelStair"))).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));
+  // Additional floor patches keep the main room frame (entrance and upper
+  // storeys) where it was. An overview can fit the full connected plan.
+  const minX=Math.min(-hw,...floorExtensions.map(r=>r.minX)),maxX=Math.max(hw,...floorExtensions.map(r=>r.maxX));
+  const minZ=Math.min(-hd,...floorExtensions.map(r=>r.minZ)),maxZ=Math.max(hd,...floorExtensions.map(r=>r.maxZ));
+  const viewBounds=floorExtensions.length?Object.freeze({
+    width:maxX-minX,depth:maxZ-minZ,centerX:(minX+maxX)*.5,centerZ:(minZ+maxZ)*.5,
+  }):undefined;
   return Object.freeze({label,width,depth,wallHeight,entryX,entryWidth,palette,style,props,walls,zones,signs,regions,exterior,mezzanine,
+    ...(viewBounds?{floorExtensions,viewBounds}:{}),
     ...(cinemaPrivacy?{cinemaPrivacy}:{}),...(floorProfile?{floorProfile}:{}),...(roomFocus?{roomFocus}:{}),
     previewElevation,previewAzimuth,
     spawn:Object.freeze({x:entryX,z:hd-.82,heading:Math.PI}),
     exit:Object.freeze({x:entryX,z:hd-.52,radius:Math.min(1.05,entryWidth*.69)}),
-    colliders:Object.freeze([...hull,...partitions.filter(w=>w.level!=="mezzanine").map(wallCollision),...furnishing,...(mezzanine?[mezzanineCollider(mezzanine,props,partitions)]:[])]),
+    colliders:Object.freeze([...hull,...partitions.filter(w=>w.level!=="mezzanine"&&w.collision!==false).map(wallCollision),...furnishing,...(mezzanine?[mezzanineCollider(mezzanine,props,partitions)]:[])]),
   });
 }

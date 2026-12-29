@@ -12,8 +12,7 @@ export function roomFocusLayer(config,p){
   if(p.type==="casinoMezzanine"||p.type==="casinoStair"||p.type==="steelColumn")return prefix(floor)+"structure";
   const room=config.rooms.find(r=>r.level===floor&&within(r,p.x,p.z,.105));
   if(room)return prefix(floor)+room.id;
-  const sector=floor===ground&&config.rooms.some(r=>r.far?.some(box=>within(box,p.x,p.z)));
-  return prefix(floor)+(sector?"far-public":"public");
+  return prefix(floor)+"public";
 }
 
 const planeHit=(eye,target,y)=>{
@@ -38,14 +37,14 @@ export function makeRoomFocus(plan){
   if(!policy)return null;
   const deck=plan.mezzanine;
   const box=deck&&{minX:deck.x-deck.w/2,maxX:deck.x+deck.w/2,minZ:deck.z-deck.d/2,maxZ:deck.z+deck.d/2};
-  let floor=ground,active=null,deep=false,wide=false,deckCut=false,isolated=false;
+  let floor=ground,active=null,deep=false,wide=false,deckCut=false;
   let player=null,eye=null,head=null,rightX=0,rightZ=0;
   const cuts=new WeakMap();
 
   function update(p,camera,viewX,viewZ){
     player=p;
     if(!p){
-      active=null;floor=ground;wide=deep=deckCut=isolated=false;eye=head=null;
+      active=null;floor=ground;wide=deep=deckCut=false;eye=head=null;
       return;
     }
     const y=p.elevY??0;
@@ -78,14 +77,10 @@ export function makeRoomFocus(plan){
         return hit&&within(box,hit.x,hit.z,margin);
       });
     }else deckCut=false;
-    // Windowless staff rooms can shed the very far opposite gaming wing,
-    // but only while fully inside, with a pulled-back camera on that side.
-    isolated=Boolean(deep&&wide&&active?.far&&eye.x-p.x>(isolated?2.9:3.45));
   }
   function allows(key){
     if(!key||!player)return true;
     if(layerFloor(key)===up&&deckCut)return false;
-    if(key==="ground:far-public"&&isolated)return false;
     if(active?.collection&&deep&&(wide||eye.z<head.z-.60)){
       const other=policy.rooms.find(r=>prefix(r.level)+r.id===key);
       if(other?.collection===active.collection&&other!==active)return false;
