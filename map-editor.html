@@ -861,7 +861,7 @@
 
 <div id="statusbar" style="display: none;" class="panel">
   <span id="status">Loading…</span>
-  <span id="help">I: toggle UI · 1–7: mode · 8: traffic · Shift+4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · C: accent color · Arrows: nudge · F: focus</span>
+  <span id="help">I: toggle UI · 1–7: mode · 8: traffic · Shift+4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate selection or camera · C: accent color · Arrows: nudge · F: focus</span>
 </div>
 <script>
 const editorErrors = new Map();
@@ -8628,20 +8628,22 @@ $("btnReset").addEventListener("click", () => {
 // ---------- keyboard ----------
 const keysDown = new Set();
 let keyboardRotation = null;
-function applyKeyboardRotation(degrees, preview) {
+function applyKeyboardRotation(degrees, preview, camera = false) {
   if (preview) {
     if (!placing || !placingPreview) return false;
     placingPreviewRotY -= THREE.MathUtils.degToRad(degrees);
     if (placingPierAnchor) applyAssetPlacementPreview(placingPierAnchor, { regionId: activeMapId, terrain: currentTerrain });
     else placingPreview.rotation.y = placingPreviewRotY;
     if (previewPads.length || placingPreview.userData.fitFoundation) fitPreviewPads();
+  } else if (camera) {
+    cam.azimuth += THREE.MathUtils.degToRad(degrees);
   } else if (!rotateSelection(degrees)) return false;
   updateGizmo();
   requestEditorDraw();
   return true;
 }
 function finishKeyboardRotation() {
-  if (keyboardRotation?.changed && !keyboardRotation.preview) pushHistory({ deferObjects: true });
+  if (keyboardRotation?.changed && !keyboardRotation.preview && !keyboardRotation.camera) pushHistory({ deferObjects: true });
   keyboardRotation = null;
 }
 function toggleEditorUI() {
@@ -8965,8 +8967,10 @@ addEventListener("keydown", (e) => {
     finishKeyboardRotation();
     const direction = key === "q" ? -1 : 1;
     const preview = Boolean(placing && placingPreview);
-    const changed = applyKeyboardRotation(direction * (e.shiftKey ? 1 : 15), preview);
-    if (changed) keyboardRotation = { key, direction, preview, fine: e.shiftKey, changed, held: 0 };
+    const camera = !preview && !selectedRecords().length && !selectedGroundPad && !selectedProp &&
+      !(editorMode === "roads" && roadEditor.getSelectedRoad());
+    const changed = applyKeyboardRotation(direction * (e.shiftKey ? 1 : 15), preview, camera);
+    if (changed) keyboardRotation = { key, direction, preview, camera, fine: e.shiftKey, changed, held: 0 };
     return;
   }
   if (key === "r") { if (rotateSelection(90)) pushHistory({ deferObjects: true }); return; }
@@ -9116,7 +9120,7 @@ function frame(now, dt) {
     keyboardRotation.held += dt;
     if (keyboardRotation.held > 0.2) {
       const degrees = keyboardRotation.direction * (keyboardRotation.fine ? 15 : 240) * dt;
-      if (!applyKeyboardRotation(degrees, keyboardRotation.preview)) finishKeyboardRotation();
+      if (!applyKeyboardRotation(degrees, keyboardRotation.preview, keyboardRotation.camera)) finishKeyboardRotation();
     }
   }
 
