@@ -11,7 +11,7 @@ let writes=0;
 const server=Bun.serve({hostname:"127.0.0.1",port:0,async fetch(request){
   if(request.method!=="GET"){writes++;return new Response("No uploads",{status:405});}
   const path=new URL(request.url).pathname;
-  if(path==="/")return new Response('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden}#gameCanvas{position:fixed;inset:0;width:100%;height:100%}</style><link rel="stylesheet" href="/css/theme.css"><link rel="stylesheet" href="/css/dockside-phone.css"><script type="importmap">{"imports":{"three":"/game3d/vendor/three.module.min.js"}}</script></head><body class="th-game"><canvas id="gameCanvas" tabindex="0"></canvas></body></html>',{headers:{"Content-Type":"text/html"}});
+  if(path==="/")return new Response('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden}#gameCanvas{position:fixed;inset:0;width:100%;height:100%}</style><link rel="stylesheet" href="/css/theme.css"><link rel="stylesheet" href="/css/dockside-phone.css"><link rel="stylesheet" href="/css/mobile-hud.css"><script type="importmap">{"imports":{"three":"/game3d/vendor/three.module.min.js"}}</script></head><body class="th-game"><canvas id="gameCanvas" tabindex="0"></canvas></body></html>',{headers:{"Content-Type":"text/html"}});
   const file=Bun.file(join(root,path));return await file.exists()?new Response(file):new Response("Missing",{status:404});
 }});
 const profile=await mkdtemp(join(tmpdir(),"tv-gallery-qa-"));
@@ -75,9 +75,15 @@ try{
  await evaluate(`(async()=>{
   const {createDocksidePhone}=await import('/game3d/dockside-phone.js');
   view.closeCamera();renderer.render();window.phone=createDocksidePhone({profileId:'gallery-qa',photoStore:store,onCamera:()=>{},canUse:()=>true,canAccept:()=>true});
-  phone.update({ready:true,catalog:[]});phone.show();
-  [...document.querySelectorAll('.dockside-tabs button')].find(b=>b.textContent==='Gallery').click();
+  phone.update({ready:true,catalog:[],taxiJobs:{onShift:false}});phone.show();
+
  })()`);
+ await check("document.querySelector('#vice-key-phone').dataset.app==='apps'&&!document.querySelector('.dockside-tabs').hidden&&document.querySelector('.dockside-body').hidden", "phone opens the Apps launcher");
+ await evaluate("[...document.querySelectorAll('.dockside-tabs button')].find(b=>b.textContent==='Missions').click()");
+ await check("document.querySelector('.dockside-tabs').hidden&&!document.querySelector('.dockside-body').hidden&&document.querySelector('#vice-key-phone h2').textContent==='Missions'", "opening an app gives the content its own screen");
+ await evaluate("document.querySelector('.dockside-apps-back').click();phone.update({ready:true,catalog:[],taxiJobs:{onShift:false}})");
+ await check("document.querySelector('#vice-key-phone').dataset.app==='apps'&&document.activeElement.closest('.dockside-tabs')!==null", "Apps back restores launcher focus and survives state updates");
+ await evaluate("[...document.querySelectorAll('.dockside-tabs button')].find(b=>b.textContent==='Gallery').click()");
  await check("shadowPlayerVisible&&playerGroup.visible","closing camera restores player rendering");
  await check("(()=>{playerGroup.visible=false;renderer.render();const hidden=!playerGroup.visible;playerGroup.visible=true;return hidden;})()","camera closure preserves an already hidden player");
  for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
@@ -86,8 +92,18 @@ try{
  await evaluate("document.querySelector('.phone-gallery-tile').click()");
  await check("!document.querySelector('.phone-gallery-detail').hidden&&document.querySelector('.phone-gallery-detail img').complete","tap opens full image");
  await call("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
- await evaluate("document.body.classList.add('touch-device')");
+ await evaluate("document.body.classList.add('touch-device');document.body.style.cssText='--touch-top:6px;--touch-bottom:6px;--touch-left:6px;--touch-right:6px'");
  if(process.env.GALLERY_REVIEW_OUT){const r=await call("Page.captureScreenshot",{format:"png"});await Bun.write(process.env.GALLERY_REVIEW_OUT,Buffer.from(r.data,"base64"));}
+ await check("document.querySelector('.dockside-top').getBoundingClientRect().height<=60&&document.querySelector('.dockside-tabs').hidden", "mobile app header stays compact");
+ await evaluate("document.querySelector('.phone-gallery-storage summary').click()");
+ await check("document.querySelector('.phone-gallery-storage').open&&document.querySelector('.phone-gallery-storage p').textContent.includes('Clearing browser data')", "storage details expand on demand");
+ await evaluate("document.querySelector('.phone-gallery-storage summary').click();document.querySelector('.dockside-apps-back').click();window.dispatchEvent(new CustomEvent('turbo-language-change',{detail:{language:'es'}}))");
+ await check("[...document.querySelectorAll('.dockside-tabs button:not([hidden])')].every(b=>b.getBoundingClientRect().right<=390&&b.scrollWidth<=b.clientWidth)", "Spanish launcher labels fit portrait tiles");
+ if(process.env.PHONE_LAUNCHER_REVIEW_OUT){const r=await call("Page.captureScreenshot",{format:"png"});await Bun.write(process.env.PHONE_LAUNCHER_REVIEW_OUT,Buffer.from(r.data,"base64"));}
+ await evaluate("[...document.querySelectorAll('.dockside-tabs button')].find(b=>b.textContent==='Galería').click()");
+ for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
+ if(process.env.PHONE_HEADER_REVIEW_OUT){const r=await call("Page.captureScreenshot",{format:"png"});await Bun.write(process.env.PHONE_HEADER_REVIEW_OUT,Buffer.from(r.data,"base64"));}
+ await evaluate("document.querySelector('.phone-gallery-tile').click()");
  await check("document.querySelector('.phone-gallery-detail img').getBoundingClientRect().right<=390","portrait gallery image fits phone");
  await evaluate("window.dispatchEvent(new CustomEvent('turbo-language-change',{detail:{language:'pt'}}))");
  for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}

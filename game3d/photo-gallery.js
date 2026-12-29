@@ -96,7 +96,10 @@ export function createPhotoGallery({ store, el, button, ui, itemName }) {
     try {
       const photos = await store.list();
       if (generation !== current || host !== parent) return;
-      const note = el("p", "dockside-note", ui("Saved on this device only. Clearing browser data removes photos. Latest 60 kept."));
+      const note = el("details", "phone-gallery-storage");
+      const summary = el("summary", "", ui("On this device · Latest 60"));
+      summary.setAttribute("aria-label", ui("Photo storage details"));
+      note.append(summary, el("p", "", ui("Saved on this device only. Clearing browser data removes photos. Latest 60 kept.")));
       const grid = el("div", "phone-gallery-grid");
       const detail = el("div", "phone-gallery-detail"); detail.hidden = true;
       parent.replaceChildren(note, grid, detail);

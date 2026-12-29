@@ -15,6 +15,10 @@ const t = (key, vars) => viceKeyText(docksideText(key, vars));
 const phoneLabels = {
   "Hide message": ["Ocultar mensagem", "Ocultar mensaje", "Nascondi messaggio"],
   "Phone": ["Celular", "Teléfono", "Telefono"], "Close phone": ["Fechar celular", "Cerrar teléfono", "Chiudi telefono"],
+  "Apps": ["Apps", "Apps", "App"],
+  "Back to apps": ["Voltar aos apps", "Volver a Apps", "Torna alle app"],
+  "On this device · Latest 60": ["Neste dispositivo · Últimas 60", "En este dispositivo · Últimas 60", "Su questo dispositivo · Ultime 60"],
+  "Photo storage details": ["Detalhes do armazenamento", "Detalles del almacenamiento", "Dettagli archiviazione"],
   "Gallery": ["Galeria", "Galería", "Galleria"],
   "Photo": ["Foto", "Foto", "Foto"],
   "Camera": ["Câmera", "Cámara", "Fotocamera"],
@@ -77,6 +81,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     return node;
   };
   const icons = {
+    taxi: '<path d="m5 10 2-5h10l2 5M3 10h18v8H3zM7 18v3m10-3v3M7 14h2m6 0h2M10 5V3h4v2"/>',
     gallery: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',
     camera: '<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-3h4l2 3"/>',
     phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/>',
@@ -113,20 +118,25 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
   }
-  panel.innerHTML = '<div class="dockside-screen"><div class="dockside-status"><span>VICE MOBILE</span><i class="dockside-notch"></i><span>● LTE</span></div><header class="dockside-top"><div><small></small><h2></h2></div></header><nav class="dockside-tabs" aria-label="Phone apps"></nav><div class="dockside-body"></div></div>';
+  panel.innerHTML = '<div class="dockside-screen"><div class="dockside-status"><span>VICE MOBILE</span><i class="dockside-notch"></i><span>● LTE</span></div><header class="dockside-top"><div class="dockside-heading"><h2></h2></div></header><nav class="dockside-tabs" aria-label="Phone apps"></nav><div class="dockside-body"></div></div>';
   const header = panel.querySelector("header");
-  const kicker = header.querySelector("small");
   const title = header.querySelector("h2");
   const tabs = panel.querySelector("nav");
   const body = panel.querySelector(".dockside-body");
   const exit = button("dockside-icon-button", "");
   exit.setAttribute("aria-label", ui("Close phone"));
   exit.append(icon("close"));
+  const appsBack = button("dockside-apps-back", "");
+  appsBack.append(icon("back"), el("span", "", ui("Apps")));
+  appsBack.setAttribute("aria-label", ui("Back to apps"));
+  appsBack.onclick = () => goHome("apps", true);
+  header.prepend(appsBack);
   header.append(exit);
   tabs.setAttribute("aria-label", ui("Phone apps"));
   const inboxTab = button("", ui("Messages")), missionsTab = button("", ui("Missions"));
   inboxTab.prepend(icon("inbox")); missionsTab.prepend(icon("missions"));
   const taxiTab = button("", ui("Taxi Jobs"));
+  taxiTab.prepend(icon("taxi"));
   taxiTab.hidden = true;
   const homesTab = button("", ui("Homes"));
   homesTab.prepend(icon("home"));
@@ -206,7 +216,9 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     tabs.setAttribute("aria-label", ui("Phone apps"));
     inboxTab.lastChild.textContent = ui("Messages");
     missionsTab.lastChild.textContent = ui("Missions");
-    taxiTab.textContent = ui("Taxi Jobs");
+    taxiTab.lastChild.textContent = ui("Taxi Jobs");
+    appsBack.querySelector("span").textContent = ui("Apps");
+    appsBack.setAttribute("aria-label", ui("Back to apps"));
     homesTab.lastChild.textContent = ui("Homes");
     showroomTab.lastChild.textContent = ui("Showroom");
     cameraTab.lastChild.textContent = ui("Camera");
@@ -222,7 +234,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     render();
   });
 
-  let state = null, stage = "closed", tab = "inbox", selected = null, incoming = null;
+  let state = null, stage = "closed", tab = "apps", selected = null, incoming = null;
   let key = "", latestReceiptId, receiptTimer, submitting = null, lastError = "";
   let phonePending=null,phoneTimer=null;
   const messages = new Map();
@@ -303,7 +315,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       return;
     }
     render();
-    if (focus) (body.querySelector("button:not([disabled])") || exit).focus({ preventScroll: true });
+    if (focus) ((tab === "apps" ? tabs : body).querySelector("button:not([disabled]):not([hidden])") || exit).focus({ preventScroll: true });
   }
   function close() {
     if (stage === "incoming") writeSeen(incoming);
@@ -331,7 +343,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   const dialogueOpen = () => document.body.classList.contains("npc-dialogue-open");
   function show() {
     if (!canUse() || dialogueOpen() || stage !== "closed") return;
-    goHome(state?.ready ? tab : hasWaifus() ? (tab==="homes"||tab==="waifus"||tab==="gallery"?tab:"inbox") : tab==="gallery"?"gallery":"homes", [pill, mobilePhone].includes(document.activeElement));
+    goHome(tab, [pill, mobilePhone].includes(document.activeElement));
   }
   function openProperty(id) {
     if (!propertyService || !canUse() || dialogueOpen()) return false;
@@ -396,20 +408,33 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     inboxTab.hidden = !state?.ready && !hasWaifus();
     missionsTab.hidden = !state?.ready;
     taxiTab.hidden = !state?.ready || !state.taxiJobs;
-    tabs.classList.toggle("has-taxi-jobs", !taxiTab.hidden);
-    tabs.classList.toggle("is-homes-only", !state?.ready);
-    tabs.classList.toggle("has-waifu-inbox", !inboxTab.hidden && !state?.ready);
   }
   function render() {
     if (stage === "closed") return;
+    const launcherOpen = stage === "menu" && tab === "apps";
+    tabs.hidden = !launcherOpen;
+    body.hidden = launcherOpen;
+    appsBack.hidden = launcherOpen || stage === "incoming";
+    refreshTabs();
+    if (launcherOpen) {
+      if (galleryMounted) { gallery.unmount(); galleryMounted = false; }
+      realEstate?.unmount();
+      if (waifuMounted) { waifuMounted = false; waifuApp?.unmount(); }
+      panel.dataset.app = "apps";
+      title.textContent = ui("Apps");
+      key = "";
+      body.replaceChildren();
+      for (const app of tabs.children) app.removeAttribute("aria-pressed");
+      return;
+    }
     const galleryOpen=stage==="menu" && tab==="gallery" && gallery;
     galleryTab.setAttribute("aria-pressed",String(Boolean(galleryOpen)));
     if(!galleryOpen&&galleryMounted){gallery.unmount();galleryMounted=false;key="";}
     if(galleryOpen){
       realEstate?.unmount();
       if(waifuMounted){waifuMounted=false;waifuApp?.unmount();}
-      panel.dataset.app="gallery";kicker.textContent="VICE MOBILE";title.textContent=ui("Gallery");
-      tabs.hidden=false;refreshTabs();
+      panel.dataset.app="gallery";title.textContent=ui("Gallery");
+      refreshTabs();
       for(const other of [inboxTab,missionsTab,taxiTab,homesTab])other.setAttribute("aria-pressed","false");
       if(!galleryMounted){galleryMounted=true;key="";body.scrollTo(0,0);gallery.mount(body);}
       return;
@@ -417,7 +442,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     const homesOpen = stage === "menu" && tab === "homes";
     // Mission updates can arrive while the player types or scrolls.
     if (homesOpen && body.querySelector(".vice-homes")) {
-      kicker.textContent = ui("REAL ESTATE");
+
       refreshTabs();
       return;
     }
@@ -428,8 +453,8 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       if (waifuMounted && textEnabled) {title.textContent=waifuTitle;refreshTabs();return;}
       if (waifuMounted) {waifuMounted=false;waifuApp?.unmount();}
       realEstate?.unmount();
-      panel.dataset.app="waifus";kicker.textContent="VICE MOBILE";title.textContent=waifuTitle;
-      tabs.hidden=false;refreshTabs();inboxTab.setAttribute("aria-pressed","true");
+      panel.dataset.app="waifus";title.textContent=waifuTitle;
+      refreshTabs();inboxTab.setAttribute("aria-pressed","true");
       missionsTab.setAttribute("aria-pressed","false");taxiTab.setAttribute("aria-pressed","false");homesTab.setAttribute("aria-pressed","false");
       if (textEnabled) {
         body.scrollTo(0,0);waifuMounted=true;waifuApp.mount(body,waifuTarget);
@@ -476,7 +501,6 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     key = signature;
     body.replaceChildren();
     body.scrollTo(0, 0);
-    tabs.hidden = stage !== "menu";
     inboxTab.setAttribute("aria-pressed", String(tab === "inbox"));
     missionsTab.setAttribute("aria-pressed", String(tab === "missions"));
     taxiTab.setAttribute("aria-pressed", String(tab === "taxi"));
@@ -486,7 +510,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       const from = message?.sender || entry?.giver?.name || "Vice Mobile";
       const name = message?.text ? from : entry?.title || from;
       const image = message?.portrait || entry?.giver?.portrait;
-      kicker.textContent = ui(stage === "incoming" ? "NEW MESSAGE" : message ? "Messages" : "Missions").toUpperCase();
+
       title.textContent = stage === "incoming" ? ui("Incoming") : message ? from : name;
       const fromRow = el("div", "dockside-from");
       const profile = el("div", "");
@@ -545,13 +569,13 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       return;
     }
     if (homesOpen) {
-      kicker.textContent = ui("REAL ESTATE");
+
       title.textContent = "Vice Homes";
       realEstate ??= createRealEstateApp({ locale, profileId, el, button, icon, propertyService });
       realEstate.mount(body);
       return;
     }
-    kicker.textContent = "VICE MOBILE";
+
     title.textContent = ui(tab === "inbox" ? "Messages" : tab === "taxi" ? "Taxi Jobs" : "Missions");
     const items = tab === "inbox" ? [...messages.values()].reverse()
       : sortMissionsForList(catalog().filter((item) => !!item.taxiJob === (tab === "taxi")), run);
