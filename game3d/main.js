@@ -1973,6 +1973,8 @@ const wakeIntro = wakeLayout ? createWakeIntro({
     sfxBrakeSqueal();
   },
   impactSfx: () => { sfxCrash(1); sfxScrape(); },
+  audioReady: () => !(window.AudioContext || window.webkitAudioContext)
+    || audioCtx?.state === "running",
   clearInput: clearGameplayInput,
 }) : null;
 const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
