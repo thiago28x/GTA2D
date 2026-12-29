@@ -14666,6 +14666,55 @@
           33.035,
           82.548
         ]
+      },
+      {
+        "shape": "polygon",
+        "erase": false,
+        "surface": "concrete",
+        "points": [
+          93.38,
+          12.14,
+          94.98,
+          8.59,
+          95.77,
+          5.32,
+          96.22,
+          1.41,
+          96.54,
+          -4.2,
+          106.33,
+          -4.46,
+          112.31,
+          -4.35,
+          114.96,
+          -4.61,
+          127.21,
+          -1.77,
+          125.22,
+          1.63,
+          123.22,
+          8.81,
+          122.2,
+          11.42,
+          120.22,
+          14.42,
+          117.87,
+          16.59,
+          115.65,
+          17.64,
+          112.75,
+          18.42,
+          110.05,
+          18.72,
+          107.12,
+          18.6,
+          104.24,
+          18.03,
+          101.25,
+          17.02,
+          98.27,
+          15.49
+        ]
       }
     ],
     "heightEdits": {
@@ -14915,22 +14964,6 @@
           [
             -122.278,
             52.523
-          ]
-        ]
-      },
-      {
-        "id": "drive-vk-lot-257",
-        "name": "Private approach",
-        "width": 1.65,
-        "surface": "concrete",
-        "points": [
-          [
-            108.925,
-            -4.306
-          ],
-          [
-            108.892,
-            -1.774
           ]
         ]
       },
@@ -16129,6 +16162,7 @@
         "culDeSacStart": false,
         "culDeSacEnd": false,
         "cutStart": true,
+        "cutEnd": true,
         "skipSidewalkAtBridge": false,
         "bridgeStyle": "concrete",
         "bridgeHeight": 1.25,
@@ -16144,60 +16178,45 @@
             -3.41
           ],
           [
-            10.21,
-            -4.85
-          ],
-          [
-            15.12,
-            -8.49
-          ],
-          [
-            17.67,
-            -9.61
-          ],
-          [
             20.27,
             -9.79
           ],
           [
-            28.21,
-            -8.68
+            41.5,
+            -12.5
+          ]
+        ]
+      },
+      {
+        "id": "blue-mid-terrace-cut-1-cut-1",
+        "name": "Garden Terrace B B",
+        "type": "lane",
+        "sidewalk": "standard",
+        "median": "double_yellow",
+        "crosswalks": false,
+        "poles": false,
+        "smooth": false,
+        "culDeSac": false,
+        "culDeSacStart": false,
+        "culDeSacEnd": false,
+        "cutStart": true,
+        "skipSidewalkAtBridge": false,
+        "bridgeStyle": "concrete",
+        "bridgeHeight": 1.25,
+        "lampSpacing": 30,
+        "treeSpacing": 30,
+        "homeSetback": 3.2,
+        "homeSpacing": 3.5,
+        "commerceSetback": 1.8,
+        "commerceSpacing": 2,
+        "points": [
+          [
+            41.5,
+            -12.5
           ],
           [
-            32.46,
-            -8.89
-          ],
-          [
-            36.58,
-            -9.61
-          ],
-          [
-            39.21,
-            -10.64
-          ],
-          [
-            43.14,
-            -12.63
-          ],
-          [
-            45.57,
-            -13.33
-          ],
-          [
-            48.54,
-            -13.14
-          ],
-          [
-            51.15,
-            -12.09
-          ],
-          [
-            52.9,
-            -10.38
-          ],
-          [
-            55.18,
-            -7.13
+            54.25,
+            -8.99
           ]
         ]
       },
@@ -16326,10 +16345,6 @@
           [
             54.25,
             -8.99
-          ],
-          [
-            60.45,
-            -1.55
           ],
           [
             75.64,
@@ -18357,6 +18372,10 @@
         "objectId": "added-1-house-pelicanBank",
         "driveway": false,
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-luckyTideCasino",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -19112,7 +19131,8 @@
       "nez5ixjkidcd",
       "hl71sdu4rh4",
       "exi3eo1pv7d0m",
-      "1o81wy1eu9zoa"
+      "1o81wy1eu9zoa",
+      "ekuwchlpgz1n"
     ],
     "hiddenPads": [
       [
@@ -20380,11 +20400,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        44,
+        53,
         0,
-        -24.5
+        -23
       ],
-      "rotY": 1.382,
+      "rotY": 1.448,
       "scale": 0.83,
       "pad": {
         "mode": "hidden",
@@ -20950,11 +20970,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        38.32,
+        42,
         0,
-        -2.502
+        -4.5
       ],
-      "rotY": -2.662,
+      "rotY": 4.037,
       "scale": 0.81,
       "assetType": "house:viceLaurelBoutique",
       "shopMassing": {
@@ -21015,11 +21035,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        57.463,
+        58,
         0,
-        4.837
+        4
       ],
-      "rotY": 2.447,
+      "rotY": 2.604,
       "scale": 0.89,
       "assetType": "house:viceLaurelBoutique",
       "shopMassing": {
@@ -21027,30 +21047,6 @@
         "roof": 0.19
       },
       "seed": 6427
-    },
-    {
-      "id": "vk-lot-240",
-      "source": "added",
-      "name": "Fig 485 · Streetfront",
-      "category": "building",
-      "deleted": false,
-      "pos": [
-        104.14,
-        0,
-        9.77
-      ],
-      "rotY": -0.48,
-      "scale": 0.815,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:diner",
-      "seed": 6440
     },
     {
       "id": "vk-lot-249",
@@ -21369,22 +21365,6 @@
       "seed": 7462
     },
     {
-      "id": "vk-green-144",
-      "source": "added",
-      "name": "bush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        117.387,
-        0,
-        11.413
-      ],
-      "rotY": 0.876,
-      "scale": 1.213,
-      "assetType": "bush",
-      "seed": 7465
-    },
-    {
       "id": "vk-green-147",
       "source": "added",
       "name": "leafy",
@@ -21671,22 +21651,6 @@
       "scale": 1.236,
       "assetType": "bush",
       "seed": 7495
-    },
-    {
-      "id": "vk-green-415",
-      "source": "added",
-      "name": "palm",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        112.115,
-        0,
-        12.375
-      ],
-      "rotY": 1.606,
-      "scale": 0.731,
-      "assetType": "palm",
-      "seed": 7496
     },
     {
       "id": "vk-green-430",
@@ -23401,22 +23365,6 @@
       "seed": 8586
     },
     {
-      "id": "vk-polish-shop-service-corner-390",
-      "source": "added",
-      "name": "shop service corner",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        102.715,
-        0,
-        0.469
-      ],
-      "rotY": 3.13,
-      "scale": 0.84,
-      "assetType": "shrubPot",
-      "seed": 8589
-    },
-    {
       "id": "vk-polish-ridge-lot-edge-391",
       "source": "added",
       "name": "ridge lot edge",
@@ -23865,22 +23813,6 @@
       "seed": 8659
     },
     {
-      "id": "vk-polish-courtyard-bench-zone-461",
-      "source": "added",
-      "name": "courtyard bench zone",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        54,
-        0,
-        -14.8
-      ],
-      "rotY": 0,
-      "scale": 0.9,
-      "assetType": "picnic",
-      "seed": 8660
-    },
-    {
       "id": "vk-street-guest-464",
       "source": "added",
       "name": "Marked neighborhood parking",
@@ -24301,134 +24233,6 @@
       "seed": 11532
     },
     {
-      "id": "vk-street-road-green-534",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -76.859,
-        0,
-        25.538
-      ],
-      "rotY": 3.003,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11533
-    },
-    {
-      "id": "vk-street-road-green-535",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -17.775,
-        0,
-        12.046
-      ],
-      "rotY": -2.815,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11534
-    },
-    {
-      "id": "vk-street-road-green-536",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        1.265,
-        0,
-        6.454
-      ],
-      "rotY": -2.901,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11535
-    },
-    {
-      "id": "vk-street-road-green-537",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        24.438,
-        0,
-        5.216
-      ],
-      "rotY": 3.07,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11536
-    },
-    {
-      "id": "vk-street-road-green-538",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        48.799,
-        0,
-        7.822
-      ],
-      "rotY": 2.919,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11537
-    },
-    {
-      "id": "vk-street-road-green-539",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        68.288,
-        0,
-        15.485
-      ],
-      "rotY": 2.631,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11538
-    },
-    {
-      "id": "vk-street-road-green-540",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        88.914,
-        0,
-        31.21
-      ],
-      "rotY": 2.599,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11539
-    },
-    {
-      "id": "vk-street-road-green-541",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        116.467,
-        0,
-        42.442
-      ],
-      "rotY": 2.998,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11540
-    },
-    {
       "id": "vk-street-road-green-542",
       "source": "added",
       "name": "Street tree",
@@ -24605,118 +24409,6 @@
       "seed": 11553
     },
     {
-      "id": "vk-street-road-green-555",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -67.146,
-        0,
-        37.995
-      ],
-      "rotY": -0.033,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11554
-    },
-    {
-      "id": "vk-street-road-green-556",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -33.454,
-        0,
-        30.584
-      ],
-      "rotY": 0.441,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11555
-    },
-    {
-      "id": "vk-street-road-green-557",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -14.05,
-        0,
-        23.032
-      ],
-      "rotY": 0.327,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11556
-    },
-    {
-      "id": "vk-street-road-green-558",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        4.029,
-        0,
-        17.72
-      ],
-      "rotY": 0.241,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11557
-    },
-    {
-      "id": "vk-street-road-green-559",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        46.238,
-        0,
-        19.136
-      ],
-      "rotY": -0.223,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11558
-    },
-    {
-      "id": "vk-street-road-green-560",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        65.867,
-        0,
-        27.64
-      ],
-      "rotY": -0.591,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11559
-    },
-    {
-      "id": "vk-street-road-green-561",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        88.724,
-        0,
-        44.487
-      ],
-      "rotY": -0.5,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11560
-    },
-    {
       "id": "vk-street-road-green-562",
       "source": "added",
       "name": "Street tree",
@@ -24845,118 +24537,6 @@
       "seed": 11568
     },
     {
-      "id": "vk-street-road-green-570",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -104.053,
-        0,
-        -16.961
-      ],
-      "rotY": 2.699,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11569
-    },
-    {
-      "id": "vk-street-road-green-572",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -59.247,
-        0,
-        -10.808
-      ],
-      "rotY": -2.937,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11571
-    },
-    {
-      "id": "vk-street-road-green-574",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        9.487,
-        0,
-        -29.7
-      ],
-      "rotY": -2.845,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11573
-    },
-    {
-      "id": "vk-street-road-green-575",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        35.77,
-        0,
-        -37.129
-      ],
-      "rotY": 3.134,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11574
-    },
-    {
-      "id": "vk-street-road-green-576",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        55.541,
-        0,
-        -34.602
-      ],
-      "rotY": 3.015,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11575
-    },
-    {
-      "id": "vk-street-road-green-577",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        76.93,
-        0,
-        -33.55
-      ],
-      "rotY": 3.135,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11576
-    },
-    {
-      "id": "vk-street-road-green-578",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        105.375,
-        0,
-        -34.962
-      ],
-      "rotY": -2.965,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11577
-    },
-    {
       "id": "vk-street-road-green-579",
       "source": "added",
       "name": "Street tree",
@@ -25067,86 +24647,6 @@
       "scale": 0.94,
       "assetType": "shrubPot",
       "seed": 11584
-    },
-    {
-      "id": "vk-street-road-green-588",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -25.01,
-        0,
-        -14.833
-      ],
-      "rotY": 0.37,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11587
-    },
-    {
-      "id": "vk-street-road-green-589",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -6.296,
-        0,
-        -18.724
-      ],
-      "rotY": -0.051,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11588
-    },
-    {
-      "id": "vk-street-road-green-590",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        32.895,
-        0,
-        -26.241
-      ],
-      "rotY": 0.274,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11589
-    },
-    {
-      "id": "vk-street-road-green-591",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        76.199,
-        0,
-        -22.66
-      ],
-      "rotY": -0.022,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11590
-    },
-    {
-      "id": "vk-street-road-green-592",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        113,
-        0,
-        -24.72
-      ],
-      "rotY": 0.194,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11591
     },
     {
       "id": "vk-street-road-green-593",
@@ -25453,70 +24953,6 @@
       "seed": 11610
     },
     {
-      "id": "vk-street-road-green-612",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -47.779,
-        0,
-        57.456
-      ],
-      "rotY": -2.966,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11611
-    },
-    {
-      "id": "vk-street-road-green-613",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -29.601,
-        0,
-        53.17
-      ],
-      "rotY": -2.838,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11612
-    },
-    {
-      "id": "vk-street-road-green-614",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -8.817,
-        0,
-        46.663
-      ],
-      "rotY": -2.894,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11613
-    },
-    {
-      "id": "vk-street-road-green-615",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        11.151,
-        0,
-        43.635
-      ],
-      "rotY": -3.061,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11614
-    },
-    {
       "id": "vk-street-road-green-616",
       "source": "added",
       "name": "Roadside planter",
@@ -25757,54 +25193,6 @@
       "seed": 11630
     },
     {
-      "id": "vk-street-road-green-632",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -59.411,
-        0,
-        69.201
-      ],
-      "rotY": 0.052,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11631
-    },
-    {
-      "id": "vk-street-road-green-633",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -39.454,
-        0,
-        66.437
-      ],
-      "rotY": 0.21,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11632
-    },
-    {
-      "id": "vk-street-road-green-635",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        25.891,
-        0,
-        54.642
-      ],
-      "rotY": -0.132,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11634
-    },
-    {
       "id": "vk-street-road-green-636",
       "source": "added",
       "name": "Roadside planter",
@@ -25981,38 +25369,6 @@
       "seed": 11645
     },
     {
-      "id": "vk-street-road-green-647",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -89.629,
-        0,
-        0.761
-      ],
-      "rotY": -1.826,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11646
-    },
-    {
-      "id": "vk-street-road-green-648",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -83.687,
-        0,
-        11.54
-      ],
-      "rotY": 1.239,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11647
-    },
-    {
       "id": "vk-street-road-green-649",
       "source": "added",
       "name": "Roadside planter",
@@ -26045,214 +25401,6 @@
       "seed": 11649
     },
     {
-      "id": "vk-street-road-green-652",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -47.966,
-        0,
-        17.962
-      ],
-      "rotY": 1.699,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11651
-    },
-    {
-      "id": "vk-street-road-green-653",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -3.199,
-        0,
-        -6.122
-      ],
-      "rotY": -3.065,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11652
-    },
-    {
-      "id": "vk-street-road-green-654",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        12.949,
-        0,
-        -12.123
-      ],
-      "rotY": -2.681,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11653
-    },
-    {
-      "id": "vk-street-road-green-655",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        37.947,
-        0,
-        -14.881
-      ],
-      "rotY": -2.669,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11654
-    },
-    {
-      "id": "vk-street-road-green-656",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -40.845,
-        0,
-        9.342
-      ],
-      "rotY": 0.472,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11655
-    },
-    {
-      "id": "vk-street-road-green-657",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -15.211,
-        0,
-        3.865
-      ],
-      "rotY": 0.112,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11656
-    },
-    {
-      "id": "vk-street-road-green-658",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        15.758,
-        0,
-        -3.571
-      ],
-      "rotY": 0.654,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11657
-    },
-    {
-      "id": "vk-street-road-green-659",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        41.907,
-        0,
-        -7.134
-      ],
-      "rotY": 0.473,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11658
-    },
-    {
-      "id": "vk-street-road-green-660",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        12.633,
-        0,
-        1.603
-      ],
-      "rotY": 1.71,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11659
-    },
-    {
-      "id": "vk-street-road-green-661",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        2.643,
-        0,
-        -10.18
-      ],
-      "rotY": -1.469,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11660
-    },
-    {
-      "id": "vk-street-road-green-662",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        64.001,
-        0,
-        -13.918
-      ],
-      "rotY": 0.95,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11661
-    },
-    {
-      "id": "vk-street-road-green-663",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        51.704,
-        0,
-        -0.639
-      ],
-      "rotY": 0.734,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11662
-    },
-    {
-      "id": "vk-street-road-green-664",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        47.212,
-        0,
-        29.406
-      ],
-      "rotY": 2.023,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11663
-    },
-    {
       "id": "vk-street-road-green-665",
       "source": "added",
       "name": "Roadside planter",
@@ -26269,54 +25417,6 @@
       "seed": 11664
     },
     {
-      "id": "vk-street-road-green-666",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        59.02,
-        0,
-        -22.174
-      ],
-      "rotY": -2.083,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11665
-    },
-    {
-      "id": "vk-street-road-green-667",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        47.47,
-        0,
-        -8.537
-      ],
-      "rotY": -2.407,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11666
-    },
-    {
-      "id": "vk-street-road-green-668",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        35.034,
-        0,
-        19.907
-      ],
-      "rotY": -1.384,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11667
-    },
-    {
       "id": "vk-street-road-green-669",
       "source": "added",
       "name": "Roadside planter",
@@ -26331,54 +25431,6 @@
       "scale": 0.94,
       "assetType": "shrubPot",
       "seed": 11668
-    },
-    {
-      "id": "vk-street-road-green-670",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        75.177,
-        0,
-        -1.064
-      ],
-      "rotY": 2.799,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11669
-    },
-    {
-      "id": "vk-street-road-green-671",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        98.186,
-        0,
-        12.66
-      ],
-      "rotY": 2.553,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11670
-    },
-    {
-      "id": "vk-street-road-green-672",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        115.089,
-        0,
-        15.414
-      ],
-      "rotY": -2.882,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11671
     },
     {
       "id": "vk-street-road-green-673",
@@ -26413,54 +25465,6 @@
       "seed": 11673
     },
     {
-      "id": "vk-street-road-green-675",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        73.782,
-        0,
-        7.655
-      ],
-      "rotY": -0.466,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11674
-    },
-    {
-      "id": "vk-street-road-green-676",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        93.358,
-        0,
-        19.898
-      ],
-      "rotY": -0.588,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11675
-    },
-    {
-      "id": "vk-street-road-green-677",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        122.845,
-        0,
-        20.7
-      ],
-      "rotY": 0.744,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11676
-    },
-    {
       "id": "vk-street-road-green-678",
       "source": "added",
       "name": "Roadside planter",
@@ -26475,70 +25479,6 @@
       "scale": 0.94,
       "assetType": "shrubPot",
       "seed": 11677
-    },
-    {
-      "id": "vk-street-road-green-680",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        98.565,
-        0,
-        0.711
-      ],
-      "rotY": 1.517,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11679
-    },
-    {
-      "id": "vk-street-road-green-681",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        89.789,
-        0,
-        22.168
-      ],
-      "rotY": 1.035,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11680
-    },
-    {
-      "id": "vk-street-road-green-682",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        90.688,
-        0,
-        -12.641
-      ],
-      "rotY": -1.627,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11681
-    },
-    {
-      "id": "vk-street-road-green-683",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        111.5,
-        0,
-        -10.54
-      ],
-      "rotY": 3.129,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11682
     },
     {
       "id": "vk-street-road-green-684",
@@ -26557,22 +25497,6 @@
       "seed": 11683
     },
     {
-      "id": "vk-street-road-green-685",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        103.446,
-        0,
-        -2.059
-      ],
-      "rotY": 0.034,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11684
-    },
-    {
       "id": "vk-street-road-green-686",
       "source": "added",
       "name": "Roadside planter",
@@ -26587,54 +25511,6 @@
       "scale": 0.94,
       "assetType": "shrubPot",
       "seed": 11685
-    },
-    {
-      "id": "vk-street-road-green-687",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        -19.596,
-        0,
-        36.692
-      ],
-      "rotY": -1.046,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11686
-    },
-    {
-      "id": "vk-street-road-green-688",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        6.596,
-        0,
-        22.368
-      ],
-      "rotY": -1.401,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11687
-    },
-    {
-      "id": "vk-street-road-green-690",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        35.223,
-        0,
-        27.577
-      ],
-      "rotY": 2.786,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11689
     },
     {
       "id": "vk-street-road-green-691",
@@ -26667,22 +25543,6 @@
       "scale": 1,
       "assetType": "leafy",
       "seed": 11691
-    },
-    {
-      "id": "vk-street-road-green-693",
-      "source": "added",
-      "name": "Roadside planter",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        28.61,
-        0,
-        34.553
-      ],
-      "rotY": -0.236,
-      "scale": 0.94,
-      "assetType": "shrubPot",
-      "seed": 11692
     },
     {
       "id": "vk-street-road-green-694",
@@ -29649,22 +28509,6 @@
       "seed": 27100
     },
     {
-      "id": "vk-home-brush-1102",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -51.207,
-        0,
-        -24.141
-      ],
-      "rotY": 0.089,
-      "scale": 0.809,
-      "assetType": "bush",
-      "seed": 27101
-    },
-    {
       "id": "vk-home-brush-1105",
       "source": "added",
       "name": "Island foliage brush",
@@ -29793,22 +28637,6 @@
       "seed": 27115
     },
     {
-      "id": "vk-home-brush-1117",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        36.61,
-        0,
-        -25.169
-      ],
-      "rotY": 0.847,
-      "scale": 0.735,
-      "assetType": "bush",
-      "seed": 27116
-    },
-    {
       "id": "vk-home-brush-1119",
       "source": "added",
       "name": "Island foliage brush",
@@ -29873,22 +28701,6 @@
       "seed": 27123
     },
     {
-      "id": "vk-home-brush-1126",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        4.9,
-        0,
-        70.65
-      ],
-      "rotY": 6.173,
-      "scale": 0.784,
-      "assetType": "rust-reed",
-      "seed": 27125
-    },
-    {
       "id": "vk-home-brush-1127",
       "source": "added",
       "name": "Island foliage brush",
@@ -29903,22 +28715,6 @@
       "scale": 1.009,
       "assetType": "grass",
       "seed": 27126
-    },
-    {
-      "id": "vk-home-brush-1130",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        119.113,
-        0,
-        -37.783
-      ],
-      "rotY": 3.405,
-      "scale": 0.815,
-      "assetType": "rust-tuft",
-      "seed": 27129
     },
     {
       "id": "vk-home-brush-1135",
@@ -29953,54 +28749,6 @@
       "seed": 27135
     },
     {
-      "id": "vk-home-brush-1137",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -59.917,
-        0,
-        -19.954
-      ],
-      "rotY": 1.165,
-      "scale": 1.071,
-      "assetType": "grass",
-      "seed": 27136
-    },
-    {
-      "id": "vk-home-brush-1139",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        55.024,
-        0,
-        1.192
-      ],
-      "rotY": 4.551,
-      "scale": 0.783,
-      "assetType": "grass",
-      "seed": 27138
-    },
-    {
-      "id": "vk-home-brush-1142",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        3.049,
-        0,
-        70.726
-      ],
-      "rotY": 3.421,
-      "scale": 0.939,
-      "assetType": "bush",
-      "seed": 27141
-    },
-    {
       "id": "vk-home-brush-1144",
       "source": "added",
       "name": "Island foliage brush",
@@ -30031,22 +28779,6 @@
       "scale": 0.959,
       "assetType": "grass",
       "seed": 27145
-    },
-    {
-      "id": "vk-home-brush-1148",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        90.793,
-        0,
-        -21.556
-      ],
-      "rotY": 4.067,
-      "scale": 0.914,
-      "assetType": "bush",
-      "seed": 27147
     },
     {
       "id": "vk-home-brush-1150",
@@ -30097,22 +28829,6 @@
       "seed": 27155
     },
     {
-      "id": "vk-home-brush-1158",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        46.555,
-        0,
-        6.324
-      ],
-      "rotY": 5.942,
-      "scale": 1.075,
-      "assetType": "grass",
-      "seed": 27157
-    },
-    {
       "id": "vk-home-brush-1160",
       "source": "added",
       "name": "Island foliage brush",
@@ -30143,38 +28859,6 @@
       "scale": 0.813,
       "assetType": "grass",
       "seed": 27162
-    },
-    {
-      "id": "vk-home-brush-1164",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        37.65,
-        0,
-        -39.769
-      ],
-      "rotY": 5.776,
-      "scale": 1.004,
-      "assetType": "grass",
-      "seed": 27163
-    },
-    {
-      "id": "vk-home-brush-1168",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        61.871,
-        0,
-        -10.877
-      ],
-      "rotY": 2.472,
-      "scale": 0.858,
-      "assetType": "bush",
-      "seed": 27167
     },
     {
       "id": "vk-home-brush-1169",
@@ -30257,38 +28941,6 @@
       "seed": 27173
     },
     {
-      "id": "vk-home-brush-1175",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        117.824,
-        0,
-        0.48
-      ],
-      "rotY": 5.416,
-      "scale": 1.023,
-      "assetType": "grass",
-      "seed": 27174
-    },
-    {
-      "id": "vk-home-brush-1176",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        116.326,
-        0,
-        -0.485
-      ],
-      "rotY": 6.198,
-      "scale": 1.087,
-      "assetType": "grass",
-      "seed": 27175
-    },
-    {
       "id": "vk-home-brush-1177",
       "source": "added",
       "name": "Island foliage brush",
@@ -30305,22 +28957,6 @@
       "seed": 27176
     },
     {
-      "id": "vk-home-brush-1180",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        120.86,
-        0,
-        42.346
-      ],
-      "rotY": 5.757,
-      "scale": 1.028,
-      "assetType": "bush",
-      "seed": 27179
-    },
-    {
       "id": "vk-home-brush-1182",
       "source": "added",
       "name": "Island foliage brush",
@@ -30335,22 +28971,6 @@
       "scale": 0.862,
       "assetType": "bush",
       "seed": 27181
-    },
-    {
-      "id": "vk-home-brush-1183",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        13,
-        0,
-        -32.5
-      ],
-      "rotY": 5.967,
-      "scale": 0.72,
-      "assetType": "bush",
-      "seed": 27182
     },
     {
       "id": "vk-home-brush-1186",
@@ -30465,38 +29085,6 @@
       "seed": 27204
     },
     {
-      "id": "vk-home-brush-1206",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        96.845,
-        0,
-        21.865
-      ],
-      "rotY": 1.611,
-      "scale": 0.755,
-      "assetType": "grass",
-      "seed": 27205
-    },
-    {
-      "id": "vk-home-brush-1207",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        93.596,
-        0,
-        25.638
-      ],
-      "rotY": 3.904,
-      "scale": 1.044,
-      "assetType": "bush",
-      "seed": 27206
-    },
-    {
       "id": "vk-home-brush-1208",
       "source": "added",
       "name": "Island foliage brush",
@@ -30527,38 +29115,6 @@
       "scale": 1.072,
       "assetType": "grass",
       "seed": 27209
-    },
-    {
-      "id": "vk-home-brush-1211",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        91.034,
-        0,
-        26.657
-      ],
-      "rotY": 0.723,
-      "scale": 0.835,
-      "assetType": "bush",
-      "seed": 27210
-    },
-    {
-      "id": "vk-home-brush-1212",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        91.622,
-        0,
-        29.087
-      ],
-      "rotY": 2.92,
-      "scale": 0.761,
-      "assetType": "grass",
-      "seed": 27211
     },
     {
       "id": "vk-home-brush-1215",
@@ -30993,22 +29549,6 @@
       "seed": 27256
     },
     {
-      "id": "vk-home-brush-1258",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -65.768,
-        0,
-        39.068
-      ],
-      "rotY": 0.818,
-      "scale": 0.887,
-      "assetType": "bush",
-      "seed": 27257
-    },
-    {
       "id": "vk-home-brush-1259",
       "source": "added",
       "name": "Island foliage brush",
@@ -31103,22 +29643,6 @@
       "scale": 1.025,
       "assetType": "bush",
       "seed": 27265
-    },
-    {
-      "id": "vk-home-brush-1267",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -6.737,
-        0,
-        22.102
-      ],
-      "rotY": 1.656,
-      "scale": 1.096,
-      "assetType": "bush",
-      "seed": 27266
     },
     {
       "id": "vk-home-brush-1268",
@@ -31281,22 +29805,6 @@
       "seed": 27284
     },
     {
-      "id": "vk-home-brush-1287",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        -3.497,
-        0,
-        33.41
-      ],
-      "rotY": 0.948,
-      "scale": 0.867,
-      "assetType": "grass",
-      "seed": 27286
-    },
-    {
       "id": "vk-home-brush-1293",
       "source": "added",
       "name": "Island foliage brush",
@@ -31329,22 +29837,6 @@
       "seed": 27293
     },
     {
-      "id": "vk-home-brush-1295",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        23.01,
-        0,
-        -43.503
-      ],
-      "rotY": 3.538,
-      "scale": 0.827,
-      "assetType": "bush",
-      "seed": 27294
-    },
-    {
       "id": "vk-home-brush-1300",
       "source": "added",
       "name": "Island foliage brush",
@@ -31359,22 +29851,6 @@
       "scale": 1.033,
       "assetType": "poinciana",
       "seed": 27299
-    },
-    {
-      "id": "vk-home-brush-1302",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        33.553,
-        0,
-        6.54
-      ],
-      "rotY": 3.378,
-      "scale": 0.754,
-      "assetType": "grass",
-      "seed": 27301
     },
     {
       "id": "vk-home-brush-1303",
@@ -31617,38 +30093,6 @@
       "seed": 27334
     },
     {
-      "id": "vk-home-brush-1337",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        49.654,
-        0,
-        1.431
-      ],
-      "rotY": 2.401,
-      "scale": 0.918,
-      "assetType": "grass",
-      "seed": 27336
-    },
-    {
-      "id": "vk-home-brush-1338",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        54.428,
-        0,
-        -1.547
-      ],
-      "rotY": 5.722,
-      "scale": 0.908,
-      "assetType": "grass",
-      "seed": 27337
-    },
-    {
       "id": "vk-home-brush-1339",
       "source": "added",
       "name": "Island foliage brush",
@@ -31679,22 +30123,6 @@
       "scale": 0.726,
       "assetType": "poinciana",
       "seed": 27339
-    },
-    {
-      "id": "vk-home-brush-1346",
-      "source": "added",
-      "name": "Island foliage brush",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        108.645,
-        0,
-        -35.632
-      ],
-      "rotY": 4.392,
-      "scale": 0.859,
-      "assetType": "grass",
-      "seed": 27345
     },
     {
       "id": "vk-redban-drive",
@@ -31817,11 +30245,11 @@
       "category": "beach",
       "deleted": false,
       "pos": [
-        -150.982,
+        -156.525,
         0,
-        48.898
+        50.016
       ],
-      "rotY": 3.362,
+      "rotY": 4.104,
       "scale": 0.92,
       "assetType": "beach:surfboardRack",
       "seed": 20839
@@ -34785,22 +33213,6 @@
       "scale": 1,
       "assetType": "foliage:palm-windward-low-lean",
       "seed": 69270
-    },
-    {
-      "id": "added-90-foliage-palm-windward-low-lean",
-      "source": "added",
-      "name": "Windward • Storm Lean",
-      "category": "foliage",
-      "deleted": false,
-      "pos": [
-        56,
-        0,
-        11.5
-      ],
-      "rotY": 1.279,
-      "scale": 1,
-      "assetType": "foliage:palm-windward-low-lean",
-      "seed": 64478
     },
     {
       "id": "added-92-foliage-palm-windward-low-lean",
@@ -38894,6 +37306,150 @@
       "scale": 1,
       "assetType": "car:beachBuggy",
       "seed": 61650
+    },
+    {
+      "id": "added-1-house-luckyTideCasino",
+      "source": "added",
+      "name": "Lucky Tide Casino",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        108,
+        0,
+        6
+      ],
+      "rotY": 3.124,
+      "scale": 1,
+      "assetType": "house:luckyTideCasino",
+      "seed": 27006
+    },
+    {
+      "id": "added-13-beach-hammock",
+      "source": "added",
+      "name": "Hammock",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -123.5,
+        0,
+        68
+      ],
+      "rotY": 2.99,
+      "scale": 1,
+      "assetType": "beach:hammock",
+      "seed": 1
+    },
+    {
+      "id": "added-14-beach-beachUmbrellaSet",
+      "source": "added",
+      "name": "Beach umbrella set",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -166.5,
+        0,
+        36
+      ],
+      "rotY": 1.484,
+      "scale": 1,
+      "assetType": "beach:beachUmbrellaSet",
+      "seed": 40720
+    },
+    {
+      "id": "added-15-beach-beachUmbrellaSet",
+      "source": "added",
+      "name": "Beach umbrella set",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -141,
+        0,
+        73
+      ],
+      "rotY": 3.297,
+      "scale": 1,
+      "assetType": "beach:beachUmbrellaSet",
+      "seed": 59452
+    },
+    {
+      "id": "added-16-beach-limestone",
+      "source": "added",
+      "name": "Tideworn limestone",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -166.5,
+        0,
+        44.5
+      ],
+      "rotY": 4.421,
+      "scale": 1,
+      "assetType": "beach:limestone",
+      "seed": 1
+    },
+    {
+      "id": "added-17-beach-surfboardRack",
+      "source": "added",
+      "name": "Surfboard rack",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -160.023,
+        0,
+        50.492
+      ],
+      "rotY": 5.629,
+      "scale": 1,
+      "assetType": "beach:surfboardRack",
+      "seed": 1
+    },
+    {
+      "id": "added-19-beach-hammock",
+      "source": "added",
+      "name": "Hammock",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -143.5,
+        0,
+        55
+      ],
+      "rotY": 3.386,
+      "scale": 1,
+      "assetType": "beach:hammock",
+      "seed": 1
+    },
+    {
+      "id": "added-20-beach-sundialSurfRental",
+      "source": "added",
+      "name": "Sundial surf rental",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -159,
+        0,
+        48.5
+      ],
+      "rotY": 5.86,
+      "scale": 1,
+      "assetType": "beach:sundialSurfRental",
+      "seed": 1
+    },
+    {
+      "id": "added-21-beach-tikiTorches",
+      "source": "added",
+      "name": "Tiki torches",
+      "category": "beach",
+      "deleted": false,
+      "pos": [
+        -171,
+        0,
+        44
+      ],
+      "rotY": 0.258,
+      "scale": 1,
+      "assetType": "beach:tikiTorches",
+      "seed": 1
     }
   ],
   "population": {
