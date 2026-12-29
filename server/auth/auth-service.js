@@ -323,6 +323,18 @@ export function createAuthService({
       }
       return { ok: true, user: res.user, spawn };
     },
+
+    async deleteAccount(user) {
+      if (!user?.id) return { ok: false, status: 401, error: "unauthorized", message: "Not logged in." };
+      if (user.isImpersonation) {
+        return { ok: false, status: 403, error: "forbidden", message: "Cannot delete an impersonated account." };
+      }
+      const deleted = await store.deleteAccount(user.id);
+      if (!deleted) {
+        return { ok: false, status: 404, error: "not_found", message: "Account not found." };
+      }
+      return { ok: true };
+    },
   };
 }
 

@@ -36,7 +36,9 @@ const config: CapacitorConfig = {
         ),
       },
   android: {
-    webContentsDebuggingEnabled: true,
+    // MainActivity enables WebView debugging automatically on debug builds via FLAG_DEBUGGABLE,
+    // keeping Play Store release AABs locked down.
+    webContentsDebuggingEnabled: false,
     allowMixedContent: !isBundled && isCleartext,
     backgroundColor: '#17142b',
   },

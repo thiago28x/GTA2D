@@ -21,8 +21,8 @@ const PLAYER_HTML_PAGES = [
   "lobby.html",
   "setup.html",
   "game.html",
-  "showroom.html",
   "features.html",
+  "privacy.html",
 ];
 
 const ROOT_RUNTIME_SCRIPTS = [

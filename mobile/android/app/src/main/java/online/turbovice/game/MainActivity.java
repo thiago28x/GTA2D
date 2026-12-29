@@ -54,9 +54,14 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     Uri uri = request != null ? request.getUrl() : null;
-                    if (request != null && request.isForMainFrame() && uri != null && isExternalHttpUri(uri)) {
-                        openExternalUri(uri);
-                        return true;
+                    if (request != null && request.isForMainFrame() && uri != null) {
+                        if (isBlockedStoreUri(uri)) {
+                            return true;
+                        }
+                        if (isExternalHttpUri(uri)) {
+                            openExternalUri(uri);
+                            return true;
+                        }
                     }
                     return super.shouldOverrideUrlLoading(view, request);
                 }
@@ -161,6 +166,14 @@ public class MainActivity extends BridgeActivity {
                 Toast.makeText(MainActivity.this, "Press back again to exit", Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private boolean isBlockedStoreUri(Uri uri) {
+        String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+        String path = uri.getPath() != null ? uri.getPath().toLowerCase() : "";
+        if (host.equals("checkout.stripe.com") || host.equals("billing.stripe.com")) return true;
+        return path.endsWith("/showroom.html") || path.equals("showroom.html")
+                || path.endsWith("/payments.html") || path.equals("payments.html");
     }
 
     private boolean isExternalHttpUri(Uri uri) {

@@ -54,6 +54,21 @@ export function createAuthRoutes({ auth, kickPlayer, revokeSessionTransports }) 
       return json({ ok: true }, 200, cors);
     }
 
+    if (p === "/auth/delete-account") {
+      const token = bearer(req);
+      const user = await auth.authenticate(token);
+      if (!user) return err(401, "unauthorized", "Not logged in.", cors);
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      if (String(body.value?.confirm || "").trim().toUpperCase() !== "DELETE") {
+        return err(400, "confirmation_required", 'Type "DELETE" to confirm permanent account deletion.', cors);
+      }
+      const res = await auth.deleteAccount(user);
+      if (!res.ok) return err(res.status, res.error, res.message, cors);
+      kickPlayer?.(user.id, 4001, "account_deleted");
+      return json({ ok: true }, 200, cors);
+    }
+
     if (p === "/auth/google") {
       if (!ipLimiter.check(`${p}:${ip}`)) return err(429, "rate_limited", "Too many attempts. Try again soon.", cors);
       const body = await readJson(req);

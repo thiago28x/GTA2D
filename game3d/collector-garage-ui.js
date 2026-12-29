@@ -2,6 +2,7 @@
 // current server-side receipt and the actual authored garage before navigation.
 import { seasonalCarOffer } from "../shared/seasonal-car-offers.js";
 import { entryUrl } from "../shared/entry-i18n.js";
+import { isCapacitorAndroid } from "../shared/platform-runtime.js";
 import { gamePage } from "./mobile-orientation.js";
 
 const REGION="vice-key-1", MAX_HINT_AGE=7*86400_000;
@@ -20,10 +21,14 @@ export function createCollectorGarageUI({apiUrl,getToken,userId,getRegion,getGar
   let current=null,inFlight=null,wrongIslandNotice=null;
   const translated=(text)=>t(text);
   const showroomUrl=sku=>entryUrl("/showroom.html?from=game"+(sku?"&item="+encodeURIComponent(sku):"")+(sku&&seasonalCarOffer(sku)?.endsAt===null?"#cars":"#christmas"),getLang());
-  function syncLink(){link.href=showroomUrl();link.textContent=translated("Showroom ↗")}
-  syncLink();link.addEventListener("click",syncLink);
+  const hideExternalStore = isCapacitorAndroid();
+  function syncLink(){
+    if(hideExternalStore){if(link){link.hidden=true;link.style.display="none";}return;}
+    link.href=showroomUrl();link.textContent=translated("Showroom ↗");
+  }
+  syncLink();if(!hideExternalStore)link.addEventListener("click",syncLink);
   // Explicit navigation only; never auto-spawn, move a player or buy again.
-  function openShowroom(sku){gamePage().open(showroomUrl(sku),"_blank","noopener,noreferrer")}
+  function openShowroom(sku){if(hideExternalStore)return;gamePage().open(showroomUrl(sku),"_blank","noopener,noreferrer")}
   function setDelivery(sku){try{localStorage.setItem(deliveryKey,JSON.stringify({sku,at:Date.now()}))}catch{}}
   const label=id=>current?.garages?.find(g=>g.id===id)?.label ?? getGarage(id)?.label;
   function waypoint(owned,{closeMenu=false}={}){

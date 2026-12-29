@@ -1,7 +1,14 @@
 import "../landing-i18n.js";
 import { createLandingAutoJoin, createLandingSession } from "./landing-session.js";
+import { isCapacitorAndroid } from "./platform-runtime.js";
 
 (function () {
+  if (isCapacitorAndroid()) {
+    document.querySelectorAll('a[href*="showroom.html"], #seasonalEntry, #authCommerceBack').forEach(function (el) {
+      el.hidden = true;
+      el.style.display = 'none';
+    });
+  }
   var modal = document.getElementById('authModal'),
     tabLogin = document.getElementById('tabLogin'), tabSignup = document.getElementById('tabSignup'),
     nameField = document.getElementById('nameField'), title = document.getElementById('authTitle'),

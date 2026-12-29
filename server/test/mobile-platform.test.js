@@ -1,6 +1,10 @@
 import { expect, mock, test } from "bun:test";
 import { CAPACITOR_ANDROID_ORIGIN, loadConfig } from "../config.js";
 import { corsHeaders } from "../http/util.js";
+import { createStore } from "../db/store.js";
+import { createAuthService } from "../auth/auth-service.js";
+import { createAuthRoutes } from "../http/auth-routes.js";
+import { isAllowedStaticPath } from "../http/static-policy.js";
 import {
   getPlatformConfig,
   isBundledCapacitorOrigin,
@@ -90,4 +94,50 @@ test("Capacitor Android skips rotated iframe shell and fullscreen button, and en
   const button = { hidden: true };
   setupLoadingFullscreen(button, "Retry", view);
   expect(button.hidden).toBe(true);
+});
+
+test("privacy.html is publicly served and POST /auth/delete-account deletes account only with DELETE confirmation", async () => {
+  expect(isAllowedStaticPath("/privacy.html")).toBe(true);
+
+  const store = await createStore("");
+  const auth = createAuthService({ store, config: { devMode: true } });
+  const kicked = [];
+  const handle = createAuthRoutes({
+    auth,
+    kickPlayer: (id, code, reason) => kicked.push({ id, code, reason }),
+  });
+
+  const signup = await auth.signup({
+    email: "delete-me@example.com",
+    password: "Password123!",
+    username: "DeleteMePlayer",
+  });
+  expect(signup.ok).toBe(true);
+
+  const cors = { Vary: "Origin" };
+  const badReq = new Request("https://turbovice.online/auth/delete-account", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${signup.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ confirm: "nope" }),
+  });
+  const badRes = await handle(badReq, new URL(badReq.url), cors, "127.0.0.1");
+  expect(badRes.status).toBe(400);
+  expect(await auth.authenticate(signup.token)).not.toBeNull();
+
+  const okReq = new Request("https://turbovice.online/auth/delete-account", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${signup.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ confirm: "DELETE" }),
+  });
+  const okRes = await handle(okReq, new URL(okReq.url), cors, "127.0.0.1");
+  expect(okRes.status).toBe(200);
+  expect(await auth.authenticate(signup.token)).toBeNull();
+  expect(kicked.length).toBe(1);
+  expect(kicked[0].code).toBe(4001);
 });
