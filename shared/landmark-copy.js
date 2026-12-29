@@ -16,6 +16,8 @@ export const LANDMARK_COPY=Object.freeze([
   ["The candles are in the side alcove.", "As velas ficam no nicho lateral.", "Las velas están en el nicho lateral."],
   ["They circle the whole tank. The big sandbar shark likes the far end.","Eles dão a volta no tanque inteiro. O tubarão-galhudo maior prefere o fundo.","Dan la vuelta por todo el tanque. El tiburón trozo grande prefiere el fondo."],
   ["Look for the hammerhead coming back along the glass.","Procure o tubarão-martelo passando de novo perto do vidro.","Busca al tiburón martillo cuando vuelva junto al cristal."],
+  ["I'm Rafa. Leave me a little room and I'll leave you a little swing.", "Sou o Rafa. Me dá um espacinho que eu te dou um pouco de suingue.", "Soy Rafa. Déjame un poquito de espacio y yo te pongo el ritmo."],
+  ["Grab a cafecito before the next set. I'll be right here.", "Pega um cafezinho antes do próximo set. Eu vou estar por aqui.", "Tómate un cafecito cuando acabe este set. Aquí estaré."],
   ["STAFF ONLY","SOMENTE FUNCIONÁRIOS","SOLO PERSONAL"],
   ["RESTROOMS","BANHEIROS","BAÑOS"],
   ["RESTROOM","BANHEIRO","BAÑO"],

@@ -257,6 +257,8 @@ const clubMarea=serviceRoom({
     p("nightDrumKit",3.75,-8.43,0,{w:1.72,d:1.32,color:"#b97863",spots:[spot("playMusic",0,-.93,0,{role:"Musician",seat:.46})]}),
     p("nightCafeChair",3.75,-9.35,0,{color:"#a98b70"}),
     p("nightMicStand",1.27,-6.88,0,{spots:[spot("playMusic",0,-.41,0,{role:"Musician"})]}),
+    action("playSax",.31,-7.48,.13,{role:"Saxophonist"}),
+    stageLight(.44,-6.88,2.77,"#ffcd92",.77,2.62),
     p("nightStandingBass",5.55,-8.15,-.32,{color:"#ad7f56",spots:[spot("playMusic",-.50,.18,.38,{role:"Musician"})]}),
     p("nightSpeakerTower",-3.77,-8.80,0,{h:1.42,color:"#6a6252"}),
     p("nightSpeakerTower",6.33,-8.80,0,{h:1.42,color:"#6a6252"}),

@@ -7,13 +7,14 @@ import {disposeDateProp,makeDateServing} from "./date-scene.js";
 import {applyFurnitureSeat,retainFurnitureFeet} from "./furniture-seat-pose.js";
 import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import {applyDancePose,dancerTiming} from "./interior-dance.js";
+import {applyMareaSaxPose,buildMareaSaxophone} from "./marea-saxophonist.js";
 
 const pi=Math.PI, tau=pi*2, lerp=THREE.MathUtils.lerp;
 const ease=(x,a,b)=>THREE.MathUtils.smoothstep(x,a,b);
 const wrap=(x,y)=>(x%y+y)%y;
 const pace={dance:[19,44],bowl:[14,27],domino:[22,40],watch:[22,50],viewTank:[14,37],pray:[28,53],
   candle:[11,25],kneel:[13,31],sip:[13,29],eat:[17,31],chat:[12,29],clean:[18,33],read:[17,37],
-  arcade:[14,33],point:[9,17],queue:[6,16],walk:[2,7],serve:[12,24],pour:[11,24],playMusic:[26,53],dj:[30,68]};
+  arcade:[14,33],point:[9,17],queue:[6,16],walk:[2,7],serve:[12,24],pour:[11,24],playMusic:[26,53],playSax:[28,48],dj:[30,68]};
 const stages=Object.freeze(["two-step","hands-up","shoulder-roll","shuffle"]);
 const slower={velvetHour:1.25,santaPalomaChapel:1.20,clubMarea:1.08,badInfluence:.83};
 const lowActivity=new Set(["watch","viewTank","read","pray","kneel"]);
@@ -75,6 +76,11 @@ function settlePose(s,time,age,speaking,visual){
   if(left)left.rotation.set(0,0,0);
   head.y=(lowActivity.has(action)?.17:.34)*Math.sin(t*.21);
   head.x=.02+.045*simple;
+  if(action==="playSax"){
+    if(!s.sax){s.sax=buildMareaSaxophone(built.config.skin);s.props.sax=s.sax.group;}
+    applyMareaSaxPose(built,s.sax,q,speaking,THREE.MathUtils.clamp(entry.look??0,-.65,.65));
+    return;
+  }
   if(action==="dance"){
     applyDancePose(p,s.dance,time,s.type==="velvetHour"?.62:s.type==="clubMarea"?.84:1,false);
   }else if(action==="dj"){

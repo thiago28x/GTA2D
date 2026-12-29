@@ -34,6 +34,7 @@ export const LANDMARK_CAST_PLANS=Object.freeze({
     preferred:["domino","sip","dance","domino","chat","sip","watch","walk","domino"],staff:[
       work("Yoli","landmark_marea_barista","Barista",["serve","pour"],8),
       work("Mateo","landmark_jazz_band","Musician",["playMusic"],8),
+      work("Rafa Reyes","landmark_marea_sax","Saxophonist",["playSax"],16),
       work("Celia","landmark_marea_barista","Staff",["serve","clean","queue"],8),work("Luiz","landmark_marea_regular","Musician",["playMusic"],8)]},
   splitDecisionLanes:{count:21,looks:["landmark_lane_bowler","landmark_retro_bowler","heavy_tourist","retro_rocker","landmark_lane_host","barista_girl","artist_bob","jason_coastal"],
     preferred:["bowl","watch","bowl","arcade","eat","chat","bowl","queue","walk","watch"],staff:[
