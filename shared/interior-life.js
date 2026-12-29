@@ -3,7 +3,7 @@ import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.j
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { isServiceInterior } from "./service-interiors.js";
-import {CASINO_GUEST_HALF_D,CASINO_GUEST_HALF_W,casinoGuestCast} from "./casino-guests.js";
+import {casinoGuestCast} from "./casino-guests.js";
 import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom, isHomeInterior } from "./interiors.js";
 
 // Local names and roles dress the registry's tier-0 characters for a venue.
@@ -200,7 +200,8 @@ export function routinePose(actor, time, index, responding = false) {
 
 // Some cafe chairs and stools extend beyond their table's collider.
 export function residentColliders(cast) {
-  // Upper casino guests collide on the mezzanine, not on the floor below.
-  return cast.filter(a => !a.vendor && !a.companion && !(a.elevY>0))
-    .map(({x,z}) => ({x,z,halfW:CASINO_GUEST_HALF_W,halfD:CASINO_GUEST_HALF_D}));
+  // The private casino crowd yields locally. Fixed colliders at their
+  // arrival marks would leave invisible blockers after they walk away.
+  return cast.filter(a => !a.vendor && !a.companion && !a.casinoGuest)
+    .map(({x,z}) => ({x,z,halfW:.22,halfD:.19}));
 }

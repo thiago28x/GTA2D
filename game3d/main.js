@@ -1466,7 +1466,15 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     } else if (prompt.kind === "companion") {
       if(!characterMenu.openNearby())companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
-      net.sendInteriorTransact("talk",crypto.randomUUID(),prompt.actor.id);
+      const actor=prompt.actor;
+      if(actor.casinoGuest){
+        // These guests are decoration in a private room. The normal prompt
+        // already checks the current XZ and floor; dialogue has no game state.
+        interiorWorld.people.respond(actor.id,player);
+        npcUi.showTalk({ok:true,card:actor,line:actor.line,remaining:[],venue:interiorState.label},
+          () => getMeshPortrait(actor.id));
+        sfxNpcVoice({cue:"greet",npcId:actor.id,presetId:actor.presetId},Math.hypot(actor.x-player.x,actor.z-player.z));
+      }else net.sendInteriorTransact("talk",crypto.randomUUID(),actor.id);
     } else if (prompt.kind === "counter") {
       npcUi.hideDialogue();
       interiorWorld.people.respond(prompt.actor.id,player);
@@ -6038,7 +6046,7 @@ function tick(now) {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });
   }
-  interiorWorld.tick(dt, player, renderer.azimuth);
+  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id);
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
       player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||

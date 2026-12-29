@@ -733,7 +733,7 @@ export class InteriorWorld {
     return this.people?.celebrateRain(player, radius, duration, intensity) ?? [];
   }
 
-  tick(dt, player, azimuth = 0) {
+  tick(dt, player, azimuth = 0, speakerId = null) {
     if (!this.group.visible) return;
     const hideUpper=this.homeRoom?.updateCutaway?.(azimuth,player);
     this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge,this.localTv);
@@ -752,7 +752,7 @@ export class InteriorWorld {
         this.exitRing.scale.set(s, s, 1);
       }
     }
-    this.people?.tick(this.time,player,hideUpper);
+    this.people?.tick(this.time,player,hideUpper,speakerId);
     this.localSeat.tick(dt,player);
     this.cashRain?.tick(dt, player);
   }

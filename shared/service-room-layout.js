@@ -22,7 +22,6 @@ function mezzanineCollider(level,props,partitions){
     const c=Math.abs(Math.cos(p.heading??0)),sin=Math.abs(Math.sin(p.heading??0));
     return [rel(p.x,p.z,p.w*c+p.d*sin,p.w*sin+p.d*c)];
   });
-  for(const g of level.guestObstacles??[])obstacles.push(rel(g.x,g.z,g.w,g.d));
   // Upstairs walls are deck obstacles only; the ground floor underneath stays open.
   for(const w of partitions)if(w.level==="mezzanine"){
     const t=.16, dx=w.x2-w.x1,dz=w.z2-w.z1,len=Math.hypot(dx,dz);
