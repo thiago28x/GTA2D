@@ -1,6 +1,6 @@
 import {homePropSpec} from "../shared/home-prop-catalog.js";
 import {CASINO_GAMES,CASINO_STAKES,CASINO_PLAY_CHIPS,slotCabinet,SLOT_SYMBOLS,ROULETTE_WHEEL,rouletteColor,
-  cardLabel,blackjackValue,baccaratValue,pokerValue,newCasinoGame,startCasinoRound,casinoMove} from "../shared/casino-games.js";
+  cardLabel,blackjackValue,baccaratValue,pokerValue,newCasinoGame,startCasinoRound,casinoMove,SLOT_SPIN_MS,slotReelStop,slotResultTier} from "../shared/casino-games.js";
 
 
 export const CASINO_TITLES={slots:"Slots",roulette:"Roulette",blackjack:"Blackjack",poker:"Five-card draw",baccarat:"Baccarat",craps:"Craps"};
@@ -17,8 +17,8 @@ const bets={red:"Red",black:"Black",odd:"Odd",even:"Even",low:"1–18",high:"19�
 const symbols={cherry:"🍒",bell:"🔔",pearl:"●",diamond:"♦",seven:"7"};
 const symbolNames={cherry:"Cherry",bell:"Bell",pearl:"Pearl",diamond:"Diamond",seven:"Seven"};
 const defaults={roulette:"red",baccarat:"player",craps:"pass"};
-const eventTimes={slots:2850,roulette:2600,blackjack:340,poker:440,baccarat:700,craps:800};
-const cache=new WeakMap();
+const eventTimes={slots:SLOT_SPIN_MS,roulette:2600,blackjack:340,poker:440,baccarat:700,craps:800};
+const cache=new WeakMap(),motionPreference=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 function casinoFixtures(plan){
   if(cache.has(plan))return cache.get(plan);
   const fixtures=plan.props.flatMap((o,id)=>{
@@ -118,14 +118,17 @@ export class CasinoMenu{
   animate(action){
     const g=this.game, ms=eventTimes[g.kind];
     this.busy=true;
-    this.onEvent?.(this.fixture,{kind:g.kind,reels:g.reels,wheel:g.wheel,dice:g.dice,outcome:g.outcome,action,ms});
+    this.onEvent?.(this.fixture,{kind:g.kind,reels:g.reels,wheel:g.wheel,dice:g.dice,outcome:g.outcome,
+      paid:g.paid,stake:g.stake,tier:g.kind==="slots"?slotResultTier(g):null,action,ms});
     this.render();
     if(g.kind==="slots"){
       const reels=[...this.panel.querySelectorAll(".casino-reel")],start=performance.now();
       this.ticker=setInterval(()=>{
         const elapsed=performance.now()-start;
         reels.forEach((r,i)=>{
-          const stop=ms-550+i*240, symbol=elapsed>stop?g.reels[i]:SLOT_SYMBOLS[Math.floor(Math.random()*SLOT_SYMBOLS.length)];
+          const stop=slotReelStop(ms,i);
+          if(elapsed<stop&&motionPreference?.matches)return;
+          const symbol=elapsed>=stop?g.reels[i]:SLOT_SYMBOLS[Math.floor(Math.random()*SLOT_SYMBOLS.length)];
           r.textContent=symbols[symbol];r.classList.toggle("settled",elapsed>stop);
         });
       },65);
@@ -151,13 +154,16 @@ export class CasinoMenu{
     const scroll=element("div","casino-content");this.panel.append(scroll);
     const board=element("div","casino-board"+(busy?" casino-moving":""));scroll.append(board);
     this.drawBoard(board,g);
-    const result=element("div","casino-result"+(!busy&&g.outcome?" casino-"+g.outcome:""));
+    const tier=!busy&&g.reels&&g.outcome?slotResultTier(g):null;
+    const result=element("div","casino-result"+(!busy&&g.outcome?" casino-"+g.outcome:"")+
+      (tier==="jackpot"||tier==="big"?" casino-featured-result":""));
     result.setAttribute("aria-live","polite");
     const bet=g.choice==null?null:(bets[g.choice]??String(g.choice));
     if(busy)result.textContent=t(g.kind==="slots"?"Reels spinning…":g.kind==="roulette"?"No more bets…":g.kind==="craps"?"Dice rolling…":"Dealing…");
     else if(g.outcome){
       const net=g.paid-g.stake;
-      result.textContent=[bet?t(bet):null,g.note?t(g.note):null,net===0?t("Push"):(net>0?"+":"−")+fmt(Math.abs(net))+" "+t("play chips")].filter(Boolean).join(" · ");
+      const label=tier==="jackpot"?"Jackpot":tier==="big"?"Big win":g.note;
+      result.textContent=[bet?t(bet):null,label?t(label):null,net===0?t("Push"):(net>0?"+":"−")+fmt(Math.abs(net))+" "+t("play chips")].filter(Boolean).join(" · ");
     }else if(g.kind==="craps"&&g.point)result.textContent=t("Point")+": "+g.point+" · "+t(g.note);
     else result.textContent=t("Choose your play");
     scroll.append(result);

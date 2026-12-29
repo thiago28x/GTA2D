@@ -17,6 +17,12 @@ export const SLOT_CABINETS=Object.freeze({
     pay:{cherry:4,bell:7,pearl:10,diamond:20,seven:60}},
 });
 export const slotCabinet=variant=>Object.hasOwn(SLOT_CABINETS,variant)?SLOT_CABINETS[variant]:SLOT_CABINETS.flamingo;
+export const SLOT_SPIN_MS=2850;
+export const slotReelStop=(ms,i)=>ms*(.62+.165*i);
+export function slotResultTier({reels,outcome}){
+  if(outcome!=="win")return outcome;
+  return reels.every(s=>s==="seven")?"jackpot":reels.every(s=>s==="diamond")?"big":"win";
+}
 export const ROULETTE_WHEEL=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
 const reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 export const rouletteColor=n=>n===0?"green":reds.has(n)?"red":"black";

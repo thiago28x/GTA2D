@@ -157,22 +157,23 @@ export class CasinoAudio{
     if(!ambient)this.playerRoundUntil=now+event.ms+450;
     if(event.action!=="stand"||event.outcome)
       this.play(key,point,{ambient,scale,ms:event.kind==="slots"?event.ms:0});
-    const outcome=ambient?ambientOutcome(event):event.outcome;
+    const outcome=event.outcome??(ambient?ambientOutcome(event):null);
     if(outcome!=="win"&&outcome!=="lose")return;
     // Reactions go off at the visible result, not at the start of a spin.
-    if(this.queue.length<16)this.queue.push({point,key,outcome,ambient,due:now+event.ms});
+    if(this.queue.length<16)this.queue.push({point,key,outcome,ambient,event,due:now+event.ms});
   };
-  react({point,key,outcome,ambient},now){
-    const win=outcome==="win";
-    if(key==="slots")this.play(win?"win":"loss",point,{ambient,scale:ambient?(win?.58:.45):1});
-    if(now<this.nextCrowd||ambient&&(now<this.playerRoundUntil||Math.random()>(win?.31:.075)))return;
+  react({point,key,outcome,ambient,event},now){
+    if(event.cancelled)return;
+    const win=outcome==="win",jackpot=event.tier==="jackpot",big=event.tier==="big";
+    if(key==="slots")this.play(win?"win":"loss",point,{ambient,scale:jackpot?1.12:ambient?(big?.83:win?.58:.45):1});
+    if(now<this.nextCrowd||ambient&&(now<this.playerRoundUntil||!jackpot&&Math.random()>(big?.82:win?.26:.075)))return;
     const nearby=this.actors?.filter(({actor:a})=>a.casinoGuest&&!a.casinoStaff&&
-      Math.abs((a.elevY??0)-point.elevY)<.45&&Math.hypot(a.x-point.x,a.z-point.z)<3.25).length??0;
+      Math.abs((a.elevY??0)-point.elevY)<.45&&Math.hypot(a.x-point.x,a.z-point.z)<(jackpot?5.2:3.5)).length??0;
     if(nearby<2)return;
     const reaction=win?"cheer":"groan";
     if(this.location(point,reaction).gain<.025)return;
     this.nextCrowd=now+(ambient?8500:1650);
-    this.play(reaction,point,{ambient,scale:ambient?.66:.92});
+    this.play(reaction,point,{ambient,scale:jackpot?1.12:ambient?.66:.92});
   }
   tick(now,scope,listener,azimuth,actors){
     if(scope!==this.scope){

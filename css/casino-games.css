@@ -39,7 +39,7 @@
   left:50%;transform:translateX(-50%);pointer-events:none}
 .casino-wheel-pointer{top:10px}.casino-pocket{font-size:25px}.casino-moving .casino-wheel{animation:casino-spin .53s linear infinite}
 .casino-result{min-height:20px;font-size:13px;font-weight:750;color:#f3e5c9}
-.casino-result.casino-win{color:#86ecc6}.casino-result.casino-lose{color:#f3aab7}.casino-result.casino-push{color:#ffce77}
+.casino-result.casino-win{color:#86ecc6}.casino-result.casino-featured-result{padding:7px 10px;border:1px solid #70cc9d;border-radius:6px;background:#214838;color:#b9ffcd;font-size:15px}.casino-result.casino-lose{color:#f3aab7}.casino-result.casino-push{color:#ffce77}
 .casino-roulette-board{display:grid;gap:3px;grid-template-columns:repeat(13,minmax(0,1fr))}
 .casino-panel .casino-roulette-board button{min-height:32px;padding:2px;font-size:12px}
 .casino-panel .casino-bet-red:not([aria-pressed=true]){background:#914451}.casino-panel .casino-bet-black:not([aria-pressed=true]){background:#272737}

@@ -1,4 +1,9 @@
 export const CASINO_COPY=[
+  ["Spinning","Girando","Girando","In rotazione"],
+  ["Win","Ganhou","Premio","Vincita"],
+  ["Big win","Grande prêmio","Gran premio","Grande vincita"],
+  ["Jackpot","Jackpot","Bote","Jackpot"],
+  ["Three sevens win the jackpot","Três setes dão o jackpot","Tres sietes dan el bote","Tre sette fanno jackpot"],
   ["Slots","Caça-níqueis","Tragamonedas","Slot machine"],
   ["Roulette","Roleta","Ruleta","Roulette"],
   ["Five-card draw","Pôquer de cinco cartas","Póquer de cinco cartas","Poker a cinque carte"],

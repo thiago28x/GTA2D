@@ -4,6 +4,8 @@ import {animateDateGrip,DATE_HAND_OFFSET} from "./date-grips.js";
 import {reachNpcHand} from "../npcs3d/arm-reach.js";
 import {activityGap as gap,activityHeading as facing,furnitureActivities,turnToward} from "./furniture-activities.js";
 import {NPC_FLOOR_OFFSET} from "./world-npc-look.js";
+import {companionEmote,activeCompanionEmote} from "./companion-emotes.js";
+import {slotReducedMotion,slotResultLife} from "./casino-slot-show.js";
 
 const PI=Math.PI, mix=(a,b,w)=>a+(b-a)*w, ease=(n)=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
 const focus=new THREE.Vector3();
@@ -25,7 +27,8 @@ const cards=(p,P)=>[...[-1,1].map(s=>sideMark(p,P,["cards"],s*p.w*.20,s)),dealer
 const watch=(p,P)=>[...[-1,1].flatMap(s=>[-.27,.27].map(x=>sideMark(p,P,["watch"],p.w*x,s,
   p.type==="casinoRouletteTable"?-p.w*.305:p.w*x*.5,0))),dealer(p,P)];
 const rules={
-  casinoSlot:(p,P)=>[mark(P(0,p.d/2+.24),{...P(p.w*.115,p.d*.412),y:p.h*.623},["slots"])],
+  casinoSlot:(p,P)=>[{...mark(P(0,p.d/2+.24),{...P(0,p.d*.31),y:p.h*.746},["slots"]),
+    lever:{...P(p.w*.465,p.d*.16),y:p.h*.696}}],
   casinoRouletteTable:watch,casinoCrapsTable:watch,
   casinoPokerTable:cards,casinoBlackjackTable:cards,casinoBaccaratTable:cards,
   casinoCashier:(p,P)=>[sideMark(p,P,["cashier"],0,-1,0,-p.d*.26,p.h+.03)],
@@ -112,13 +115,27 @@ function linger(s,initial=false){
     default:return initial?4+s.i*7%13:8+Math.random()*12;
   }
 }
+function canSeeWinner(a,r,walls){
+  const vx=r.x-a.x,vz=r.z-a.z;
+  return !walls.some(w=>{
+    if((w.level==="mezzanine")!==(r.elevY>1))return false;
+    const wx=w.x2-w.x1,wz=w.z2-w.z1,det=vx*wz-vz*wx;
+    if(Math.abs(det)<1e-6)return false;
+    const dx=w.x1-a.x,dz=w.z1-a.z,u=(dx*wz-dz*wx)/det,v=(dx*vz-dz*vx)/det;
+    return u>.04&&u<.98&&v>=0&&v<=1;
+  });
+}
 export class CasinoActivities {
   constructor(plan,entries,visuals){
     this.work=furnitureActivities(plan,rules);this.work.spots.push(...socialSpots(this.work,plan));
     this.visuals=visuals;this.claims=new Set();this.nextPlan=0;this.playerFixture=null;this.time=0;
+    this.partitions=plan.walls.filter(w=>w.side==="partition");
+    this.nextAudience=0;
+    this.visuals?.setSlotResult(r=>this.slotResult(r));
     this.states=entries.filter(e=>e.actor.casinoGuest).map((entry,i)=>({
       entry,i,spot:null,next:null,activity:null,stage:"linger",until:2+i*.53,age:0,
-      seat:0,path:[],phase:i*.73,blocked:0,props:{},
+      seat:0,path:[],phase:i*.73,blocked:0,props:{},slotAt:.55+i*.71%3.4,
+      slotPasses:0,slotRound:null,slotReaction:null,applause:null,
     }));
     // Stock a few nearby objects on arrival, not a line of idle actors.
     for(const s of this.states){
@@ -128,6 +145,32 @@ export class CasinoActivities {
       s.seat=spot.seat?1:0;s.until=linger(s,true);
       this.claims.add(spot.id);
       Object.assign(a,spot.seat??spot.approach,{heading:spot.heading});
+    }
+  }
+  slotResult(result){
+    const {tier,id,guest}=result;
+    const winner=this.states.find(s=>s.entry.actor.id===guest&&s.spot?.fixture===id&&s.stage==="linger");
+    if(winner){
+      winner.slotRound=null;
+      const won=tier==="win"||tier==="big"||tier==="jackpot",large=tier==="jackpot"||tier==="big";
+      const clip=large?"cheer":won?(winner.i%2?"cheer":"clap"):tier==="lose"?(winner.i%2?"shrug":"facepalm"):"shrug";
+      winner.slotReaction=companionEmote(clip,this.time,.09);
+      const end=this.time+Math.max(slotResultLife(tier)/1000,winner.slotReaction?.clip.duration??0);
+      const retry=winner.slotPasses<3&&(tier==="lose"?Math.random()<.52:tier==="push"?Math.random()<.8:Math.random()<.72);
+      winner.slotAt=retry?end+.32+Math.random()*.9:Infinity;
+      winner.until=retry?winner.slotAt+3.6:end+.22+Math.random()*.65;
+    }
+    if(this.time<this.nextAudience||(tier!=="jackpot"&&tier!=="big"))return;
+    const audience=this.states.filter(s=>s!==winner&&!s.entry.actor.casinoStaff&&s.stage==="linger"&&
+      !s.slotRound&&!s.slotReaction&&near(s.entry.actor,result,tier==="jackpot"?5.2:3.5)&&
+      canSeeWinner(s.entry.actor,result,this.partitions))
+      .sort((a,b)=>gap(a.entry.actor,result)-gap(b.entry.actor,result)).slice(0,tier==="jackpot"?4:2);
+    if(!audience.length)return;
+    this.nextAudience=this.time+(tier==="jackpot"?6:4);
+    for(const [i,s] of audience.entries()){
+      const emote=companionEmote(tier==="jackpot"&&i===1&&!s.seat?"cheer":"clap",this.time,.22+i*.18);
+      s.applause={emote,target:result,until:emote.start+emote.clip.duration+.12};
+      s.until=Math.max(s.until,s.applause.until);
     }
   }
   activity(s,spot,preferred){
@@ -182,11 +225,12 @@ export class CasinoActivities {
   }
   leaveSpot(s){
     if(s.spot)this.claims.delete(s.spot.id);
-    s.spot=null;s.seat=0;s.stage="walk";
+    s.spot=null;s.seat=0;s.stage="walk";s.slotRound=null;s.slotReaction=null;s.applause=null;
   }
   arriving(s,time){
     s.spot=s.next;s.next=null;s.activity=this.activity(s,s.spot);
     s.stage=s.spot.seat?"sit":"linger";s.age=0;s.lastCycle=null;s.until=time+linger(s);
+    s.slotPasses=0;s.slotAt=time+.65+s.i*.29%1.36;
   }
   yield(s,next,player){
     const a=s.entry.actor;
@@ -231,7 +275,11 @@ export class CasinoActivities {
           }
         }else s.age+=dt;
       }
-      if(s.spot)a.heading=turnToward(a.heading,s.spot.heading,Math.min(1,dt*7));
+      if(s.applause&&time>=s.applause.until)s.applause=null;
+      if(s.spot){
+        const heading=s.applause&&!s.seat&&!conversing?facing(a,s.applause.target):s.spot.heading;
+        a.heading=turnToward(a.heading,heading,Math.min(1,dt*(s.applause?4.5:7)));
+      }
       const w=ease(s.seat), seatY=s.spot?.seatY??0;
       group.visible=!(hideUpper&&a.elevY>0);
       group.position.set(a.x,a.elevY+mix(NPC_FLOOR_OFFSET,seatY,w),a.z);
@@ -256,6 +304,12 @@ export class CasinoActivities {
       return;
     }
     if(!spot||s.stage!=="linger"||spot.fixture===this.playerFixture)return;
+    if(s.applause){
+      const {emote,target}=s.applause;
+      if(!slotReducedMotion())activeCompanionEmote(emote,time,b,{seated:seat>.9});
+      p.headPivot.rotation.y=Math.max(-.72,Math.min(.72,turnToward(0,facing(a,target)-a.heading,1)));
+      return;
+    }
     const t=s.age+(s.i%3)*.54;
     const toward=(q)=>{p.headPivot.rotation.y=Math.max(-.65,Math.min(.65,turnToward(0,facing(a,q)-a.heading,1)));};
     const cycle=(duration,start)=>{
@@ -294,14 +348,29 @@ export class CasinoActivities {
         p.leftArmPivot.rotation.x-=frame(t,4.4,.7,1)*.46;break;
       }
       case "slots":{
-        toward(spot.focus);p.headPivot.rotation.x=.07+.08*Math.sin(t*2.4);
-        cycle(5.8,1.05);
-        const tap=Math.max(frame(t,5.8,.62,.33,.23),frame(t,5.8,1.54,.17,.19));
-        handTo(b,spot,spot.focus.y,tap);
-        const react=frame(t,5.8,3.23,.43,.36);
-        p.headPivot.rotation.x+=react*(s.gamingWin?-.31:.15);p.bodyPivot.rotation.z-=react*.09;
-        p.rightElbow.rotation.x-=react*(s.gamingWin?1.01:.21);
-        p.leftArmPivot.rotation.z+=react*(s.gamingWin?.44:.09);
+        if(s.slotReaction){
+          if(time<s.slotReaction.start+s.slotReaction.clip.duration){
+            if(!slotReducedMotion())activeCompanionEmote(s.slotReaction,time,b);
+            else p.headPivot.rotation.x=s.slotReaction.clip.id==="facepalm"?.15:-.14;
+            break;
+          }
+          s.slotReaction=null;
+        }
+        if(s.slotRound?.cancelled){s.slotRound=null;s.slotAt=time+.65;}
+        if(!s.slotRound&&time>=s.slotAt){
+          s.slotRound=this.visuals?.ambient(spot.fixture,a.id)??null;
+          if(s.slotRound){s.slotPasses++;s.until=Math.max(s.until,time+s.slotRound.ms/1000+.8);}
+          else s.slotAt=time+.64+Math.random()*.38;
+        }
+        const elapsed=s.slotRound?(performance.now()-s.slotRound.start)/1000:-1;
+        const reach=s.slotRound?1-ease((elapsed-.18)/.54):ease(1-(s.slotAt-time)/.44);
+        handTo(b,{...spot,focus:spot.lever},spot.lever.y-.09*ease(elapsed/.28),reach);
+        toward(elapsed>=0&&elapsed<.4?spot.lever:spot.focus);
+        p.headPivot.rotation.x=.024+.038*Math.sin(t*1.7);
+        if(elapsed>1.5){
+          p.bodyPivot.rotation.x=.07*ease((elapsed-1.5)/.76);
+          p.headPivot.rotation.y+=.13*Math.sin(elapsed*6);
+        }else if(!s.slotRound&&reach<.05)p.headPivot.rotation.y+=.22*Math.sin(t*1.8);
         break;
       }
       case "cards":{
@@ -354,5 +423,5 @@ export class CasinoActivities {
       }
     }
   }
-  dispose(){for(const s of this.states)for(const g of Object.values(s.props))disposeDateProp(g);}
+  dispose(){this.visuals?.setSlotResult(null);for(const s of this.states)for(const g of Object.values(s.props))disposeDateProp(g);}
 }
