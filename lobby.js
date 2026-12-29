@@ -1,3 +1,5 @@
+import { LOBBY_COPY as COPY } from "./shared/lobby-copy.js";
+import { translationText } from "./shared/translation-overrides.js";
 import { API_URL, getToken, redirectToLanding, requireAuth } from "./game3d/auth.js";
 import { detectMissionLanguage } from "./game3d/vice-key-mission-i18n.js";
 import { entryTranslator, entryUrl } from "./shared/entry-i18n.js";
@@ -23,68 +25,6 @@ function getLastPlayedRegionId() {
 
 const LANGUAGE_STORAGE_KEY = "turboViceLang.v2";
 const LOCALE = { en: "en", pt: "pt-BR", es: "es", it: "it-IT" };
-const COPY = {
-  en: {
-    rewardAdded: "Daily reward added", nextReward: "Next reward at {time}", heatBalance: "Balance",
-    title: "Turbo Vice — Island Lobby & Auto-Queue", language: "Language", feature: "💡 Feature requests", logout: "Logout",
-    dismiss: "Dismiss", progression: "10-Island Progression", selectIsland: "Select Your Island", loading: "Loading islands…",
-    loadingList: "Loading available islands…", autoQueue: "Live Auto-Queue", island: "Island", queued: "In Queue",
-    position: "Queue Position", wait: "Estimated Wait", cancelQueue: "Cancel Queue", dispatch: "Island dispatch and rooms",
-    driver: "Driver", level: "Lv",
-    open: "{unlocked} of {total} open islands unlocked",
-    none: "No islands are currently enabled.", last: "Last played", story: "Story", online: "{count} online",
-    joining: "Dispatching…", play: "Play", playIsland: "Play {name}", finish: "Finish Vice Key", locked: "Locked",
-    queuePosition: "#{position} of {total}", queueWait: "Waiting for room capacity…", joinFail: "Unable to join island.",
-    offline: "Cannot reach the lobby server. Please try again.", leaveFail: "Failed to leave queue. Please try again.",
-    expired: "Session expired. Please log in again.", login: "Please log in to play.", requestFail: "Lobby request failed.",
-    anotherTab: "Lobby was opened in another tab. Refresh this page to reconnect here.", cancelling: "Cancelling…", story_crossing_only: "Continue the story to reach this island.",
-  },
-  pt: {
-    rewardAdded: "Bônus diário recebido", nextReward: "Próximo bônus às {time}", heatBalance: "Saldo",
-    title: "Turbo Vice — Lobby das ilhas e fila automática", language: "Idioma", feature: "💡 Sugerir recursos", logout: "Sair",
-    dismiss: "Fechar", progression: "Progressão em 10 ilhas", selectIsland: "Escolha sua ilha", loading: "Carregando ilhas…",
-    loadingList: "Carregando ilhas disponíveis…", autoQueue: "Fila automática ao vivo", island: "Ilha", queued: "Na fila",
-    position: "Posição na fila", wait: "Espera estimada", cancelQueue: "Cancelar fila", dispatch: "Acesso às ilhas e salas",
-    driver: "Motorista", level: "Nv",
-    open: "{unlocked} de {total} ilhas abertas desbloqueadas",
-    none: "Nenhuma ilha está disponível no momento.", last: "Última jogada", story: "História", online: "{count} online",
-    joining: "Entrando…", play: "Jogar", playIsland: "Jogar em {name}", finish: "Conclua Vice Key", locked: "Bloqueada",
-    queuePosition: "#{position} de {total}", queueWait: "Aguardando vaga na sala…", joinFail: "Não foi possível entrar na ilha.",
-    offline: "Não foi possível conectar ao servidor do lobby. Tente novamente.", leaveFail: "Não foi possível sair da fila. Tente novamente.",
-    expired: "Sua sessão expirou. Entre novamente.", login: "Entre na sua conta para jogar.", requestFail: "Falha na solicitação do lobby.",
-    anotherTab: "O lobby foi aberto em outra aba. Atualize esta página para reconectar aqui.", cancelling: "Cancelando…", story_crossing_only: "Continue a história para chegar a esta ilha.",
-  },
-  es: {
-    rewardAdded: "Recompensa diaria recibida", nextReward: "Próxima recompensa a las {time}", heatBalance: "Saldo",
-    title: "Turbo Vice — Sala de islas y cola automática", language: "Idioma", feature: "💡 Sugerir funciones", logout: "Cerrar sesión",
-    dismiss: "Cerrar", progression: "Progresión de 10 islas", selectIsland: "Elige tu isla", loading: "Cargando islas…",
-    loadingList: "Cargando islas disponibles…", autoQueue: "Cola automática en vivo", island: "Isla", queued: "En cola",
-    position: "Posición en la cola", wait: "Espera estimada", cancelQueue: "Cancelar cola", dispatch: "Acceso a islas y salas",
-    driver: "Conductor", level: "Nv",
-    open: "{unlocked} de {total} islas abiertas desbloqueadas",
-    none: "No hay islas disponibles en este momento.", last: "Última partida", story: "Historia", online: "{count} en línea",
-    joining: "Entrando…", play: "Jugar", playIsland: "Jugar en {name}", finish: "Completa Vice Key", locked: "Bloqueada",
-    queuePosition: "#{position} de {total}", queueWait: "Esperando un lugar en la sala…", joinFail: "No se pudo entrar en la isla.",
-    offline: "No se pudo conectar con el servidor de la sala. Inténtalo de nuevo.", leaveFail: "No se pudo salir de la cola. Inténtalo de nuevo.",
-    expired: "La sesión caducó. Vuelve a iniciar sesión.", login: "Inicia sesión para jugar.", requestFail: "Error en la solicitud de la sala.",
-    anotherTab: "La sala se abrió en otra pestaña. Actualiza esta página para conectarte de nuevo.", cancelling: "Cancelando…", story_crossing_only: "Continúa la historia para llegar a esta isla.",
-  },
-  it: {
-    rewardAdded: "Ricompensa giornaliera ricevuta", nextReward: "Prossima ricompensa alle {time}", heatBalance: "Saldo",
-    title: "Turbo Vice — Lobby delle isole e coda automatica", language: "Lingua", feature: "💡 Richieste di funzionalità", logout: "Esci",
-    dismiss: "Chiudi", progression: "Progressione in 10 isole", selectIsland: "Scegli la tua isola", loading: "Caricamento delle isole…",
-    loadingList: "Caricamento delle isole disponibili…", autoQueue: "Coda automatica in diretta", island: "Isola", queued: "In coda",
-    position: "Posizione in coda", wait: "Attesa stimata", cancelQueue: "Annulla coda", dispatch: "Accesso a isole e stanze",
-    driver: "Pilota", level: "Lv",
-    open: "{unlocked} di {total} isole aperte sbloccate",
-    none: "Al momento nessuna isola è attiva.", last: "Ultima partita", story: "Storia", online: "{count} online",
-    joining: "Ingresso…", play: "Gioca", playIsland: "Gioca su {name}", finish: "Completa Vice Key", locked: "Bloccata",
-    queuePosition: "#{position} di {total}", queueWait: "In attesa di un posto nella stanza…", joinFail: "Impossibile entrare nell'isola.",
-    offline: "Impossibile raggiungere il server della lobby. Riprova.", leaveFail: "Impossibile uscire dalla coda. Riprova.",
-    expired: "Sessione scaduta. Accedi di nuovo.", login: "Accedi per giocare.", requestFail: "Richiesta alla lobby fallita.",
-    anotherTab: "La lobby è stata aperta in un'altra scheda. Aggiorna questa pagina per riconnetterti qui.", cancelling: "Annullamento…", story_crossing_only: "Continua la storia per raggiungere quest’isola.",
-  },
-};
 let savedLanguage;
 try { savedLanguage = localStorage.getItem(LANGUAGE_STORAGE_KEY); } catch {}
 let language = detectMissionLanguage({
@@ -95,7 +35,7 @@ let language = detectMissionLanguage({
 const languages = document.getElementById("lobbyLanguages");
 let extra = entryTranslator("lobby", language);
 const t = (key, values = {}) => Object.hasOwn(COPY[language], key)
-  ? COPY[language][key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match)
+  ? translationText("lobby", key, language, COPY[language][key]).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match)
   : extra(key, values);
 const lobbyText = (data, fallback) => {
   const code = String(data?.error || data?.code || "").toLowerCase();

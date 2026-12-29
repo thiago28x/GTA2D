@@ -1,3 +1,4 @@
+import { translationRow } from "../shared/translation-overrides.js";
 import { API_URL, getToken } from "./auth.js";
 import { ENTRY_LOCALES, entryLanguage, entryUrl, translateEntryPage } from "../shared/entry-i18n.js";
 import { HOLIDAY_2026_SHOWROOM } from "../shared/holiday-2026-catalog.js";
@@ -8,8 +9,8 @@ import { rememberResprayHint } from "./respray-showroom-link.js";
 import { createDirectItemShop } from "./showroom-direct-items.js";
 import {accountStillMatches,currentHeatPack,checkoutRetryKey,clearCheckoutRetry,rememberCheckoutOrder,checkoutDestination,createShowroomRenderCache} from "../shared/showroom-client-state.js";
 
-const lang=entryLanguage(), locale=ENTRY_LOCALES[lang], col={en:0,pt:1,es:2,it:3}[lang]??0;
-const t=(key,values={})=>SHOWROOM_COPY[key][col].replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
+const lang=entryLanguage(), locale=ENTRY_LOCALES[lang];
+const t=(key,values={})=>translationRow("showroom", key, lang, SHOWROOM_COPY[key]).replace(/\{(\w+)\}/g,(_,name)=>values[name]??"");
 translateEntryPage(t,lang);
 const $=id=>document.getElementById(id);
 $("homeLink").href=entryUrl("/landing.html",lang);

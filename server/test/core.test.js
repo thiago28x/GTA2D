@@ -268,7 +268,7 @@ describe("GameRoom & live WebSocket server", () => {
 
       // Enter the shared ambulance from ws1 and drive it!
       const ambNetId = w1.vehicles[0].n;
-      ws1.send(encodeMessage({ type: C2S.VEHICLE_ENTER, vehicleId: ambNetId }));
+      ws1.send(encodeMessage({ type: C2S.VEHICLE_ENTER, vehicleId: ambNetId, actionId: 1 }));
       for (let seq = 7; seq <= 14; seq++) {
         ws1.send(encodeMessage({ type: C2S.INPUT, seq, dt: 0.05, up: true }));
       }
@@ -281,14 +281,18 @@ describe("GameRoom & live WebSocket server", () => {
           m.vehicles.some((v) => v.n === ambNetId && v.st === "driven" && v.x > -4.0)
       );
       expect(snapDrive.vehicles.find((v) => v.n === ambNetId).d).toBe(w1.netId);
+      const seated = await waitForMessage(ws1, m => m.type === S2C.SNAPSHOT && m.self.vehicleActionId === 1);
+      expect(seated.self.vehicleId).toBe(ambNetId);
 
       // Exit vehicle and confirm player returns on foot
-      ws1.send(encodeMessage({ type: C2S.VEHICLE_EXIT }));
+      ws1.send(encodeMessage({ type: C2S.VEHICLE_EXIT, actionId: 2 }));
       const snapExit = await waitForMessage(
         ws2,
         (m) => m.type === S2C.SNAPSHOT && m.players.some((p) => p.id === a1.user.id && p.m === "foot" && p.v === 0)
       );
       expect(snapExit.players.find((p) => p.id === a1.user.id).m).toBe("foot");
+      const outside = await waitForMessage(ws1, m => m.type === S2C.SNAPSHOT && m.self.vehicleActionId === 2);
+      expect(outside.self.mode).toBe("foot");
 
       const pongP = waitForMessage(ws1, (m) => m.type === S2C.PONG);
       ws1.send(encodeMessage({ type: C2S.PING, t: 12345 }));

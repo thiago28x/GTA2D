@@ -642,6 +642,32 @@ import { CHANGELOG } from "./shared/changelog.js";
     });
     window.addEventListener("resize", drawFunnelChart);
   })();
+  function loadDevices() {
+    const daysEl=document.getElementById("funnel-days");
+    return readLane("devices","/admin/devices?days="+encodeURIComponent(daysEl.value),b=>{
+      var summary=document.getElementById("devices-summary");
+      var rowsEl=document.getElementById("devices-rows");
+      if(!summary||!rowsEl)return;
+      var t=b.tiers||{}, total=Math.max(1,b.players||0);
+      var pctOf=function(n){return Math.round((n/total)*100)+"%";};
+      summary.textContent=(b.players||0)+" players · "+(b.devices||0)+" devices ("+b.days+"d) · "
+        +"potato "+(t.potato||0)+" ("+pctOf(t.potato||0)+") · mid "+(t.mid||0)+" ("+pctOf(t.mid||0)
+        +") · flagship "+(t.flagship||0)+" ("+pctOf(t.flagship||0)+") · unknown "+(t.unknown||0);
+      rowsEl.textContent="";
+      (b.topModels||[]).forEach(function(m){
+        var tr=el("tr");
+        [m.label,String(m.players),String(m.devices),m.avgFps==null?"-":String(m.avgFps)].forEach(function(v){
+          var c=el("td");c.appendChild(document.createTextNode(v));tr.appendChild(c);
+        });
+        rowsEl.appendChild(tr);
+      });
+      if(!(b.topModels||[]).length){
+        var tr=el("tr");
+        tr.appendChild(el("td",{colSpan:4,textContent:"No device reports yet — they arrive after ~30s of play per session."}));
+        rowsEl.appendChild(tr);
+      }
+    });
+  }
   function loadAnalytics() {
     const daysEl=document.getElementById("funnel-days");
     return readLane("funnel","/admin/analytics?days="+encodeURIComponent(daysEl.value),b=>{
@@ -659,7 +685,7 @@ import { CHANGELOG } from "./shared/changelog.js";
         if (statsEl2) statsEl2.hidden = false;
       }
       if(!document.getElementById("funnel-panel").hidden)renderFunnelData();
-    });
+    }).then(loadDevices);
   }
   function renderFunnelData(){
     const b=funnelData;

@@ -1,4 +1,4 @@
-import { NET_DEFAULTS, C2S, S2C, PROTOCOL_VERSION, decodeMessage, encodeMessage } from "../shared/protocol.js";
+import { NET_DEFAULTS, C2S, S2C, PLAYER_MODE, PROTOCOL_VERSION, decodeMessage, encodeMessage } from "../shared/protocol.js";
 import { RESUME_WINDOW_MS } from "./dev-resume.js";
 
 import { buildJoinUrl, resolveDefaultWsUrl, withSocketSession } from "./socket-endpoint.js";
@@ -97,6 +97,10 @@ export class NetClient {
     this.ws = null;
     this.rttMs = null;
     this.seq = 0;
+    this.vehicleActionId = 0;
+    this.confirmedVehicleAction = 0;
+    this.vehicleActionAfterSeq = null;
+    this.replayFloor = 0;
     this.unsentInput = null;
     this.pendingInputs = [];
     this.playerCount = 1;
@@ -168,6 +172,8 @@ export class NetClient {
     this._clearConnectionTimer();
     this._stopPingLoop();
     this.rttMs = null;
+    this.vehicleActionAfterSeq = null;
+    this.replayFloor = 0;
     this.unsentInput = null;
     this.playerCount = 1;
     this.pendingInputs = [];
@@ -234,6 +240,10 @@ export class NetClient {
     ws.addEventListener("open", () => {
       if (this.ws !== ws || this.state !== NET_STATE.CONNECTING) return;
       this.seq = 0;
+      this.vehicleActionId = 0;
+      this.confirmedVehicleAction = 0;
+      this.vehicleActionAfterSeq = null;
+      this.replayFloor = 0;
       this.pendingInputs = [];
       this._transition(NET_STATE.AWAITING_WELCOME);
       if (this.ws !== ws || this.state !== NET_STATE.AWAITING_WELCOME) return;
@@ -484,7 +494,7 @@ export class NetClient {
     };
     this.pendingInputs.push(packet);
     if (this.pendingInputs.length > 64) {
-      this.pendingInputs.shift();
+      this.replayFloor = this.pendingInputs.shift().seq;
     }
     this.ws.send(encodeMessage({ type: C2S.INPUT, ...packet }));
     return seq;
@@ -496,16 +506,49 @@ export class NetClient {
 
   sendVehicleEnter(vehicleId) {
     if (!this.isOnline) return false;
+    this.footPose = null;
+    // Deliver even the fractional final walking step before the range check.
+    if (this.unsentInput) this.sendInput(this.unsentInput, this.unsentInput.dt);
     this.unsentInput = null;
-    this.ws.send(encodeMessage({ type: C2S.VEHICLE_ENTER, vehicleId }));
+    this.vehicleActionAfterSeq = this.seq;
+    this.ws.send(encodeMessage({ type: C2S.VEHICLE_ENTER, vehicleId, actionId: ++this.vehicleActionId }));
     return true;
   }
 
   sendVehicleExit() {
     if (!this.isOnline) return false;
+    this.footPose = null;
     this.unsentInput = null;
-    this.ws.send(encodeMessage({ type: C2S.VEHICLE_EXIT }));
+    this.vehicleActionAfterSeq = this.seq;
+    this.ws.send(encodeMessage({ type: C2S.VEHICLE_EXIT, actionId: ++this.vehicleActionId }));
     return true;
+  }
+
+  // Movement alone waits for the ordered request. Keep consuming the rest
+  // of each snapshot (damage, remote actors, vehicle deltas and events).
+  acceptMovement(self) {
+    if (!self) return false;
+    const ack = self.lastSeq ?? 0;
+    // Never replay a suffix on top of a pose that needs missing history.
+    if (ack < this.replayFloor) return false;
+    if (self.vehicleActionId != null && self.vehicleActionId < this.confirmedVehicleAction) return false;
+    if (this.vehicleActionAfterSeq !== null) {
+      // A later input on the same ordered socket is also proof the room
+      // passed this request, even on older servers or after rate limiting.
+      if (self.vehicleActionId !== this.vehicleActionId && ack <= this.vehicleActionAfterSeq) return false;
+      this.vehicleActionAfterSeq = null;
+    }
+    if (self.vehicleActionId != null) this.confirmedVehicleAction = self.vehicleActionId;
+    this.footPose = self.mode === PLAYER_MODE.ON_FOOT || self.mode === PLAYER_MODE.SWIMMING ? self : null;
+    return true;
+  }
+
+  // A stalled browser can drain several snapshots before the next frame.
+  // Only replay the most recent walk, once, against the latest obstacles.
+  takeFootPose() {
+    const pose = this.footPose;
+    this.footPose = null;
+    return pose;
   }
 
   sendDevSpawnCar() {
@@ -551,6 +594,7 @@ export class NetClient {
   }
 
   beginVisit(visitId) {
+    this.footPose = null;
     this.visitId = visitId;
     this.indoorSteps = [];
     this.indoorTime = 0;
@@ -643,6 +687,7 @@ export class NetClient {
 
   acknowledge(lastSeq) {
     if (!lastSeq) return;
+    this.replayFloor = Math.max(this.replayFloor, lastSeq);
     while (this.pendingInputs.length > 0 && this.pendingInputs[0].seq <= lastSeq) {
       this.pendingInputs.shift();
     }

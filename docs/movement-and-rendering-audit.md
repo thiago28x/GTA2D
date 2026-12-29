@@ -10,6 +10,16 @@ Baseline commit `65ee9f7` on dev. The measurements below use the client and room
 
 ## Prediction and networking
 
+### Delayed walking and vehicle updates
+
+The room retains the newest 200 ms of queued controls. Superseded commands are retired without adding simulation time. A prolonged outage can still require a position correction. On foot, the client reconciles once per rendered frame against the newest usable snapshot and skips poses that need input history it no longer has.
+
+Enter and exit requests carry a connection-local action ID. The room echoes it in the requesting player's snapshots after deciding the action, including rejections. The client keeps processing other world events while it waits. A later acknowledged input also proves that the ordered socket passed the request on older servers. A final partial walking input goes out before boarding. When that approach needs another simulation tick to reach the door, the room retries once with normal distance, occupancy and mission checks.
+
+For a phone check, use the updated client and room at 2 px. Sprint, reverse direction, stop, and board a parked car at the edge of reach. Repeat during network jitter, then exit and immediately re-enter. Check for old steps playing after release and for unexpected seat changes. A second player taking the seat first must still prevent entry.
+
+### Fixed-step movement
+
 At 14 FPS the old 50 ms frame cap accounted for just 700 ms of movement per second. The server could also consume part of an input and acknowledge the whole sequence. That made some movement disappear from replay. During a late frame, the server could additionally apply idle braking.
 
 Movement now catches up for up to 200 ms using steps no longer than 50 ms. The room uses elapsed time to schedule fixed ticks and caps catch-up at four ticks. Server time credit is bounded and ordinary movement commands wait for enough credit to run in full. On a mode transition, obsolete queued commands are intentionally discarded.

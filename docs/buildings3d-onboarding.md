@@ -26,6 +26,13 @@ bun run dev        # launcher serves site + API + multiplayer on one port
 Open `http://localhost:5173/models.html` (or the port the launcher printed).
 On Windows you can double-click `dev-servers.bat` instead.
 
+**Furniture** is the third tab in the Models Studio catalog. Search by item name,
+category or room, then select an item to orbit its mesh and compare the authored
+variants. The tab is derived from `shared/home-prop-catalog.js` and the actual
+home and service room plans. It calls the same mesh builders as the game.
+A link like `models.html#furniture:workbench` opens a particular item. Pieces
+built into bespoke older shop/bar scenes still live in their room previews.
+
 There is **no build step**, but there is also **no `file://` support**: the pages use
 ES modules and an import map, so they must be served over HTTP. `server/index.js`
 explicitly whitelists `buildings3d/` as a static directory.

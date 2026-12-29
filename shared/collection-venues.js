@@ -10,7 +10,7 @@ export const COLLECTION_VENUES=Object.freeze({
   outfitters:Object.freeze([point('clothes','Clothing shop','Lana','modelo_fashion',1.55,-1.05,1.55,-2.40,1.35,{greeting:'Find your next outfit here.'})]),
   fishMarket:Object.freeze([point('fishMarket','Fish market','Luis','marina_fisher',-1.1,-.76,-1.1,-2.16,1.35,{greeting:'Fresh catch? Let me see what you have.'})]),
   fishPacking:Object.freeze([point('fishMarket','Fish receiving','Marin','marina_fisher',.80,1.35,.80,2.06,1.33,{heading:Math.PI,greeting:'We accept catches at the receiving desk.'})]),
-  bobGarage:Object.freeze([point('mechanic','Parts counter','Bob','mechanic_bob',1.70,1.45,1.60,2.88,1.35,{heading:Math.PI,greeting:'Bring me scrap or rare parts.'})]),
+  bobGarage:Object.freeze([point('mechanic','Parts counter','Bob','mechanic_bob',1.70,1.45,1.60,2.88,1.35,{npcId:'bob-mechanic',heading:Math.PI,greeting:'Bring me scrap or rare parts.'})]),
   grocery:Object.freeze([
     point('grocer','Produce trader','Tessa','barista_girl',-2.55,3.13,-3.65,3.14,1.20,{heading:Math.PI/2,greeting:'I take fresh fruit and honey.'}),
     point('juice','Juice machine',null,null,2.55,3.13,null,null,1.20,{machine:true}),

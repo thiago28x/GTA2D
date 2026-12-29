@@ -14,6 +14,7 @@ import {
   setVehicleAccelScale,
   VEHICLE_ACCEL_SCALE,
 } from "../shared/vehicle-physics.js";
+import { resetHandbrakeDrift, stepHandbrakeDrift } from "../shared/handbrake-drift.js";
 import {
   applySeatedRiderTransform,
   getSeatedRiderPose,
@@ -34,15 +35,19 @@ import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
 import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
 import { createStudioRenderGate, studioNeedsContinuousFrame } from "./studio-render-state.js";
+import { createStudioEngine } from "./studio-engine.js";
 import { visibleStudioTriangles, sameStudioValues, studioTriangleStamp } from "./studio-polygon-badges.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
 import { createPixelMaterial, createRoadCheckerTexture } from "./textures.js";
+import { generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
+import { createPalmTree, createLeafyTree, createGroundBush } from "../game3d/foliage.js";
 import {
   DEFORMATION_PROTOTYPE_CAR_ID,
   attachVehicleDeformation,
   createCrashBrickWall,
   resolveWallCollision,
+  applyWallBump,
 } from "./deformations.js";
 
 const performanceTuning = createPerformanceTuning(() => window.localStorage);
@@ -145,86 +150,103 @@ const roadPad = buildCheckeredRoadPad();
 renderer.scene.add(roadPad);
 const studioVfx = new DamageVfxManager(renderer.scene);
 
-// --- Super-simple test track: one flat oval loop east of the lineup --------
-// Dark asphalt ribbon with white edge lines, a dashed centre line and a
-// checkered start/finish strip, laid flat on the checker lot (no walls or
-// collision — drive on/off it freely, like an open test pad). Spawn sits on
-// the south straight at the start line, heading +X along the track.
-const TRACK_CENTER = new THREE.Vector3(155, 0, 0); // east of the showroom lots
-const TRACK_OUTER = { x: 62, z: 32 };
-const TRACK_WIDTH = 11;
-const TRACK_INNER = { x: TRACK_OUTER.x - TRACK_WIDTH, z: TRACK_OUTER.z - TRACK_WIDTH };
-const TRACK_MID = {
-  x: (TRACK_OUTER.x + TRACK_INNER.x) * 0.5,
-  z: (TRACK_OUTER.z + TRACK_INNER.z) * 0.5,
-};
+// --- Test track: a curvy closed loop east of the lineup -------------------
+// Loosely traced from the Lake Akina outline: a long south straight (start/
+// finish + crash wall), an east bulge, a tight hairpin notch, a climb to a
+// northern peak, then winding esses back down the west side. Dark asphalt
+// ribbon with white edge lines, a dashed centre line and a checkered
+// start/finish strip, laid flat on the checker lot (no walls or collision —
+// drive on/off it freely, like an open test pad). Spawn sits on the south
+// straight at the start line, heading +X along the track.
+const TRACK_CENTER = new THREE.Vector3(215, 0, 0); // east of the showroom lots
+const TRACK_WIDTH = 10;
+// Centreline control points (x, z) relative to TRACK_CENTER, in driving
+// order from the start line. +z is south (bottom of the reference outline).
+const TRACK_POINTS = [
+  [0, 64], [42, 62], [68, 50], [82, 32], [72, 12], [50, 0], [36, -8],
+  [34, -22], [24, -28], [14, -19], [12, -38], [10, -58], [2, -72],
+  [-8, -74], [-14, -60], [-16, -42], [-24, -26], [-38, -14], [-46, 2],
+  [-58, 16], [-70, 34], [-72, 50], [-58, 60], [-38, 63],
+];
+const trackCurve = new THREE.CatmullRomCurve3(
+  TRACK_POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+  true, "centripetal"
+);
 const TRACK_SPAWN = {
-  x: TRACK_CENTER.x,
-  z: TRACK_CENTER.z + TRACK_MID.z, // southmost point of the oval
+  x: TRACK_CENTER.x + TRACK_POINTS[0][0],
+  z: TRACK_CENTER.z + TRACK_POINTS[0][1], // start line on the south straight
   heading: Math.PI * 0.5, // +X, along the south straight
   onTrack: true,
 };
 
-function ellipseRingGeometry(rxOuter, rzOuter, rxInner, rzInner) {
-  const shape = new THREE.Shape();
-  shape.absellipse(0, 0, rxOuter, rzOuter, 0, Math.PI * 2, false, 0);
-  const hole = new THREE.Path();
-  hole.absellipse(0, 0, rxInner, rzInner, 0, Math.PI * 2, true, 0);
-  shape.holes.push(hole);
-  const geo = new THREE.ShapeGeometry(shape, 72);
-  geo.rotateX(-Math.PI * 0.5);
+// Flat ribbon following the centreline between two lateral offsets
+// (negative = left of travel direction, positive = right).
+function trackRibbonGeometry(offsetA, offsetB, segments = 420) {
+  const positions = [];
+  const indices = [];
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
+    const point = trackCurve.getPointAt(u);
+    const tangent = trackCurve.getTangentAt(u);
+    const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    for (const offset of [offsetA, offsetB]) {
+      positions.push(
+        TRACK_CENTER.x + point.x + normal.x * offset, 0,
+        TRACK_CENTER.z + point.z + normal.z * offset
+      );
+    }
+    if (i < segments) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
   return geo;
 }
 
 function buildTestTrack() {
   const group = new THREE.Group();
   group.name = "TestTrack";
+  const half = TRACK_WIDTH / 2;
 
   const asphalt = new THREE.Mesh(
-    ellipseRingGeometry(TRACK_OUTER.x, TRACK_OUTER.z, TRACK_INNER.x, TRACK_INNER.z),
+    trackRibbonGeometry(-half, half),
     createPixelMaterial("#4a4c50")
   );
-  asphalt.position.set(TRACK_CENTER.x, 0.02, TRACK_CENTER.z);
+  asphalt.position.y = 0.02;
   asphalt.receiveShadow = true;
   group.add(asphalt);
 
   const edgeMat = createPixelMaterial("#e8e6df");
-  const outerEdge = new THREE.Mesh(
-    ellipseRingGeometry(TRACK_OUTER.x, TRACK_OUTER.z, TRACK_OUTER.x - 0.7, TRACK_OUTER.z - 0.7),
-    edgeMat
-  );
-  outerEdge.position.set(TRACK_CENTER.x, 0.035, TRACK_CENTER.z);
-  group.add(outerEdge);
+  for (const [a, b] of [[-half, -half + 0.7], [half - 0.7, half]]) {
+    const edge = new THREE.Mesh(trackRibbonGeometry(a, b), edgeMat);
+    edge.position.y = 0.035;
+    group.add(edge);
+  }
 
-  const innerEdge = new THREE.Mesh(
-    ellipseRingGeometry(TRACK_INNER.x + 0.7, TRACK_INNER.z + 0.7, TRACK_INNER.x, TRACK_INNER.z),
-    edgeMat
-  );
-  innerEdge.position.set(TRACK_CENTER.x, 0.035, TRACK_CENTER.z);
-  group.add(innerEdge);
-
-  // Dashed centre line (skip the southmost dash so the start strip stands out)
+  // Dashed centre line, spaced by arc length (skip near the start strip).
   const dashGeo = new THREE.PlaneGeometry(3, 0.5);
   dashGeo.rotateX(-Math.PI * 0.5);
   const dashMat = createPixelMaterial("#f2f0e8");
-  const DASH_COUNT = 36;
-  for (let i = 0; i < DASH_COUNT; i++) {
-    if (i === DASH_COUNT / 4) continue; // southmost point = start/finish
-    const t = (i / DASH_COUNT) * Math.PI * 2;
-    const dx = -TRACK_MID.x * Math.sin(t);
-    const dz = TRACK_MID.z * Math.cos(t);
+  const trackLength = trackCurve.getLength();
+  const DASH_SPACING = 9;
+  for (let d = DASH_SPACING; d < trackLength - 4; d += DASH_SPACING) {
+    const u = d / trackLength;
+    const point = trackCurve.getPointAt(u);
+    const tangent = trackCurve.getTangentAt(u);
     const dash = new THREE.Mesh(dashGeo, dashMat);
-    dash.position.set(
-      TRACK_CENTER.x + TRACK_MID.x * Math.cos(t),
-      0.045,
-      TRACK_CENTER.z + TRACK_MID.z * Math.sin(t)
-    );
-    dash.rotation.y = Math.atan2(-dz, dx);
+    dash.position.set(TRACK_CENTER.x + point.x, 0.045, TRACK_CENTER.z + point.z);
+    dash.rotation.y = Math.atan2(-tangent.z, tangent.x);
     group.add(dash);
   }
 
   // Checkered start/finish strip across the track at the spawn point:
   // 16 squares across the width, 4 rows along the driving direction.
+  const startTangent = trackCurve.getTangentAt(0);
+  const startNormal = new THREE.Vector3(-startTangent.z, 0, startTangent.x).normalize();
   const sq = TRACK_WIDTH / 16;
   const sqGeo = new THREE.PlaneGeometry(sq, sq);
   sqGeo.rotateX(-Math.PI * 0.5);
@@ -232,12 +254,15 @@ function buildTestTrack() {
   const sqWhite = createPixelMaterial("#f2f0e8");
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 16; col++) {
+      const along = (row - 1.5) * sq;
+      const across = (col - 7.5) * sq;
       const tile = new THREE.Mesh(sqGeo, (row + col) % 2 === 0 ? sqBlack : sqWhite);
       tile.position.set(
-        TRACK_SPAWN.x + (row - 1.5) * sq,
+        TRACK_SPAWN.x + startTangent.x * along + startNormal.x * across,
         0.045,
-        TRACK_SPAWN.z + (col - 7.5) * sq
+        TRACK_SPAWN.z + startTangent.z * along + startNormal.z * across
       );
+      tile.rotation.y = Math.atan2(-startTangent.z, startTangent.x);
       group.add(tile);
     }
   }
@@ -247,11 +272,116 @@ function buildTestTrack() {
 
 renderer.scene.add(buildTestTrack());
 
+// Roadside dressing: seeded random map-editor buildings and trees scattered
+// alongside the track. Pure decoration (no collision); the road's
+// white edge lines are the walls.
+// Placement checks distance to the whole centreline so nothing lands on
+// another leg of the loop (hairpin infield, esses).
+function buildTrackScenery() {
+  const group = new THREE.Group();
+  group.name = "TestTrackScenery";
+  let seed = 20261228;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const centreline = trackCurve.getSpacedPoints(240);
+  const clearOfTrack = (x, z, minDist) => centreline.every((p) => {
+    const dx = TRACK_CENTER.x + p.x - x, dz = TRACK_CENTER.z + p.z - z;
+    return dx * dx + dz * dz >= minDist * minDist;
+  });
+  const length = trackCurve.getLength();
+  const place = (object, distance, side, offset, faceRoad) => {
+    const u = (distance % length) / length;
+    const point = trackCurve.getPointAt(u);
+    const tangent = trackCurve.getTangentAt(u);
+    const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    const x = TRACK_CENTER.x + point.x + normal.x * side * offset;
+    const z = TRACK_CENTER.z + point.z + normal.z * side * offset;
+    object.position.set(x, 0, z);
+    object.rotation.y = faceRoad
+      ? Math.atan2(-normal.x * side, -normal.z * side)
+      : rng() * Math.PI * 2;
+    group.add(object);
+    return [x, z];
+  };
+
+  // Buildings: one every ~34 units, alternating sides, set back from road.
+  for (let d = 24, i = 0; d < length; d += 26, i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const offset = TRACK_WIDTH / 2 + 6 + rng() * 4;
+    const u = d / length;
+    const point = trackCurve.getPointAt(u);
+    const tangent = trackCurve.getTangentAt(u);
+    const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    const x = TRACK_CENTER.x + point.x + normal.x * side * offset;
+    const z = TRACK_CENTER.z + point.z + normal.z * side * offset;
+    if (!clearOfTrack(x, z, TRACK_WIDTH / 2 + 3.5)) continue;
+    const house = buildProceduralHouse(generateRecipeFromSeed(1000 + i * 37, null)).group;
+    place(house, d, side, offset, true);
+  }
+
+  // Trees and bushes: denser, both sides, closer to the edge.
+  for (let d = 6; d < length; d += 8) {
+    for (const side of [-1, 1]) {
+      if (rng() > 0.8) continue;
+      const offset = TRACK_WIDTH / 2 + 2.5 + rng() * 4.5;
+      const u = ((d + rng() * 6) % length) / length;
+      const point = trackCurve.getPointAt(u);
+      const tangent = trackCurve.getTangentAt(u);
+      const normal = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+      const x = TRACK_CENTER.x + point.x + normal.x * side * offset;
+      const z = TRACK_CENTER.z + point.z + normal.z * side * offset;
+      if (!clearOfTrack(x, z, TRACK_WIDTH / 2 + 1.8)) continue;
+      const roll = rng();
+      const tree = roll < 0.45
+        ? createPalmTree(0.85 + rng() * 0.5, rng() * Math.PI * 2)
+        : roll < 0.85
+          ? createLeafyTree(rng() < 0.25 ? "poinciana" : "green", 0.85 + rng() * 0.5)
+          : createGroundBush(0.9 + rng() * 0.7, rng() < 0.4);
+      tree.position.set(x, 0, z);
+      tree.rotation.y = rng() * Math.PI * 2;
+      group.add(tree);
+    }
+  }
+  return group;
+}
+renderer.scene.add(buildTrackScenery());
+
+// White edge lines are walls: while on the track, the car centre may not
+// cross half-width minus its radius from the centreline. Pushes the car
+// back in with a bump-and-keep-going slide, like the brick wall.
+const trackCentrelineSamples = trackCurve.getSpacedPoints(960)
+  .map((point) => [TRACK_CENTER.x + point.x, TRACK_CENTER.z + point.z]);
+function resolveTrackEdgeCollision(entry) {
+  const none = { collided: false, impactSpeed: 0, nx: 0, nz: 0, frontFactor: 0 };
+  if (!entry.onTrack) return none;
+  let nearest = null, nearestDistSq = Infinity;
+  for (const [x, z] of trackCentrelineSamples) {
+    const dx = entry.x - x, dz = entry.z - z;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < nearestDistSq) { nearestDistSq = distSq; nearest = [x, z]; }
+  }
+  const radius = entry.spec?.radius
+    ?? Math.max(1.25, Math.min(2.0, (entry.meta?.length ?? 3.2) * 0.44));
+  const limit = TRACK_WIDTH / 2 - radius;
+  const dist = Math.sqrt(nearestDistSq);
+  if (dist <= limit || dist === 0) return none;
+  const ox = (entry.x - nearest[0]) / dist, oz = (entry.z - nearest[1]) / dist;
+  entry.x = nearest[0] + ox * limit;
+  entry.z = nearest[1] + oz * limit;
+  const { approach, frontFactor } = applyWallBump(entry, -ox, -oz);
+  if (approach > 0.25) {
+    return { collided: true, impactSpeed: approach, nx: -ox, nz: -oz, frontFactor };
+  }
+  return { ...none, frontFactor };
+}
+
 const crashWall = createCrashBrickWall({
   x: TRACK_SPAWN.x + 26,
-  z: TRACK_SPAWN.z,
+  z: TRACK_SPAWN.z - TRACK_WIDTH / 4, // north half only, south half open
   thickness: 1.6,
-  width: 7.0,
+  width: TRACK_WIDTH / 2,
   height: 2.4,
 });
 renderer.scene.add(crashWall.group);
@@ -440,6 +570,10 @@ CAR_ORDER.forEach((carId, idx) => {
     heading: homeHeading,
     speed: 0,
     prevSpeed: 0,
+    driftFactor: 0,
+    velHeading: homeHeading,
+    slipAngle: 0,
+    drifting: false,
     altitude: 0,
     velX: 0,
     velZ: 0,
@@ -772,6 +906,7 @@ function addCarControls(item, idx, options, list) {
   list.appendChild(btn);
 }
 
+const studioEngine = createStudioEngine();
 const driveKeys = {
   up: false,
   down: false,
@@ -803,6 +938,7 @@ function resetEntryPose(entry, at = null) {
   entry.onTrack = Boolean(at?.onTrack);
   entry.speed = 0;
   entry.prevSpeed = 0;
+  resetHandbrakeDrift(entry);
   entry.altitude = 0;
   entry.velX = 0;
   entry.velZ = 0;
@@ -948,8 +1084,19 @@ function stepStudioDrive(entry, dt) {
 
   entry.prevSpeed = entry.speed;
 
+  // Handbrake = rear-axle drift, not a dead stop (cars only; bikes keep
+  // the strong brake/stoppie, tank/water/aircraft excluded).
+  const drift = stepHandbrakeDrift(entry, {
+    brake: driveKeys.brake,
+    steer,
+    dt,
+    baseTurnRate: turnRate * Math.min(1, 0.35 + Math.abs(entry.speed) / 8),
+    eligible: !isMotorbike(entry) && entry.carId !== "tank"
+      && spec.category !== "watercraft" && spec.category !== "aircraft",
+  });
+
   if (driveKeys.brake) {
-    const decel = brakeDecel * dt;
+    const decel = (brakeDecel * drift.decelScale + drift.scrubDecel) * dt;
     if (Math.abs(entry.speed) <= decel) {
       entry.speed = 0;
     } else {
@@ -984,15 +1131,20 @@ function stepStudioDrive(entry, dt) {
     const dir = entry.speed >= 0 ? 1 : -1;
     const speedFactor = Math.min(1, 0.35 + absSpeed / 8);
     const wheelieTurnScale = entry.suspension.wheelie > 0.15 ? 0.72 : 1;
-    entry.heading += steer * turnRate * speedFactor * wheelieTurnScale * dir * dt;
+    entry.heading += steer * turnRate * speedFactor * drift.turnBoost * wheelieTurnScale * dir * dt;
   }
 
   // Stay on the 680x640 lot (centred at x=19, z=0), with a small margin.
-  entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(entry.heading) * entry.speed * dt));
-  entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(entry.heading) * entry.speed * dt));
+  entry.x = Math.max(-315, Math.min(353, entry.x + Math.sin(drift.velHeading) * entry.speed * dt));
+  entry.z = Math.max(-314, Math.min(314, entry.z + Math.cos(drift.velHeading) * entry.speed * dt));
 
-  const wallHit = resolveWallCollision(entry, crashWall.collider);
+  let wallHit = resolveWallCollision(entry, crashWall.collider);
+  const edgeHit = resolveTrackEdgeCollision(entry);
+  if (edgeHit.collided && (!wallHit.collided || edgeHit.impactSpeed > wallHit.impactSpeed)) {
+    wallHit = edgeHit;
+  }
   if (wallHit.collided) {
+    studioEngine.impact(wallHit.impactSpeed);
     entry.suspension.triggerImpact(Math.min(2.4, wallHit.impactSpeed / 9), steer * 0.45);
     entry.deformation?.onImpact(wallHit.impactSpeed, wallHit);
     updateCrashStatus(entry);
@@ -1141,6 +1293,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (setDriveKey(e.code, e.key, true)) {
+    if (driveKeys.up || driveKeys.down) studioEngine.drive(activeEntry);
     e.preventDefault();
   }
 });
@@ -1150,10 +1303,12 @@ window.addEventListener("keyup", (e) => {
 });
 
 function clearDriveKeys() {
+  studioEngine.stop();
   for (const key of Object.keys(driveKeys)) driveKeys[key] = false;
 }
 
 window.addEventListener("blur", clearDriveKeys);
+window.addEventListener("pagehide", clearDriveKeys);
 
 function frameLineupOverview() {
   // Frame the paint and labels as well as the vehicles.
@@ -1211,6 +1366,7 @@ function focusTarget(val) {
   });
 
   if (activeEntry && String(activeEntry.index) !== val) {
+    clearDriveKeys();
     resetEntryPose(activeEntry);
   }
 
@@ -1248,7 +1404,7 @@ function focusTarget(val) {
     if (els.hudHint) {
       els.hudHint.textContent = entry.carId === "helicopter"
         ? "Shift ascend • Space descend/land • W/S pitch • A/D yaw • R reset • P performance • T test track • Drag orbit • Right-drag pan • Wheel zoom"
-        : "WASD / Arrows drive into brick wall • Space brake" +
+        : "WASD / Arrows drive into brick wall • Space handbrake drift" +
           (canVehicleWheelie(entry) ? " • Shift wheelie" : "") +
           " • R reset • P performance" +
           (entry.doors?.length ? " • F doors" : "") +
@@ -1334,12 +1490,12 @@ function spawnOnTestTrack() {
 
 function viewTestTrack() {
   lotPaint.visible = false;
-  // Frame the whole oval, shifted left on screen so the east curve isn't
+  // Frame the whole track, shifted left on screen so the east curve isn't
   // hidden behind the sidebar panel.
   const right = new THREE.Vector3(Math.cos(renderer.azimuth), 0, -Math.sin(renderer.azimuth));
   const target = TRACK_CENTER.clone().addScaledVector(right, 20);
   target.y = 0.5;
-  renderer.setFocus(target, 0.18);
+  renderer.setFocus(target, 0.10);
 }
 
 els.btnTrackSpawn?.addEventListener("click", (e) => {
@@ -1369,6 +1525,7 @@ document.getElementById("btnVehicleLots").addEventListener("click", () => focusT
 
 els.focusSelect.addEventListener("change", () => {
   focusTarget(els.focusSelect.value);
+  els.focusSelect.blur();
 });
 
 els.rngPixel.addEventListener("input", () => {
@@ -1388,6 +1545,55 @@ els.rngSun.addEventListener("input", () => {
   els.valSun.textContent = v;
   renderer.setSunAngle(v);
 });
+
+// Driving camera settings (persisted). Defaults: close to the car, lots
+// of road ahead, slow gentle swing so it is easy on the eyes.
+const CAMERA_SETTINGS_KEY = "cars3d.camera.v3";
+const cameraSettings = {
+  // Professional chase cam: behind + slightly above, look ahead of car.
+  follow: true, distance: 5.5, tilt: 2, speed: 3, lead: 4, fov: 60,
+  ...JSON.parse(window.localStorage.getItem(CAMERA_SETTINGS_KEY) || "{}"),
+};
+const saveCameraSettings = () =>
+  window.localStorage.setItem(CAMERA_SETTINGS_KEY, JSON.stringify(cameraSettings));
+const camEls = {
+  btn: document.getElementById("btnCamFollow"),
+  distance: document.getElementById("rngCamDistance"),
+  tilt: document.getElementById("rngCamTilt"),
+  speed: document.getElementById("rngCamSpeed"),
+  lead: document.getElementById("rngCamLead"),
+  fov: document.getElementById("rngCamFov"),
+  valDistance: document.getElementById("valCamDistance"),
+  valTilt: document.getElementById("valCamTilt"),
+  valSpeed: document.getElementById("valCamSpeed"),
+  valLead: document.getElementById("valCamLead"),
+  valFov: document.getElementById("valCamFov"),
+};
+function applyCameraSettings() {
+  camEls.btn.textContent = `Follow Cam: ${cameraSettings.follow ? "ON" : "OFF"}`;
+  camEls.distance.value = cameraSettings.distance;
+  camEls.tilt.value = cameraSettings.tilt;
+  camEls.speed.value = cameraSettings.speed;
+  camEls.lead.value = cameraSettings.lead;
+  camEls.fov.value = cameraSettings.fov;
+  camEls.valDistance.textContent = cameraSettings.distance;
+  camEls.valTilt.textContent = cameraSettings.tilt;
+  camEls.valSpeed.textContent = cameraSettings.speed;
+  camEls.valLead.textContent = cameraSettings.lead;
+  camEls.valFov.textContent = cameraSettings.fov;
+  renderer.render();
+}
+camEls.btn.addEventListener("click", () => {
+  cameraSettings.follow = !cameraSettings.follow;
+  saveCameraSettings(); applyCameraSettings();
+});
+for (const key of ["distance", "tilt", "speed", "lead", "fov"]) {
+  camEls[key].addEventListener("input", () => {
+    cameraSettings[key] = Number(camEls[key].value);
+    saveCameraSettings(); applyCameraSettings();
+  });
+}
+applyCameraSettings();
 
 document.querySelectorAll("[data-iso]").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -1481,15 +1687,27 @@ function togglePolyBadges() {
 }
 
 studioRenderGate=createStudioRenderGate();
+let canvasPointerDown = false;
+let chaseHeading = null;
+let chasePosition = null;
+canvas.addEventListener("pointerdown", () => { canvasPointerDown = true; });
+window.addEventListener("pointerup", () => { canvasPointerDown = false; });
 let lastFrameAt = performance.now();
 document.addEventListener("visibilitychange",()=>{clearDriveKeys();studioRenderGate.invalidate();});
 function animateStudio(now) {
   requestAnimationFrame(animateStudio);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000));
   lastFrameAt = now;
-  if(document.hidden||performanceModal.dialog.open||trafficPopulationModal.dialog.open){studioRenderGate.invalidate();return;}
+  const paused = document.hidden || performanceModal.dialog.open || trafficPopulationModal.dialog.open;
+  if (paused) {
+    studioEngine.stop();
+    studioRenderGate.invalidate();
+    return;
+  }
 
   if(!activeEntry){
+    renderer.clearChaseCamera();
+    chaseHeading = null; chasePosition = null;
     // Exhaust emitted just before returning to the lots still has to expire;
     // paint its remaining life (including the last removal) then idle.
     const vfx=studioVfx.group.children.length>0;
@@ -1514,6 +1732,7 @@ function animateStudio(now) {
   }
   const hadVfx=studioVfx.group.children.length>0;
   stepStudioDrive(activeEntry, dt);
+  studioEngine.update(driveKeys, dt);
   studioVfx.update(dt);
   activeEntry.deformation?.update(dt);
   const detail = activeEntry.detailed;
@@ -1525,8 +1744,47 @@ function animateStudio(now) {
       wheel.rotation.z -= activeEntry.speed * dt / wheel.position.y;
     }
   }
-  renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 10);
-  renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 10);
+  // Chase camera (perspective, professional third-person): low behind
+  // the car, looking ahead of it, horizon in frame. Camera heading lags
+  // the car heading in turns instead of snapping. Distance and FOV are
+  // exact at all speeds. Engages on the track / while moving; drag-orbit pauses
+  // it, lots view and follow-off return to the iso camera.
+  const chaseWanted = cameraSettings.follow && !canvasPointerDown
+    && (activeEntry.onTrack || Math.abs(activeEntry.speed) > 0.5);
+  if (chaseWanted) {
+    if (chaseHeading === null) chaseHeading = activeEntry.heading;
+    let delta = (activeEntry.heading - chaseHeading) % (Math.PI * 2);
+    if (delta > Math.PI) delta -= Math.PI * 2;
+    if (delta < -Math.PI) delta += Math.PI * 2;
+    const step = delta * Math.min(1, dt * cameraSettings.speed);
+    const cap = dt * 1.8;
+    chaseHeading += Math.max(-cap, Math.min(cap, step));
+    const fx = Math.sin(chaseHeading), fz = Math.cos(chaseHeading);
+    const carY = activeEntry.groundY + (activeEntry.altitude || 0);
+    const desired = new THREE.Vector3(
+      activeEntry.x - fx * cameraSettings.distance,
+      carY + cameraSettings.tilt,
+      activeEntry.z - fz * cameraSettings.distance,
+    );
+    // Exact distance: no positional lag, the camera sits precisely
+    // cameraSettings.distance behind the car at all speeds. (Heading
+    // smoothing above still softens turns.)
+    if (!chasePosition) chasePosition = desired.clone();
+    chasePosition.copy(desired);
+    const lookAt = new THREE.Vector3(
+      activeEntry.x + Math.sin(activeEntry.heading) * cameraSettings.lead,
+      carY + 1.1,
+      activeEntry.z + Math.cos(activeEntry.heading) * cameraSettings.lead,
+    );
+    // Exact FOV too: no speed widening shrinking the car.
+    renderer.setChaseCamera(chasePosition, lookAt, cameraSettings.fov);
+  } else {
+    renderer.clearChaseCamera();
+    chaseHeading = null;
+    chasePosition = null;
+    renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 4);
+    renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 4);
+  }
   const targetY = Math.max(0.65, activeEntry.meta.height * 0.45) + (activeEntry.altitude || 0);
   renderer.target.y += (targetY - renderer.target.y) * Math.min(1, dt * 10);
   const moving=studioNeedsContinuousFrame(activeEntry,{

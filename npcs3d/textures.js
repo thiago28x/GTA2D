@@ -201,6 +201,23 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
           ctx.fillRect(x,y,1,1);
           continue;
         }
+        if (style === "jacket" && config.formalTie) {
+          // Venue tailoring is painted into the shared torso atlas.
+          const center=Math.abs(x-(w-1)/2), lapel=Math.max(.5,2.75-y*.4);
+          const ivory=baseHex==="#ded0b2";
+          const tie=isFront && (config.formalTie==="bow"
+            ? (y===2&&center<=1.5)||(y===3&&center<=.5)
+            : (y>=2&&y<=7&&center<=.5)||(y===7&&center<=1.5));
+          ctx.fillStyle = tie ? patternHex
+            : isFront && y<=6 && center<lapel ? centerHex
+            : isFront && y<=7 && center<lapel+1.25 ? (ivory?"#352d38":shadeHex(baseHex,.16))
+            : isFront && y===4 && x>=w-4 && x<=w-3 ? "#f7ebd4"
+            : isFront && (y===8||y===10) && x===w/2 ? "#bb976b"
+            : isFront && config.formalTie==="long" && y>1 && y<h-1 && (x===2||x===w-3) ? shadeHex(baseHex,.065)
+            : y===h-1 ? shadeHex(baseHex,-.14) : baseHex;
+          ctx.fillRect(x,y,1,1);
+          continue;
+        }
         if (isTurnoutCoat) {
           // Lime-silver reflective tape wraps the chest and waist.
           const center = isFront && x === Math.floor(w / 2);
@@ -319,6 +336,7 @@ export function getTorsoMaterials(config, debugPlaceholder = false) {
     "torso",
     debugPlaceholder ? "dbg" : "real",
     config.topStyle,
+    config.formalTie,
     hasContouredBodice(config) ? "contoured-" + config.body : "none",
     config.skin,
     config.topColor,

@@ -1,6 +1,10 @@
 import * as THREE from "three";
-import {buildCompanionLook,readyOutfit} from "./companion-look.js";
+import {readyOutfit} from "./companion-look.js";
+import {buildWorldNpc,NPC_FLOOR_OFFSET} from "./world-npc-look.js";
+import {buildCasinoGown} from "../npcs3d/casino-look.js";
 import { routinePose } from "../shared/interior-life.js";
+import {interiorRoom} from "../shared/interiors.js";
+import {CasinoActivities} from "./casino-activities.js";
 import { applyDancePose, dancerTiming } from "./interior-dance.js";
 import { createNameTag } from "./nametag.js";
 import { DateSceneVisual,applyDateSeat,disposeDateProp,makeDateServing } from "./date-scene.js";
@@ -40,15 +44,18 @@ export class InteriorPeople {
     this.parent=parent;
     this.type=type;
     this.actors = cast.map(actor => this.makeActor(actor));
+    this.casino=type==="luckyTideCasino"?new CasinoActivities(interiorRoom(type),this.actors):null;
     this.dateScene=new DateSceneVisual(parent);
     this.ambientService=new AmbientInteriorService(parent,type,cast);
   }
 
   makeActor(actor){
       const outfitId=actor.companion?readyOutfit(actor.outfitId):null;
-      const built = buildCompanionLook(actor.presetId,outfitId,{articulated:true, scale:actor.vendor ? .86 : undefined});
+      const options={outfitId,articulated:true};
+      const fitted=this.type==="luckyTideCasino"&&!actor.companion?buildCasinoGown(actor.presetId,options):null;
+      const built=fitted??buildWorldNpc(actor.presetId,options);
       built.group.name = actor.id;
-      built.group.position.set(actor.x,actor.seat || (actor.vendor ? .12 : .04),actor.z);
+      built.group.position.set(actor.x,actor.seat || (actor.elevY ?? 0) + NPC_FLOOR_OFFSET,actor.z);
       built.group.rotation.y = actor.heading;
       this.parent.add(built.group);
       const dance = actor.routine === "dance" && !actor.vendor && !actor.seat ? dancerTiming(actor) : null;
@@ -147,7 +154,7 @@ export class InteriorPeople {
     if(entry)entry.socialEmote=companionEmote(clip,this.time??0,delay);
   }
 
-  tick(time,player) {
+  tick(time,player,hideUpper=false,speakerId=null) {
     const dt=Math.min(.1,Math.max(0,time-(this.time??time)));
     this.time = time;
     // Stage animations follow a real elapsed clock, not the room's capped
@@ -157,7 +164,10 @@ export class InteriorPeople {
     if(pending && readyOutfit(pending.actor.outfitId))this.syncCompanion(pending.actor);
     this.dateScene.tick(dateTime,player);
     const ambientHost=this.ambientService.tick(time,dt,player,this.actors,Boolean(this.dateScene.scene));
+    this.casino?.tick(time,dt,player,hideUpper,speakerId);
     this.actors.forEach((entry,i) => {
+      if(this.casino&&entry.actor.casinoGuest)return;
+      if(entry.missionStaged)return;
       const {actor,built,dance,look,speakingFrom,speakingUntil,rainFrom,rainUntil,rainLook,rainPower,partyMoving}=entry;
       if(entry===ambientHost || this.dateScene.actorService(entry,dateTime))return;
       const motion=routinePose(actor,time,i,time < speakingUntil);
@@ -285,6 +295,7 @@ export class InteriorPeople {
 
   dispose() {
     this.stopServing();
+    this.casino?.dispose();
     for (const entry of this.actors) {
       const {built,prop,browseSample,tag}=entry;
       clearHomeAccessories(entry);

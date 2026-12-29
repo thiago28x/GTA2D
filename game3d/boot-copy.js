@@ -1,3 +1,4 @@
+import { overrideTranslationRows } from "../shared/translation-overrides.js";
 import { makeUiTranslator } from "../shared/ui-locale.js";
 
 // Keep the initial error copy independent of the main UI/mission graph.
@@ -31,7 +32,7 @@ export const BOOT_COPY = [
   ["Ready","Pronto","Listo","Pronto"],
 ];
 
-const translate = makeUiTranslator(BOOT_COPY);
+const translate = makeUiTranslator(overrideTranslationRows("game", BOOT_COPY));
 export function bootText(source, values = {}, locale) {
   return translate(source, locale).replace(/\$\{(\w+)\}/g, (full, key) => values[key] ?? full);
 }

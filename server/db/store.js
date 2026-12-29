@@ -17,6 +17,7 @@ import { resolve } from "path";
 import { SQL } from "bun";
 import { memoryAccountMethods, pgAccountMethods } from "./accounts-store.js";
 import { memoryAnalyticsMethods, pgAnalyticsMethods } from "./analytics-store.js";
+import { memoryDeviceMethods, pgDeviceMethods } from "./device-store.js";
 import { memoryFeatureRequestMethods, pgFeatureRequestMethods } from "./feature-requests-store.js";
 import { memoryEmailSuppressionMethods, pgEmailSuppressionMethods } from "./email-suppressions-store.js";
 import { sessionHousing } from "../../shared/session-housing.js";
@@ -61,6 +62,7 @@ class MemoryStore {
     this.flags = new Map(); // playerId -> Set(flagKey)
     this._initAccounts();
     this._initAnalytics();
+    this._initDevices();
     this._initFeatureRequests();
     this._initEmailSuppressions();
     this._initVehicles();
@@ -727,8 +729,8 @@ class PostgresStore {
   }
 }
 
-Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods, memoryFridgeMethods, memoryCollectionDeliveryMethods, memoryEmailSuppressionMethods);
-Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods, pgFridgeMethods, pgCompanionWardrobeMethods, pgCollectionDeliveryMethods, pgEmailSuppressionMethods);
+Object.assign(MemoryStore.prototype, memoryAccountMethods, memoryAnalyticsMethods, memoryDeviceMethods, memoryFeatureRequestMethods, memoryVehicleMethods, memoryChatMethods, memoryFriendMethods, memoryCollectibleMethods, memoryProfileMethods, memoryFridgeMethods, memoryCollectionDeliveryMethods, memoryEmailSuppressionMethods);
+Object.assign(PostgresStore.prototype, pgAccountMethods, pgAnalyticsMethods, pgDeviceMethods, pgFeatureRequestMethods, pgVehicleMethods, pgChatMethods, pgFriendMethods, pgCollectibleMethods, pgChallengeEscrowMethods, pgProfileMethods, pgFridgeMethods, pgCompanionWardrobeMethods, pgCollectionDeliveryMethods, pgEmailSuppressionMethods);
 
 export function createStore({ databaseUrl = "" } = {}) {
   if (databaseUrl) {

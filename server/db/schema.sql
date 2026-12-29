@@ -325,6 +325,33 @@ CREATE INDEX IF NOT EXISTS play_sessions_player_started_idx
   ON play_sessions (player_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS play_sessions_started_idx
   ON play_sessions (started_at DESC) WHERE is_test = FALSE AND is_impersonation = FALSE;
+CREATE TABLE IF NOT EXISTS player_devices (
+  player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  device_key TEXT NOT NULL,
+  model TEXT,
+  platform TEXT,
+  platform_version TEXT,
+  browser TEXT,
+  device_type TEXT,
+  gpu TEXT,
+  device_memory_gb REAL,
+  cpu_cores INTEGER,
+  screen_width INTEGER,
+  screen_height INTEGER,
+  device_pixel_ratio REAL,
+  touch BOOLEAN NOT NULL DEFAULT FALSE,
+  perf_tier TEXT NOT NULL DEFAULT 'unknown',
+  avg_fps REAL,
+  p95_frame_ms REAL,
+  quality_tier TEXT,
+  pixel_scale INTEGER,
+  session_count INTEGER NOT NULL DEFAULT 1,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, device_key)
+);
+CREATE INDEX IF NOT EXISTS player_devices_tier_idx
+  ON player_devices (perf_tier, last_seen_at DESC);
 CREATE TABLE IF NOT EXISTS analytics_events (
   id BIGSERIAL PRIMARY KEY,
   player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,

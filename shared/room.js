@@ -103,6 +103,7 @@ function advanceInputs(player, dt, simulate) {
     return;
   }
   while (queue.length && queue[0].dt <= player.inputCredit + 1e-9) {
+    if (player.pendingBoarding && queue[0].seq > player.pendingBoarding.afterSeq) break;
     const input = queue.shift();
     simulate(input, input.dt);
     player.inputCredit = Math.max(0, player.inputCredit - input.dt);
@@ -116,6 +117,29 @@ function resetMovement(player) {
   player.lastSeq = player.lastReceivedSeq;
   player.inputCredit = 0;
   player.jumpHeld = false;
+  if (player.pendingBoarding) {
+    player.vehicleActionId = player.pendingBoarding.actionId;
+    player.pendingBoarding = null;
+  }
+}
+
+// A reconnect or network stall can deliver a whole second of controls at
+// once. A queue as long as the stall never drains if inputs continue at
+// tick rate. Keep the newest catch-up window, retiring superseded commands
+// without awarding any movement time.
+function queueMovement(player, input) {
+  const queue = player.inputQueue;
+  queue.push(input);
+  let seconds = 0;
+  for (let i = queue.length - 1; i >= 0; i--) {
+    seconds += queue[i].dt;
+    if (seconds > NET_DEFAULTS.MAX_CATCHUP_SECONDS + 1e-9 ||
+        queue.length - i > NET_DEFAULTS.MAX_INPUT_QUEUE) {
+      player.lastSeq = queue[i].seq;
+      queue.splice(0, i + 1);
+      break;
+    }
+  }
 }
 
 export class GameRoom {
@@ -578,16 +602,19 @@ export class GameRoom {
       return true;
     }
     if (player.interior || player.storyFreeze || player.pendingRespawn) return true;
-    if (player.inputQueue.length >= NET_DEFAULTS.MAX_INPUT_QUEUE) {
-      player.inputQueue.shift();
-    }
-    player.inputQueue.push(input);
+    queueMovement(player, input);
     return true;
   }
 
-  handleVehicleEnter(playerId, vehicleNetId) {
+  handleVehicleEnter(playerId, vehicleNetId, actionId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    const previousAction = player.vehicleActionId;
+    const ordered = Number.isSafeInteger(actionId) && actionId > 0;
+    if (ordered) {
+      player.pendingBoarding = null;
+      player.vehicleActionId = actionId;
+    }
     if (player.interior) return { ok: false, code: "IN_INTERIOR" };
     const id = wireNumber(vehicleNetId);
     if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, code: "VEHICLE_NOT_FOUND" };
@@ -597,8 +624,21 @@ export class GameRoom {
         (target?.depotCabOwner && target.depotCabOwner !== player.id)) return { ok: false, code: "VEHICLE_OCCUPIED" };
     const theft = target?.state === VEHICLE_STATE.TRAFFIC;
     const waterPilotWasDown = target?.spec?.category === "watercraft" && target.riderDead;
+    // The final approach and the enter request often arrive in one burst.
+    // Spend only time already earned by the room, with normal collisions.
+    if (ordered && target && player.vehicleId === null && player.inputQueue.length && player.inputCredit > 0) {
+      this.advanceOnFoot(player, 0);
+      this.grid.upsert(player.id, player.x, player.z);
+    }
     const approach = { x: player.x, z: player.z };
     const res = this.vehicles.enterVehicle(id, player, this.tickCount);
+    if (ordered && res.code === "TOO_FAR" && player.inputQueue.length) {
+      // The last step hasn't earned its tick yet. Retry exactly once after
+      // those controls, before any driving commands, with all checks intact.
+      player.vehicleActionId = previousAction;
+      player.pendingBoarding = { id, actionId, afterSeq: player.lastReceivedSeq };
+      return { ok: false, code: "PENDING_APPROACH" };
+    }
     if (res.ok) {
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
@@ -1085,9 +1125,13 @@ export class GameRoom {
     this.grid.upsert(p.id, p.x, p.z);
   }
 
-  handleVehicleExit(playerId) {
+  handleVehicleExit(playerId, actionId) {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, code: "PLAYER_NOT_FOUND" };
+    if (Number.isSafeInteger(actionId) && actionId > 0) {
+      player.pendingBoarding = null;
+      player.vehicleActionId = actionId;
+    }
     if (player.storyFreeze || missionCurbsideLocked(player)) return { ok: false, code: "SCENE_ACTIVE" };
     const car = this.vehicles.get(player.vehicleId);
     const res = this.vehicles.exitVehicle(player, this.tickCount);
@@ -1300,6 +1344,25 @@ export class GameRoom {
       this._pendingDepartures.size || this.interactions?.hasPendingWork?.());
   }
 
+  advanceOnFoot(player, dt) {
+    let colliders, vehicleObs;
+    advanceInputs(player, dt, (input, seconds) => {
+      if (input.jump && !player.jumpHeld && player.mode === PLAYER_MODE.ON_FOOT &&
+          recoverPlayer(this, player, input)) {
+        colliders = vehicleObs = null;
+      }
+      player.jumpHeld = !!input.jump;
+      colliders ??= this.colliderGrid.query(player.x, player.z, 8);
+      vehicleObs ??= this.vehicles.getNearbyObstacles(player.x, player.z, 12);
+      stepPlayerOnFoot(player, input, seconds, {
+        azimuth: input.azimuth ?? 0,
+        colliders,
+        vehicleObstacles: vehicleObs,
+        map: this.map,
+      });
+    });
+  }
+
   step(dt) {
     const start = performance.now();
     const clampedDt = Math.max(0, Math.min(0.1, dt));
@@ -1310,6 +1373,11 @@ export class GameRoom {
     // 1. Step all connected players (on foot or driving an authoritative vehicle)
     for (const player of this.players.values()) {
       this.npcs?.maintain?.(player);
+      if (player.pendingBoarding && (player.pendingRespawn || player.interior || player.storyFreeze ||
+          missionCurbsideLocked(player) || player.vehicleId !== null)) {
+        player.vehicleActionId = player.pendingBoarding.actionId;
+        player.pendingBoarding = null;
+      }
       if (player.pendingRespawn) {
         player.pendingRespawn.remaining -= clampedDt;
         if (player.pendingRespawn.remaining <= 1e-8) this.finishRespawn(player);
@@ -1366,22 +1434,13 @@ export class GameRoom {
         }
       } else {
         player.honkTimer = 0;
-        let colliders, vehicleObs;
-        advanceInputs(player, clampedDt, (input, seconds) => {
-          if (input.jump && !player.jumpHeld && player.mode === PLAYER_MODE.ON_FOOT &&
-              recoverPlayer(this, player, input)) {
-            colliders = vehicleObs = null;
-          }
-          player.jumpHeld = !!input.jump;
-          colliders ??= this.colliderGrid.query(player.x, player.z, 8);
-          vehicleObs ??= this.vehicles.getNearbyObstacles(player.x, player.z, 12);
-          stepPlayerOnFoot(player, input, seconds, {
-            azimuth: input.azimuth ?? 0,
-            colliders,
-            vehicleObstacles: vehicleObs,
-            map: this.map,
-          });
-        });
+        this.advanceOnFoot(player, clampedDt);
+        const boarding = player.pendingBoarding;
+        if (boarding && player.lastSeq >= boarding.afterSeq) {
+          player.pendingBoarding = null;
+          player.vehicleActionId = boarding.actionId;
+          this.handleVehicleEnter(player.id, boarding.id);
+        }
       }
     }
 
@@ -1535,7 +1594,10 @@ export class GameRoom {
           mode: self.mode,
           vehicleId: self.vehicleId,
           animState: self.animState,
-          lastSeq: self.lastSeq,
+          // A queue overflow may retire later input while a boarding
+          // decision is pending. Do not acknowledge past the action yet.
+          lastSeq: self.pendingBoarding ? Math.min(self.lastSeq, self.pendingBoarding.afterSeq) : self.lastSeq,
+          vehicleActionId: self.vehicleActionId ?? 0,
           money: self.money,
           hp: self.law.hp,
           armor: self.armor,

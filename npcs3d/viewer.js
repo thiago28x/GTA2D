@@ -10,6 +10,7 @@ import {
   NPC_TOP_STYLES,
 } from "./archetypes.js";
 import { buildNpc } from "./builders.js";
+import { buildCasinoGown } from "./casino-look.js";
 import { applyNpcEmote, NPC_EMOTES } from "./emotes.js";
 import {addStudioHomeOptions,applyStudioHome,clearStudioHome,studioHomeClip} from "./studio-home-routines.js";
 import { addStudioRoutineOptions, applyStudioRoutine, clearStudioRoutine, studioRoutineClip } from "./studio-routines.js";
@@ -23,6 +24,8 @@ import {
 import { PixelNpcRenderer } from "./renderer.js";
 import { createNpcStudioScheduler, npcStudioConfigChangeNeedsRebuild } from "./studio-scheduler.js";
 import { createCachedSolidMaterial, createCoastalGroundTexture } from "./textures.js";
+
+const buildStudioNpc=(config,options)=>buildCasinoGown(config,options)??buildNpc(config,options);
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelNpcRenderer(canvas, {
@@ -174,7 +177,8 @@ let activeEmote = null;
 let emoteTime = 0;
 let isPlaying = true;
 let debugPlaceholder = false;
-let currentPresetIndex = 1; // Start on the iconic Hawaiian Heavy Tourist!
+const linkedPreset=NPC_STUDIO_PRESETS.findIndex(p=>"#"+p.id===location.hash);
+let currentPresetIndex=linkedPreset<0?1:linkedPreset;
 let currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
 let activeNpcEntries = [];
 let npcGroup = new THREE.Group();
@@ -196,7 +200,7 @@ function rebuildSceneNpcs(refocus = false) {
   const options = { debugPlaceholder, articulated: true };
 
   if (viewMode === "single") {
-    const npc = buildNpc(currentConfig, options);
+    const npc = buildStudioNpc(currentConfig, options);
     npc.group.position.set(0, 0, 0.25);
     npcGroup.add(npc.group);
     activeNpcEntries.push({ npc, phaseOffset: 0, baseX: 0, baseZ: 0.25 });
@@ -245,7 +249,7 @@ function rebuildSceneNpcs(refocus = false) {
       const itemsInRow = Math.min(cols, NPC_STUDIO_PRESETS.length - row * cols);
       const x = (col - (itemsInRow - 1) * 0.5) * spacingX;
       const z = -2.4 + row * spacingZ;
-      const npc = buildNpc(preset, options);
+      const npc = buildStudioNpc(preset, options);
       npc.group.position.set(x, 0, z);
       // Slight varied facing toward street / sidewalk for lively crowd feel
       npc.group.rotation.y = ((idx % 5) - 2) * 0.14;

@@ -10,7 +10,7 @@ export const zone=(x,z,w,d,finish,color)=>({x,z,w,d,finish,color});
 // stair ramp. Use the same pure-data contract for an indoor mezzanine,
 // with a strict stair-height transition so ground movement cannot snap up
 // through the side of a flight. Coordinates are relative to the stair.
-function mezzanineCollider(level,props){
+function mezzanineCollider(level,props,partitions){
   const s=level.stairs,halfW=s.w/2,halfD=s.d/2;
   const rel=(x,z,w,d)=>({minX:x-s.x-w/2,maxX:x-s.x+w/2,minZ:z-s.z-d/2,maxZ:z-s.z+d/2});
   const deck=rel(level.x,level.z,level.w,level.d);
@@ -22,6 +22,12 @@ function mezzanineCollider(level,props){
     const c=Math.abs(Math.cos(p.heading??0)),sin=Math.abs(Math.sin(p.heading??0));
     return [rel(p.x,p.z,p.w*c+p.d*sin,p.w*sin+p.d*c)];
   });
+  // Upstairs walls are deck obstacles only; the ground floor underneath stays open.
+  for(const w of partitions)if(w.level==="mezzanine"){
+    const t=.16, dx=w.x2-w.x1,dz=w.z2-w.z1,len=Math.hypot(dx,dz);
+    if(len>.06)obstacles.push(rel((w.x1+w.x2)/2,(w.z1+w.z2)/2,
+      Math.abs(dx)+t*Math.abs(dz)/len,Math.abs(dz)+t*Math.abs(dx)/len));
+  }
   const landing={minX:-halfW+.11,maxX:halfW-.11,minZ:-halfD-.55,maxZ:-halfD+.035};
   const stair={
     topY:level.y,dirX:0,dirZ:1,
@@ -61,11 +67,11 @@ export function serviceRoom({
     const spec=homePropSpec(p);
     if(!spec)throw Error("Unknown service room prop: "+p.type);
     return spec;
-  }).filter(p=>p.solid&&p.level!=="mezzanine"&&!(mezzanine&&p.type==="steelStair")).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));
+  }).filter(p=>p.solid&&p.level!=="mezzanine"&&!(mezzanine&&p.type===(mezzanine.stairType??"steelStair"))).map(p=>collision(p.x,p.z,p.w/2,p.d/2,p.heading??0));
   return Object.freeze({label,width,depth,wallHeight,entryX,entryWidth,palette,style,props,walls,zones,signs,regions,exterior,mezzanine,
     previewElevation,previewAzimuth,
     spawn:Object.freeze({x:entryX,z:hd-.82,heading:Math.PI}),
     exit:Object.freeze({x:entryX,z:hd-.52,radius:Math.min(1.05,entryWidth*.69)}),
-    colliders:Object.freeze([...hull,...partitions.map(wallCollision),...furnishing,...(mezzanine?[mezzanineCollider(mezzanine,props)]:[])]),
+    colliders:Object.freeze([...hull,...partitions.filter(w=>w.level!=="mezzanine").map(wallCollision),...furnishing,...(mezzanine?[mezzanineCollider(mezzanine,props,partitions)]:[])]),
   });
 }

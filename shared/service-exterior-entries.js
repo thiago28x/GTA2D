@@ -1,5 +1,6 @@
 import {COLLECTION_MUSEUM} from "./collection-museum.js";
 import {DEFINITELY_YOURS} from "./definitely-yours.js";
+import {LUCKY_TIDE_CASINO} from "./lucky-tide-casino.js";
 // Exact authored Vice Key venue placements, with matching model entrances.
 // Explicit editor links on another instance of the same preset are safe;
 // merely placing a decorative copy must not add a mission location.
@@ -13,6 +14,7 @@ export const SERVICE_EXTERIOR_LINKS = Object.freeze({
   pawnShop:Object.freeze({siteId:"vk-collection-pawn",presetKey:"definitelyYours"}),
   outfitters:Object.freeze({presetKey:"viceLaurelBoutique",allPlacements:true}),
   fishMarket:Object.freeze({presetKey:"viceNetMarket",allPlacements:true}),
+  luckyTideCasino:Object.freeze({presetKey:"luckyTideCasino",allPlacements:true}),
 });
 
 // New personnel doors use these coordinates in both the actual exterior mesh
@@ -30,6 +32,10 @@ export function serviceExteriorType(anchor) {
 
 export function serviceDoorLocal(type, anchor, pad=1.15) {
   const scale = anchor.scale || 1;
+  if(type==="luckyTideCasino"){
+    const spec=LUCKY_TIDE_CASINO;
+    return {x:spec.canopyX*scale,z:(spec.offsetZ+spec.depth/2)*scale+pad,yaw:0};
+  }
   if(type==="collectionMuseum")return {x:0,z:(COLLECTION_MUSEUM.offsetZ+COLLECTION_MUSEUM.depth/2)*scale+pad,yaw:0};
   if(type==="pawnShop")return {x:3.61*scale,z:(DEFINITELY_YOURS.bodyZ+DEFINITELY_YOURS.bodyD/2)*scale+pad,yaw:0};
   if(type==="outfitters"||type==="fishMarket")return {x:-anchor.bodyHalfW*.44,z:(anchor.bodyOffsetZ??0)+anchor.bodyHalfD+pad,yaw:0};

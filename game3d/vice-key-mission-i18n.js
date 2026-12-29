@@ -1,3 +1,4 @@
+import { overrideTranslationRows } from "../shared/translation-overrides.js";
 import { VICE_KEY_MISSION_COPY } from "./vice-key-mission-copy.js";
 
 // Match the existing landing-page locale precedence, including its saved setting.
@@ -46,7 +47,7 @@ function templatePattern(text) {
   }
   return new RegExp(pattern + escapeRegex(text.slice(offset)) + "$");
 }
-for (const [english, pt, es, it] of VICE_KEY_MISSION_COPY) {
+for (const [english, pt, es, it] of overrideTranslationRows("missions", VICE_KEY_MISSION_COPY)) {
   const row = { pt, es, it };
   for (const locale of LOCALES) if (row[locale] && !reverse.has(row[locale])) reverse.set(row[locale], english);
   if (![...english.matchAll(token)].length) {

@@ -28,7 +28,7 @@ function linear(color) {
 function srgb(color) {
   return tColor.set(color).toArray().map(c => c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055);
 }
-function makePalette(p) {
+export function homeFurniturePalette(p) {
   return {wall:"#f2dbbe",accent:"#69958d",wood:"#a2674e",trim:"#fff0cd",textile:"#b26860",...p};
 }
 function toWorld(part, x, z) {
@@ -89,7 +89,7 @@ function cylinderShape(top,bottom,height) {
   return [cylinders.get(key),r,height,r];
 }
 export class Batch {
-  constructor(lights,walls){this.pos=[];this.colors=[];this.lights=lights;this.walls=walls;}
+  constructor(lights,walls,ambient=1){this.pos=[];this.colors=[];this.lights=lights;this.walls=walls;this.ambient=ambient;}
   push(geometry,w,h,d,x,y,z,color,o={}){
     if(!geometry||w<=0||h<=0||d<=0)return;
     const base=linear(color),p=geometry.attributes.position,n=geometry.attributes.normal;
@@ -103,7 +103,7 @@ export class Batch {
       local.fromBufferAttribute(p,j).multiply(scale).applyMatrix4(matrix);
       const px=local.x+x,py=local.y+y,pz=local.z+z;
       normal.fromBufferAttribute(n,j).transformDirection(matrix);
-      const f=.43+.49*Math.max(0,normal.y)+.12*Math.max(0,-normal.x)+.16*Math.max(0,normal.z);
+      const f=(.43+.49*Math.max(0,normal.y)+.12*Math.max(0,-normal.x)+.16*Math.max(0,normal.z))*this.ambient;
       if(o.sampleVertices||w>1.45||d>1.45)lightAt(o.sampleVertices?px:px*.88+x*.12,o.sampleVertices?pz:pz*.88+z*.12,py);
       const e=clamp(o.glow??0,0,1);
       const depthTint=normal.y>.6?0:.031;
@@ -496,11 +496,19 @@ function lampsFor(all){
   return all.flatMap(p=>p.light?[{x:p.x,z:p.z,y:(p.y??0)+p.light.y,radius:p.light.radius,strength:p.light.strength,
     tint:srgb(p.color??p.light.color)}]:[]);
 }
+// Shared with the Models Studio so its isolated props use the finished mesh
+// (including the hinged fridge door) rather than a second display model.
+export function buildHomePropMesh(entry) {
+  const {p,api:b}=entry;
+  if(p.type==="fridge")return buildHingedFridge(entry);
+  if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+  return buildHomeActivityProp(entry);
+}
 export function buildHomeInterior(plan,parent){
   const group=new THREE.Group();
   group.name=`${plan.label} · ground floor`;
   parent.add(group);
-  const palette=makePalette(plan.palette),style={...palette,style:plan.style,wallHeight:plan.wallHeight??2.36};
+  const palette=homeFurniturePalette(plan.palette),style={...palette,style:plan.style,wallHeight:plan.wallHeight??2.36};
   const polys=floorPolygons(plan.floors),props=plan.props.map(p=>{const spec=lookupProp(p,palette);return plan.rooms?mountHomeFixture(spec,plan.walls):spec;});
   const lights=lampsFor(props),walls=plan.walls,uppers=[];
   const base=new Batch(lights,walls);
@@ -526,13 +534,8 @@ export function buildHomeInterior(plan,parent){
       batch=wallFurniture.get(key).batch;
     }
     const b=batch.api(p,extraPools);
-    const entry={p,api:b,makeBatch,group};
-    if(p.type==="fridge")motions.set(activityFixtureKey(i),buildHingedFridge(entry));
-    else {
-      if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
-      const motion=buildHomeActivityProp(entry);
-      if(motion)motions.set(activityFixtureKey(i),motion);
-    }
+    const motion=buildHomePropMesh({p,api:b,makeBatch,group});
+    if(motion)motions.set(activityFixtureKey(i),motion);
   }
   for(const {batch,normalX,normalZ} of wallFurniture.values()){
     const mesh=batch.addTo(group,"Wall-mounted residential fixtures");

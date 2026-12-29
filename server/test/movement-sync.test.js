@@ -1,7 +1,8 @@
 import { expect, it } from "bun:test";
 import { replayDriving } from "../../game3d/vehicle-prediction.js";
 import { NetClient, NET_STATE } from "../../game3d/net.js";
-import { sampleTouchStick, touchDriveInput } from "../../game3d/touch-joystick.js";
+import { createTouchPedals, sampleTouchStick, touchDriveInput } from "../../game3d/touch-joystick.js";
+import { dispatchActiveRoomAction } from "../realtime/active-room-actions.js";
 import { sanitizeInput } from "../../shared/protocol.js";
 import { stepPlayerOnFoot, vehicleObstacle } from "../../shared/player-physics.js";
 import { DEFAULT_VEHICLE_SPEC, stepVehicle } from "../../shared/vehicle-physics.js";
@@ -17,7 +18,7 @@ async function setup() {
   client.state = NET_STATE.ONLINE;
   client.ws = {
     readyState: WebSocket.OPEN,
-    send(raw) { room.enqueueInput(player.id, JSON.parse(raw)); },
+    send(raw) { dispatchActiveRoomAction(room, player.id, JSON.parse(raw), false); },
   };
   return { room, player, client };
 }
@@ -51,6 +52,99 @@ for (const fps of [8, 14, 40, 60, 144]) {
     expect(player.z).toBeCloseTo(local.z, 6);
   });
 }
+
+it("a stalled uplink cannot keep the player running through old steps after release", async () => {
+  const {room, player, client} = await setup();
+  for (let i = 0; i < 25; i++) room.step(.05);
+  for (let i = 0; i < 25; i++) client.sendInput({moveX:1, moveY:0, sprint:true}, .05);
+  for (let i = 0; i < 8; i++) {
+    client.sendInput({}, .05);
+    room.step(.05);
+  }
+  expect(player.lastSeq).toBe(client.seq);
+  expect(player.speed).toBe(0);
+  expect(player.x).toBeLessThan(2);
+});
+
+it("delayed foot and vehicle snapshots cannot undo newer enter, exit or re-entry requests", async () => {
+  const {room, player, client} = await setup();
+  const car = room.vehicles.spawnVehicle({modelId:"redHatchback", x:3, z:0});
+  const self = () => room.buildSnapshotFor(player.id).snapshot.self;
+  const walking = self();
+  client.sendVehicleEnter(car.netId);
+  for (let i = 0; i < 50; i++) room.step(.05);
+  const seated = self();
+  expect(seated.vehicleId).toBe(car.netId);
+  expect(client.acceptMovement(walking)).toBe(false);
+  expect(client.acceptMovement(seated)).toBe(true);
+  client.sendVehicleExit();
+  const outside = self();
+  expect(outside.vehicleId).toBeNull();
+  expect(client.acceptMovement(seated)).toBe(false);
+  client.sendVehicleEnter(car.netId);
+  expect(client.acceptMovement(outside)).toBe(false);
+  expect(client.acceptMovement(seated)).toBe(false);
+  expect(client.acceptMovement(self())).toBe(true);
+  expect(self().vehicleId).toBe(car.netId);
+});
+
+it("the final partial walk reaches the door before the range check, using only earned time", async () => {
+  for (const paid of [true, false]) {
+    const {room, player, client} = await setup();
+    const car = room.vehicles.spawnVehicle({modelId:"redHatchback", x:6.61, z:0});
+    if (paid) room.step(.05);
+    client.recordInput({moveX:1, moveY:0}, 0, .04);
+    client.sendVehicleEnter(car.netId);
+    const self = () => room.buildSnapshotFor(player.id).snapshot.self;
+    if (!paid) {
+      expect(player.x).toBe(0);
+      expect(client.acceptMovement(self())).toBe(false);
+      room.step(.05);
+    }
+    expect(player.vehicleId).toBe(car.netId);
+    expect(client.acceptMovement(self())).toBe(true);
+    expect(client.unsentInput).toBeNull();
+  }
+});
+
+it("rechecks occupancy after the approach, honours cancellation and accepts genuine denials", async () => {
+  for (const cancel of [true, false]) {
+    const {room, player, client} = await setup();
+    const car = room.vehicles.spawnVehicle({modelId:"redHatchback", x:6.61, z:0});
+    client.sendInput({right:true}, .05);
+    client.sendVehicleEnter(car.netId);
+    if (cancel) client.sendVehicleExit();
+    else {
+      const {player: other} = await room.addPlayer({id:"other",username:"other"});
+      other.x = car.x;
+      other.z = car.z;
+      expect(room.handleVehicleEnter(other.id, car.netId).ok).toBe(true);
+    }
+    room.step(.05);
+    expect(player.vehicleId).toBeNull();
+    expect(client.acceptMovement(room.buildSnapshotFor(player.id).snapshot.self)).toBe(true);
+  }
+});
+
+it("discards poses with incomplete history and applies only the newest walking pose per frame", async () => {
+  const {room, player, client} = await setup();
+  const self = () => room.buildSnapshotFor(player.id).snapshot.self;
+  const old = self();
+  for (let i=0; i<90; i++) {
+    client.sendInput({right:true}, .05);
+    room.step(.05);
+  }
+  expect(client.acceptMovement(old)).toBe(false);
+  expect(client.takeFootPose()).toBeNull();
+  expect(client.acceptMovement(self())).toBe(true);
+  client.sendInput({}, .05);
+  room.step(.05);
+  const newest = self();
+  client.acknowledge(newest.lastSeq);
+  expect(client.acceptMovement(newest)).toBe(true);
+  expect(client.takeFootPose()).toBe(newest);
+  expect(client.takeFootPose()).toBeNull();
+});
 
 it("waits for a whole command and never spends the same time twice", async () => {
   const { room, player, client } = await setup();
@@ -208,9 +302,10 @@ it("replays changing touch pressure at 20 Hz without sending every render frame"
   room.handleVehicleEnter(player.id, car.netId);
   const start = room.vehicles.serializeHot(car);
   const local = { ...car };
+  const pedals = { ...createTouchPedals(), gas: true };
   for (let frame = 0; frame < 120; frame++) {
-    const stick = sampleTouchStick(8 + frame / 12, -14 - frame / 6, 40);
-    const input = touchDriveInput({}, stick, car.spec);
+    const stick = sampleTouchStick(8 + frame / 12, 0, 40, true);
+    const input = touchDriveInput({}, stick, pedals, local.speed, 1 / 120);
     client.recordInput(input, 0, 1 / 120);
     stepVehicle(local, input, 1 / 120, [], car.spec);
     if (frame % 6 === 5) room.step(0.05);

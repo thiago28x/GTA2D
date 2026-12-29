@@ -28,6 +28,10 @@
   --th-red: #e83a2a;
   --th-green: #8ee63a;
   --th-green-dark: #3f8f12;
+  --th-positive: var(--th-green);
+  --th-positive-soft: #dcf7c5;
+  --th-positive-ink: #25602a;
+  --th-positive-pressed: #70bc2d;
   --th-checker: repeating-linear-gradient(90deg, var(--th-pink) 0 12px, var(--th-teal) 12px 24px);
   --th-stripes: linear-gradient(90deg, var(--th-yellow) 0 34%, var(--th-orange) 34% 67%, var(--th-red) 67% 100%);
   --th-display: "Arial Black", "Archivo Black", Impact, "Franklin Gothic Heavy", sans-serif;
@@ -637,7 +641,7 @@ body.th-game .interact-prompt kbd {
   height: 28px;
   padding: 0 7px;
   margin: 0;
-  background: linear-gradient(180deg, #ffe78a 0%, var(--th-yellow) 100%);
+  background: linear-gradient(180deg, var(--th-positive-soft), var(--th-positive));
   color: var(--th-ink);
   border: 2px solid var(--th-ink);
   border-bottom-width: 4px;
@@ -881,10 +885,13 @@ body.th-game .settings-tabs {
   border-bottom: 0;
   padding-bottom: 0;
   margin: 18px 0 0;
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--th-pink) var(--th-cream);
 }
-body.th-game .settings-tab {
+body.th-game .settings-tab,
+body.th-game .settings-store-tab {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -898,13 +905,16 @@ body.th-game .settings-tab {
   padding: 13px 18px;
   text-align: left;
 }
-body.th-game .settings-tab::after {
+body.th-game .settings-tab::after,
+body.th-game .settings-store-tab::after {
   content: "›";
   font-size: 20px;
   line-height: 1;
   opacity: 0.8;
 }
 body.th-game .settings-tab:hover { background: var(--th-teal); color: var(--th-ink); transform: translateX(4px); }
+body.th-game .settings-store-tab { text-decoration: none; box-sizing: border-box; }
+body.th-game .settings-store-tab:hover { background: var(--th-teal); color: var(--th-ink); transform: translateX(4px); }
 body.th-game .settings-tab[aria-selected="true"] {
   background: var(--th-yellow);
   color: var(--th-ink);
@@ -1326,6 +1336,8 @@ body.th-game #mobileAction {
   clip-path: none;
   box-shadow: 3px 3px 0 rgba(23, 20, 43, 0.6);
 }
+body.th-game #mobileAction { background: var(--th-positive); }
+body.th-game #mobileAction:active { background: var(--th-positive-pressed); }
 body.th-game #mobileFire { background: var(--th-pink); color: #fff; }
 body.th-game #mobileFire:active { background: var(--th-red); color: #fff; }
 body.th-game .mobile-stick {
@@ -1816,6 +1828,7 @@ body.th-game .profile-xp-text {
 body.th-game .chat-window { width: min(364px, calc(100vw - 28px)); }
 body.th-game .chat-header > span:first-child { white-space: nowrap; }
 body.th-game .settings-content { scrollbar-width: thin; scrollbar-color: var(--th-pink) var(--th-cream); }
+body.th-game .settings-content input[type="checkbox"]:enabled { accent-color: var(--th-positive-ink); }
 body.th-game .chat-messages { scrollbar-color: var(--th-pink) var(--th-cream); }
 
 /* ================= UNIFIED MISSION COMPONENTS =================
@@ -1844,11 +1857,11 @@ body.th-game .chat-messages { scrollbar-color: var(--th-pink) var(--th-cream); }
 }
 .mission-chip.is-kind-taxi { background: var(--th-teal); }
 .mission-chip.is-kind-contract { background: var(--th-pink); color: #fff; }
-.mission-chip.is-available { background: var(--th-white); }
-.mission-chip.is-active { background: var(--th-yellow); }
+.mission-chip.is-available { background: var(--th-positive-soft); }
+.mission-chip.is-active { background: var(--th-positive); }
 .mission-chip.is-busy, .mission-chip.is-locked { background: #d9d2e4; color: var(--th-muted); }
 .mission-chip.is-reward_pending { background: var(--th-orange); color: #fff; }
-.mission-chip.is-completed, .mission-chip.is-succeeded { background: var(--th-green); }
+.mission-chip.is-completed, .mission-chip.is-succeeded { background: var(--th-positive); }
 .mission-chip.is-failed { background: var(--th-red); color: #fff; }
 .mission-chip.is-abandoned { background: var(--th-ink); color: var(--th-cream); }
 
@@ -1863,7 +1876,7 @@ body.th-game .mission-card::before {
   height: 8px;
   background: var(--th-checker);
 }
-body.th-game .mission-card.is-active { box-shadow: 4px 4px 0 var(--th-yellow), 7px 7px 0 var(--th-ink); }
+body.th-game .mission-card.is-active { box-shadow: 4px 4px 0 var(--th-positive), 7px 7px 0 var(--th-ink); }
 body.th-game .mission-card.is-completed { background: #f3ecd9; }
 body.th-game .mission-card-head {
   display: flex;
@@ -1903,7 +1916,10 @@ body.th-game .mission-card-foot {
 }
 .mission-payout-bar.is-collected strong { color: var(--th-green); }
 body.th-game .mission-card .mission-action { margin-top: 0; }
-body.th-game .mission-card .mission-action.is-abandon { background: var(--th-pink); color: #fff; }
+body.th-game .mission-card .mission-action:not(.is-abandon):enabled { background: var(--th-positive); color: var(--th-ink); }
+body.th-game .mission-card .mission-action:not(.is-abandon):enabled:hover { background: var(--th-positive-pressed); }
+body.th-game .mission-card .mission-action:disabled { background: #ece7f0; color: var(--th-muted); }
+body.th-game .mission-card .mission-action.is-abandon:enabled { background: var(--th-pink); color: #fff; }
 body.th-game .mission-card .mission-action.is-abandon:hover:not(:disabled) { background: var(--th-red); color: #fff; }
 
 /* Objective notice, shortcut, and saved current objective within Missions. */
@@ -2007,7 +2023,7 @@ body.th-game.touch-device #mobileAction {
 }
 body.th-game.touch-device #mobileAction span { display: block; }
 body.th-game.touch-device #mobileAction.vehicle-available:not(:active) {
-  background: #b9e8bd;
+  background: var(--th-positive-soft);
 }
 body.th-game.touch-device .mobile-action-vehicle-name {
   overflow: hidden;
@@ -2073,6 +2089,8 @@ body.th-game.touch-device .mobile-action-vehicle-name {
   background-repeat: repeat-x;
   filter: drop-shadow(0 3px 0 rgba(23, 20, 43, 0.35));
 }
+.mission-receipt.is-done .receipt-title { color: var(--th-positive-ink); }
+.mission-receipt.is-done .receipt-paid strong { color: var(--th-positive); }
 .mission-receipt.is-failed { transform: translateX(-50%) rotate(1.2deg); }
 .mission-receipt.is-failed .receipt-title { color: var(--th-red); }
 .mission-receipt.is-failed .receipt-paid strong { color: var(--th-red); }
@@ -2139,7 +2157,8 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
     font-size: 26px;
     padding: 8px 16px;
   }
-  body.th-game.touch-device .settings-tab {
+  body.th-game.touch-device .settings-tab,
+  body.th-game.touch-device .settings-store-tab {
     min-height: 54px;
     font-size: 15px;
     font-weight: 800;
@@ -2223,14 +2242,16 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
     overflow-y: auto;
   }
   body.th-game.touch-device .settings-subnav { display: none !important; }
-  body.th-game.touch-device .settings-tab {
+  body.th-game.touch-device .settings-tab,
+  body.th-game.touch-device .settings-store-tab {
     flex: 1 1 0;
     min-height: 40px;
     font-size: 14px;
     text-align: left;
     padding: 8px 16px;
   }
-  body.th-game.touch-device .settings-tab::after { display: none; }
+  body.th-game.touch-device .settings-tab::after,
+  body.th-game.touch-device .settings-store-tab::after { display: none; }
   body.th-game.touch-device .settings-content {
     display: block !important;
     grid-column: 2;

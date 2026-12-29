@@ -88,6 +88,7 @@ export class PixelBuildingRenderer {
     this.pixelScale = 3;
     this.outlineStrength = 0.85;
     this.zoom = 1.0;
+    this.maxZoom = 3.5;
 
     // Isometric camera orbit state (matches Ref #6 angle: +X down-right, +Z down-left)
     this.azimuth = Math.PI * 0.25; // 45 deg
@@ -234,7 +235,7 @@ export class PixelBuildingRenderer {
         e.preventDefault();
         const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 800 : 1);
         const factor = Math.exp(-Math.max(-200, Math.min(200, delta)) * (e.ctrlKey ? 0.01 : 0.0015));
-        this.zoom = Math.max(.05, Math.min(3.5, this.zoom * factor));
+        this.zoom = Math.max(.05, Math.min(this.maxZoom, this.zoom * factor));
         this._updateCamera();
         this.render();
       },

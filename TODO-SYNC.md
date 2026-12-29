@@ -5,6 +5,9 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex bounded stale controls and ordered boarding/exit acknowledgements. Touch Chrome 2px delayed snapshots and real WS passed. 102 pass, 3 baseline failures (solo diner, wall escape, garage SERVER_BUSY). Verify on A25 with updated room and client.
+- [x] Codex editor performance on dev. Chrome road click 7 ms, keyboard undo/redo 80–92 ms. Terrain, poles, road drawing and transforms batch detail work. Mixed edits matched history after idle.
+- [ ] Map 1 route gap in rays_beach_rescue from vicekey.beach_rescue to vicekey.beach_checkpoint_4 on both committed and working maps (editor-story-routes.test.js). Verify authored access before release.
 
 - [ ] **P0 Waifus:** verify actual OpenRouter, Stripe test subscription/webhook/portal and browser push opt-in before enabling paid access. Providers were mocked in smoke. See `docs/hooker.md`; no live charges or credentials in repo.
 - [ ] **P0 release:** manual Map 1 smoke on target PC/phone; check production-mode gates before deployment. Housing is enabled on dev, gated in production; do not silently enable paid deeds. Unmapped estates stay off the shop.
@@ -16,6 +19,10 @@ As of 2026-12-23 · Vice Key (Map 1)
 - [ ] **P2 email:** SES sender adapter exists; auth/receipt integration not verified. Confirm before wiring or sending.
 
 ## Verified / regression traps
+
+- Authored interaction range stays unchanged; green interior mission cues point to the actual NPC, with small ground cues reserved for non-NPC targets. Positive mission and interaction UI uses Vice Green, not the warning/selection palette.
+
+- Interior staff use street NPC scale and paint; named room residents are staged in place of mission clones (Bob's counter remains the same collection point). Diner and surf mission shifts use their author-assigned counter slots.
 
 - Bob's Garage is full-size (8.2 x 7 m) at its existing `vk-lot-90` pose; preserve the site-bound door, drive/foot approaches and mission/parts-counter links. Bank and neighbors are unchanged. 16 focused mission/collection/interior checks pass.
 

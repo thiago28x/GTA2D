@@ -35,6 +35,7 @@ import { DEFINITELY_YOURS } from "./definitely-yours.js";
 import { CHERRY_POPPERS } from "./cherry-poppers.js";
 import {COLLECTION_MUSEUM,collectionMuseumBody} from "./collection-museum.js";
 import { PELICAN_BANK, pelicanBankBody } from "./pelican-bank.js";
+import { luckyTideCasinoBodyParts } from "./lucky-tide-casino.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
 import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
@@ -491,6 +492,11 @@ function recipeFootprint(assetType, seed, scale, shopMassing) {
     const w=COLLECTION_MUSEUM.lotW*factor,d=COLLECTION_MUSEUM.lotD*factor;
     return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:[collectionMuseumBody(factor)]};
   }
+  if (arch === "luckyTideCasino") {
+    const w=recipe.casino.lotWidth*factor,d=recipe.casino.lotDepth*factor;
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,
+      parts:luckyTideCasinoBodyParts(factor,recipe.casino)};
+  }
   if (arch === "pelicanBank") {
     const w=PELICAN_BANK.lotW*factor,d=PELICAN_BANK.lotD*factor;
     return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:[pelicanBankBody(factor)]};
@@ -858,9 +864,17 @@ export function clearGroundCache() {
 }
 
 // Existing regions retain their authored parking and landscaping until opted in.
+function usesMapGround(map) {
+  return map?.regionId === "vice-key-1" || map?.ground?.overrides?.length;
+}
+
 export function resolveMapGround(map) {
-  return map?.regionId === "vice-key-1" || map?.ground?.overrides?.length
-    ? resolveGround(map) : null;
+  return usesMapGround(map) ? resolveGround(map) : null;
+}
+
+export function* resolveMapGroundSteps(map) {
+  if (!usesMapGround(map)) return null;
+  return yield* resolveGroundSteps(map);
 }
 
 // Use only the coastline and road reserve on islands without automatic lots.
@@ -869,13 +883,25 @@ export function resolveStandaloneFences(map) {
 }
 
 export function resolveGround(map, options = {}) {
+  const steps = resolveGroundSteps(map, options);
+  let step;
+  do { step = steps.next(); } while (!step.done);
+  return step.value;
+}
+
+// The editor can pause between polygon operations on an immutable revision.
+// Only completed solutions enter the shared cache. All other callers drain
+// the identical computation synchronously via resolveGround.
+export function* resolveGroundSteps(map, options = {}) {
   if (!map) return emptyResolver();
   const extraSites = options.extraSites || [];
   const overrides = overridesFor(map, options);
   const { geometry, passive, passiveIds } = separatePassiveFoliage(map, extraSites, overrides);
   const baseKey = computeSignature(map, extraSites, overrides, options, geometry);
   // Line edits reuse the lot solution and opening mask, including during undo.
-  const base = cachedGround(baseKey, () => computeGround(map, options, extraSites, overrides, baseKey, passiveIds));
+  const computed = cache.has(baseKey) ? null :
+    yield* computeGround(map, options, extraSites, overrides, baseKey, passiveIds);
+  const base = cachedGround(baseKey, () => computed);
   const { fenceLines = [], hiddenFences = [] } = map.ground || {};
   let ground = base;
   if (fenceLines.length || hiddenFences.length) {
@@ -970,7 +996,7 @@ function splitFenceRuns(runs) {
   return pieces;
 }
 
-function computeGround(map, options, extraSites, overrides, signature, passiveIds) {
+function* computeGround(map, options, extraSites, overrides, signature, passiveIds) {
   const diagnostics = [];
   const addDiagnostic = (d) => diagnostics.push({ severity: "warning", ...d });
   const overrideById = new Map();
@@ -983,11 +1009,13 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
 
   const land = getCustomIslandPolygon(map) ? cleanParts(landParts(map.terrain)) : legacyLand(map);
   const roadLayout = options.roadLayout || getRoadLayout(map);
+  yield;
   const sampledRoads = roadLayout.sampledRoads || [];
   const roadMargin = Number.isFinite(options.roadMargin) ? options.roadMargin : 0.25;
   const ribbons = [];
   const roadInfo = [];
   for (const road of sampledRoads) {
+    yield;
     const spec = road.spec || {};
     const sidewalk = getSidewalkSpec(road.road?.sidewalk ?? spec.defaultSidewalk);
     const width = Number(road.width ?? spec.width) || 5;
@@ -1001,6 +1029,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
       try { roadReserve = unionParts(ribbons); } catch { roadReserve = []; }
     }
   }
+  yield;
   let buildable = [];
   if (land.length) {
     buildable = roadReserve.length ? cleanParts(clip.difference(land, roadReserve)) : land;
@@ -1008,6 +1037,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
     buildable = [];
   }
 
+  yield;
   const clipSiteToBuildable = createGroundSiteClipper(buildable, intersectParts);
 
   // ---- owners and ground requests ----------------------------------------
@@ -1045,6 +1075,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
   const props = [];
   let syntheticExtra = null;
   for (const entry of entries) {
+    yield;
     const override = overrideById.get(entry.id);
     if (override) usedOverrides.add(entry.id);
     const action = override?.action;
@@ -1167,6 +1198,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
   const surfaceById = new Map();
   const higherAllowed = [];
   for (const surface of surfaces) {
+    yield;
     const override = surface.override;
     let parts = clipSiteToBuildable(surface.rect);
     const baseArea = partsArea(parts);
@@ -1238,6 +1270,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
 
   // ---- non-overlapping, capped nearest-owner lot cells --------------------
   for (const owner of owners) {
+    yield;
     if (owner.type !== "building") continue;
     const cap = owner.cap;
     let parts = clipSiteToBuildable(boxPart(owner.x, owner.z, cap, cap));
@@ -1420,6 +1453,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
   };
   if (options.driveways !== false) {
     for (const owner of owners) {
+      yield;
       if (owner.type !== "building") continue;
       if (!owner.lot?.length || usesOriginalPadLayout(owner.entry.pad)) continue;
       const override = owner.override;
@@ -1518,6 +1552,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
   let fenceMask = buildable;
   if (buildable.length && openingPolygons.length) {
     fenceMask = differenceParts(buildable, openingPolygons);
+    yield;
   }
 
   // ---- parked car validation / generated parking pads --------------------
@@ -1542,6 +1577,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
   };
   const freePads = [];
   for (const car of cars) {
+    yield;
     if (car.suppressed) {
       carResults.set(car.entry.id, { valid: false, reason: "override" });
       continue;
@@ -1717,6 +1753,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
   const fenceEdgeGrid = buildEdgeGrid(fenceMask);
   const authoredFences = [];
   for (const fence of fences) {
+    yield;
     const c = Math.cos(fence.rotY), s = Math.sin(fence.rotY);
     const half = fence.fp.halfW;
     const a = [round(fence.x - half * c), round(fence.z + half * s)];
@@ -1774,6 +1811,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
     const autoFenceEdgeGrid = autoFenceMask === fenceMask ? fenceEdgeGrid : buildEdgeGrid(autoFenceMask);
     const edgeEntries = [];
     for (const owner of owners) {
+      yield;
       if (owner.type !== "building" || !owner.autoFence || !owner.lot?.length || usesOriginalPadLayout(owner.entry.pad)) continue;
       let hash = hashString(String(owner.id));
       const kindIndex = parseInt(hash.slice(0, 4), 36) % 4;
@@ -1879,6 +1917,7 @@ function computeGround(map, options, extraSites, overrides, signature, passiveId
   // ---- surface validation diagnostics ------------------------------------
   const buildingOverlap = new Map();
   for (let i = 0; i < owners.length; i++) {
+    yield;
     const a = owners[i];
     if (a.type !== "building") continue;
     const aRect = orientedRectPart(a.x, a.z, a.halfW, a.halfD, a.rotY, a.offsetZ || 0);

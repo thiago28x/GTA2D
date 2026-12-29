@@ -28,6 +28,17 @@ const pointer = { pointerId: 7 };
 const pick = { x: .21, z: .38 };
 const options = { gridSnap: 1, cameraHalfH: 25 };
 
+test("a couple of pixels of release jitter do not move the coast at low zoom", () => {
+  const { editor, terrain, events } = fixture();
+  const original = terrain.polygon;
+  const down = { ...pointer, clientX: 80, clientY: 120 };
+  editor.handlePointerDown(down, pick, options);
+  editor.handlePointerMove({ ...down, clientX: 82 }, { x: 3, z: 2 }, options);
+  editor.handlePointerUp(pointer.pointerId);
+  expect(terrain.polygon).toBe(original);
+  expect(events).not.toContain("history");
+});
+
 test("live pulls move the exact control polygon, coalesce overlay work and rebuild only on release", () => {
   const { editor, events, terrain } = fixture();
   editor.setPullRadius(16);

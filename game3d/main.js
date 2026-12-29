@@ -203,6 +203,7 @@ import {
   stepDamageAndExplosions,
 } from "../shared/vehicle-damage.js";
 import { setLoadProgress, nextFrame, showLoadError } from "./loading.js";
+import { startDeviceReporting } from "./device-profile.js";
 import { localizeViceKeyMissionState, viceKeyText } from "./vice-key-mission-i18n.js";
 
 const canvas = document.getElementById("gameCanvas");
@@ -367,6 +368,13 @@ const renderControls = renderSettings.bindRenderer(renderer, {
   setAnimatedPools, makeContactShadows: scene => new ContactShadows(scene), hdCarsEnabled, setHdCarsEnabled,
 });
 const { applyDrawDistance, applyGraphicsQuality } = renderControls;
+// One device-config report per session (model/GPU/RAM + measured FPS),
+// after ~30s of valid play windows. See game3d/device-profile.js.
+const deviceReporting = startDeviceReporting({
+  apiUrl: API_URL,
+  getToken: () => window.__AUTH__?.token || getToken(),
+  getQuality: () => ({ qualityTier: graphicsQuality.profile?.id, pixelScale }),
+});
 // HUD visibility toggles (Settings menu). Car info off still flashes for
 // 10s when entering a car — see the vehicle HUD controller.
 let interiorState = null;
@@ -1210,7 +1218,7 @@ function setOutdoorVisible(visible) {
   pickupWorld.setVisible(visible);
   missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
     && !["intro", "talk", "take_car"].includes(missionState.run.objective.kind);
-  missionInteractionVisual.group.visible = false;
+  missionInteractionVisual.reset();
   curbsideMissionVisual.group.visible = false;
   waypointMarker.group.visible = visible && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
   ownedBayMarkers?.setVisible(visible);
@@ -1458,7 +1466,15 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
     } else if (prompt.kind === "companion") {
       if(!characterMenu.openNearby())companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
-      net.sendInteriorTransact("talk",crypto.randomUUID(),prompt.actor.id);
+      const actor=prompt.actor;
+      if(actor.casinoGuest){
+        // These guests are decoration in a private room. The normal prompt
+        // already checks the current XZ and floor; dialogue has no game state.
+        interiorWorld.people.respond(actor.id,player);
+        npcUi.showTalk({ok:true,card:actor,line:actor.line,remaining:[],venue:interiorState.label},
+          () => getMeshPortrait(actor.id));
+        sfxNpcVoice({cue:"greet",npcId:actor.id,presetId:actor.presetId},Math.hypot(actor.x-player.x,actor.z-player.z));
+      }else net.sendInteriorTransact("talk",crypto.randomUUID(),actor.id);
     } else if (prompt.kind === "counter") {
       npcUi.hideDialogue();
       interiorWorld.people.respond(prompt.actor.id,player);
@@ -2849,7 +2865,8 @@ const net = new NetClient({
     const tracked = measureMovement ? player.vehicle ?? player : null;
     const oldX = tracked?.x;
     const oldZ = tracked?.z;
-    if (msg.self && !justExited) {
+    const movementReady = !justExited && net.acceptMovement(msg.self);
+    if (movementReady) {
       const inGrace = performance.now() < pendingVehicleActionUntil;
       if (
         inGrace &&
@@ -2860,11 +2877,8 @@ const net = new NetClient({
         pendingVehicleActionUntil = 0;
         expectedVehicleMode = null;
       }
-      // The F-key approach advances in simulation time, which can lag wall
-      // time on low FPS devices. Ignore foot snapshots until entry actually
-      // sends its request, then let the normal acknowledgement window expire.
-      const entryAnimating = player.isEnteringVehicle && expectedVehicleMode === PLAYER_MODE.IN_VEHICLE;
-      const allowModeSync = !entryAnimating && performance.now() >= pendingVehicleActionUntil;
+      // Only garage scene handoffs still use the short visual grace period.
+      const allowModeSync = performance.now() >= pendingVehicleActionUntil;
 
       if (msg.self.mode === PLAYER_MODE.IN_VEHICLE && msg.self.vehicleId) {
         if (allowModeSync) {
@@ -2883,13 +2897,10 @@ const net = new NetClient({
           sfxEngineStop();
           updateControlsHud();
         }
-        if (!player.isInVehicle) {
-          player.reconcileOnFoot(msg.self, pendingInputs, world.colliders, worldVehicles.list);
-        }
       }
     }
     // A pre-entry snapshot must not pull the predicted car back to its parked position.
-    const drivenNetId = player.isInVehicle && msg.self?.vehicleId === player.vehicle.netId
+    const drivenNetId = movementReady && player.isInVehicle && msg.self.vehicleId === player.vehicle.netId
       ? player.vehicle.netId : 0;
     worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders, regionMap, (v) => {
       damageVfx.triggerWaterSplash(v.x, v.z, Math.max(1.0, Math.min(1.6, Math.abs(v.speed || 0) / 10)));
@@ -3300,15 +3311,15 @@ function updateDistrictHud(x, z, now) {
 }
 
 function toggleVehicleInteraction() {
-  if (handoffLocked) return;
+  if (handoffLocked || !net.isOnline) return;
   if (player.isInVehicle && player.vehicle?.washLeft) return;
   if (captureUntil) return;
   if (player.isInVehicle) {
     const wasEntering = player.isEnteringVehicle;
     lastUsedVehicle = player.vehicle;
     player.exitVehicle(world.colliders, worldVehicles.list);
-    pendingVehicleActionUntil = performance.now() + 350;
-    expectedVehicleMode = player.isSwimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
+    pendingVehicleActionUntil = 0;
+    expectedVehicleMode = null;
     net.sendVehicleExit();
     sfxHornStop();
     sfxEngineStop();
@@ -3327,8 +3338,8 @@ function toggleVehicleInteraction() {
       nearby.carId === "sportBike" ||
       nearby.carId === "quadBike";
     lastUsedVehicle = nearby;
-    pendingVehicleActionUntil = performance.now() + 1500;
-    expectedVehicleMode = PLAYER_MODE.IN_VEHICLE;
+    pendingVehicleActionUntil = 0;
+    expectedVehicleMode = null;
     net.sendVehicleEnter(nearby.netId);
     player.enterVehicle(nearby, {
       animate: true,
@@ -5808,6 +5819,7 @@ function tick(now) {
     const validWindow = playing && !graphicsWindowInterrupted;
     renderControls.sample({ fps, longFrameRatio: longFrameCount / Math.max(1, fpsFrameCount),
       elapsedMs: fpsElapsed, playing: validWindow });
+    deviceReporting.sample(fps, validWindow);
     if (measureMovement) {
       const calls = renderer.renderer.info.render.calls;
       movementStats.textContent = `${drawDistance.preset.buildingDist} m | ${calls} draws | ${net.pendingInputs.length} pending | ${correctionCount} corrections | peak ${(peakCorrection * 100).toFixed(1)} cm`;
@@ -5819,6 +5831,16 @@ function tick(now) {
   }
 
   const crossingDoor = isCrossingDoor();
+  const footPose = net.takeFootPose();
+  if (footPose && !player.isInVehicle && !interiorState && !crossingDoor && !pendingInteriorDoor) {
+    const oldX = player.x, oldZ = player.z;
+    player.reconcileOnFoot(footPose, net.predictedInputs(), world.colliders, worldVehicles.list);
+    if (measureMovement) {
+      const delta = Math.hypot(player.x - oldX, player.z - oldZ);
+      if (delta > 0) correctionCount++;
+      peakCorrection = Math.max(peakCorrection, delta);
+    }
+  }
   const activeVehicle = player.isInVehicle ? player.vehicle : null;
   const run = missionState?.run;
   const wasHandoffScene=handoffLocked;
@@ -5920,8 +5942,6 @@ function tick(now) {
       explosionShakeTimer = 0.48;
       explosionShakeMag = 0.55;
       player.exitVehicle(world.colliders, worldVehicles.list);
-      expectedVehicleMode = player.isSwimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
-      pendingVehicleActionUntil = performance.now() + 250;
       net.sendVehicleExit();
       sfxHornStop();
       sfxEngineStop();
@@ -5934,8 +5954,6 @@ function tick(now) {
       damageVfx.triggerWaterSplash(activeVehicle.x, activeVehicle.z, splashIntensity);
       playVehicleSound("splash", splashIntensity);
       player.exitVehicle(world.colliders, worldVehicles.list);
-      expectedVehicleMode = PLAYER_MODE.SWIMMING;
-      pendingVehicleActionUntil = performance.now() + 250;
       net.sendVehicleExit();
       sfxHornStop();
       sfxEngineStop();
@@ -6020,12 +6038,15 @@ function tick(now) {
   updateDistrictHud(districtPosition.x, districtPosition.z, now);
 
   if (!interiorState && !crossingDoor) {
-    doorMarkers.update(player,55,now);
+    doorMarkers.update(player,55,now,{
+      hideUnownedHomes: player.isInVehicle || missionBlocksSocialMessages(),
+      missionDoorId: missionState?.run?.objective?.venue?.doorId,
+    });
     pickupWorld.update(dt, player, (pickup) => net.sendPickupClaim(pickup.id), {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });
   }
-  interiorWorld.tick(dt, player, renderer.azimuth);
+  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id);
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
       player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||

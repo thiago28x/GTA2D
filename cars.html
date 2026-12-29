@@ -359,6 +359,31 @@
     <button id="btnTrafficPopulation" class="performance-open" type="button" aria-haspopup="dialog">Map 1 Traffic Population (M)</button>
 
     <div class="section">
+      <div class="section-title">Driving Camera</div>
+      <button id="btnCamFollow" type="button">Follow Cam: ON</button>
+      <div class="row">
+        <span>Distance (<span id="valCamDistance">5.5</span>)</span>
+        <input type="range" id="rngCamDistance" min="0" max="25" step="0.25" value="5.5" />
+      </div>
+      <div class="row">
+        <span>Height (<span id="valCamTilt">2</span>)</span>
+        <input type="range" id="rngCamTilt" min="0" max="15" step="0.1" value="2" />
+      </div>
+      <div class="row">
+        <span>Follow Speed (<span id="valCamSpeed">3</span>)</span>
+        <input type="range" id="rngCamSpeed" min="0" max="12" step="0.1" value="3" />
+      </div>
+      <div class="row">
+        <span>Road Ahead (<span id="valCamLead">4</span>)</span>
+        <input type="range" id="rngCamLead" min="0" max="30" step="0.5" value="4" />
+      </div>
+      <div class="row">
+        <span>FOV (<span id="valCamFov">60</span>&deg;)</span>
+        <input type="range" id="rngCamFov" min="20" max="120" step="1" value="60" />
+      </div>
+    </div>
+
+    <div class="section">
       <div class="section-title">Vehicle Spawn Districts</div>
       <div class="zone-legend" id="zoneLegend"></div>
       <p id="zoneLegendHint">Colored squares show where each vehicle can spawn naturally. No squares means a separate spawn rule.</p>
@@ -404,6 +429,7 @@
       </div>
       <div id="crashStatus" style="font-size:10px;color:#edcf91;line-height:1.35;">Select a car to place on the test track</div>
     </div>
+
 
     <div class="section">
       <div class="section-title">Isometric Camera</div>

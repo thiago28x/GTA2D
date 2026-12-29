@@ -1,6 +1,7 @@
+import { translationRow } from "../shared/translation-overrides.js";
 import { currentLanguage } from "../shared/ui-locale.js";
 import { HOME_VISIT_TRUST } from "../shared/home-routines.js";
-const copy = {
+export const copy = {
   home_empty_contacts:["No Waifus saved yet. Finish a ride with a companion to save her contact. At 12 trust, invite her from inside a home you own.","Nenhuma Waifu salva ainda. Termine um passeio de carro com uma companhia para salvar o contato. Com 12 pontos de confiança, convide-a de dentro de uma casa sua.","Todavía no hay Waifus guardadas. Completa un paseo en coche con una compañera para guardar su contacto. Con 12 puntos de confianza, invítala desde dentro de una casa propia.","Non hai ancora Waifu salvate. Completa un giro in auto con una compagna per salvare il suo contatto. Con 12 punti di fiducia, invitala da una casa di tua proprietà."],
   invite:["Invite over","Convidar pra casa","Invitar a casa","Invita a casa"],
   home_invite_hint:["Phone → Messages → Waifus → Invite over","Celular → Mensagens → Waifus → Convidar pra casa","Teléfono → Mensajes → Waifus → Invitar a casa","Telefono → Messaggi → Waifus → Invita a casa"],
@@ -15,9 +16,7 @@ const copy = {
   home_door_blocked:["She couldn't get in. Clear the doorway and try again.","Ela não conseguiu entrar. Libere a entrada e tente de novo.","No pudo entrar. Despeja la entrada y vuelve a intentarlo.","Non è riuscita a entrare. Libera l'ingresso e riprova."],
 };
 export function homeGuestText(key,locale=currentLanguage()){
-  if(!Object.hasOwn(copy,key))return copy.home_busy[0];
-  const lang=String(locale).toLowerCase().split("-")[0];
-  return copy[key][["en","pt","es","it"].indexOf(lang)]??copy[key][0];
+  return Object.hasOwn(copy, key) ? translationRow("home-guests", key, locale, copy[key]) : copy.home_busy[0];
 }
 
 // The UI only explains stable gates. The server still checks the exact deed,

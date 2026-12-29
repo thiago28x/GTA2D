@@ -3,6 +3,7 @@ import { crowdNpcForBodyPreset, getNpc, npcDialogueLine } from "./npc-registry.j
 import { BAR_LAYOUTS } from "./bar-layouts.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { isServiceInterior } from "./service-interiors.js";
+import {casinoGuestCast} from "./casino-guests.js";
 import { STOCKROOM, SHOP_COUNTER, INTERIOR_TYPES, interiorRoom, isHomeInterior } from "./interiors.js";
 
 // Local names and roles dress the registry's tier-0 characters for a venue.
@@ -106,9 +107,20 @@ function residentServing(type,routine) {
   return undefined;
 }
 
+// These counters have a named story shift; the regular staff still runs the
+// shop outside that beat. Do not infer a shift from a shared skin or name.
+const missionCounterShift = {diner:"rosa-waitress", surf:"ray-lifeguard"};
+
+function collectionCharacter(venue) {
+  if (!venue.npcId) return character(venue.presetId);
+  const card = getNpc(venue.npcId);
+  if (!card) throw new Error("Missing collection NPC " + venue.npcId);
+  return {npcId:card.id,presetId:card.bodyPreset};
+}
+
 function collectionCast(type){
   return (COLLECTION_VENUES[type]??[]).filter(v=>!v.existingActor&&!v.machine).map(v=>({
-    id:"collection/"+v.id,name:v.actorName,...character(v.presetId),vendor:false,
+    id:"collection/"+v.id,name:v.actorName,...collectionCharacter(v),vendor:false,
     collectionSink:true,sinkId:v.id,role:v.label,greeting:v.greeting,x:v.actorX,z:v.actorZ,
     heading:v.heading??0,routine:"wait",seat:0,
   }));
@@ -116,6 +128,7 @@ function collectionCast(type){
 export function interiorCast(type) {
   // Residential rooms are explorable but do not create storefront vendors.
   if (isHomeInterior(type) || type === "pelicanBank") return [];
+  if (type==="luckyTideCasino") return [...casinoGuestCast(interiorRoom(type).mezzanine.y),...collectionCast(type)];
   if (isServiceInterior(type)) return collectionCast(type);
   const [name,presetId,role,greeting] = hosts[type];
   const cashier = type === "gatorGals" ? GATOR_GALS_ROOM.cashier : SHOP_COUNTER.cashier;
@@ -129,7 +142,8 @@ export function interiorCast(type) {
     }
   }
   const staff = { id:type+"/host", name, ...character(looks[0]), vendor:true, role, greeting, x, z, heading:0,
-    routine:role === "Bartender" ? "pour" : "serve", seat:0 };
+    routine:role === "Bartender" ? "pour" : "serve", seat:0,
+    ...(missionCounterShift[type] ? {missionStandInFor:missionCounterShift[type]} : {}) };
   return [staff, ...residents[type].map(([name,,routine,x,z,heading,seat], i) =>
     ({id:type+"/"+i,name,...character(looks[i+1]),routine,x,z,heading,seat,
       vendor:false,role:routine === "cut" ? "Stylist" : "Guest",serving:residentServing(type,routine)})),
@@ -140,6 +154,7 @@ export function interiorCast(type) {
 
 export function guestLines(type, actor, count) {
   if(actor.collectionSink)return [actor.greeting??"How can I help?"];
+  if(type==="luckyTideCasino")return [actor.line];
   const lines = actor.routine === "dance"
     ? dancers[type].find(row => row[0] === actor.name).slice(6)
     : residents[type].find(row => row[0] === actor.name).slice(7);
@@ -148,6 +163,7 @@ export function guestLines(type, actor, count) {
 }
 
 export function canTalk(type, actor, pos) {
+  if(type==="luckyTideCasino"&&Math.abs((pos.elevY??0)-(actor.elevY??0))>.40)return false;
   if (type === "grocery" && pos.z < STOCKROOM.partitionZ) return false;
   const counter = INTERIOR_TYPES[type].counter;
   const point = actor.vendor ? counter : actor;
@@ -184,6 +200,8 @@ export function routinePose(actor, time, index, responding = false) {
 
 // Some cafe chairs and stools extend beyond their table's collider.
 export function residentColliders(cast) {
-  return cast.filter(a => !a.vendor && !a.companion)
+  // The private casino crowd yields locally. Fixed colliders at their
+  // arrival marks would leave invisible blockers after they walk away.
+  return cast.filter(a => !a.vendor && !a.companion && !a.casinoGuest)
     .map(({x,z}) => ({x,z,halfW:.22,halfD:.19}));
 }

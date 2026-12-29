@@ -822,6 +822,8 @@ export class RoadEditorController {
         pointerId: e.pointerId,
         nodeIndex: hit.nodeIndex,
         startPt: [...hit.road.points[hit.nodeIndex]],
+        clientX: e.clientX,
+        clientY: e.clientY,
         moved: false,
       };
       this.rebuildOverlay();
@@ -866,6 +868,10 @@ export class RoadEditorController {
 
     if (this.draggingNode) {
       if (e.pointerId != null && this.draggingNode.pointerId != null && e.pointerId !== this.draggingNode.pointerId) return false;
+      // Pointer-up is also a final move sample. A click off the exact
+      // handle centre must not snap the vertex to the cursor or grid.
+      const drag = this.draggingNode;
+      if (!drag.moved && Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY) < 3) return false;
       const road = this.getRoads().find((r) => r.id === this.draggingNode.roadId);
       // A map or road replacement during a drag must never mutate the new
       // region merely because it happens to have the same road id.

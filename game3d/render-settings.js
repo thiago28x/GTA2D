@@ -14,7 +14,7 @@ export const DEFAULT_CAMERA_SETTINGS = Object.freeze({
 });
 const CAMERA_CONTROLS = [
   ["followSpeed", "cameraSpeed", 0.2, 5, 1, "x"],
-  ["drivingViewHeight", "drivingCameraPosition", 6, 20, 1, " m"],
+  ["drivingViewHeight", "drivingCameraPosition", 1, 30, 1, " m"],
   ["drivingTilt", "drivingCameraTilt", 8, 45, 0, "°"],
   ["walkingViewHeight", "walkingCameraPosition", 3.5, 16, 1, " m"],
   ["walkingTilt", "walkingCameraTilt", 8, 45, 0, "°"],

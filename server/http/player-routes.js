@@ -1,4 +1,4 @@
-import { bearer, err, json, privateHeaders } from "./util.js";
+import { bearer, err, json, privateHeaders, readJson } from "./util.js";
 import { getRegion } from "../../shared/regions.js";
 import { titleForLevel } from "../../shared/crime-levels.js";
 import { cleanStats } from "../../shared/player-stats.js";
@@ -9,6 +9,19 @@ import { cleanStats } from "../../shared/player-stats.js";
  */
 export function createPlayerRoutes({ auth, store, getPresence }) {
   return async function handle(req, url, cors) {
+    // POST /api/device-profile — game client reports its device config
+    // (model/GPU/RAM/screen + measured FPS) once per session.
+    if (url.pathname === "/api/device-profile") {
+      cors = privateHeaders(cors);
+      if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
+      const user = await auth.authenticate(bearer(req));
+      if (!user) return err(401, "unauthorized", "Not logged in.", cors);
+      if (user.isImpersonation) return json({ ok: true, skipped: true }, 200, cors);
+      const body = await readJson(req);
+      if (body.bad) return err(400, "bad_request", "Invalid JSON body.", cors);
+      const saved = await store.recordPlayerDevice(user.id, body.value || {});
+      return json({ ok: !!saved, perfTier: saved?.perfTier ?? null }, 200, cors);
+    }
     const match = url.pathname.match(/^\/players\/([^/]+)\/profile$/);
     if (!match) return null;
     cors=privateHeaders(cors);

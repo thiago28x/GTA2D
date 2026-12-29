@@ -1,8 +1,9 @@
+import { translationRow, translationText } from "../shared/translation-overrides.js";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { ITEMS } from "../shared/items-catalog.js";
 import { GAME_LANGUAGE } from "./game-ui-locale.js";
 
-const words = {
+export const words = {
   bag: ["Bag","Mochila","Mochila","Borsa"],
   pick:["Pick up","Pegar","Recoger","Raccogli"],
   harvest:["Harvest","Colher","Cosechar","Preleva"],
@@ -73,11 +74,11 @@ const words = {
   clothes:["Clothing shop","Loja de roupas","Tienda de ropa","Negozio d'abbigliamento"],
   juiceSink:["Juice station","Estação de sucos","Estación de jugos","Postazione succhi"],
 };
-const indexes={en:0,pt:1,es:2,it:3};
-export function bagText(key) { return words[key]?.[indexes[GAME_LANGUAGE] ?? 0] ?? words[key]?.[0] ?? key; }
+export function bagText(key) { return translationRow("collecting", key, GAME_LANGUAGE, words[key]) ?? key; }
 export function collectionSinkName(id) { return bagText(id==="juice"?"juiceSink":id); }
 export function collectingItemName(id) {
   const item = COLLECTING_ITEMS[id] ?? ITEMS[id];
-  return item?.labels?.[GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE] || item?.label || id;
+  return translationText("item-names", id, GAME_LANGUAGE,
+    item?.labels?.[GAME_LANGUAGE === "pt" ? "pt-BR" : GAME_LANGUAGE] || item?.label || id);
 }
 export function collectingPickupLabel(id) { return bagText(id === "honeycomb" ? "harvest" : "pick") + " · " + collectingItemName(id); }
