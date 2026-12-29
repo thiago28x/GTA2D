@@ -131,6 +131,7 @@ export function casinoSlotShow(parent,props){
     v.housing.visible=true;
     if(!f.g.visible)return;
     if(!shown){paint(f,"idle",0,0,locale);lamp.color.set(look.warm).multiplyScalar(.46);return;} 
+    paint(f,tier,spinning?0:result.net,locked,locale);
     const wobble=reduced?.matches?1:spinning?.55+.45*eas(0,1,Math.sin(now*.006+v.id*.7)*.5+.5):
       tier==="lose"?1-.62*eas(.07,.8,age):tier==="jackpot"?.78+.22*Math.sin(age*5):.78+.22*(1-eas(.12,1.5,age));
     lamp.color.set(skins[tier][1]).multiplyScalar(wobble);
