@@ -35,7 +35,7 @@ import { installTrafficPopulationModal } from "./traffic-population-modal.js";
 import { createPerformanceTuning } from "./performance-tuning.js";
 import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
 import { createStudioRenderGate, studioNeedsContinuousFrame } from "./studio-render-state.js";
-import { createStudioEngine } from "./studio-engine.js";
+import { createVehicleAudio } from "./studio-engine.js";
 import { CAMERA_SETTINGS_KEY, createChaseCameraRig, loadCameraSettings } from "./chase-camera.js";
 import { visibleStudioTriangles, sameStudioValues, studioTriangleStamp } from "./studio-polygon-badges.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
@@ -907,7 +907,7 @@ function addCarControls(item, idx, options, list) {
   list.appendChild(btn);
 }
 
-const studioEngine = createStudioEngine();
+const studioEngine = createVehicleAudio();
 const driveKeys = {
   up: false,
   down: false,

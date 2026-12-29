@@ -1,3 +1,4 @@
+import { resetHandbrakeDrift } from "./handbrake-drift.js";
 import { isHolidayCar } from "./holiday-car-models.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { AmbientBoatTraffic } from "./boat-traffic.js";
@@ -507,6 +508,7 @@ export class VehicleRegistry {
         v.driverNetId = 0;
       }
       if (v.state === VEHICLE_STATE.DRIVEN) {
+        if (v.driftFactor) resetHandbrakeDrift(v);
         const inGarageZone = this.isInProtectedGarageZone(v.x, v.z);
         if (inGarageZone) {
           // Anything the player parks inside a garage or home parking bay is sacred:
@@ -911,6 +913,9 @@ export class VehicleRegistry {
       h: round3(v.heading),
       s: round2(v.speed),
       y: v.altitude ? round2(v.altitude) : undefined,
+      // The hot snapshot is the starting point for replaying unacknowledged inputs.
+      df: v.driftFactor ? round3(v.driftFactor) : undefined,
+      dl: v.driftFactor ? round3(v.heading - v.velHeading) : undefined,
       bx: v.bumpVx ? round2(v.bumpVx) : undefined,
       bz: v.bumpVz ? round2(v.bumpVz) : undefined,
       fa: v.fallAngle ? round2(v.fallAngle) : undefined,

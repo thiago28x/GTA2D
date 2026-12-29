@@ -9,8 +9,7 @@
 // recoverable with countersteer.
 //
 // Pure/stateful helper: mutates driftFactor / velHeading / slipAngle on
-// the passed state. Wired into cars.html (cars3d/viewer.js) first for
-// feel-testing; the game can adopt the same helper in stepVehicle later.
+// the passed state. Shared by the studio, game prediction and server.
 
 export const HANDBRAKE_DRIFT = Object.freeze({
   // Above this forward speed the handbrake breaks rear traction instead
@@ -47,6 +46,15 @@ export function resetHandbrakeDrift(state) {
   state.velHeading = state.heading ?? 0;
   state.slipAngle = 0;
   state.drifting = false;
+}
+
+// Store the angle relative to the nose so reconciliation can smooth heading
+// without changing the direction or amount of slip.
+export function restoreHandbrakeDrift(state, factor = 0, lag = 0, heading = state.heading) {
+  state.driftFactor = factor;
+  state.velHeading = heading - lag;
+  state.slipAngle = lag;
+  state.drifting = factor > 0.35 && Math.abs(lag) > 0.12;
 }
 
 /**

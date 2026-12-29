@@ -1,3 +1,4 @@
+import { resetHandbrakeDrift, stepHandbrakeDrift } from "./handbrake-drift.js";
 import { staticColliderCandidates, staticColliderCursor } from "./static-collider-index.js";
 import { isOnLandOrBridge, getMainRoadZ } from "./island-math.js";
 import { stepWaterVehicle } from "./water-vehicle-physics.js";
@@ -417,10 +418,12 @@ export function resolveVehiclePairCollision(a, b, map = null, colliders = [], es
   }
 
   // Relative velocity along collision normal
-  const vax = Math.sin(a.heading || 0) * (a.speed || 0) + (a.bumpVx || 0);
-  const vaz = Math.cos(a.heading || 0) * (a.speed || 0) + (a.bumpVz || 0);
-  const vbx = Math.sin(b.heading || 0) * (b.speed || 0) + (b.bumpVx || 0);
-  const vbz = Math.cos(b.heading || 0) * (b.speed || 0) + (b.bumpVz || 0);
+  const travelA = a.driftFactor ? a.velHeading : a.heading || 0;
+  const travelB = b.driftFactor ? b.velHeading : b.heading || 0;
+  const vax = Math.sin(travelA) * (a.speed || 0) + (a.bumpVx || 0);
+  const vaz = Math.cos(travelA) * (a.speed || 0) + (a.bumpVz || 0);
+  const vbx = Math.sin(travelB) * (b.speed || 0) + (b.bumpVx || 0);
+  const vbz = Math.cos(travelB) * (b.speed || 0) + (b.bumpVz || 0);
 
   const relVn = (vbx - vax) * nx + (vbz - vaz) * nz;
   const impactSpeed = Math.max(0, -relVn);
@@ -536,6 +539,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
         : 1;
 
   if (speedMult <= 0) {
+    if (state.driftFactor) resetHandbrakeDrift(state);
     state.speed = 0;
     state.bumpVx = (state.bumpVx || 0) * Math.exp(-8 * clampedDt);
     state.bumpVz = (state.bumpVz || 0) * Math.exp(-8 * clampedDt);
@@ -555,6 +559,20 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   const brakeDecel = spec.brakeDecel ?? DEFAULT_VEHICLE_SPEC.brakeDecel;
   const drag = spec.drag ?? DEFAULT_VEHICLE_SPEC.drag;
   const turnRate = spec.turnRate ?? DEFAULT_VEHICLE_SPEC.turnRate;
+  // Only the driver's handbrake locks the rear axle. Parked and coasting
+  // vehicles also receive brake inputs, as do scripted stops and washes.
+  const handbrake = !sinking && !serviceBrake && !state.washLeft && !state.storyScripted &&
+    !isTwoWheeler(spec) && spec.id !== "tank" && isPlayerDrivenVehicle(state);
+  let drift;
+  if (handbrake && (input?.brake || state.driftFactor)) {
+    if (!state.driftFactor) resetHandbrakeDrift(state);
+    drift = stepHandbrakeDrift(state, {
+      brake: input?.brake, steer, dt: clampedDt,
+      baseTurnRate: turnRate * Math.min(1, Math.abs(startSpeed) / 5.2),
+    });
+  } else if (state.driftFactor) {
+    resetHandbrakeDrift(state);
+  }
   // Partial stick travel lets the driver hold a slow speed indefinitely.
   // Easing back coasts toward that speed without snapping or braking.
   const targetSpeed = throttle >= 0 ? throttle * effectiveMaxSpeed : -throttle * effectiveReverse;
@@ -565,6 +583,9 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     const waterDecay = Math.exp(-3.6 * clampedDt);
     state.speed *= waterDecay;
     if (Math.abs(state.speed) < 0.05) state.speed = 0;
+  } else if (handbrake && input?.brake) {
+    const decel = brakeDecel * drift.decelScale + drift.scrubDecel;
+    state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), decel * clampedDt);
   } else if (serviceBrake) {
     // The touch brake pedal stops without turning into a drift handbrake.
     state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), brakeDecel * clampedDt);
@@ -597,7 +618,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     if (pressure < 1) state.speed = Math.max(targetSpeed, state.speed);
   }
 
-  if (!sinking && input?.brake) {
+  if (!sinking && !handbrake && !serviceBrake && input?.brake) {
     const sign = Math.sign(state.speed);
     state.speed -= sign * Math.min(Math.abs(state.speed), brakeDecel * 1.25 * clampedDt);
   }
@@ -612,7 +633,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
     const speedFactor = isTank
       ? Math.max(0.54, Math.min(1, Math.abs(midSpeed) / 5.2))
       : Math.min(1, Math.abs(midSpeed) / 5.2);
-    const driftBoost = input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1.0;
+    const driftBoost = drift?.turnBoost ?? (input?.brake && Math.abs(state.speed) > 8 ? 1.28 : 1);
     // Holding Shift wheelies a bike (visual in suspension); steering
     // authority drops while the front wheel is up, as in cars.html.
     const wheelieTurnScale = input?.sprint && canVehicleWheelie(spec)
@@ -673,7 +694,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   if (Math.abs(bumpVz) < 0.05) bumpVz = 0;
 
   // Sample the middle of the turn so displacement depends less on frame rate.
-  const midHeading = (startHeading + state.heading) * 0.5;
+  const midHeading = state.driftFactor ? drift.velHeading : (startHeading + state.heading) * 0.5;
   const vx = Math.sin(midHeading) * midSpeed + bumpVx;
   const vz = Math.cos(midHeading) * midSpeed + bumpVz;
 
@@ -779,6 +800,7 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   state.bumpVx = clamp(bumpVx, -bumpCap, bumpCap);
   state.bumpVz = clamp(bumpVz, -bumpCap, bumpCap);
 
+  if (drift && (!state.driftFactor || state.speed <= 0.5)) resetHandbrakeDrift(state);
   const inWater = isVehicleInWater(nextX, nextZ, map);
 
   return {

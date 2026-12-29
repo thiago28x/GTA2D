@@ -1,3 +1,4 @@
+import { restoreHandbrakeDrift } from "../shared/handbrake-drift.js";
 import * as THREE from "three";
 import { buildCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
@@ -188,6 +189,10 @@ export class WorldVehiclesManager {
       v.targetZ = sv.z;
       v.targetHeading = sv.h;
       v.targetSpeed = sv.s || 0;
+      if (sv.n !== localDrivenNetId && (sv.df || v.driftFactor)) {
+        // Extrapolation and replay start from the snapshot, not the smoothed mesh.
+        restoreHandbrakeDrift(v, sv.df, sv.dl, sv.h);
+      }
       v.targetAltitude = sv.y ?? 0;
 
       v.targetBumpX = sv.bx ?? 0;
@@ -230,6 +235,7 @@ export class WorldVehiclesManager {
     if (driven?.sm) {
       const v = this.get(driven.n);
       Object.assign(v, { x: driven.x, z: driven.z, heading: driven.h, speed: driven.s, bumpVx: 0, bumpVz: 0 });
+      restoreHandbrakeDrift(v);
       v.syncTransform();
     } else if (driven) this._reconcileDriven(this.get(driven.n), driven, pendingInputs, colliders, map);
   }
@@ -258,6 +264,9 @@ export class WorldVehiclesManager {
       v.heading += shortestAngleDiff(v.heading, sim.heading) * blend;
       v.speed += (sim.speed - v.speed) * blend;
       v.altitude += ((sim.altitude ?? 0) - (v.altitude ?? 0)) * blend;
+    }
+    if (sim.driftFactor || v.driftFactor) {
+      restoreHandbrakeDrift(v, sim.driftFactor, sim.driftFactor ? sim.heading - sim.velHeading : 0);
     }
     if (isTwoWheeler(v)) {
       v.bounceY = 0;
