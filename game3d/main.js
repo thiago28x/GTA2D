@@ -136,6 +136,7 @@ import { createCollectingBag } from "./collecting-bag-ui.js";
 import { createCollectionVenueUI } from "./collection-venue-ui.js";
 import { createCollectionCollectorView } from "./collection-collector-view.js";
 import { createCollectionStorageView } from "./collection-storage-view.js";
+import { createPhotoStore, captureGalleryImage } from "./photo-gallery.js";
 import { createCollectionWildlifeView } from "./collection-wildlife-view.js";
 import { collectionIndoorAt,collectionOutdoorAt } from "../shared/collection-interaction.js";
 import { COLLECTION_VENUES } from "../shared/collection-venues.js";
@@ -656,8 +657,11 @@ const collectionVenue=createCollectionVenueUI({
   canOpen:()=>!shopMenu.open&&!wardrobeMenu?.open&&!fridgeMenu?.open,
   onClose:()=>{activeCollectionSite=null;},
 });
+const photoStore=createPhotoStore(authUser?.id);
 const wildlifeView=createCollectionWildlifeView({scene:renderer.scene,camera:()=>renderer.camera,player:()=>player,
-  onPhoto:({birdId})=>net.sendCollectionAction({op:"photo",targetId:birdId,nonce:crypto.randomUUID()}),
+  captureImage:()=>captureGalleryImage(renderer),
+  saveImage:photo=>photoStore.save(photo),
+  onPhoto:({birdId,nonce})=>net.sendCollectionAction({op:"photo",targetId:birdId,nonce}),
   onFish:({action,spotId,token})=>net.sendCollectionAction({op:action==="start"?"fishStart":"fishFinish",siteId:spotId,token,nonce:crypto.randomUUID()}),
   onStatus:showPickupToast,
 });
@@ -1902,7 +1906,7 @@ const getPresetPortrait = (presetId) => {
   return src;
 };
 const docksidePhone = createDocksidePhone({
-  hudDirector, noticeDock: touchNoticeDock,
+  hudDirector, noticeDock: touchNoticeDock, photoStore,
   onCamera:()=>{if(!interiorState&&!player.isInVehicle&&!player.isSwimming)wildlifeView.openCamera();else showPickupToast("Camera available outdoors on foot");},
   onInviteHome:inviteCompanionHome,homeInviteProblem,
   getPortrait:getPresetPortrait,

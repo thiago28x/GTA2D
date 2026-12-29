@@ -282,3 +282,16 @@ body.th-game .vice-property-panel button {min-height:44px;}
 body.th-game .vice-property-panel button:disabled {opacity:.65;}
 body.touch-device .vice-property-card, body.touch-device .vice-property-confirmation {padding:var(--hud-pad);gap:var(--hud-gap);}
 body.touch-device .vice-property-nav {padding:var(--hud-pad-sm) 0;gap:var(--hud-pad-sm);}
+
+/* Device-only camera roll lives inside the phone's existing HUD lock. */
+.phone-gallery-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.phone-gallery-grid[hidden], .phone-gallery-detail[hidden] { display:none; }
+body.th-game .phone-gallery-tile { display:flex; flex-direction:column; gap:5px; padding:4px; min-width:0; text-align:left; }
+.phone-gallery-tile img { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; image-rendering:pixelated; }
+.phone-gallery-tile strong { font-size:11px; }
+.phone-gallery-detail { display:flex; flex-direction:column; gap:8px; }
+.phone-gallery-detail img { display:block; width:100%; height:auto; image-rendering:pixelated; }
+.phone-gallery-detail time { font-size:11px; }
+body.th-game.touch-device .dockside-phone[data-app="gallery"] .dockside-body { padding:0 var(--hud-pad) var(--hud-pad); }
+body.th-game.touch-device .phone-gallery-grid, body.th-game.touch-device .phone-gallery-detail { gap:var(--hud-gap); }
+body.th-game.touch-device .phone-gallery-tile { padding:var(--hud-pad-sm); }

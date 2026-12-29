@@ -1,3 +1,5 @@
+import { createPhotoGallery } from "./photo-gallery.js";
+import { collectingItemName } from "./collecting-ui-copy.js";
 import { loadDocksideProfile } from "./dockside-session.js";
 import { createWaifuApp } from "./waifu-app.js";
 import { waifuText } from "./waifu-copy.js";
@@ -13,6 +15,13 @@ const t = (key, vars) => viceKeyText(docksideText(key, vars));
 const phoneLabels = {
   "Hide message": ["Ocultar mensagem", "Ocultar mensaje", "Nascondi messaggio"],
   "Phone": ["Celular", "Teléfono", "Telefono"], "Close phone": ["Fechar celular", "Cerrar teléfono", "Chiudi telefono"],
+  "Gallery": ["Galeria", "Galería", "Galleria"],
+  "Camera": ["Câmera", "Cámara", "Fotocamera"],
+  "Back to gallery": ["Voltar à galeria", "Volver a la galería", "Torna alla galleria"],
+  "Loading photos…": ["Carregando fotos…", "Cargando fotos…", "Caricamento foto…"],
+  "Saved on this device only. Clearing browser data removes photos. Latest 60 kept.": ["Salvas apenas neste dispositivo. Limpar os dados do navegador apaga as fotos. Últimas 60 mantidas.", "Guardadas solo en este dispositivo. Borrar los datos del navegador elimina las fotos. Se conservan las últimas 60.", "Salvate solo su questo dispositivo. Cancellare i dati del browser elimina le foto. Si conservano le ultime 60."],
+  "No photos yet. Use Phone → Camera to photograph a bird.": ["Nenhuma foto ainda. Use Celular → Câmera para fotografar uma ave.", "Aún no hay fotos. Usa Teléfono → Cámara para fotografiar un ave.", "Nessuna foto. Usa Telefono → Fotocamera per fotografare un uccello."],
+  "Local photo storage is unavailable in this browser.": ["O armazenamento local de fotos não está disponível neste navegador.", "El almacenamiento local de fotos no está disponible en este navegador.", "L’archiviazione locale delle foto non è disponibile in questo browser."],
   "Showroom": ["Vitrine", "Exposición", "Showroom"],
   "Homes": ["Imóveis", "Viviendas", "Case"],
   "REAL ESTATE": ["IMÓVEIS À VENDA", "VIVIENDAS EN VENTA", "CASE IN VENDITA"],
@@ -51,7 +60,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, hudDirector = null, noticeDock = null }) {
+export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, photoStore, hudDirector = null, noticeDock = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -67,6 +76,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     return node;
   };
   const icons = {
+    gallery: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',
     camera: '<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-3h4l2 3"/>',
     phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/>',
     inbox: '<path d="M20 11.5a7 7 0 0 1-7 7H8l-4 2v-7a7 7 0 0 1 7-7h2a7 7 0 0 1 7 5Z"/><path d="M9 12h6"/>',
@@ -128,9 +138,13 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     url.hash="christmas";
     gamePage().open(url.href, "_blank", "noopener,noreferrer");
   };
-  const cameraTab=button("", "Camera");cameraTab.prepend(icon("camera"));
+  const cameraTab=button("", ui("Camera"));cameraTab.prepend(icon("camera"));
   cameraTab.hidden=!onCamera;cameraTab.onclick=()=>{close();onCamera?.();};
-  tabs.append(inboxTab, missionsTab, taxiTab, homesTab, cameraTab, showroomTab);
+  const galleryTab=button("", ui("Gallery"));galleryTab.prepend(icon("gallery"));
+  galleryTab.hidden=!photoStore;
+  const gallery=photoStore?createPhotoGallery({store:photoStore,el,button,ui,itemName:collectingItemName}):null;
+  let galleryMounted=false;
+  tabs.append(inboxTab, missionsTab, taxiTab, homesTab, cameraTab, galleryTab, showroomTab);
   let realEstate, waifuApp, waifuTarget=null, waifuMounted=false, wantWaifu=false, waifuAlertTimer;
   let companionContacts=[];
   // Home invitations use gameplay contacts, not mission readiness or AI texting.
@@ -194,6 +208,9 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     taxiTab.textContent = ui("Taxi Jobs");
     homesTab.lastChild.textContent = ui("Homes");
     showroomTab.lastChild.textContent = ui("Showroom");
+    cameraTab.lastChild.textContent = ui("Camera");
+    galleryTab.lastChild.textContent = ui("Gallery");
+    if(galleryMounted){gallery.unmount();galleryMounted=false;}
     if (mobilePhone) {
       mobilePhone.textContent = ui("Phone");
       mobilePhone.setAttribute("aria-label", ui("Phone"));
@@ -278,6 +295,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     pill.setAttribute("aria-expanded", String(!panel.hidden));
     mobilePhone?.setAttribute("aria-expanded", String(!panel.hidden));
     if (panel.hidden) {
+      if(galleryMounted){gallery.unmount();galleryMounted=false;}
       if (panel.dataset.app === "homes") realEstate?.unmount();
       if (waifuMounted) {waifuMounted=false;waifuApp?.unmount();}
       if (panel.contains(priorFocus)) document.getElementById("gameCanvas")?.focus({ preventScroll: true });
@@ -312,7 +330,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   const dialogueOpen = () => document.body.classList.contains("npc-dialogue-open");
   function show() {
     if (!canUse() || dialogueOpen() || stage !== "closed") return;
-    goHome(state?.ready ? tab : hasWaifus() ? (tab==="homes"||tab==="waifus"?tab:"inbox") : "homes", [pill, mobilePhone].includes(document.activeElement));
+    goHome(state?.ready ? tab : hasWaifus() ? (tab==="homes"||tab==="waifus"||tab==="gallery"?tab:"inbox") : tab==="gallery"?"gallery":"homes", [pill, mobilePhone].includes(document.activeElement));
   }
   function openProperty(id) {
     if (!propertyService || !canUse() || dialogueOpen()) return false;
@@ -383,6 +401,18 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   }
   function render() {
     if (stage === "closed") return;
+    const galleryOpen=stage==="menu" && tab==="gallery" && gallery;
+    galleryTab.setAttribute("aria-pressed",String(Boolean(galleryOpen)));
+    if(!galleryOpen&&galleryMounted){gallery.unmount();galleryMounted=false;key="";}
+    if(galleryOpen){
+      realEstate?.unmount();
+      if(waifuMounted){waifuMounted=false;waifuApp?.unmount();}
+      panel.dataset.app="gallery";kicker.textContent="VICE MOBILE";title.textContent=ui("Gallery");
+      tabs.hidden=false;refreshTabs();
+      for(const other of [inboxTab,missionsTab,taxiTab,homesTab])other.setAttribute("aria-pressed","false");
+      if(!galleryMounted){galleryMounted=true;key="";body.scrollTo(0,0);gallery.mount(body);}
+      return;
+    }
     const homesOpen = stage === "menu" && tab === "homes";
     // Mission updates can arrive while the player types or scrolls.
     if (homesOpen && body.querySelector(".vice-homes")) {
@@ -743,6 +773,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       }
     });
   }
+  galleryTab.onclick = () => goHome("gallery",true);
   homesTab.onclick = () => goHome("homes");
   replay.onclick = replayPlaytest;
   taxiTab.onclick = () => goHome("taxi");
@@ -822,7 +853,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
     update(next) {
       const previous = state;
       state = next;
-      if (!state?.ready && previous?.ready && tab !== "homes" && tab !== "waifus") close();
+      if (!state?.ready && previous?.ready && tab !== "homes" && tab !== "waifus" && tab !== "gallery") close();
       if (tab === "taxi" && !state?.taxiJobs) {
         if (stage === "closed") tab = "missions";
         else goHome(state?.ready ? "missions" : "homes");

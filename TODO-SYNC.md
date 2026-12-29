@@ -52,6 +52,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 
+- Codex Phone Gallery: latest 60 successful camera JPEGs/profile in device-only IndexedDB; no upload/download. Browser capture/reload/mobile/limits/errors checks + 8 wildlife/delivery tests pass; dev only. See docs/collection-venues.md.
+
 - Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.
 
 - Local test tools on normal dev port 5173: `/missions.html` has a read-only map snapshot and disposable story runtime; `/items.html` simulates rotations and storage in memory. Neither has a production endpoint. See `docs/mission-studio.md` and `docs/items-lab.md`.

@@ -1,0 +1,99 @@
+// bun scripts/check-photo-gallery.mjs — disposable Chrome profile, no providers/DB.
+import {spawn} from "node:child_process";
+import {mkdtemp,rm} from "node:fs/promises";
+import {existsSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+const root=resolve(import.meta.dir,"..");
+const chromeBin=process.env.CHROME_BIN || ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome","/usr/bin/google-chrome","/usr/bin/chromium"].find(existsSync);
+if(!chromeBin)throw Error("Set CHROME_BIN to Chrome/Chromium");
+let writes=0;
+const server=Bun.serve({hostname:"127.0.0.1",port:0,async fetch(request){
+  if(request.method!=="GET"){writes++;return new Response("No uploads",{status:405});}
+  const path=new URL(request.url).pathname;
+  if(path==="/")return new Response('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;overflow:hidden}#gameCanvas{position:fixed;inset:0;width:100%;height:100%}</style><link rel="stylesheet" href="/css/theme.css"><link rel="stylesheet" href="/css/dockside-phone.css"><script type="importmap">{"imports":{"three":"/game3d/vendor/three.module.min.js"}}</script></head><body class="th-game"><canvas id="gameCanvas" tabindex="0"></canvas></body></html>',{headers:{"Content-Type":"text/html"}});
+  const file=Bun.file(join(root,path));return await file.exists()?new Response(file):new Response("Missing",{status:404});
+}});
+const profile=await mkdtemp(join(tmpdir(),"tv-gallery-qa-"));
+const chrome=spawn(chromeBin,["--headless=new","--enable-unsafe-swiftshader","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+let ws;
+try{
+ let target;
+ for(let i=0;i<100&&!target;i++){try{const port=(await Bun.file(profile+"/DevToolsActivePort").text()).split("\n")[0];target=(await(await fetch("http://127.0.0.1:"+port+"/json")).json()).find(t=>t.type==="page");}catch{}await Bun.sleep(100);}
+ ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no;});
+ let seq=0;const pending=new Map();
+ ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.id){pending.get(m.id)?.(m);pending.delete(m.id);}};
+ const call=(method,params={})=>new Promise((ok,no)=>{const id=++seq;const timer=setTimeout(()=>no(Error(method+" timeout")),20000);pending.set(id,m=>{clearTimeout(timer);m.error?no(Error(m.error.message)):ok(m.result);});ws.send(JSON.stringify({id,method,params}));});
+ const evaluate=async expression=>{const r=await call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ const check=async(expression,label)=>{if(!await evaluate(expression))throw Error(label);console.log("PASS",label);};
+ await call("Page.enable");await call("Page.navigate",{url:server.url.href+"?lang=en"});
+ for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('#gameCanvas')"))break;await Bun.sleep(50);}
+ await evaluate(`(async()=>{
+  const mod=await import('/game3d/photo-gallery.js');window.mod=mod;
+  window.store=mod.createPhotoStore('gallery-qa');
+  window.THREE=await import('three');
+  const scene=new THREE.Scene();scene.background=new THREE.Color('#44bb88');
+  const camera=new THREE.PerspectiveCamera(50,1.6,.1,100);camera.position.set(0,2,-6);camera.lookAt(0,.3,0);
+  const webgl=new THREE.WebGLRenderer({canvas:document.querySelector('canvas')});webgl.setSize(640,400,false);
+  window.renderer={canvas:webgl.domElement,render:()=>webgl.render(scene,camera)};
+  const {createCollectionWildlifeView}=await import('/game3d/collection-wildlife-view.js');
+  const {COLLECTION_BIRDS}=await import('/shared/collection-wildlife-catalog.js');
+  const [species,def]=Object.entries(COLLECTION_BIRDS)[0];window.itemId='birdPhoto-'+species;
+  window.bird={id:'synthetic-bird',speciesId:species,itemId,x:0,y:0,z:0,heading:0,hours:[0,24]};
+  scene.add(new THREE.HemisphereLight(0xffffff,0x777777,3));
+  window.sent=[];window.statuses=[];
+  window.view=createCollectionWildlifeView({scene,camera,player:{x:0,y:0,z:-2,heading:0,mode:'foot'},captureImage:()=>mod.captureGalleryImage(renderer),saveImage:p=>store.save(p),onPhoto:p=>{sent.push(p);return true;},onStatus:s=>statuses.push(s)});
+  view.sync({birds:[bird]},0);view.update({worldTime:.5});view.openCamera();view.update({worldTime:.5});
+ })()`);
+ await check("view.capturePhoto()&&sent.length===1","shutter captures a framed bird");
+ await evaluate("view.photoResult({ok:false,nonce:sent.at(-1).nonce})");
+ await check("(async()=>{await new Promise(r=>setTimeout(r,100));return (await store.list()).length===0;})()","rejected capture stores no image");
+ await check("view.capturePhoto()","retry shutter");
+ await evaluate("view.photoResult({ok:true,nonce:sent[0].nonce,itemId})");
+ await check("(async()=>!(await store.list()).length&&!view.capturePhoto())()","stale reply cannot accept or interrupt the current shutter");
+ await evaluate("view.photoResult({ok:true,nonce:sent.at(-1).nonce,itemId})");
+ for(let i=0;i<100;i++){if(await evaluate("store.list().then(p=>p.length===1)"))break;await Bun.sleep(50);}
+ await check(`(async()=>{
+  const rows=await store.list();window.photo=rows[0];
+  const image=await createImageBitmap(photo.blob);const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);const p=ctx.getImageData(0,0,1,1).data;
+  return rows.length===1&&image.width===640&&p[1]>p[0]&&p[1]>p[2];
+ })()`,"accepted capture stores a real nonblank JPEG, without drawing-buffer preservation");
+ await evaluate("view.photoResult({ok:true,nonce:sent.at(-1).nonce,itemId})");
+ await check("store.list().then(p=>p.length===1)","duplicate acknowledgement does not add another image");
+ await check("mod.createPhotoStore('another-player').list().then(p=>p.length===0)","local images isolated by profile");
+ await evaluate(`(async()=>{
+  const {createDocksidePhone}=await import('/game3d/dockside-phone.js');
+  view.closeCamera();window.phone=createDocksidePhone({profileId:'gallery-qa',photoStore:store,onCamera:()=>{},canUse:()=>true,canAccept:()=>true});
+  phone.update({ready:true,catalog:[]});phone.show();
+  [...document.querySelectorAll('.dockside-tabs button')].find(b=>b.textContent==='Gallery').click();
+ })()`);
+ for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
+ await check("document.querySelectorAll('.phone-gallery-tile').length===1&&!document.querySelector('#vice-key-phone').hidden","phone Gallery renders saved thumbnail");
+ await evaluate("document.querySelector('.phone-gallery-tile').click()");
+ await check("!document.querySelector('.phone-gallery-detail').hidden&&document.querySelector('.phone-gallery-detail img').complete","tap opens full image");
+ await call("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await evaluate("document.body.classList.add('touch-device')");
+ if(process.env.GALLERY_REVIEW_OUT){const r=await call("Page.captureScreenshot",{format:"png"});await Bun.write(process.env.GALLERY_REVIEW_OUT,Buffer.from(r.data,"base64"));}
+ await check("document.querySelector('.phone-gallery-detail img').getBoundingClientRect().right<=390","portrait gallery image fits phone");
+ await evaluate("window.dispatchEvent(new CustomEvent('turbo-language-change',{detail:{language:'pt'}}))");
+ for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
+ await check("document.querySelector('#vice-key-phone h2').textContent==='Galeria'","gallery follows phone language changes");
+ await call("Emulation.setDeviceMetricsOverride",{width:844,height:390,deviceScaleFactor:1,mobile:true});
+ await check("document.querySelector('.phone-gallery-grid').getBoundingClientRect().right<=844","landscape gallery fits phone");
+ await evaluate("phone.close();phone.show()");
+ for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
+ await check("document.querySelector('#vice-key-phone').dataset.app==='gallery'","closing and reopening restores Gallery");
+ await evaluate(`(async()=>{await Promise.all(Array.from({length:65},(_,i)=>store.save({blob:photo.blob,itemId,takenAt:1000+i})));})()`);
+ await check("store.list().then(p=>p.length===60&&p[0].takenAt===photo.takenAt&&p.at(-1).takenAt===1006)","concurrent writes retain latest 60 images");
+ await check(`(async()=>{
+  const parent=document.createElement('div');document.body.append(parent);
+  const el=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;n.textContent=text||'';return n;};
+  const gallery=mod.createPhotoGallery({store:{list:()=>Promise.reject(Error('Blocked'))},el,button:(c,t)=>el('button',c,t),ui:t=>t,itemName:t=>t});
+  await gallery.mount(parent);const ok=parent.textContent.includes('unavailable');gallery.unmount();parent.remove();return ok;
+ })()`,"blocked local storage shows a useful error");
+ await call("Page.reload");
+ for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('#gameCanvas')&&typeof window.store==='undefined'"))break;await Bun.sleep(50);}
+ await check("import('/game3d/photo-gallery.js').then(m=>m.createPhotoStore('gallery-qa').list()).then(p=>p.length===60)","images persist across page reload");
+ if(writes)throw Error("Unexpected upload requests: "+writes);
+ console.log("PASS no uploads or remote database");
+}finally{ws?.close();chrome.kill();server.stop(true);await Bun.sleep(300);await rm(profile,{recursive:true,force:true});}

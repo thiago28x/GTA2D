@@ -43,7 +43,7 @@ body.touch-device.collection-fishing-active #mobileFire,body.touch-device.collec
 .collection-fishing.is-undocked{position:fixed;top:150px;right:16px}
 `;
 
-export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish,onStatus=()=>{}}){
+export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish,captureImage,saveImage,onStatus=()=>{}}){
   const root=new THREE.Group();root.name="Collection wildlife";scene.add(root);
   const rigs=new Map(),materials=new Map();
   const ellipsoid=new THREE.SphereGeometry(1,7,5),box=new THREE.BoxGeometry(1,1,1),cone=new THREE.ConeGeometry(1,1,5,1),cylinder=new THREE.CylinderGeometry(1,1,1,5);
@@ -145,17 +145,29 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     cameraOpen=true;overlay.hidden=false;return true;
   }
   function closeCamera(){cameraOpen=false;overlay.hidden=true;selected=null;return true;}
+  let pendingImage=null;
   function capturePhoto(){
     if(!cameraOpen||photoPending)return false;
     const subject=targetBird();if(!subject)return false;
     photoPending=true;capture.disabled=true;photoTimeout=performance.now()+4500;
+    const takenAt=Date.now(),nonce=crypto.randomUUID();
+    try{pendingImage={nonce,takenAt,itemId:subject.itemId,image:Promise.resolve(captureImage?.()).catch(()=>null)};}
+    catch{pendingImage={nonce,takenAt,itemId:subject.itemId,image:Promise.resolve(null)};}
     flash.classList.add("on");setTimeout(()=>flash.classList.remove("on"),90);
-    try{const sent=onPhoto?.({birdId:subject.id});if(sent===false)photoResult({ok:false,code:"UNAVAILABLE"});}
+    try{const sent=onPhoto?.({birdId:subject.id,nonce});if(sent===false)photoResult({ok:false,code:"UNAVAILABLE"});}
     catch{photoResult({ok:false,code:"UNAVAILABLE"});}
     return true;
   }
   function photoResult(result={}){
+    if(result.nonce&&result.nonce!==pendingImage?.nonce)return;
+    const image=pendingImage;pendingImage=null;
     photoPending=false;
+    if(result.ok!==false&&result.itemId===image?.itemId&&image){
+      image.image.then(blob=>{
+        if(!blob)throw new Error("Capture unavailable");
+        return saveImage?.({blob,itemId:result.itemId,takenAt:image.takenAt});
+      }).catch(()=>onStatus("Photo recorded, but the image could not be saved on this device"));
+    }
     if(result.ok===false)onStatus(result.code==="BAG_FULL"?"Bag full":"Couldn't capture the photograph");
     else if(result.itemId)onStatus((COLLECTION_BIRDS[result.itemId.replace(/^birdPhoto-/,"")]?.name??"Bird")+" photographed");
   }
