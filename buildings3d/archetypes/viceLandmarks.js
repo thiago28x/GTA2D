@@ -321,17 +321,13 @@ function aquarium(recipe,textures) {
   }
   for(const dx of [-1.24,-.42,.42,1.24])
     pane(.794,2.43,e.x+dx,1.305,doorZ+.135,m.deep,m.glass,m.ambient);
-  // A low wave canopy continues the high roof using the inverse curve.
-  const ey=2.92,ce=f+1.77,es=[
-    [e.x-2.61,doorZ-.19,ce-.56,.076,.12],
-    [e.x-1.76,doorZ-.22,ce-.18,.055,.05],
-    [e.x-.65,doorZ-.24,ce,.037,.0],
-    [e.x+.70,doorZ-.15,ce+.05,.19,.21],
-    [e.x+1.96,doorZ-.05,ce-.05,.42,.49],
-    [e.x+2.67,doorZ+.42,ce-.40,.54,.57],
-  ];
-  foldRoof(prism,es,ey,.19,m.cobalt,true,"Shadowed entry canopy");
-  foldRoof(prism,es,ey+.183,.108,m.ivory,true,"Glazed-entry wave canopy");
+  // One genuinely supported, rounded streamline canopy. Keep the approach
+  // clear under the horizontal soffit and avoid the disconnected wave panels.
+  const canopyBack=doorZ-.20, canopyFront=f+1.60;
+  const canopyDepth=canopyFront-canopyBack, canopyZ=(canopyFront+canopyBack)/2;
+  round(5.24,canopyDepth,.40,.145,e.x,2.95,canopyZ,m.deep,"Continuous entry soffit");
+  round(5.34,canopyDepth+.10,.44,.095,e.x,3.092,canopyZ,m.ivory,"Rounded limestone canopy");
+  round(5.10,canopyDepth-.08,.38,.042,e.x,3.185,canopyZ,m.aqua,"Sea-glass edge");
   box(3.59,.66,.11,e.x,3.52,f+.088,m.deep);
   label(recipe.signText,3.32,.321,e.x,3.624,f+.158,"#e7f3d9");
   label("AQUARIUM",2.20,.165,e.x,3.359,f+.158,"#b7e2d0");
@@ -361,18 +357,14 @@ function aquarium(recipe,textures) {
       .010,t.x+dx,.83,tf+.048,m.reef,"Decorative reef at sill");
   }
 
-  // The high crest rises out of the glass wing, then falls toward the far
-  // corner. Cobalt structure and a limestone cap read as architecture, not
-  // a giant mascot or a neon line on a generic square roof.
-  const crest=[
-    [-1.82,-2.82,2.88,.09,.16],[-1.07,-3.67,4.07,.214,.246],
-    [.81,-3.93,4.516,.39,.52],[2.77,-4.08,4.64,.64,1.07],
-    [4.61,-4.02,4.61,.88,1.68],[6.22,-3.65,4.21,.83,1.98],[7.91,-2.33,3.22,.61,1.46],
-  ];
-  foldRoof(prism,crest,3.49,.224,m.cobalt,false,"Blue wave roof body");
-  foldRoof(prism,crest,3.711,.231,m.ivory,true,"Faceted limestone wave crest");
-  const lip=crest.map(([x,b,f,br,fr])=>[x,f-.119,f+.052,fr-.026,fr]);
-  foldRoof(prism,lip,3.61,.092,m.aqua,true,"Sea-glass crest trim");
+  // An elegant, low-profile Streamline roof: continuous smooth bands follow
+  // the rounded tank wing instead of a tall, segmented crest. Each upper band
+  // is slightly inset, producing a gentle crown with no open seams or gaps.
+  round(t.w+.32,t.d+.32,t.r+.16,.14,t.x,3.48,t.z,m.cobalt,"Continuous cobalt roof fascia");
+  round(t.w+.44,t.d+.44,t.r+.22,.065,t.x,3.615,t.z,m.aqua,"Fine sea-glass fascia band");
+  round(t.w+.38,t.d+.38,t.r+.19,.17,t.x,3.678,t.z,m.ivory,"Broad limestone roof cap");
+  round(t.w+.08,t.d+.08,t.r+.04,.12,t.x,3.845,t.z,m.ivory,"Shallow stepped roof crown");
+  round(t.w-.46,t.d-.46,t.r-.23,.068,t.x,3.96,t.z,m.limestone,"Recessed upper coping");
   const stampX=-6.54,stampZ=f+.076;
   box(1.16,.71,.095,stampX,1.74,stampZ,m.plaque,"Small shark tile");
   face([[-.47,-.020],[-.28,.045],[-.17,.091],[-.084,.092],[.067,.247],
