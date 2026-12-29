@@ -3,7 +3,8 @@ import { soloEconomy } from "../game3d/solo-economy.js";
 import { InteriorMenu, interiorFeedback } from "../game3d/interior-menu.js";
 import { playerLoadout } from "../shared/weapons.js";
 import { createVisit, interactInside } from "../shared/interior-service.js";
-import { interactionAt } from "../shared/interior-life.js";
+import { interactionAt,residentColliders } from "../shared/interior-life.js";
+import {landmarkGuestCast} from "../shared/landmark-interior-cast.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
@@ -1042,8 +1043,9 @@ function previewHint(now) {
 
 function spawnPlayer() {
   held.clear();
-  const { exit, spawn } = interiorRoom(room.type);
-  const start = isHomeInterior(room.type) ? spawn : exit;
+  const aero=location.hash.slice(1)===AERO_AQUARIUM_ID;
+  const { exit, spawn } = aero?aeroAquariumPlan:interiorRoom(room.type);
+  const start = aero||isHomeInterior(room.type) ? spawn : exit;
   player.setPosition(start.x, start.z, spawn.heading);
 }
 
@@ -1143,7 +1145,7 @@ window.addEventListener("resize", () => furniture.fit());
 
 function fitRoom() {
   const plan = location.hash.slice(1)===AERO_AQUARIUM_ID?aeroAquariumPlan:interiorRoom(room.type);
-  const wallHeight=plan.studioAero?6.0:plan.wallHeight;
+  const wallHeight=plan.studioAero?6.8:plan.wallHeight;
   const { width, depth, centerX = 0, centerZ = 0 } = plan.viewBounds ?? plan;
   const sin = Math.abs(Math.sin(renderer.azimuth));
   const cos = Math.abs(Math.cos(renderer.azimuth));
@@ -1228,9 +1230,14 @@ function selectCatalog() {
     if (!room.group.visible) setBuildingMenuOpen(false);
     lastInterior = type;
     preview.interior = createVisit(actualType, "preview");
+    if(aero){
+      const cast=landmarkGuestCast(actualType,aeroAquariumPlan);
+      Object.assign(preview.interior,{cast,position:{...aeroAquariumPlan.spawn},
+        obstacles:[...aeroAquariumPlan.colliders,...residentColliders(cast)]});
+    }
     playInteriorButton.hidden=aero;
     playInteriorButton.disabled=aero;
-    room.show(actualType, preview.interior.cast, aero ? {previewAtmosphere:aeroAquariumAtmosphere,previewBuilder:parent=>buildAeroAquariumPreview(parent,()=>following)} : actualType === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
+    room.show(actualType, preview.interior.cast, aero ? {previewPlan:aeroAquariumPlan,previewAtmosphere:aeroAquariumAtmosphere,previewBuilder:parent=>buildAeroAquariumPreview(parent,()=>following)} : actualType === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
     const atmos = room.atmosphere;
     renderer.scene.background = atmos?.background ?? roomBackground;
     // A backdrop-only atmosphere should not replace the preview lights.

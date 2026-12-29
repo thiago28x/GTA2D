@@ -1,36 +1,22 @@
 // Models Studio only. The production Deep End room plan and door registry
 // are deliberately never modified; this is a visual alternate copy.
 import * as THREE from "three";
-import { deepEndAquariumRoom } from "../shared/landmark-aquarium-chapel-rooms.js";
+import { tidalWaveAeroPlan,WAVE_BAYS,wavePoint,waveHeading } from "./aero-wave-layout.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
 import { buildServiceInterior, buildServicePropMesh } from "../game3d/service-interior.js";
 
 export const AERO_AQUARIUM_ID = "deepEndAquariumAero";
-export const AERO_AQUARIUM_LABEL = "Deep End Aquarium · Aqua Paradise (2000s)";
+export const AERO_AQUARIUM_LABEL = "Tidal Wave · Aqua Paradise (2000s)";
 const PI = Math.PI, TAU = PI*2;
 const aqua="#09c3e2", mint="#65e2cc", pearl="#f2fffd", chrome="#bde7ed", lime="#a9da46", blue="#176cbe";
 const lightTheme = Object.freeze({background:"#a4e3fa",sunColor:0xfaffed,sunIntensity:.82,hemiIntensity:.96,mesh:1.04,floor:.96,finish:"tile"});
-const base=deepEndAquariumRoom;
-const recoloredZone = (z,i) => ({...z,finish:"tile",color:
-  z.finish==="grotto" ? "#b9d8ec" :
-  z.finish==="sharkbed" ? ["#b8e8f1","#e7f8f5","#cdeaf7"][i%3] :
-  z.finish==="concrete" ? "#b7d5da" :
-  ["#eaf9f4","#bdebf0","#def5ef","#c7eff1"][i%4]});
-const remappedProps = base.props.map(p => {
-  const spec=homePropSpec(p), lit=spec.light;
-  const light=lit ? {...lit,strength:lit.strength*.69, color: p.type==="aqJellyTower"?"#c7aaff":
-    p.type==="aqTrailLantern"?"#c2faff":p.type.includes("Pendant")?"#effffa":"#69dfff"} : undefined;
-  return {...p,...(light?{light}:{}),...(p.type==="aqCanopy"?{variant:"jade"}:{})};
-});
-export const aeroAquariumPlan = Object.freeze({...base,
-  label:AERO_AQUARIUM_LABEL,previewElevation:.68,previewAzimuth:.30,
-  studioTheme:lightTheme,studioAero:true,
-  palette:{...base.palette,wall:"#e0f7ff",trim:"#267eae",accent:"#6ed7dc",floor:"#e2f7f2",wood:"#e2f6f1",textile:"#b7e35e"},
-  walls:base.walls.map(w=>({...w,finish:w.finish==="basalt"?"aero":w.finish})),
-  zones:base.zones.map(recoloredZone),props:remappedProps,
-  signs:[...base.signs.map(s=>({...s,color:"#f3ffff",bgColor:"#137db0",face:"roundModern",
-    text:s.text==="DEEP END AQUARIUM"?"AQUA PARADISE":s.text==="THE BLUE DROP"?"BLUE PLANET":s.text})),
-    {text:"AQUA CAFE",x:7.65,z:14.1,y:2.14,heading:0,w:2.55,h:.42,color:"#f6ffff",bgColor:"#168dbb",face:"roundModern"}],
+export const aeroAquariumPlan = Object.freeze({...tidalWaveAeroPlan,
+  label:AERO_AQUARIUM_LABEL,studioTheme:lightTheme,studioAero:true,
+  props:tidalWaveAeroPlan.props.map(p=>{
+    const spec=homePropSpec(p),lit=spec.light;
+    return {...p,...(lit?{light:{...lit,strength:lit.strength*.70,
+      color:p.type==="aqJellyTower"?"#c7aaff":p.type.includes("Pendant")?"#effffa":"#69dfff"}}:{})};
+  }),
 });
 // Procedural Dreamcast-like summer sky for the open glass canopy.
 function summerSky(){
@@ -128,7 +114,7 @@ function aeroDesk(b,p){
     const x=(i-2.5)*w*.102;
     b.sphere(.055,.055,.032,x,h*.49+(i%2)*.085,d/2+.083,["#ffd868","#8bfaf3","#ff9f7f"][i%3],{glow:.46});
   }
-  if(p.type==="aqTicketDesk"){
+  if(p.type==="aqTicketDesk"||p.variant==="gift"){
     b.box(.39,.20,.32,-w*.24,h+.11,0,chrome);
     b.box(.35,.19,.045,-w*.24,h+.12,.18,"#318dbd",{glow:.5});
   }else{
@@ -216,45 +202,66 @@ function studioDetails(parent,plan,isFollowing){
   const ico=g(new THREE.SphereGeometry(1,12,8)),bubmat=m(new THREE.MeshPhongMaterial({color:"#a4eeff",emissive:"#58cbea",emissiveIntensity:.24,specular:"#ffffff",shininess:150,transparent:true,opacity:.37,depthWrite:false}));
   const tube=(p,points,r,mat,segments=40)=>mesh(p,g(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),segments,r,8,false)),mat);
 
-  // Transparent barrel vaults bring the optimistic 2000s airport/oceanarium
-  // silhouette indoors. Glass is discontinuous at the roof's central oculus
-  // and transparent in overview, rather than covering the floor with a lid.
-  for(const [k,z] of [16.1,9.3,1.3,-7.1,-14.6].entries()){
-    const arch=new THREE.Group();arch.position.z=z;group.add(arch);
-    const pts=Array.from({length:41},(_,i)=>{
-      const a=i*PI/40;return new THREE.Vector3(-13.55*Math.cos(a),2.25+3.75*Math.sin(a),0);
-    });
-    tube(arch,pts,.13,porcelain,48);
-    tube(arch,pts.map(p=>p.clone().add(new THREE.Vector3(0,-.084,.15))),.047,metallic,48);
-    tube(arch,pts.map(p=>p.clone().add(new THREE.Vector3(0,-.133,-.12))),.027,neon,48);
+// The Tidal Wave canopy is a continuous horseshoe, following the exact
+// exterior ellipse. Nothing covers the central shark courtyard.
+  const roofY=(u,v)=>4.16+.63*Math.sin(v*PI)+1.94*Math.exp(-(((u-.66)/.23)**2))*Math.sin(PI*(.18+.64*v));
+  const at=(u,v,y)=>{const p=wavePoint(u,v);return new THREE.Vector3(p.x,y??roofY(u,v),p.z);};
+  const glazed=m(new THREE.MeshPhongMaterial({color:"#5ad6e9",emissive:"#189fd5",emissiveIntensity:.18,
+    specular:"#ffffff",shininess:125,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));
+  for(let i=0;i<24;i++){
+    const a=i/24,b=(i+1)/24,u=(a+b)/2;
+    const arch=new THREE.Group();group.add(arch);
     const panelGroup=new THREE.Group();arch.add(panelGroup);
-    for(const side of [-1,1]){
-      const pos=[],idx=[];
-      for(let i=0;i<=16;i++){
-        const a=(side<0?0:PI*.65)+i/16*(PI*.35);
-        const x=-13.55*Math.cos(a),y=2.26+3.75*Math.sin(a);
-        pos.push(x,y,-.3,x,y,1.83);
-        if(i<16){const v=i*2;idx.push(v,v+1,v+2,v+1,v+3,v+2);}
-      }
-      const geo=g(new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(pos,3)));
-      geo.setIndex(idx);geo.computeVertexNormals();mesh(panelGroup,geo,azure).renderOrder=7;
-      for(const x of [side*13.55]){
-        const post=mesh(arch,g(new THREE.CylinderGeometry(.11,.16,2.25,12)),metallic,x,1.125,0);
-        const foot=mesh(arch,g(new THREE.CylinderGeometry(.30,.36,.12,16)),porcelain,x,.06,0);
-      }
+    // Each canopy rib curves outward from the court and lifts into the wave crest.
+    if(i%2===0){
+      const pts=Array.from({length:13},(_,j)=>at(a,-.10+j/12*1.16));
+      tube(arch,pts,.115,porcelain,22);
+      tube(arch,pts.map(p=>p.clone().add(new THREE.Vector3(0,-.085,0))),.041,neon,22);
     }
-    arcs.push({arch,panelGroup,z});
+    // A continuous thin inner lip, outer rim and second glass support line.
+    for(const [v,r,material] of [[-.09,.12,porcelain],[.21,.044,metallic],[1.03,.10,metallic]]){
+      const pts=Array.from({length:5},(_,j)=>at(a+(b-a)*j/4,v));
+      tube(arch,pts,r,material,12);
+    }
+    // Two faceted glazed strips, always open at the center and lightly tinted.
+    for(const [from,to] of [[.03,.46],[.46,1.02]]){
+      const positions=[],elements=[];
+      for(let j=0;j<=5;j++){
+        const k=a+(b-a)*j/5;
+        positions.push(...at(k,from).toArray(),...at(k,to).toArray());
+        if(j<5){const v=j*2;elements.push(v,v+1,v+2,v+1,v+3,v+2);}
+      }
+      const geo=g(new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(positions,3)));
+      geo.setIndex(elements);geo.computeVertexNormals();mesh(panelGroup,geo,glazed).renderOrder=7;
+    }
+    const mid=wavePoint(u,.40);
+    arcs.push({arch,panelGroup,x:mid.x,z:mid.z});
   }
-  // The signature double-ring skylight over the central reef: an open
-  // oculus framed by glossy concentric white and cyan bands.
-  const oculus=new THREE.Group();oculus.position.set(0,5.44,4.79);group.add(oculus);
-  for(const [r,t,mat,y] of [[4.64,.15,porcelain,0],[4.42,.065,metallic,-.04],[3.75,.07,neon,-.15]]){
-    const ring=mesh(oculus,g(new THREE.TorusGeometry(r,t,9,72)),mat,0,y,0);ring.rotation.x=PI/2;
-    ring.scale.y=.67;
-  }
-  for(let j=0;j<8;j++){
-    const a=j*TAU/8;
-    tube(oculus,[new THREE.Vector3(3.78*Math.cos(a),-.07,2.53*Math.sin(a)),new THREE.Vector3(4.64*Math.cos(a),0,3.10*Math.sin(a))],.038,metallic,6);
+  // Retail lintels and clerestory bands echo the two-row glazing of Tidal
+  // Wave's exterior, while the real ground-floor shop entrances stay open.
+  for(const bay of WAVE_BAYS){
+    const a=wavePoint(bay.start+.012,.475),d=wavePoint(bay.end-.012,.475);
+    const mid=wavePoint(bay.u,.475),head=waveHeading(bay.u),w=Math.hypot(d.x-a.x,d.z-a.z);
+    const portal=new THREE.Group();portal.position.set(mid.x,0,mid.z);portal.rotation.y=head;group.add(portal);
+    for(const x of [-w*.47,w*.47]){
+      mesh(portal,g(new THREE.BoxGeometry(.15,2.88,.19)),porcelain,x,1.44,0);
+      mesh(portal,g(new THREE.BoxGeometry(.06,2.50,.08)),neon,x,1.38,.115);
+    }
+    const fascia=m(new THREE.MeshPhongMaterial({color:bay.color,emissive:bay.color,emissiveIntensity:.09,specular:"#ffffff",shininess:88}));
+    mesh(portal,g(new THREE.BoxGeometry(w,.35,.19)),fascia,0,3.02,0);
+    mesh(portal,g(new THREE.BoxGeometry(w+.10,.085,.31)),porcelain,0,3.28,0);
+    // Rounded, colorful retail awnings are deliberately individual rather
+    // than a repeated dark arcade sign on every storefront.
+    const awning=mesh(portal,g(new THREE.BoxGeometry(w*.77,.105,.68)),fascia,0,2.94,.32);
+    awning.rotation.x=-.09;
+    for(const x of [-w*.42,w*.42]){
+      mesh(portal,g(new THREE.BoxGeometry(w*.10,1.54,.025)),glazed,x,1.15,.12).renderOrder=6;
+      mesh(portal,g(new THREE.BoxGeometry(w*.10,.064,.09)),porcelain,x,.37,.12);
+      mesh(portal,g(new THREE.BoxGeometry(w*.10,.058,.09)),porcelain,x,1.92,.12);
+    }
+    mesh(portal,g(new THREE.BoxGeometry(w-.18,.56,.025)),glazed,0,3.61,-.035).renderOrder=6;
+    for(let j=1;j<4;j++)mesh(portal,g(new THREE.BoxGeometry(.05,.62,.09)),metallic,-w/2+j*w/4,3.61,0);
+    mesh(portal,g(new THREE.BoxGeometry(w,.072,.14)),porcelain,0,3.96,0);
   }
   const water=m(new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,
@@ -277,7 +284,7 @@ function studioDetails(parent,plan,isFollowing){
     }
   };
   // Shallow optical floor inlays have no steps or blocking colliders.
-  tileRing(0,12.8,2.66,.55);tileRing(0,4.79,5.0,.38);tileRing(0,-12.46,5.4,.42);
+  tileRing(0,14.0,3.22,.56);tileRing(0,-10.03,3.27,.32);
   function ribbon(points,width){
     const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,.018,z)));
     const pos=[],indices=[],ends=[[],[]];
@@ -294,10 +301,12 @@ function studioDetails(parent,plan,isFollowing){
     mesh(group,geo,water).renderOrder=3;
     for(const line of ends)tube(group,line,.025,porcelain,112);
   }
-  ribbon([[-1.7,19.9],[-2.55,16],[-4.9,11.4],[-6.8,7.7],[-7.1,2.5],[-6.6,-4.8],[-7,-9.7]],.38);
-  ribbon([[1.7,19.9],[2.55,16],[4.9,11.4],[6.9,7.6],[7.2,2.5],[6.7,-4.8],[7,-9.7]],.38);
-  ribbon([[-11,-11.2],[-7.2,-12.3],[0,-13.5],[7.2,-12.3],[11,-11.2]],.39);
-
+  // A continuous aqua floor stripe guides the horseshoe promenade. The
+  // central tank has a full circulation loop, with access on both sides.
+  ribbon(Array.from({length:49},(_,i)=>{const p=wavePoint(i/48,.13);return[p.x,p.z];}),.54);
+  ribbon([[-1.75,19.9],[-2.6,16.8],[-4.9,12.1],[-8.8,9.1],[-13.9,7.1],[-15.1,2.4],[-14.4,-3.8],[-11.7,-6.8],[-8.4,-7.8],[0,-8.2]],.42);
+  ribbon([[1.75,19.9],[2.6,16.8],[4.9,12.1],[8.8,9.1],[13.9,7.1],[15.1,2.4],[14.4,-3.8],[11.7,-6.8],[8.4,-7.8],[0,-8.2]],.42);
+  ribbon([[-10.7,6.15],[-7.6,6.46],[0,6.63],[7.6,6.46],[10.7,6.15]],.40);
   // Bubble columns replace the original basalt spires while keeping their
   // exact footprints and separate fern/monstera plantings.
   const bubbleColumns=plan.props.filter(p=>p.type==="aqBasaltSpire");
@@ -318,7 +327,7 @@ function studioDetails(parent,plan,isFollowing){
 
   // Distinctive chrome/blue leaping-dolphin sculpture on the shell pedestal;
   // living sharks, rays and fish remain inside their original actual tanks.
-  const plinth=plan.props.find(p=>p.type==="aqExhibitPlinth"&&p.variant==="shell");
+  const plinth=plan.props.find(p=>p.type==="aqExhibitPlinth"&&p.variant==="shell"&&p.z>10);
   if(plinth){
     const p=homePropSpec(plinth),root=new THREE.Group();root.position.set(p.x,p.h+.37,p.z);root.rotation.z=-.29;root.rotation.y=.76;group.add(root);
     const dolphin=m(new THREE.MeshPhongMaterial({color:"#73cfef",emissive:"#468dbd",emissiveIntensity:.13,specular:"#fffdff",shininess:135}));
@@ -362,11 +371,10 @@ function studioDetails(parent,plan,isFollowing){
     // Walk mode tucks the arch directly above the viewer out of the way.
     const follow=isFollowing();
     for(const a of arcs){
-      const dz=player?a.z-player.z:100;
-      a.arch.visible=!follow||Math.abs(dz)>1.15;
-      a.panelGroup.visible=follow||Math.abs(Math.cos(azimuth))>.30;
+      const distance=player?Math.hypot(a.x-player.x,a.z-player.z):100;
+      a.arch.visible=!follow||distance>2.1;
+      a.panelGroup.visible=follow?distance>3.7:true;
     }
-    oculus.visible=!follow||Math.hypot(player?.x??100,(player?.z??100)-4.79)>2.0;
   }
   return {update,cutaway,dispose(){group.removeFromParent();geometry.forEach(o=>o.dispose());materials.forEach(o=>o.dispose());}};
 }

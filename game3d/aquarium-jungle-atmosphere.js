@@ -199,11 +199,13 @@ export function buildAquariumJungleMotion(parent,plan,props){
   const offset=(plan.depth-24)*.5;
   // Small, softly edged reflections on the genuine perimeter and the
   // approach wall. Leave the passage, artwork and species signs alone.
+  if(!plan.studioWave){
   haze(0,2.02,-11.902+offset,10.6,2.20,0,0,"cyan",.18);
   reflections.push([haze(14.897,1.93,-2.51+offset,6.41,2.37,0,-Math.PI/2,"orchid",.22),1]);
   reflections.push([haze(-14.897,1.48,2.95+offset,5.41,2.51,0,Math.PI/2,"viridian",.19),-1]);
   reflections.push([haze(-14.897,2.00,-21.9+offset,7.1,2.52,0,Math.PI/2,"blue",.21),-1]);
   reflections.push([haze(14.897,2.00,-21.9+offset,7.1,2.52,0,-Math.PI/2,"blue",.21),1]);
+  }
   if(position.length){
     const g=new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(position,3))
       .setAttribute("drift",new THREE.Float32BufferAttribute(drift,3)).setAttribute("flow",new THREE.Float32BufferAttribute(flow,4));

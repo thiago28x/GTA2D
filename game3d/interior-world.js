@@ -217,7 +217,7 @@ export class InteriorWorld {
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
-    this.people = new InteriorPeople(this.group, cast, type, this.homeRoom?.casinoVisuals,this.homeRoom?.landmarkVisuals);
+    this.people = new InteriorPeople(this.group, cast, type, this.homeRoom?.casinoVisuals,this.homeRoom?.landmarkVisuals,placement.previewPlan);
     this.cashRain = isBarInterior(type) ? new CashRainFX(this.group) : null;
     this.group.visible = true;
     this.tick(0);
@@ -308,7 +308,7 @@ export class InteriorWorld {
     } else {
       this._buildShop(type, placement);
     }
-    const { exit } = interiorRoom(type);
+    const { exit } = placement.previewPlan??interiorRoom(type);
     const home = isHomeInterior(type);
     this.exitRing = ring(home ? .37 : isServiceInterior(type) ? Math.min(.72,exit.radius*.65) : EXIT_RING_RADIUS, AVAILABLE_ACTION_COLOR);
     this.exitRing.name = "InteriorExitRing";

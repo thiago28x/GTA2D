@@ -44,14 +44,15 @@ function handProp(built, routine, serving) {
 }
 
 export class InteriorPeople {
-  constructor(parent, cast, type, casinoVisuals=null, landmarkVisuals=null) {
+  constructor(parent, cast, type, casinoVisuals=null, landmarkVisuals=null, previewPlan=null) {
     this.cast = cast;
     this.parent=parent;
     this.type=type;
-    this.floorProfile=interiorRoom(type)?.floorProfile;
+    const plan=previewPlan??interiorRoom(type);
+    this.floorProfile=plan?.floorProfile;
     this.actors = cast.map(actor => this.makeActor(actor));
-    this.casino=type==="luckyTideCasino"?new CasinoActivities(interiorRoom(type),this.actors,casinoVisuals):null;
-    this.landmark=isLandmarkActorType(type)?new LandmarkActivities(type,interiorRoom(type),this.actors,landmarkVisuals):null;
+    this.casino=type==="luckyTideCasino"?new CasinoActivities(plan,this.actors,casinoVisuals):null;
+    this.landmark=isLandmarkActorType(type)?new LandmarkActivities(type,plan,this.actors,landmarkVisuals):null;
     this.dateScene=new DateSceneVisual(parent);
     this.ambientService=new AmbientInteriorService(parent,type,cast);
   }

@@ -170,7 +170,7 @@ function sharkTank(b,p){
   fill(b,w-.21,d-.21,r-.087,base-.003,.063,"#aebca4");
   const rock=["#739090","#658188","#879d97","#456b7a","#91a5a0"];
   // Dark rear depth bands leave the side glazing and whole front arc clear.
-  for(let i=0;i<4;i++){
+  if(!p.aeroPanoramic)for(let i=0;i<4;i++){
     const ht=(h-base-.27)/4;
     b.box(w-r*1.20,ht+.012,.16,0,base+ht*(i+.5),-d/2+.11,
       ["#2c516b","#315f79","#356b86","#43829b"][i],{glow:.37});

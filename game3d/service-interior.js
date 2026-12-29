@@ -356,6 +356,15 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
   if(plan.floorProfile){
     textures.push(groundTexture);
     group.add(auditoriumFloorMesh(plan,new THREE.MeshBasicMaterial({map:groundTexture,toneMapped:false})));
+  }else if(plan.studioFloorOutline){
+    // The Studio concept uses the mall's actual curved floor boundary.
+    const shape=new THREE.Shape(plan.studioFloorOutline.map(p=>new THREE.Vector2(p.x,-p.z)));
+    const g=new THREE.ShapeGeometry(shape);g.rotateX(-Math.PI/2);
+    const pos=g.attributes.position,uv=g.attributes.uv;
+    for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i)/plan.width+.5,.5-pos.getZ(i)/plan.depth);
+    uv.needsUpdate=true;textures.push(groundTexture);
+    const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:groundTexture,toneMapped:false}));
+    mesh.position.y=.003;group.add(mesh);
   }else texturedFloor(plan.width,plan.depth,0,.003,0,groundTexture);
   for(const f of plan.floorExtensions??[]){
     const wx=(f.minX+f.maxX)*.5,wz=(f.minZ+f.maxZ)*.5;
