@@ -20,13 +20,15 @@ function lounge(p,P){
   return spread.map(x=>mark(P(x,p.d/2+.24),{...P(x,1.15),y:.84},
     ["drink","chat"],P(x,p.d*.055),p.h*.54,a));
 }
-const cards=(p,P)=>[-1,1].map(s=>sideMark(p,P,["cards","watch"],s*p.w*.20,s));
-const watch=(p,P)=>[-1,1].flatMap(s=>[-.27,.27].map(x=>sideMark(p,P,["watch"],p.w*x,s,
-  p.type==="casinoRouletteTable"?-p.w*.305:p.w*x*.5,0)));
+const dealer=(p,P)=>sideMark(p,P,["dealer"],p.w*.07,-1,0,-p.d*.23);
+const cards=(p,P)=>[...[-1,1].map(s=>sideMark(p,P,["cards"],s*p.w*.20,s)),dealer(p,P)];
+const watch=(p,P)=>[...[-1,1].flatMap(s=>[-.27,.27].map(x=>sideMark(p,P,["watch"],p.w*x,s,
+  p.type==="casinoRouletteTable"?-p.w*.305:p.w*x*.5,0))),dealer(p,P)];
 const rules={
   casinoSlot:(p,P)=>[mark(P(0,p.d/2+.24),{...P(p.w*.115,p.d*.412),y:p.h*.623},["slots"])],
   casinoRouletteTable:watch,casinoCrapsTable:watch,
   casinoPokerTable:cards,casinoBlackjackTable:cards,casinoBaccaratTable:cards,
+  casinoCashier:(p,P)=>[sideMark(p,P,["cashier"],0,-1,0,-p.d*.26,p.h+.03)],
   sofa:lounge,loungeChair:lounge,
   coffeeTable:(p,P)=>[mark(P(p.w*.18,p.d/2+.31),{...P(0,-.48),y:.91},["chat","drink"])],
   casinoStool:(p,P,others)=>{
@@ -64,17 +66,56 @@ function handTo(rig,spot,targetY,amount){
   p.bodyPivot.worldToLocal(focus);
   reachNpcHand(p.rightArmPivot,p.rightElbow,p.rightHandMount,focus.x,focus.y,focus.z,-1,-.4,.2,amount);
 }
+function serviceTray(){
+  const g=new THREE.Group();
+  const plate=new THREE.Mesh(new THREE.CylinderGeometry(.21,.18,.034,10),new THREE.MeshLambertMaterial({color:"#c59c68"}));
+  plate.position.set(.015,.03,.075);g.add(plate);
+  for(const x of [-.082,.079]){
+    const glass=makeDateServing("rum",true);glass.scale.setScalar(.69);
+    glass.position.set(x,.056,.07);g.add(glass);
+  }
+  return g;
+}
 function prop(state,kind){
   if(state.props[kind])return state.props[kind];
-  const g=kind==="drink"?makeDateServing("rum",true):cardsProp();
+  const g=kind==="drink"?makeDateServing("rum",true):kind==="tray"?serviceTray():cardsProp();
   if(kind==="drink")g.position.set(0,DATE_HAND_OFFSET.y,DATE_HAND_OFFSET.z);
   state.entry.built.parts.rightHandMount.add(g);
   return state.props[kind]=g;
 }
 
+// Small groups form facing inward at open patches, not in the center aisle.
+function socialSpots(work,plan){
+  const upper=plan.mezzanine?.y??0;
+  return [[-10.6,6.05,0],[4.72,7.6,0],[11.18,6.6,0],[11.2,9.12,0],[-7.33,-2.0,upper],[7.88,-2.55,upper]]
+    .flatMap(([x,z,y],i)=>[0,1,2].map(j=>{
+      const angle=j*Math.PI*2/3+i*.52, approach={x:x+Math.sin(angle)*.82,z:z+Math.cos(angle)*.82};
+      const focus={x,z,y:.94}, activities=["chat","drink","roam","service"];
+      return {...mark(approach,focus,activities),id:"lounge:"+i+":"+j,fixture:"group:"+i,elevY:y};
+    }).filter(p=>work.floor(y).stand(p.approach)));
+}
+const gameKinds=new Set(["watch","cards","slots"]);
+function fitsRole(actor,p){
+  const choices=p.activities;
+  if(actor.crowdRole==="dealer"||actor.crowdRole==="cashier")return choices.includes(actor.crowdRole);
+  if(actor.crowdRole==="waiter")return choices.includes("service");
+  if(actor.crowdRole==="circulate")return choices.includes("roam");
+  if(actor.crowdRole==="social")return choices.includes("chat")||choices.includes("drink");
+  return choices.some(a=>gameKinds.has(a));
+}
+function linger(s,initial=false){
+  switch(s.entry.actor.crowdRole){
+    case "dealer":case "cashier":return Infinity;
+    case "waiter":return 2.2+s.i%3;
+    case "circulate":return initial?1+s.i%5:2+Math.random()*4;
+    case "social":return initial?4+s.i*7%11:9+Math.random()*10;
+    default:return initial?4+s.i*7%13:8+Math.random()*12;
+  }
+}
 export class CasinoActivities {
-  constructor(plan,entries){
-    this.work=furnitureActivities(plan,rules);this.claims=new Set();this.nextPlan=0;
+  constructor(plan,entries,visuals){
+    this.work=furnitureActivities(plan,rules);this.work.spots.push(...socialSpots(this.work,plan));
+    this.visuals=visuals;this.claims=new Set();this.nextPlan=0;
     this.states=entries.filter(e=>e.actor.casinoGuest).map((entry,i)=>({
       entry,i,spot:null,next:null,activity:null,stage:"linger",until:2+i*.53,age:0,
       seat:0,path:[],phase:i*.73,blocked:0,props:{},
@@ -84,21 +125,24 @@ export class CasinoActivities {
       const a=s.entry.actor, spot=this.options(s,a.preferred)[0];
       if(!spot)continue;
       s.spot=spot;s.activity=this.activity(s,spot,a.preferred);
-      s.seat=spot.seat?1:0;s.until=12+(s.i*7%23);
+      s.seat=spot.seat?1:0;s.until=linger(s,true);
       this.claims.add(spot.id);
       Object.assign(a,spot.seat??spot.approach,{heading:spot.heading});
     }
   }
   activity(s,spot,preferred){
-    if(spot.activities.includes(preferred))return preferred;
-    const kinds=spot.activities.filter(k=>k!==s.activity);
-    const pool=kinds.length?kinds:spot.activities;
+    const role=s.entry.actor.crowdRole;
+    const roles={dealer:["dealer"],cashier:["cashier"],waiter:["service"],circulate:["roam"],social:["chat","drink"]};
+    const active=spot.activities.filter(k=>(roles[role]??[...gameKinds]).includes(k));
+    if(active.includes(preferred))return preferred;
+    const kinds=active.filter(k=>k!==s.activity);
+    const pool=kinds.length?kinds:active.length?active:spot.activities;
     return pool[Math.floor(Math.random()*pool.length)];
   }
   options(s,preferred=null,player=null){
     const a=s.entry.actor, from=s.spot?.approach??a;
     return this.work.spots
-      .filter(p=>p.elevY===a.elevY&&!this.claims.has(p.id)&&gap(from,p.approach)<11&&
+      .filter(p=>p.elevY===a.elevY&&!this.claims.has(p.id)&&fitsRole(a,p)&&gap(from,p.approach)<15&&
         !near({...p.approach,elevY:p.elevY},player,.9)&&
         !this.states.some(o=>{
           if(o===s||o.entry.actor.elevY!==a.elevY)return false;
@@ -106,12 +150,13 @@ export class CasinoActivities {
           return gap(q,p.approach)<.67;
         }))
       .map(p=>({p,score:gap(from,p.approach)
-        +(preferred?(p.activities.includes(preferred)?-6:3):Math.random()*3+(p.activities.includes(s.activity)?1.3:0))}))
+        +(preferred?(p.activities.includes(preferred)?-6:3):Math.random()*5+(p.fixture===s.spot?.fixture?8:0)
+          +(a.crowdRole==="circulate"&&gap(from,p.approach)<3?6:0))}))
       .sort((a,b)=>a.score-b.score).map(({p})=>p);
   }
   plan(s,time,player){
     const a=s.entry.actor, from=s.spot?.approach??a;
-    for(const next of this.options(s,null,player).slice(0,2)){
+    for(const next of this.options(s,null,player).slice(0,3)){
       const path=this.work.floor(a.elevY).route(from,next.approach);
       if(!path?.length)continue;
       this.claims.add(next.id);s.next=next;s.path=path;s.blocked=0;
@@ -127,7 +172,7 @@ export class CasinoActivities {
   }
   arriving(s,time){
     s.spot=s.next;s.next=null;s.activity=this.activity(s,s.spot);
-    s.stage=s.spot.seat?"sit":"linger";s.age=0;s.until=time+15+Math.random()*16;
+    s.stage=s.spot.seat?"sit":"linger";s.age=0;s.lastCycle=null;s.until=time+linger(s);
   }
   yield(s,next,player){
     const a=s.entry.actor;
@@ -138,7 +183,7 @@ export class CasinoActivities {
     if(this.nextPlan<=time){
       const s=this.states.find(o=>o.stage==="linger"&&time>o.until&&
         o.entry.actor.id!==speakerId&&!near(o.entry.actor,player,1.07));
-      if(s){this.nextPlan=time+.7;this.plan(s,time,player);}
+      if(s){this.nextPlan=time+.32;this.plan(s,time,player);}
     }
     for(const s of this.states){
       const {entry}=s,a=entry.actor, {group}=entry.built;
@@ -184,7 +229,12 @@ export class CasinoActivities {
     b.setPose(moving?"walk":"idle",moving?s.phase:time+s.i*.33);
     if(seat>0)applyDateSeat(p,seat);
     for(const g of Object.values(s.props))g.visible=false;
-    if(moving)return;
+    if(moving){
+      if(a.casinoStaff==="waiter"){
+        prop(s,"tray").visible=true;p.rightArmPivot.rotation.x=-.32;p.rightElbow.rotation.x=-.96;
+      }
+      return;
+    }
     if(conversing&&player){
       p.headPivot.rotation.y=Math.max(-.9,Math.min(.9,turnToward(0,facing(a,player)-a.heading,1)));
       p.leftArmPivot.rotation.x-=.19+.12*Math.sin(time*5);
@@ -193,9 +243,41 @@ export class CasinoActivities {
     if(!spot||s.stage!=="linger")return;
     const t=s.age+(s.i%3)*.54;
     const toward=(q)=>{p.headPivot.rotation.y=Math.max(-.65,Math.min(.65,turnToward(0,facing(a,q)-a.heading,1)));};
+    const cycle=(duration,start)=>{
+      const i=Math.floor((t-start)/duration);
+      if(i<0||s.lastCycle===i)return;
+      s.lastCycle=i;this.visuals?.ambient(spot.fixture);
+    };
     switch(s.activity){
+      case "dealer":{
+        const k=frame(t,6.2,.65,.58,.40), hand=frame(t,6.2,2.58,.73,.33);
+        const g=prop(s,"cards");g.visible=hand>.16;
+        handTo(b,spot,spot.focus.y+.03,k);
+        p.rightArmPivot.rotation.x-=hand*.52;p.rightElbow.rotation.x-=hand*.86;
+        p.leftArmPivot.rotation.x-=.23+Math.sin(t*2)*.10;
+        p.headPivot.rotation.y=.42*Math.sin(t*1.35);
+        p.headPivot.rotation.x=.14*k-.10*hand;
+        cycle(6.2,.87);break;
+      }
+      case "cashier":{
+        const count=frame(t,6.3,1.2,1.25,.38);
+        p.headPivot.rotation.x=count*.20;p.headPivot.rotation.y=.30*Math.sin(t*1.06);
+        handTo(b,spot,spot.focus.y+.04,count*(.74+.26*Math.sin(t*9)));
+        p.leftElbow.rotation.x-=count*.65;break;
+      }
+      case "roam":{
+        p.headPivot.rotation.y=.56*Math.sin(t*2.4);
+        p.bodyPivot.rotation.z=.035*Math.sin(t*2);break;
+      }
+      case "service":{
+        const g=prop(s,"tray");g.visible=true;
+        p.rightArmPivot.rotation.x-=.31;p.rightElbow.rotation.x-=.98;
+        p.headPivot.rotation.y=.43*Math.sin(t*1.5);
+        p.leftArmPivot.rotation.x-=frame(t,4.4,.7,1)*.46;break;
+      }
       case "slots":{
-        toward(spot.focus);p.headPivot.rotation.x=.16+.06*Math.sin(t*2.4);
+        toward(spot.focus);p.headPivot.rotation.x=.07+.08*Math.sin(t*2.4);
+        cycle(5.8,1.05);
         const tap=Math.max(frame(t,5.8,.62,.33,.23),frame(t,5.8,1.54,.17,.19));
         handTo(b,spot,spot.focus.y,tap);
         const react=frame(t,5.8,3.23,.43,.36);
@@ -203,21 +285,29 @@ export class CasinoActivities {
         break;
       }
       case "cards":{
-        toward(spot.focus);p.headPivot.rotation.x=.21;
+        toward(spot.focus);p.headPivot.rotation.x=.04;
+        cycle(7.1,2.9);
         const read=frame(t,7.1,.43,1.34,.43);
         const set=frame(t,7.1,2.84,.54,.34);
         const g=prop(s,"cards");g.visible=read>.22;
         p.rightArmPivot.rotation.x-=read*.64;p.rightElbow.rotation.x-=read*1.09;
         handTo(b,spot,spot.focus.y+.036,set);
+        p.headPivot.rotation.x+=read*.15+set*.10;
         p.headPivot.rotation.y+=frame(t,7.1,4.7,.62)*.32;
         break;
       }
       case "watch":{
         toward(spot.focus);
         const react=frame(t,6.8,2.1,.57,.44);
-        p.headPivot.rotation.x=.25-react*.37;
-        p.bodyPivot.rotation.x=.046+react*.13;
-        p.rightElbow.rotation.x-=react*.51;
+        const play=frame(t,6.8,.55,.45,.35);
+        const glance=frame(t,6.8,3.21,1.62,.43);
+        p.headPivot.rotation.x=.11*play-react*.25;
+        p.headPivot.rotation.y+=glance*(s.i%2?.52:-.52);
+        p.bodyPivot.rotation.x=.035*play;
+        p.rightElbow.rotation.x-=react*.86;
+        p.leftArmPivot.rotation.z+=react*.18;
+        handTo(b,spot,spot.focus.y+.026,play);
+        cycle(6.8,1.03);
         break;
       }
       case "chat":{
@@ -227,6 +317,8 @@ export class CasinoActivities {
         const beat=frame(t,5.7,.28,1.05,.48);
         p.rightArmPivot.rotation.x-=beat*.37;
         p.rightElbow.rotation.x-=beat*(.58+.18*Math.sin(t*8));
+        p.leftArmPivot.rotation.x-=frame(t,5.7,2.02,.62)*.40;
+        p.headPivot.rotation.x=-.045-.08*beat*Math.sin(t*7);
         p.headPivot.rotation.z=.062*Math.sin(t*2.8);
         break;
       }

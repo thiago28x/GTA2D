@@ -70,7 +70,7 @@ function slot(b,p) {
     C(.052,.35,.035,s*.343,.31,.42,chrome);
   }
   const marks=p.variant==="pearl"?["◆","✦","◆"]:p.variant==="moon"?["✦","7","✦"]:["7","7","7"];
-  for(let reel=0;reel<3;reel++) {
+  if(!p.liveCasino)for(let reel=0;reel<3;reel++) {
     const x=(reel-1)*.192;
     C(.164,.147,.021,x,.744,.321,cream);
     for(let j=0;j<5;j++)for(let i=0;i<3;i++) if(glyphs[marks[reel]][j][i]==="1")
@@ -83,8 +83,10 @@ function slot(b,p) {
   C(.12,.022,.025,-.067,.356,.459,a.lamp,glow);
   C(.41,.052,.12,0,.141,.462,black);
   // Small pulls and smoke-glass screen surrounds identify the cabinet from oblique views.
-  b.cyl(.045,.045,.22,w*.46,h*.64,d*.12,brass,{rotZ:-.27});
-  b.cyl(.057,.057,.055,w*.485,h*.704,d*.12,a.lamp,glow);
+  if(!p.liveCasino){
+    b.cyl(.045,.045,.22,w*.46,h*.64,d*.12,brass,{rotZ:-.27});
+    b.cyl(.057,.057,.055,w*.485,h*.704,d*.12,a.lamp,glow);
+  }
 }
 
 function gamingTable(type,b,p) {
@@ -131,7 +133,7 @@ function gamingTable(type,b,p) {
         const [xx,zz]=outline[(i+1)%outline.length];
         b.box(Math.hypot(xx-x,zz-z)+.012,.15,.074,(x+xx)/2,top+.075,(z+zz)/2,mahogany,{rotY:-Math.atan2(zz-z,xx-x)});
       }
-      for(const x of [-.13,-.022])b.box(.067,.067,.067,x,y+.029,d*.28,cream,{rotY:x*9});
+      if(!p.liveCasino)for(const x of [-.13,-.022])b.box(.067,.067,.067,x,y+.029,d*.28,cream,{rotY:x*9});
     }
   }else{
     for(let i=-2;i<=2;i++) {

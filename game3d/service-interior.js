@@ -7,6 +7,7 @@ import {buildServiceFurniture} from "./service-furniture.js";
 import {homePropSpec} from "../shared/home-prop-catalog.js";
 import {createSignPanel} from "../buildings3d/world-sign.js";
 import {bakeCasinoLightPools,casinoLighting} from "./casino-lighting.js";
+import {casinoFixtureVisuals} from "./casino-fixture-visuals.js";
 
 export const SERVICE_ATMOSPHERE=Object.freeze({
   background:new THREE.Color("#20252d"),sunColor:0xffe8c5,
@@ -255,6 +256,7 @@ export function buildServiceInterior(plan,parent){
     upperPieces.push(texturedFloor(w-.08,d-.08,x,y+.0035,z,tex));
   }
   const localLights=casino?casinoLighting(group,lights,groundWalls,upperWalls):null;
+  const casinoVisuals=casino?casinoFixtureVisuals(group,props):null;
   const furniture=new Batch(cutawayLevel?groundLights:lights,groundWalls,ambient), mounts=new Map();
   for(const o of props){
     const side=mountedSide(o,plan), upstairs=Boolean(cutawayLevel&&o.level==="mezzanine");
@@ -262,7 +264,7 @@ export function buildServiceInterior(plan,parent){
     if(side&&!mounts.has(key))mounts.set(key,{side,upstairs,
       batch:new Batch(upstairs?upperLights:cutawayLevel?groundLights:lights,upstairs?upperWalls:groundWalls,ambient)});
     const batch=side?mounts.get(key).batch:upstairs?upperFurniture:furniture;
-    buildServicePropMesh(batch.api(o),o);
+    buildServicePropMesh(batch.api(o),casino?{...o,liveCasino:true}:o);
   }
   furniture.addTo(group,"Shared furniture catalog");
   const upperMesh=upperFurniture.addTo(group,"Mezzanine furniture and deck");
@@ -289,11 +291,12 @@ export function buildServiceInterior(plan,parent){
       mesh.visible=(!upstairs||!hideUpper)&&side!=="front"&&(sideNormals[side]?.[0]*x+sideNormals[side]?.[1]*z<.28);
     for(const mesh of upperPieces)mesh.visible=!hideUpper;
     localLights?.update(x,z,hideUpper,player);
+    casinoVisuals?.update(hideUpper);
     return hideUpper;
   };
   updateCutaway();
-  return {group,updateCutaway,updateActorLighting:localLights?.updateActors,dispose(){
-    localLights?.dispose();textures.forEach(tex=>tex.dispose());
+  return {group,updateCutaway,casinoVisuals,updateActorLighting:localLights?.updateActors,dispose(){
+    casinoVisuals?.dispose();localLights?.dispose();textures.forEach(tex=>tex.dispose());
     group.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});group.removeFromParent();
   }};
 }

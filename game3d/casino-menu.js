@@ -85,7 +85,7 @@ export class CasinoMenu{
     if(!this.rounds.has(fixture.id))this.rounds.set(fixture.id,newCasinoGame(fixture.kind));
     this.root.hidden=false;this.render();
     this.panel.querySelector(".casino-close")?.focus({preventScroll:true});
-    this.onOpen?.();
+    this.onOpen?.(fixture);
   }
   close=()=>{
     if(!this.open)return false;
