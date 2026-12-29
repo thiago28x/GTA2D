@@ -302,8 +302,11 @@ function souvenirs(b,p){
 function edu(b,p){
   const {w,d,h}=p;
   b.box(w*.73,.08,d,0,.10,0,ink);
-  for(const x of [-w*.24,w*.24])b.box(.079,1.10,.082,x,.59,-.007,trim);
-  b.box(w,.83,.078,0,h-.425,d*.06,trim);
+  for(const x of [-w*.24,w*.24]){
+    b.box(.087,1.12,.090,x,.59,-.007,"#664e3b",{rotZ:x*.08});
+    b.box(.022,.50,.025,x-.021,.40,d*.10,"#9b7757",{rotZ:x*.09});
+  }
+  b.box(w,.83,.084,0,h-.425,d*.06,"#645444");
   b.box(w-.12,.69,.033,0,h-.426,d*.06+.053,"#d2ddc2");
   for(let i=0;i<3;i++){
     b.box(w*.34,.035,.012,w*.19,h-.23-i*.106,d*.06+.076,"#507e87");
@@ -311,7 +314,9 @@ function edu(b,p){
   }
   if(p.variant==="shark")staticShark(b,-w*.223,h-.41,d*.06+.111,.191,PI/2,"hammerhead");
   else staticFish(b,-w*.23,h-.40,d*.06+.137,.64,p.variant==="jelly"?"#c3a5dc":"#63a7ad",1);
-  b.box(w*.85,.044,.019,0,h-.106,d*.06+.078,cyan);
+  b.box(w*.85,.044,.019,0,h-.106,d*.06+.078,"#b6a672");
+  for(const x of [-w*.442,w*.442])for(const y of [h-.74,h-.14])
+    b.cyl(.022,.022,.015,x,y,d*.06+.102,"#b9a580",{rotX:PI/2});
 }
 function stand(b,p){
   const {w,d,h}=p;

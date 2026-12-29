@@ -46,6 +46,15 @@ export const AQ_JUNGLE_GALLERY=[
   bed(-9.55,1.08,-.31,"jade",{w:2.23,d:.72,h:.96}),
   torch(-5.49,3.33),torch(-11.13,6.34),torch(-7.58,1.10),
   place("aqWoodCrossing",-6.37,1.34,.31,{w:1.6,d:1.87}),
+  // Paired canopy wings frame the reef from the entrance corridor. The
+  // clear gap in the middle leaves a long view onto the moving fish.
+  canopy(-3.39,2.62,.21,"jade",{w:4.43,d:2.22,y:2.41,h:1.48}),
+  canopy(3.46,2.28,-.36,"warm",{w:4.12,d:2.17,y:2.43,h:1.51}),
+  canopy(-6.72,-1.81,1.47,"jade",{w:2.66,d:1.72,y:2.44}),
+  bed(-5.88,1.63,.72,"jade",{w:1.52,d:.72,h:1.38}),
+  bed(5.14,1.12,-.26,"warm",{w:1.40,d:.72,h:1.44}),
+  fern(-4.75,2.79,-.32,"warm",{w:1.07,d:.67}),
+  fern(4.70,3.21,.27,"jade",{w:1.11,d:.69}),
   fern(-4.87,-5.15,.95,"warm",{w:1.23,d:.84}),
   fern(4.98,-5.12,-.32,"jade",{w:1.29,d:.73}),
   canopy(-11.01,-3.15,-1.62,"jade",{w:2.91,d:1.4,y:2.64}),
@@ -81,6 +90,8 @@ export const AQ_JUNGLE_SHARK=[
   torch(1.44,-14.59),torch(-2.28,-15.07),torch(2.22,-15.15),
   canopy(-3.64,-13.78,.20,"jade",{w:3.5,d:1.69,y:2.63}),
   canopy(3.64,-13.86,-.25,"warm",{w:3.36,d:1.69,y:2.67}),
+  canopy(-10.53,-16.18,.30,"jade",{w:3.94,d:1.81,y:2.65}),
+  canopy(10.49,-16.31,-.36,"jade",{w:3.90,d:1.82,y:2.64}),
   place("aqMangrove",-13.89,-19.71,2.74,{w:1.92,d:2.47,variant:"jade"}),
   place("aqMangrove",13.88,-19.77,-.14,{w:1.90,d:2.48,variant:"jade"}),
   ...[-1,1].flatMap(s=>[
