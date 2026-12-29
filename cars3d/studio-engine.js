@@ -1,8 +1,9 @@
 import { evaluateOceanWave } from "../game3d/water-waves.js";
 import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+import { vehicleThrottle } from "../shared/vehicle-physics.js";
 import { getYacht } from "../shared/yachts.js";
 
-// cars.html only. OpenAI Sound recordings at approximate playback RPM.
+// OpenAI Sound recordings shared by the vehicle studio and the game.
 // Keep everyday engines dry. Tire sounds only play during braking or loss of grip.
 const banks = {
   cruiser: [["pulse", 1700]],
@@ -97,10 +98,10 @@ async function loadLoops(context, bank) {
 }
 
 // Pedal bikes and watercraft have no car transmission or road tire effects.
-function startMotion(context, buffers, entry, level) {
+function startMotion(context, buffers, entry, level, output) {
   const bus = context.createGain();
   bus.gain.value = level;
-  bus.connect(context.destination);
+  bus.connect(output ?? context.destination);
   const sounds = new Map(buffers.map(({ name, buffer }) => [name, buffer]));
   const loops = [];
   function loop(name) {
@@ -162,21 +163,23 @@ function startMotion(context, buffers, entry, level) {
   }
   return {
     stop,
-    update(keys) {
+    update(keys, waveTime, landing) {
       const speed = Math.abs(entry.speed);
       const pace = clamp(speed / entry.spec.maxSpeed);
-      const moving = clamp(speed / 4);
+      const moving = clamp(speed / 4) * (1 - 0.85 * clamp(entry.waveAirborne || 0));
       const turn = keys.left !== keys.right ? pace : 0;
       wake(0.72 + 0.43 * pace, moving * (0.11 + 0.19 * pace + 0.065 * turn));
       const powered = !keys.brake && (keys.up || keys.down);
       motor?.(pitch * (0.68 + 0.55 * pace + (powered ? 0.14 : 0)), moving * (powered ? 0.115 : 0.048));
 
-      // The studio track is dry. Sample the game's swell along the hull's
-      // path, triggering spray at peaks in the relative rise of the water.
+      // Use the renderer's wave clock and sheltered-water attenuation in
+      // game. The dry studio track previews the same swell in open water.
       const now = context.currentTime;
-      evaluateOceanWave(entry.x, entry.z, now, 1, wave);
+      evaluateOceanWave(entry.x, entry.z, waveTime ?? now, entry.waveMotion?.calmFactor ?? 1, wave);
       const next = wave.dhdt + entry.speed * (wave.dhdx * Math.sin(entry.heading) + wave.dhdz * Math.cos(entry.heading));
-      if (speed > 1 && rising && next < rise && rise > 0.42 && now - lastSplash > 0.42) {
+      if (landing > 0 && now - lastSplash > 0.25) {
+        splash(clamp(0.48 + landing), speed);
+      } else if (moving > 0.25 && rising && next < rise && rise > 0.42 && now - lastSplash > 0.42) {
         splash(clamp(rise / 3.4 + 0.2 * turn), speed);
       }
       rising = next > rise;
@@ -185,13 +188,13 @@ function startMotion(context, buffers, entry, level) {
   };
 }
 
-function startLoops(context, buffers, profile, level) {
+function startLoops(context, buffers, profile, level, output) {
   const master = context.createGain();
   master.gain.value = 0;
   const tone = context.createBiquadFilter();
   tone.type = "highshelf";
   tone.frequency.value = 950;
-  master.connect(tone).connect(context.destination);
+  master.connect(tone).connect(output ?? context.destination);
   const start = context.currentTime + 0.02;
   const weights = {};
   const layers = buffers.map(({ name, rpm, buffer }) => {
@@ -247,8 +250,8 @@ function startLoops(context, buffers, profile, level) {
 const ratios = [2.55, 1.55, 1];
 function driveInput(entry, keys, gear, sportShift) {
   const { speed, spec } = entry;
-  const direction = Number(keys.up) - Number(keys.down);
-  const power = !keys.brake && direction && direction * speed >= 0 ? 1 : 0;
+  const throttle = vehicleThrottle(keys);
+  const power = !keys.brake && !keys.serviceBrake && throttle * speed >= 0 ? Math.abs(throttle) : 0;
   const limit = speed < 0 ? Math.abs(spec.reverseMax ?? -8) : spec.maxSpeed ?? 22;
   const fraction = clamp(Math.abs(speed) / Math.max(1, limit));
   if (speed < 0 || fraction < 0.24) gear = 0;
@@ -281,9 +284,11 @@ function updateCruise(run, input, dt) {
   }
 }
 
-export function createStudioEngine() {
+// In game the SFX bus owns volume, mute and audio context lifecycle.
+// The standalone studio unlocks its own context on the first driving key.
+export function createVehicleAudio(output = null) {
   const cache = new Map();
-  let context, current;
+  let context = output?.context, current;
   const wallSamples = new Map();
   let lastHit, previousHit;
   const light = ["bumper", "clunk", "impact"];
@@ -300,7 +305,7 @@ export function createStudioEngine() {
         wallSamples.set(name, buffer);
       }).catch(error => {
         wallSamples.delete(name);
-        console.warn("Studio impact unavailable", error);
+        console.warn("Vehicle impact unavailable", error);
       });
     }
   }
@@ -332,7 +337,7 @@ export function createStudioEngine() {
     gain.gain.value = current.level * (0.19 + 0.58 * strength);
     if (!current.impactBus) {
       current.impactBus = context.createGain();
-      current.impactBus.connect(context.destination);
+      current.impactBus.connect(output ?? context.destination);
     }
     source.connect(gain).connect(current.impactBus);
     source.onended = () => gain.disconnect();
@@ -352,7 +357,7 @@ export function createStudioEngine() {
     if (current?.entry === entry) return;
     stop();
     const profile = engineProfile(entry);
-    const level = volume();
+    const level = output ? 1 : volume();
     if (!level) return;
     const run = {
       entry, level, lastContact: -Infinity, sportShift: profile?.sportShift,
@@ -362,7 +367,7 @@ export function createStudioEngine() {
     current = run;
     try {
       context ??= new AudioContext();
-      const ready = context.resume();
+      const ready = output ? undefined : context.resume();
       loadImpacts();
       function getLoops(key) {
         if (!cache.has(key)) {
@@ -376,32 +381,32 @@ export function createStudioEngine() {
       const motion = entry.category === "bicycle" ? "cycle" : isWaterCapableVehicle(entry.spec) ? "water" : null;
       if (motion) {
         const [, buffers] = await Promise.all([ready, getLoops(motion)]);
-        if (current === run) run.motion = startMotion(context, buffers, entry, level);
+        if (current === run) run.motion = startMotion(context, buffers, entry, level, output);
         return;
       }
       if (!profile) return await ready;
       const { bank } = profile;
       getLoops("tires").then(buffers => {
-        if (current === run) run.tires = startTires(context, buffers, entry.category === "motorcycle" ? level * 0.58 : level);
-      }).catch(error => console.warn("Studio tires unavailable", error));
+        if (current === run) run.tires = startTires(context, buffers, entry.category === "motorcycle" ? level * 0.58 : level, output);
+      }).catch(error => console.warn("Vehicle tires unavailable", error));
       const [, buffers] = await Promise.all([ready, getLoops(bank)]);
       if (current !== run) return; // Switched cars or left the track while loading.
-      run.voice = startLoops(context, buffers, profile, level);
+      run.voice = startLoops(context, buffers, profile, level, output);
     } catch (error) {
       if (current !== run) return;
       stop();
-      console.warn("Studio engine unavailable", error);
+      console.warn("Vehicle engine unavailable", error);
     }
   }
 
-  function update(keys, dt) {
+  function update(keys, dt, waveTime, landing = 0) {
     const run = current;
     if (!run) return;
     const input = driveInput(run.entry, keys, run.gear, run.sportShift);
     run.parked = !input.power && Math.abs(run.entry.speed) < 0.05 ? run.parked + dt : 0;
-    if (run.parked > 1.25) return stop();
+    if (!output && run.parked > 1.25) return stop();
 
-    if (run.motion) return run.motion.update(keys);
+    if (run.motion) return run.motion.update(keys, waveTime, landing);
     updateCruise(run, input, dt);
     if (run.sportShift && input.gear > run.gear && input.power) run.shift = 0.12;
     run.gear = input.gear;
@@ -416,7 +421,7 @@ export function createStudioEngine() {
     run.tires?.update(run.entry, keys);
   }
 
-  return { drive, impact, update, stop };
+  return { drive, impact, update, stop, get active() { return Boolean(current); } };
 }
 
 // A straight rear lock drags rubber. The sharper squeal follows lateral
@@ -428,24 +433,24 @@ export function tireLevels(entry, keys) {
   const lateral = speed * Math.abs(Math.sin(entry.slipAngle || 0));
   const slide = clamp((lateral - 1) / 11) * (entry.driftFactor || 0);
   const lock = keys.brake && entry.speed > 0 ? clamp((speed - 3) / 5) : 0;
-  const pedal = (Number(keys.up) - Number(keys.down)) * entry.speed < 0;
+  const pedal = vehicleThrottle(keys) * entry.speed < 0;
   return {
     scrub: rolling * Math.max(lock, slide) * (0.09 + 0.12 * intensity),
     drift: rolling * slide * 0.30,
     driftCents: 300 + 150 * slide,
-    braking: rolling * (lock ? 0.10 * lock : pedal || keys.brake ? 0.15 * intensity : 0),
+    braking: rolling * (lock ? 0.10 * lock : pedal || keys.brake || keys.serviceBrake ? 0.15 * intensity : 0),
     rate: 0.78 + 0.23 * intensity + 0.09 * slide,
   };
 }
 
-function startTires(context, buffers, level) {
+function startTires(context, buffers, level, output) {
   const layers = buffers.map(({ name, buffer }) => {
     const source = context.createBufferSource();
     const gain = context.createGain();
     gain.gain.value = 0;
     source.buffer = buffer;
     source.loop = true;
-    source.connect(gain).connect(context.destination);
+    source.connect(gain).connect(output ?? context.destination);
     source.start();
     return { name, source, gain };
   });

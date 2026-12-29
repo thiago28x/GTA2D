@@ -153,3 +153,14 @@ test("remains smooth through a steady turn with uneven frame times", () => {
   }
   expect(p95(true)).toBeLessThan(p95(false) * 0.65);
 });
+
+test("a remote slide carries the car along its velocity while the nose turns", () => {
+  const car = makeCar({
+    netState: VEHICLE_STATE.DRIVEN, targetHeading: Math.PI / 4,
+    driftFactor: 1, velHeading: 0, motionSampleAt: 100,
+  });
+  updateRemoteVehiclePose(car, null, 1, 150);
+  expect(car.heading).toBeCloseTo(Math.PI / 4, 5);
+  expect(car.x).toBeCloseTo(0, 5);
+  expect(car.z).toBeCloseTo(0.6, 5);
+});

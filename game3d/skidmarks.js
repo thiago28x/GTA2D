@@ -112,7 +112,7 @@ export class SkidmarkManager {
     const throttle = vehicleThrottle(input);
 
     const hardBrake = (input?.brake && absSpeed > 4.2) || (throttle < -0.5 && speed > 8.5);
-    const hardDrift = Math.abs(steer) > 0.45 && absSpeed > 11.5;
+    const hardDrift = vehicle.drifting || (Math.abs(steer) > 0.45 && absSpeed > 11.5);
     const sportLaunch = throttle > 0.7 && speed > 0.9 && speed < 6.5 && (vehicle.spec?.accel ?? 20) >= 26;
     const isSkidding = hardBrake || hardDrift || sportLaunch;
 
