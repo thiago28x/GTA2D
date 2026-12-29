@@ -154,6 +154,7 @@ import { npcLabelForPreset, pickNpcLine } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, syncNamedNpcNameTags, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
+import { isInteriorEnterable } from "../shared/platform-runtime.js";
 import { createGarageUI } from "./garage-ui.js";
 import { createCollectorGarageUI } from "./collector-garage-ui.js";
 import { extractCustomsFromMap, extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
@@ -1031,7 +1032,7 @@ const crimeUi = new CrimeUI({ onLevelUp: isTouchDevice ? showPickupToast : null 
 // editor move/delete updates doors/spawns identically on both peers.
 const staticLayout = buildIslandStaticLayout({ map: regionMap });
 const buildingAnchors = staticLayout.buildingAnchors || [];
-const interiorDoors = deriveDoors(buildingAnchors);
+const interiorDoors = deriveDoors(buildingAnchors).filter((door) => isInteriorEnterable(door.type));
 doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
 const saleSignSites=propertySaleSignSites(regionMap,world.colliders,regionProperties);
 if(saleSignSites.length){
@@ -1262,6 +1263,7 @@ function setOutdoorVisible(visible) {
   ambientPlane?.setVisible(visible);
 }
 function enterInteriorLocal(msg) {
+  if (!isInteriorEnterable(msg?.type)) return;
   collectionVenue.close();wildlifeView.closeCamera?.();
   homeTvController.clear();
   homeSeatController.clear();

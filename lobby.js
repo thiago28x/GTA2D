@@ -7,7 +7,7 @@ import { REGIONS } from "./shared/regions.js";
 import { createLobbyDispatch, isLobbyAdmission, regionUnlocked, islandCardKey, friendCardKey } from "./shared/lobby-client-state.js";
 import { getAutoJoinRegion } from "./shared/auto-join.js";
 import { createStandaloneUiClickPlayer, installUiClickSounds } from "./game3d/ui-sfx.js";
-import { isCapacitorAndroid } from "./shared/platform-runtime.js";
+import { isFeatureEnabled } from "./shared/platform-runtime.js";
 
 // Every lobby button and menu clicks, same sounds as in game.
 installUiClickSounds(createStandaloneUiClickPlayer());
@@ -61,7 +61,7 @@ function renderStaticCopy() {
   feedback.href = entryUrl("features.html", language);
   const showroomLink = document.getElementById("showroomLink");
   const heatHistory = document.getElementById("heatHistory");
-  if (isCapacitorAndroid()) {
+  if (!isFeatureEnabled("externalStore")) {
     if (showroomLink) { showroomLink.hidden = true; showroomLink.style.display = "none"; }
     if (heatHistory) { heatHistory.hidden = true; heatHistory.style.display = "none"; }
   } else {

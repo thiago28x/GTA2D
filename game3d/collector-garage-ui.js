@@ -2,7 +2,7 @@
 // current server-side receipt and the actual authored garage before navigation.
 import { seasonalCarOffer } from "../shared/seasonal-car-offers.js";
 import { entryUrl } from "../shared/entry-i18n.js";
-import { isCapacitorAndroid } from "../shared/platform-runtime.js";
+import { isFeatureEnabled } from "../shared/platform-runtime.js";
 import { gamePage } from "./mobile-orientation.js";
 
 const REGION="vice-key-1", MAX_HINT_AGE=7*86400_000;
@@ -21,7 +21,7 @@ export function createCollectorGarageUI({apiUrl,getToken,userId,getRegion,getGar
   let current=null,inFlight=null,wrongIslandNotice=null;
   const translated=(text)=>t(text);
   const showroomUrl=sku=>entryUrl("/showroom.html?from=game"+(sku?"&item="+encodeURIComponent(sku):"")+(sku&&seasonalCarOffer(sku)?.endsAt===null?"#cars":"#christmas"),getLang());
-  const hideExternalStore = isCapacitorAndroid();
+  const hideExternalStore = !isFeatureEnabled("externalStore");
   function syncLink(){
     if(hideExternalStore){if(link){link.hidden=true;link.style.display="none";}return;}
     link.href=showroomUrl();link.textContent=translated("Showroom ↗");

@@ -15,6 +15,9 @@ const API_URL = (process.env.MOBILE_API_URL || process.env.CAPACITOR_SERVER_URL 
   .trim()
   .replace(/\/+$/, "");
 const APP_VERSION = String(process.env.MOBILE_APP_VERSION || "1.0.0").trim();
+const MOBILE_PLATFORM = ["android", "ios"].includes(String(process.env.MOBILE_PLATFORM || "").toLowerCase())
+  ? String(process.env.MOBILE_PLATFORM).toLowerCase()
+  : "android";
 
 const PLAYER_HTML_PAGES = [
   "landing.html",
@@ -138,7 +141,7 @@ async function main() {
     appVersion: APP_VERSION,
     bundleVersion,
     devMode: false,
-    platform: "android",
+    platform: MOBILE_PLATFORM,
     apiUrl: API_URL,
     liveViceKeyStory: true,
     storyArrivalRegion: "mangrove-bay-2",

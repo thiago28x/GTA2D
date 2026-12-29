@@ -1,4 +1,4 @@
-import { isCapacitorAndroid, setNativeGameMode } from "../shared/platform-runtime.js";
+import { isMobileApp, setNativeGameMode } from "../shared/platform-runtime.js";
 
 // Only our own same-origin frame should navigate the surrounding game page.
 export function gamePage(view = window) {
@@ -12,7 +12,7 @@ export function hasTouchControls(view = window) {
 // Keep a single landscape viewport for the renderer, media queries and input.
 // Browser hit testing maps touches through the frame transform automatically.
 export function mountLandscapeGame(view = window) {
-  if (isCapacitorAndroid(view)) {
+  if (isMobileApp(view)) {
     // Native Android locks sensorLandscape + immersive fullscreen for game.html,
     // so skip the CSS-rotated iframe wrapper and boot directly in the WebView.
     setNativeGameMode(true, view);
@@ -54,7 +54,7 @@ export function mountLandscapeGame(view = window) {
 
 // Fullscreen the outer document so the rotated frame keeps its dimensions.
 export function setupLoadingFullscreen(button, retryLabel, view = window) {
-  if (isCapacitorAndroid(view)) return;
+  if (isMobileApp(view)) return;
   const page = gamePage(view);
   if (page === view) return;
   const doc = page.document;

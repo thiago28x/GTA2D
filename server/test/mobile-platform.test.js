@@ -6,11 +6,17 @@ import { createAuthService } from "../auth/auth-service.js";
 import { createAuthRoutes } from "../http/auth-routes.js";
 import { isAllowedStaticPath } from "../http/static-policy.js";
 import {
+  getPlatform,
   getPlatformConfig,
   isBundledCapacitorOrigin,
   isCapacitorAndroid,
+  isCapacitorIOS,
   isCapacitorNative,
+  isFeatureEnabled,
+  isInteriorEnterable,
+  isMobileApp,
   isPlayBillingPlatform,
+  isWebPlatform,
   resolveRemoteAssetUrl,
 } from "../../shared/platform-runtime.js";
 import { mountLandscapeGame, setupLoadingFullscreen } from "../../game3d/mobile-orientation.js";
@@ -140,4 +146,45 @@ test("privacy.html is publicly served and POST /auth/delete-account deletes acco
   expect(await auth.authenticate(signup.token)).toBeNull();
   expect(kicked.length).toBe(1);
   expect(kicked[0].code).toBe(4001);
+});
+
+test("platform feature flags disable casinoInterior, externalStore, and webGoogleAuth on android and ios, but keep them on web", () => {
+  const webView = { __GAME_CONFIG__: { platform: "web" } };
+  const androidView = { __GAME_CONFIG__: { platform: "android" } };
+  const iosView = { Capacitor: { isNativePlatform: () => true, getPlatform: () => "ios" } };
+
+  expect(getPlatform(webView)).toBe("web");
+  expect(isWebPlatform(webView)).toBe(true);
+  expect(isMobileApp(webView)).toBe(false);
+  expect(isFeatureEnabled("casinoInterior", webView)).toBe(true);
+  expect(isFeatureEnabled("externalStore", webView)).toBe(true);
+  expect(isFeatureEnabled("webGoogleAuth", webView)).toBe(true);
+  expect(isInteriorEnterable("luckyTideCasino", webView)).toBe(true);
+  expect(isInteriorEnterable("diner", webView)).toBe(true);
+
+  expect(getPlatform(androidView)).toBe("android");
+  expect(isCapacitorAndroid(androidView)).toBe(true);
+  expect(isMobileApp(androidView)).toBe(true);
+  expect(isFeatureEnabled("casinoInterior", androidView)).toBe(false);
+  expect(isFeatureEnabled("externalStore", androidView)).toBe(false);
+  expect(isFeatureEnabled("webGoogleAuth", androidView)).toBe(false);
+  expect(isInteriorEnterable("luckyTideCasino", androidView)).toBe(false);
+  expect(isInteriorEnterable("diner", androidView)).toBe(true);
+
+  expect(getPlatform(iosView)).toBe("ios");
+  expect(isCapacitorIOS(iosView)).toBe(true);
+  expect(isMobileApp(iosView)).toBe(true);
+  expect(isFeatureEnabled("casinoInterior", iosView)).toBe(false);
+  expect(isFeatureEnabled("externalStore", iosView)).toBe(false);
+  expect(isFeatureEnabled("webGoogleAuth", iosView)).toBe(false);
+  expect(isInteriorEnterable("luckyTideCasino", iosView)).toBe(false);
+  expect(isInteriorEnterable("diner", iosView)).toBe(true);
+
+  // Explicit per-build/config feature override takes precedence.
+  const overrideAndroid = {
+    __GAME_CONFIG__: { platform: "android", features: { casinoInterior: true, externalStore: true } },
+  };
+  expect(isFeatureEnabled("casinoInterior", overrideAndroid)).toBe(true);
+  expect(isInteriorEnterable("luckyTideCasino", overrideAndroid)).toBe(true);
+  expect(isFeatureEnabled("externalStore", overrideAndroid)).toBe(true);
 });

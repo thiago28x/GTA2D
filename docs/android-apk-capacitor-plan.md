@@ -136,11 +136,10 @@ Your requirement: **push web updates daily without forcing users to download a n
 ### Authentication
 - Current server auth (`server/http/auth-routes.js`) already uses `Authorization: Bearer <token>`, which works well in Capacitor (no fragile third-party cookies required).
 - Store session tokens reliably using `@capacitor/preferences` (or Android Keystore-backed secure storage plugin) as the primary backing store, synced into the existing client auth module.
-- **Google Sign-In on Android:**
-  - The standard web Google Identity Services popup/iframe breaks or gets blocked in Android WebView.
-  - Add a native Google Sign-In plugin (Credential Manager / `@codetrix-studio/capacitor-google-auth` or maintained equivalent) that returns a Google ID token natively.
-  - Send that ID token directly to the existing `POST /auth/google` endpoint on your Bun server (configure the Android OAuth client ID + SHA-1 fingerprint in Google Cloud Console alongside your existing web client ID).
-  - Email/password login continues working unchanged.
+- **Google Sign-In on Android (TODO for v1.1 after Play App Signing):**
+  - For Play Store v1, the web Google Identity Services button (`#googleAuthSection`) is hidden on Capacitor Android so reviewers never hit a broken WebView popup (Email/Password signup & login work cleanly).
+  - Once v1 is uploaded and enrolled in **Play App Signing**, copy the Play App Signing **SHA-1** (and upload keystore SHA-1) into Google Cloud Console as an Android OAuth 2.0 Client ID for `online.turbovice.game`.
+  - Wire Android **Credential Manager** (`androidx.credentials` + `com.google.android.libraries.identity.googleid:googleid`) in `MainActivity.java` + `shared/landing-page.js` passing the existing Web `GOOGLE_CLIENT_ID` as `serverClientId`, and post the returned ID token straight to the existing `POST /auth/google` endpoint.
 
 ### Native Lifecycle & UX Plugins
 - `@capacitor/app`:

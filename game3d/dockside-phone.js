@@ -6,7 +6,7 @@ import { waifuText } from "./waifu-copy.js";
 import {homeGuestText} from "./home-guest-copy.js";
 import { createRealEstateApp } from "./real-estate-app.js";
 import { gamePage } from "./mobile-orientation.js";
-import { isCapacitorAndroid } from "../shared/platform-runtime.js";
+import { isFeatureEnabled } from "../shared/platform-runtime.js";
 import { DOCKSIDE_MISSION, docksideText } from "../shared/dockside-playtest.js";
 import { viceKeyText } from "./vice-key-mission-i18n.js";
 import { missionFailureText, sortMissionsForList } from "./mission-ui.js";
@@ -143,9 +143,9 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   homesTab.prepend(icon("home"));
   const showroomTab = button("dockside-showroom-link", ui("Showroom"));
   showroomTab.prepend(icon("showroom"));
-  showroomTab.hidden = isCapacitorAndroid();
+  showroomTab.hidden = !isFeatureEnabled("externalStore");
   showroomTab.onclick = () => {
-    if (isCapacitorAndroid()) return;
+    if (!isFeatureEnabled("externalStore")) return;
     const url = new URL("/showroom.html", location.origin);
     url.searchParams.set("lang", locale);
     url.searchParams.set("from", "game");

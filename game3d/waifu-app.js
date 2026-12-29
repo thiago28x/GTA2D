@@ -2,7 +2,7 @@ import { waifuText } from "./waifu-copy.js";
 import {homeGuestText} from "./home-guest-copy.js";
 import { portraitElement } from "./npc-ui.js";
 import { gamePage } from "./mobile-orientation.js";
-import { isCapacitorAndroid } from "../shared/platform-runtime.js";
+import { isFeatureEnabled } from "../shared/platform-runtime.js";
 import { createWaifuAccountScope, createWaifuStatusReads, WaifuHistoryReads, mergeWaifuHistory, waifuHistoryScroll, waifuPendingText, waifuMessageBaseline, waifuSendAttempt, retainWaifuAttempt } from "./waifu-app-state.js";
 
 export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,button,onInviteHome,homeInviteProblem}) {
@@ -300,7 +300,7 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
   function plan(root) {
     root.append(bar(status.paid?W("unlimited"):W("remaining",{n:status.remaining})));
     const actions=el("div","dockside-actions");
-    if (status.billingReady && !isCapacitorAndroid()) {
+    if (status.billingReady && isFeatureEnabled("externalStore")) {
       if (!status.paid) {
         root.append(bar(W("pay")),bar(W("renew")));
         if (status.consent && status.aiReady) {
