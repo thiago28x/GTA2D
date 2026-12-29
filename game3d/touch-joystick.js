@@ -75,7 +75,7 @@ export function sampleTouchPedals(pedals, speed, dt) {
   }
   pedals.stoppedTime = 0;
   pedals.reversing = false;
-  if (!pedals.gas || speed < -0.12) {
+  if (!pedals.gas || speed < 0) {
     pedals.gasTime = 0;
     return { throttle: 0, serviceBrake: pedals.gas };
   }

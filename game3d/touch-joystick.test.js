@@ -196,3 +196,14 @@ describe("mobile thumb controls", () => {
     expect(touchLegacyInput({}, sampleTouchStick(36, -15, 40))).toEqual({ up: true, down: false, left: false, right: true });
   });
 });
+
+test("stock Jeep leaves room to steer on launch and still pulls past traffic at 35%", () => {
+  const jeep = getVehicleSpec("offroadJeep"), s = car(), p = { ...createTouchPedals(), gas: true };
+  for (let i = 1; i <= 160; i++) {
+    stepVehicle(s, touchDriveInput({}, null, p, s.speed, 0.05), 0.05, [], jeep);
+    if (i === 40) expect(s.speed).toBeLessThan(6);
+    if (i === 80) expect(s.speed).toBeLessThan(12);
+  }
+  expect(s.speed).toBeGreaterThan(jeep.trafficCruiseSpeed + 5);
+  expect(jeep.maxSpeed).toBeLessThan(getVehicleSpec("blueSportGT").maxSpeed * 0.75);
+});
