@@ -52,7 +52,10 @@ const spotCache=new WeakMap();
 const stanceMargin=.243;
 export const isLandmarkActorType=type=>Object.hasOwn(LANDMARK_CAST_PLANS,type);
 export function landmarkWalkable(room,point,r=stanceMargin){
-  return Math.abs(point.x)<room.width*.5-r&&Math.abs(point.z)<room.depth*.5-r&&
+  const w=room.cinemaPrivacy?.wing,hw=room.width*.5,hd=room.depth*.5;
+  const left=w&&point.z>w.z1+r&&point.z<w.z2-r?w.x1:-hw;
+  const front=room.cinemaPrivacy?.screenWall??-hd;
+  return point.x>left+r&&point.x<hw-r&&point.z>front+r&&point.z<hd-r&&
     canPlayerMoveTo(point.x,point.z,room.colliders,[],r,0,{interior:true,elevY:0});
 }
 

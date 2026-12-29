@@ -245,16 +245,24 @@ function projector(b,p){
 }
 function portal(b,p){
   const {w,d,h}=p,C=scaled(b,p);
+  const trim=p.color??brass;
+  // Paired front/back fascia have distinct depths. Previously the gold
+  // and backing shared the exact lobby-side face, producing striped trim.
   for(const s of [-1,1]){
-    C(.16,.98,.90,s*.421,.489,0,shadow);
-    C(.123,.95,.95,s*.42,.476,.025,brass);
-    C(.072,.89,.045,s*.422,.475,.52,cream);
-    C(.20,.072,1,s*.409,.038,0,ink);
+    C(.103,.954,.52,s*.467,.478,0,shadow);
+    C(.145,.059,.81,s*.469,.031,0,ink);
+    for(const face of [-1,1]){
+      C(.098,.891,.157,s*.467,.494,face*.474,trim);
+      C(.022,.824,.046,s*.453,.503,face*.573,cream);
+      C(.023,.789,.035,s*.492,.499,face*.570,shadow);
+    }
   }
-  C(.81,.165,.91,0,.911,0,shadow);
-  C(.90,.105,1,0,.979,0,brass);
-  C(.65,.038,.101,0,.85,.48,gold,glowing);
-  C(.32,.095,.103,0,.918,.52,ink);
+  C(1.002,.122,.52,0,.923,0,shadow);
+  for(const s of [-1,1]){
+    C(.995,.095,.157,0,.945,s*.474,trim);
+    C(.897,.017,.047,0,.970,s*.577,cream);
+    C(.79,.031,.054,0,.900,s*.567,gold,{glow:.42});
+  }
 }
 function sconce(b,p,small=false){
   const {w,d,h}=p,C=scaled(b,p),col=p.color??gold;
@@ -696,9 +704,11 @@ function paintScores(im,lanes,startNumber,time){
 
 function makeMotionMaterial(color,extra={}){return new THREE.MeshBasicMaterial({color,toneMapped:false,...extra});}
 
-export function buildEntertainmentMotion(parent,plan,props){
+export function buildEntertainmentMotion(parent,plan,props,projectionParent=null){
   if(!props.some(p=>["cinemaScreen","cinemaProjector","bowLane","bowScoreboard","bowArcade"].includes(p.type)))return null;
   const root=new THREE.Group();root.name="Entertainment props motion";parent.add(root);
+  const wingReels=projectionParent?new THREE.Group():null;
+  if(wingReels){wingReels.name="West projection booth reels";projectionParent.add(wingReels);}
   const geometries=new Set(),materials=new Set(),maps=new Set(),lanes=[],displays=[],reels=[];
   const geo=g=>(geometries.add(g),g),mat=m=>(materials.add(m),m),tex=t=>(maps.add(t),t);
   const surface=geo(new THREE.PlaneGeometry(1,1)), ballGeo=geo(new THREE.SphereGeometry(.107,10,7)),
@@ -711,7 +721,7 @@ export function buildEntertainmentMotion(parent,plan,props){
     dark=mat(makeMotionMaterial("#31394b")),spoolMat=mat(makeMotionMaterial("#9a8e7b"));
   const ballMats=["#bc6880","#74aa98","#7d83b4","#cfaa69","#5a8998","#a578ac"].map(c=>mat(makeMotionMaterial(c)));
   const sub=(p)=>{
-    const g=new THREE.Group();g.position.set(p.x,p.y??0,p.z);g.rotation.y=p.heading??0;root.add(g);return g;
+    const g=new THREE.Group();g.position.set(p.x,p.y??0,p.z);g.rotation.y=p.heading??0;(p.sideWing&&wingReels?wingReels:root).add(g);return g;
   };
   function mesh(parent,geometry,material,x,y,z,sx=1,sy=1,sz=1){
     const node=new THREE.Mesh(geometry,material);node.position.set(x,y,z);node.scale.set(sx,sy,sz);parent.add(node);return node;
@@ -823,5 +833,5 @@ export function buildEntertainmentMotion(parent,plan,props){
     }
   }
   return {update,activate,trigger:(kind,fixture,time)=>activate(fixture,kind,time),
-    dispose(){root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());maps.forEach(t=>t.dispose());}};
+    dispose(){root.removeFromParent();wingReels?.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());maps.forEach(t=>t.dispose());}};
 }

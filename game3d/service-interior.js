@@ -288,7 +288,8 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     if(cinema?.addWall(w,base))continue;
     const inHouse=cinema&&Math.max(w.z1,w.z2)<plan.cinemaPrivacy.divider;
     if(w.side==="partition"&&w.height)partitionMesh(w,plan,p,inHouse?cinema.houseFurn:w.level==="mezzanine"?upperFurniture:base);
-    else if(cinema&&(w.side==="left"||w.side==="right")){
+    else if(cinema&&(w.side==="left"||w.side==="right")&&
+      w.z1<plan.cinemaPrivacy.divider&&w.z2>plan.cinemaPrivacy.divider){
       // Treat the lobby and auditorium perimeter as two render pieces.
       // The wall colliders and the floor still span the full depth.
       const z=plan.cinemaPrivacy.divider;
@@ -321,6 +322,13 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     textures.push(groundTexture);
     group.add(auditoriumFloorMesh(plan,new THREE.MeshBasicMaterial({map:groundTexture,toneMapped:false})));
   }else texturedFloor(plan.width,plan.depth,0,.003,0,groundTexture);
+  const wing=plan.cinemaPrivacy?.wing;
+  if(wing){
+    const wx=(wing.x1+wing.x2)*.5,wz=(wing.z1+wing.z2)*.5;
+    const patch={...plan,width:wing.x2-wing.x1,depth:wing.z2-wing.z1};
+    texturedFloor(patch.width,patch.depth,wx,.003,wz,
+      floorTexture(patch,p,props.filter(o=>o.sideWing),groundLights,{x:wx,z:wz,walls:groundWalls,baseFinish:"terrazzo"}));
+  }
   if(casino&&cutawayLevel){
     const {x,z,w,d,y,floorColor,floorZones}=cutawayLevel;
     const tex=floorTexture({width:w,depth:d,style:"casino",zones:floorZones??[]},
@@ -331,7 +339,7 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
   const localLights=usePools?casinoLighting(group,lights,groundWalls,upperWalls):null;
   const casinoVisuals=casino&&motion?casinoFixtureVisuals(group,props):null;
   const venueMotion=landmark&&motion?[buildNightlifeMotion(group,plan,props),
-    buildEntertainmentMotion(cinema?.house??group,plan,props),buildAquariumChapelMotion(group,plan,props),
+    buildEntertainmentMotion(cinema?.house??group,plan,props,wing?group:null),buildAquariumChapelMotion(group,plan,props),
     buildAquariumJungleMotion(group,plan,props),buildChapelMotion(group,plan,props)].filter(Boolean):[];
   const landmarkVisuals=venueMotion.length?{
     update:time=>venueMotion.forEach(m=>m.update?.(time)),

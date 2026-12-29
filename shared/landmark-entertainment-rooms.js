@@ -1,5 +1,7 @@
 import {serviceRoom,serviceProp as p,segment as wall,zone} from "./service-room-layout.js";
 import {MATINEE_RAKE,cinemaRows} from "./interior-floor-profile.js";
+import {MATINEE_SCREEN_WALL,MATINEE_WING,MATINEE_PERIMETER,MATINEE_WING_PARTITIONS,
+  MATINEE_WING_PROPS,MATINEE_WING_SIGNS,MATINEE_WING_ZONES} from "./matinee-side-wing.js";
 
 const PI=Math.PI;
 const spot=(kind,x=0,z=0,heading=0,extra={})=>({kind,x,z,heading,...extra});
@@ -39,24 +41,13 @@ const cinemaPartitions=[
   divider(-10.78,3.72,-8.50,3.72,"cinemaAcoustic",theatreHeight),
   divider(-2.08,4.06,2.08,4.06,"cinemaAcoustic",theatreHeight),
   divider(8.00,3.70,10.78,3.70,"cinemaAcoustic",theatreHeight),
-  // Backstage wall with a corridor on either side of the big screen.
-  ...[[-13,-10.87],[-9.23,9.23],[10.87,13]].map(([a,b])=>divider(a,-13.72,b,-13.72,"service")),
-  divider(-6.55,-16,-6.55,-13.72,"service"),divider(6.56,-16,6.56,-13.72,"service"),
-  // West tiled washrooms. Right-facing door opens into the lobby.
-  divider(-13,6.03,-9.26,6.03,"bath"),divider(-13,11.45,-9.26,11.45,"bath"),
-  divider(-9.26,6.03,-9.26,7.64,"bath"),divider(-9.26,9.12,-9.26,11.45,"bath"),
-  divider(-11.24,6.12,-11.24,8.13,"stall",1.74),divider(-12.92,8.13,-12.38,8.13,"stall",1.74),
-  divider(-11.20,8.13,-10.63,8.13,"stall",1.74),
-  // Concession kitchen and supply shelves.
-  divider(10.38,6.03,13,6.03,"service"),divider(10.38,10.15,13,10.15,"service"),
-  divider(10.38,6.03,10.38,7.27,"service"),divider(10.38,8.77,10.38,10.15,"service"),
+  ...MATINEE_WING_PARTITIONS,
 ];
 const cinemaProps=[
   p("cinemaScreen",0,-12.95,0,{color:"#984354",light:{y:2.66,radius:6.35,strength:.75,color:"#94bbc5",forward:.24,halo:[.28,.18]}}),
   ...cinemaSeats,
   ...[-10.70,0,10.70].flatMap(x=>[-9.18,-5.58,-1.99,1.59,4.07].map((z,i)=>aisle(x||1.34*(i%2?1:-1),z))),
   ...[-9.41,0,9.41].map(x=>p("cinemaPortal",x,5.65,PI,{w:x===0?3.02:1.92,color:"#c49b68",variant:"redCarpet"})),
-  ...[-10.35,10.35].map(x=>p("cinemaPortal",x,-13.72,0,{w:1.45,color:"#866f53"})),
   ...[-11.0,-7.2,-3.4,.4,4.2].flatMap(z=>[filmLight(-12.81,z,PI/2),filmLight(12.81,z,-PI/2)]),
   ...[-6.5,-3.5,3.5,6.5].map(x=>filmLight(x,5.46,PI,{y:1.75})),
   p("cinemaTicketDesk",-6.45,10.42,0,{spots:[
@@ -79,19 +70,7 @@ const cinemaProps=[
     p("cinemaPosterCase",x,z,heading,{y:.63,variant:["gator","ocean","noir","pursuit"][i]})),
   ...[-7.02,-2.78,2.78,7.02].map(x=>filmLight(x,6.03,0,{y:2.14})),
   ...[-7.25,0,7.25].map(x=>ceiling(x,12.2,"#f8c690",2.83)),
-  p("cinemaProjector",8.60,4.18,PI,{spots:[spot("serve",0,.95,PI,{role:"Projectionist"})]}),
-  p("officeDesk",-4.34,-15.05,0),p("officeChair",-4.34,-14.18,PI),
-  p("steelShelf",-10.64,-15.62,0),p("steelShelf",9.42,-15.57,0),
-  p("fileCabinet",2.61,-15.53,0),p("storageShelf",-1.83,-15.62,0),
-  p("noticeBoard",3.78,-15.81,0,{y:1.47}),
-  p("serviceStrip",0,-15.46,0,{y:2.42,color:"#cee7da"}),
-  p("steelShelf",12.61,6.75,-PI/2),p("steelCabinet",12.61,8.04,-PI/2),
-  p("utilitySink",12.49,9.58,-PI/2),p("floorDrain",11.53,8.75),
-  p("plasticTotes",10.94,6.47,0),p("serviceStrip",11.67,8.0,0,{y:2.39}),
-  p("toilet",-12.19,6.68,0),p("toilet",-10.35,6.68,0),
-  p("vanity",-12.59,9.28,PI/2),p("vanity",-12.59,10.45,PI/2),
-  p("floorDrain",-11.48,9.22),p("entryBench",-10.54,10.98,PI),
-  p("serviceStrip",-11.24,9.36,0,{y:2.34,color:"#c8e1db"}),
+  ...MATINEE_WING_PROPS.map(o=>({...o,sideWing:true})),
   p("landmarkActivity",0,8.17,0,{spots:[spot("walk",0,0,PI,{role:"Usher"}),spot("chat",1.23,.33,-PI/2)]}),
   p("landmarkActivity",-8.9,4.15,0,{spots:[spot("serve",0,0,0,{role:"Usher"})]}),
   p("landmarkActivity",8.85,4.18,0,{spots:[spot("walk",0,0,PI,{role:"Usher"})]}),
@@ -100,29 +79,27 @@ const cinemaSigns=[
   text("MATINEE VICE",0,5.96,2.81,0,5.12,"#f3cd9c",.43),
   text("AUDITORIUM",-9.41,5.96,2.93,0,1.60),text("AUDITORIUM",9.41,5.96,2.93,0,1.60),
   text("BOX OFFICE",-6.45,10.32,2.45,0,2.91),text("POPCORN & SODA",6.67,10.32,2.68,0,4.61),
-  text("RESTROOMS",-9.11,8.38,2.48,PI/2,1.67),
-  text("STOCKROOM",10.25,8.04,2.45,-PI/2,1.72),
+  ...MATINEE_WING_SIGNS.map(o=>({...o,sideWing:true})),
   text("PALM HEIST",-7.15,5.99,2.17,0,1.1,"#f5ae89",.18),
   text("THE LAST WAVE",-3.82,5.99,2.17,0,1.10,"#a5d9db",.18),
   text("GATOR AT DAWN",3.82,5.99,2.17,0,1.10,"#efc985",.18),
   text("MIDNIGHT ON BAY",7.15,5.99,2.17,0,1.10,"#d1abc1",.18),
-  text("PROJECTION",8.60,4.66,2.57,0,2.07),
-  text("STAFF",-10.35,-13.60,2.97,0,1.07),text("STAFF",10.35,-13.60,2.97,0,1.07),
 ];
 export const matineeViceRoom=serviceRoom({
   label:"Matinee Vice Cinema",width:26,depth:32,wallHeight:theatreHeight,entryX:0,entryWidth:2.76,
-  cinemaPrivacy:{divider:houseFace,revealAt:5.43,returnAt:5.93,doors:houseDoors},
+  cinemaPrivacy:{divider:houseFace,revealAt:5.43,returnAt:5.93,doors:houseDoors,screenWall:MATINEE_SCREEN_WALL,wing:MATINEE_WING},
+  perimeter:MATINEE_PERIMETER,
   floorProfile:MATINEE_RAKE,
   style:"landmark",previewElevation:.75,previewAzimuth:.27,
   palette:{wall:"#7f4256",trim:"#d19a67",accent:"#594d66",floor:"#5e4452",textile:"#a45b67",wood:"#ad7853"},
   exterior:{presetKey:"matineeVice"},partitions:cinemaPartitions,props:cinemaProps,signs:cinemaSigns,
+  regions:[{x:-14.22,z:8.4},{x:-14.24,z:11.83},{x:-10.21,z:11.02},{x:10.0,z:9.72}],
   zones:[
     zone(0,-4.1,26,19.4,"carpet","#47364c"),zone(0,-4.1,3.05,19.4,"carpet","#a45154"),
     zone(-10.65,-4.0,2.24,19.3,"carpet","#92535c"),zone(10.65,-4.0,2.24,19.3,"carpet","#92535c"),
     ...[-9.41,0,9.41].map(x=>zone(x,4.88,x===0?3.25:1.72,1.83,"carpet","#754154")),
     zone(0,10.82,26,10.36,"tile","#c5aa8d"),zone(0,11.25,3.45,9.14,"carpet","#9b4b52"),
-    zone(-11.1,8.74,3.65,5.43,"tile","#91aca5"),zone(11.7,8.1,2.5,4.1,"tile","#a0aca1"),
-    zone(0,-14.84,26,2.3,"concrete","#776d67"),
+    ...MATINEE_WING_ZONES,
   ],
 });
 

@@ -6,7 +6,7 @@ export {cinemaRows};
 export const MATINEE_RAKE=Object.freeze({
   kind:"auditoriumRake",
   // The entire lobby and acoustic vestibules have the old Y=0 landing.
-  back:3.09,front:-9.62,step:.248,nose:.064,edges:rowEdges,
+  back:3.09,front:-9.62,localWest:-13,step:.248,nose:.064,edges:rowEdges,
   // Aisles are continuous down the middle and both walls; small bevels
   // where the row decks join them allow transversal walking everywhere.
   innerRamp:1.54,innerDeck:1.81,outerDeck:7.98,outerRamp:8.30,
@@ -19,7 +19,7 @@ export function auditoriumBank(profile,x){
 }
 
 export function interiorFloorHeight(profile,x,z){
-  if(profile?.kind!=="auditoriumRake")return 0;
+  if(profile?.kind!=="auditoriumRake"||x<profile.localWest)return 0;
   const drop=profile.step*profile.edges.length;
   if(z>=profile.back)return 0;
   if(z<=profile.front)return -drop;

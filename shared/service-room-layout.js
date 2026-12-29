@@ -43,17 +43,18 @@ function mezzanineCollider(level,props,partitions){
 export function serviceRoom({
   label,width,depth,wallHeight=3,entryX=0,entryWidth=1.3,previewElevation=.84,previewAzimuth=.35,
   palette={},style="industrial",props=[],partitions=[],zones=[],signs=[],regions=[],
-  exterior=null,mezzanine=null,cinemaPrivacy=null,floorProfile=null,
+  exterior=null,mezzanine=null,cinemaPrivacy=null,floorProfile=null,perimeter=null,
 }){
   const hw=width/2,hd=depth/2, t=.16;
-  const walls=[
+  const outer=perimeter??[
     segment(-hw,-hd,hw,-hd,{side:"rear"}),
     segment(-hw,-hd,-hw,hd,{side:"left"}),
     segment(hw,-hd,hw,hd,{side:"right"}),
     segment(-hw,hd,entryX-entryWidth/2,hd,{side:"front"}),
     segment(entryX+entryWidth/2,hd,hw,hd,{side:"front"}),
-    ...partitions.map(p=>({...p,side:"partition"})),
-  ].filter(w=>Math.hypot(w.x2-w.x1,w.z2-w.z1)>.06);
+  ];
+  const walls=[...outer.filter(w=>!w.threshold),...partitions.map(p=>({...p,side:"partition"}))]
+    .filter(w=>Math.hypot(w.x2-w.x1,w.z2-w.z1)>.06);
   const collision=(x,z,halfW,halfD,rotY=0)=>({x,z,halfW,halfD,rotY,body:{halfW,halfD,offsetZ:0}});
   const wallCollision=w=>{
     const dx=w.x2-w.x1,dz=w.z2-w.z1;
@@ -61,7 +62,7 @@ export function serviceRoom({
   };
   // The visual front entry is a cutaway threshold. As in the other private
   // interiors, leaving uses the ring rather than walking off the floor.
-  const hull=[collision(0,hd+t/2,hw+t,t/2),collision(0,-hd-t/2,hw+t,t/2),
+  const hull=perimeter?perimeter.map(wallCollision):[collision(0,hd+t/2,hw+t,t/2),collision(0,-hd-t/2,hw+t,t/2),
     collision(-hw-t/2,0,t/2,hd+t),collision(hw+t/2,0,t/2,hd+t)];
   const furnishing=props.map(p=>{
     const spec=homePropCollisionSpec(p);

@@ -8,7 +8,7 @@ export function auditoriumFloorMesh(plan,material){
   const bank=[f.innerRamp,(f.innerRamp+f.innerDeck)/2,f.innerDeck,f.outerDeck,
     (f.outerDeck+f.outerRamp)/2,f.outerRamp];
   const xs=unique([-hw,0,hw,...bank.flatMap(x=>[-x,x])]);
-  const zs=unique([-hd,f.front,f.back,hd,...f.edges.flatMap(z=>[z-f.nose,z,z+f.nose])]);
+  const zs=unique([plan.cinemaPrivacy?.screenWall??-hd,f.front,f.back,hd,...f.edges.flatMap(z=>[z-f.nose,z,z+f.nose])]);
   const pos=[],uv=[];
   const add=(x,z)=>{
     pos.push(x,interiorFloorHeight(f,x,z)+.003,z);
@@ -31,13 +31,13 @@ export function buildAuditoriumSkirting(batch,plan){
   const f=plan.floorProfile,hw=plan.width*.5,hd=plan.depth*.5;
   const b=batch.api({x:0,z:0});
   const shade="#554052",inlay="#a47765";
-  const y0=interiorFloorHeight(f,0,-hd);
-  b.box(plan.width,-y0+.095,.17,0,y0*.5-.038,-hd,shade);
-  b.box(plan.width,.07,.035,0,y0+.105,-hd+.085,inlay);
+  const back=plan.cinemaPrivacy?.screenWall??-hd,y0=interiorFloorHeight(f,0,back);
+  b.box(plan.width,-y0+.095,.17,0,y0*.5-.038,back,shade);
+  b.box(plan.width,.07,.035,0,y0+.105,back+.085,inlay);
   for(const s of [-1,1]){
     const x=s*(hw-.006);
     const pos=[];
-    const cuts=[-hd,f.front,f.back];
+    const cuts=[back,f.front,f.back];
     for(let i=1;i<cuts.length;i++){
       const a=cuts[i-1],d=cuts[i],ya=interiorFloorHeight(f,x,a),yd=interiorFloorHeight(f,x,d);
       const verts=[[x,ya-.025,a],[x,yd-.025,d],[x,.092,d],[x,.092,a]];
