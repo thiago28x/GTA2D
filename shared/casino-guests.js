@@ -27,8 +27,40 @@ export const CASINO_GUESTS=Object.freeze([
     line:"I come for the lamps and stay for the conversation."},
 ].map(guest=>Object.freeze(guest)));
 
+// Seed the room by activity zone, not by a random scatter. The existing
+ // furniture resolver finds and reserves nearby walkable places on entry.
+ const EXTRA_CASINO_GUESTS=[
+   ["beatrice","Beatrice","casino_champagne_deco",-1.53,-3.72,"watch"],
+   ["alexandre","Alexandre","casino_black_tie",.08,-1.60,"watch"],
+   ["camila","Camila","casino_velvet_rose",2.05,-3.75,"watch"],
+   ["jules","Jules","casino_navy_suit",3.65,-3.72,"watch"],
+   ["valentina","Valentina","casino_emerald_silk",-.34,2.65,"watch"],
+   ["marisol","Marisol","casino_amethyst_velvet",-1.76,.58,"watch"],
+   ["rafael","Rafael","casino_ivory_dinner",5.14,-1.40,"watch"],
+   ["nadine","Nadine","casino_sapphire_beads",6.98,-3.76,"watch"],
+   ["ines","Ines","casino_emerald_silk",-4.86,-6.16,"watch"],
+   ["andre","Andre","casino_navy_suit",-6.42,-6.16,"watch"],
+   ["carmen","Carmen","casino_champagne_deco",7.92,-6.15,"watch"],
+   ["monique","Monique","casino_velvet_rose",-8.07,-3.88,"slots"],
+   ["lucia","Lucia","casino_amethyst_velvet",-8.02,3.38,"slots"],
+   ["tatiana","Tatiana","casino_sapphire_beads",-10.31,8.31,"slots"],
+   ["victor","Victor","casino_black_tie",-6.05,5.30,"cards"],
+   ["elena","Elena","casino_champagne_deco",9.90,7.60,"drink"],
+   ["isabel","Isabel","casino_velvet_rose",-5.3,-3.02,"cards",true],
+   ["giovanni","Giovanni","casino_black_tie",-2.3,-3.02,"cards",true],
+   ["amara","Amara","casino_sapphire_beads",.95,-2.68,"cards",true],
+   ["julian","Julian","casino_ivory_dinner",6.7,-2.7,"cards",true],
+   ["fiona","Fiona","casino_emerald_silk",-6.15,-7.25,"cards",true],
+   ["henri","Henri","casino_navy_suit",6.1,-7.2,"cards",true],
+   ["bianca","Bianca","casino_amethyst_velvet",8.5,-7.24,"cards",true],
+   ["melina","Melina","casino_champagne_deco",1.6,-1.85,"drink",true],
+ ].map(([key,name,presetId,x,z,preferred,upstairs])=>({
+   key,name,presetId,x,z,heading:0,preferred,upstairs,
+   line:CASINO_GUESTS.find(g=>g.presetId===presetId).line,
+ }));
+
 export function casinoGuestCast(floorY){
-  return CASINO_GUESTS.map(({key,upstairs,...guest})=>({
+  return [...CASINO_GUESTS,...EXTRA_CASINO_GUESTS].map(({key,upstairs,...guest})=>({
     ...guest,id:"luckyTideCasino/"+key,role:"Guest",vendor:false,seat:0,routine:"wait",
     elevY:upstairs?floorY:0,casinoGuest:true,
   }));

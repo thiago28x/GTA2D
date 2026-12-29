@@ -21,8 +21,8 @@ function lounge(p,P){
     ["drink","chat"],P(x,p.d*.055),p.h*.54,a));
 }
 const cards=(p,P)=>[-1,1].map(s=>sideMark(p,P,["cards","watch"],s*p.w*.20,s));
-const watch=(p,P)=>[-1,1].map(s=>sideMark(p,P,["watch"],p.type==="casinoRouletteTable"?-p.w*.27:p.w*.15,s,
-  p.type==="casinoRouletteTable"?-p.w*.305:0,0));
+const watch=(p,P)=>[-1,1].flatMap(s=>[-.27,.27].map(x=>sideMark(p,P,["watch"],p.w*x,s,
+  p.type==="casinoRouletteTable"?-p.w*.305:p.w*x*.5,0)));
 const rules={
   casinoSlot:(p,P)=>[mark(P(0,p.d/2+.24),{...P(p.w*.115,p.d*.412),y:p.h*.623},["slots"])],
   casinoRouletteTable:watch,casinoCrapsTable:watch,
@@ -84,7 +84,7 @@ export class CasinoActivities {
       const a=s.entry.actor, spot=this.options(s,a.preferred)[0];
       if(!spot)continue;
       s.spot=spot;s.activity=this.activity(s,spot,a.preferred);
-      s.seat=spot.seat?1:0;s.until=7+s.i*1.28;
+      s.seat=spot.seat?1:0;s.until=12+(s.i*7%23);
       this.claims.add(spot.id);
       Object.assign(a,spot.seat??spot.approach,{heading:spot.heading});
     }
