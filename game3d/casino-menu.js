@@ -17,7 +17,7 @@ const bets={red:"Red",black:"Black",odd:"Odd",even:"Even",low:"1–18",high:"19�
 const symbols={cherry:"🍒",bell:"🔔",pearl:"●",diamond:"♦",seven:"7"};
 const symbolNames={cherry:"Cherry",bell:"Bell",pearl:"Pearl",diamond:"Diamond",seven:"Seven"};
 const defaults={roulette:"red",baccarat:"player",craps:"pass"};
-const eventTimes={slots:1580,roulette:1900,blackjack:340,poker:440,baccarat:700,craps:780};
+const eventTimes={slots:2850,roulette:2600,blackjack:340,poker:440,baccarat:700,craps:800};
 const cache=new WeakMap();
 function casinoFixtures(plan){
   if(cache.has(plan))return cache.get(plan);
@@ -118,7 +118,7 @@ export class CasinoMenu{
   animate(action){
     const g=this.game, ms=eventTimes[g.kind];
     this.busy=true;
-    this.onEvent?.(this.fixture,{kind:g.kind,reels:g.reels,wheel:g.wheel,dice:g.dice,action,ms});
+    this.onEvent?.(this.fixture,{kind:g.kind,reels:g.reels,wheel:g.wheel,dice:g.dice,outcome:g.outcome,action,ms});
     this.render();
     if(g.kind==="slots"){
       const reels=[...this.panel.querySelectorAll(".casino-reel")],start=performance.now();

@@ -3,6 +3,7 @@ import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import { CasinoMenu, casinoFixtureAt, CASINO_TITLES } from "./casino-menu.js";
+import { CasinoAudio } from "./casino-audio.js";
 import {HomeFridgeMenu,fridgeText} from "./home-fridge-menu.js";
 import {createHomeSeatController} from "./home-seat-controller.js";
 import {HOME_SEAT_ACTION} from "../shared/home-seats.js";
@@ -1075,6 +1076,7 @@ const interiorWorld = new InteriorWorld(renderer.scene);
 const casinoMenu=new CasinoMenu({
   t,onOpen:fixture=>{
     clearGameplayInput();pointerAim.fireHeld=false;
+    ensureAudio();
     interiorWorld.homeRoom?.casinoVisuals?.reserve(fixture.id);
     if(fixture.kind==="slots")interiorWorld.people?.casino?.playerUsesSlot(fixture.id,player);
   },
@@ -3481,6 +3483,9 @@ try {
 } catch { /* keep default */ }
 
 let sfxMaster = null;
+const casinoAudio = new CasinoAudio({
+  context:()=>audioCtx, master:()=>sfxMaster, enabled:()=>!isTabInactive()&&sfxVolume>0,
+});
 let vehicleAudio = null;
 let sampledVehicle = null;
 
@@ -6153,6 +6158,8 @@ function tick(now) {
       canClaim: !player.isInVehicle && !player.isSwimming,
     });
   }
+  casinoAudio.tick(now,(!crossingDoor&&interiorState?.type==="luckyTideCasino")
+    ? interiorWorld.homeRoom?.casinoVisuals : null,player,renderer.azimuth,interiorWorld.people?.actors);
   interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id);
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||

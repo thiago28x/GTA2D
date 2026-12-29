@@ -95,16 +95,17 @@ export function casinoFixtureVisuals(parent,props){
     }
     fixtures.set(id,f);
   }
-  let reserved=null;
+  let reserved=null,sound=null;
   function play(id,event,ambient=false){
     const f=fixtures.get(id);if(!f||ambient&&(reserved===id||f.event||performance.now()<f.last+850))return;
     f.event={...event,start:performance.now()};
+    sound?.({id,x:f.p.x,z:f.p.z,elevY:f.up?f.p.y:0},f.event,ambient);
   }
   function ambient(id){
     const f=fixtures.get(id);if(!f)return null;
     if(f.event)return f.event;
     const {kind}=f;
-    play(id,{kind,ms:kind==="roulette"?2400:kind==="slots"?1400:kind==="craps"?800:850,
+    play(id,{kind,ms:kind==="roulette"?2600:kind==="slots"?2850:kind==="craps"?800:850,
       reels:kind==="slots"?Array.from({length:3},()=>rand(slotCabinet(f.p.variant).reel)):null,
       wheel:kind==="roulette"?rand(ROULETTE_WHEEL):null,dice:kind==="craps"?[pickDie(),pickDie()]:null},true);
     return f.event;
@@ -146,7 +147,7 @@ export function casinoFixtureVisuals(parent,props){
       if(t===1){f.event=null;f.last=now;}
     }
   }
-  return {play,ambient,update,reserve:id=>{reserved=id;},dispose(){
+  return {play,ambient,update,reserve:id=>{reserved=id;},setSound:fn=>{sound=fn;},dispose(){
     for(const f of fixtures.values())f.g.removeFromParent();
     geo.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(t=>t.dispose());fixtures.clear();
   }};
