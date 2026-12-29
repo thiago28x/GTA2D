@@ -124,6 +124,63 @@ function foldRoof(prism, sections, floor, thick, material, follow = true, name =
 
 function nightclub(recipe,textures) {
   const k=kit(recipe,textures);
+  const {g,front:f,back,w,d,h,z,box,round,face,label,board,wrap,pave,pane,taper,beam,planter,vents}=k;
+  const m=k.material({ink:"#101728",black:"#1f2033",violet:"#42284e",blue:"#28425d",
+    glass:["#2b3958",.11],ice:["#64f6e8",.76],pink:["#ff4c9f",.80],lilac:["#a587f3",.4],
+    steel:"#79819b",carpet:"#803555",stone:"#77758a",surf:"#4e576e",plant:"#426956"});
+  pave("#9a919e");
+  wrap(.10,.22,.03,m.stone,"Black terrazzo foundation");
+  wrap(0,h-.20,.20,m.black,"Two-storey club shell");
+  wrap(.28,.24,2.90,m.violet,"Wraparound mezzanine fascia");
+  wrap(.32,.065,3.12,m.ice);
+  wrap(.37,.33,h-.14,m.ink,"Roof band");
+  wrap(.43,.063,h+.11,m.pink,"Magenta roofline");
+  round(10.4,5.66,1.12,.63,.65,h+.13,z-.43,m.violet,"Roof monitor");
+  round(10.62,5.85,1.22,.105,.65,h+.73,z-.43,m.black);
+  for(const x of [-3.2,-1.43,.34,2.11,3.88]) pane(1.42,.38,x,h+.43,z+2.42,m.ink,m.glass,m.lilac);
+  for(const s of [-1,1]) {
+    for(const depth of [-3.10,-1.54,.02,1.58,3.13]) pane(1.23,1.39,s*(w/2+.028),4.26,z+depth,m.ink,m.glass,m.ice,s*Math.PI/2);
+    for(const x of [3.33,4.88,6.18]) {
+      pane(1.03,1.42,s*x,4.21,f+.044,m.ink,m.glass,m.lilac);
+      box(.10,1.84,.096,s*(x+.49),4.24,f+.149,m.pink);
+      box(.91,.81,.09,s*x,1.81,f+.042,m.ink);
+      box(.69,.046,.035,s*x,1.86,f+.108,m.ice);
+    }
+  }
+  // Satin-black entry portal, layered zigzag frame and covered rope queue.
+  const mouth=[[-2.69,0],[-2.69,5.35],[-1.98,6.30],[1.98,6.30],[2.69,5.35],[2.69,0]];
+  face(mouth,.30,0,.10,f+.10,m.violet,"Faceted neon entrance portal");
+  for(const s of [-1,1]) {
+    beam([s*2.48,.26,f+.43],[s*2.48,5.27,f+.43],.077,.077,m.pink);
+    beam([s*2.48,5.27,f+.43],[s*1.88,6.13,f+.43],.077,.077,m.pink);
+    beam([s*2.24,.43,f+.43],[s*2.24,4.93,f+.43],.039,.039,m.ice);
+  }
+  box(3.76,.052,.069,0,6.13,f+.43,m.pink);
+  round(5.06,1.80,.38,.26,0,2.89,f+.88,m.ink,"Queue canopy");
+  round(5.10,1.86,.40,.058,0,3.10,f+.88,m.ice);
+  for(const x of [-1.04,0,1.04]) pane(.97,2.25,x,1.28,f+.43,m.ink,m.glass,m.ice);
+  label(recipe.signText,4.03,.53,0,4.70,f+.425,"#ffd1ec");
+  board("NIGHTCLUB",2.47,.46,0,4.04,f+.45,m.ink,"#81ffee");
+  const eq=[.19,.36,.64,.39,.82,.51,.72,.35,.54,.41,.19];
+  eq.forEach((high,i)=>box(.138,high,.069,(i-5)*.23,5.45-high/2+.20,f+.425,i%3===1?m.pink:m.ice));
+  box(2.80,.026,3.14,0,.063,f+1.87,m.carpet);
+  for(const s of [-1,1]) for(const dz of [.92,2.08,3.24]) {
+    taper(.134,.121,.054,s*1.61,.05,f+dz,m.ink,8);
+    taper(.037,.028,.81,s*1.61,.105,f+dz,m.steel,8);
+    if(dz<3) {
+      const x=s*1.61;
+      beam([x,.86,f+dz],[x,.70,f+dz+.58],.048,.048,m.carpet);
+      beam([x,.70,f+dz+.58],[x,.86,f+dz+1.16],.048,.048,m.carpet);
+    }
+  }
+  for(const p of recipe.viceLandmark.obstacles)planter(p,m.ink,m.stone,m.plant);
+  box(1.15,2.18,.12,4.85,1.16,back-.052,m.blue,"Rear service door");
+  for(const x of [-4.66,.22,5.82]) vents(h+.20,x,z-2.78,m.blue,m.steel);
+  return g;
+}
+
+function velvetHour(recipe,textures) {
+  const k=kit(recipe,textures);
   const {g,front:f,back,h,z,box,round,face,label,wrap,pave,pane,taper,beam,planter,vents}=k;
   const {rotunda:l,entryX:ex,obstacles}=recipe.viceLandmark;
   const c=k.material({plum:"#492b47",charcoal:"#352541",ribbon:"#864264",cream:"#f3d1a6",
@@ -692,7 +749,7 @@ function chapel(recipe,textures) {
   return g;
 }
 
-const builders={badInfluence:nightclub,matineeVice:cinema,deepEndAquarium:aquarium,
+const builders={badInfluence:nightclub,velvetHour,matineeVice:cinema,deepEndAquarium:aquarium,
   clubMarea:socialClub,splitDecisionLanes:bowling,santaPalomaChapel:chapel};
 
 export function buildViceLandmark(recipe,textures=[]) {

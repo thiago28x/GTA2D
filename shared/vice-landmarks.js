@@ -4,11 +4,9 @@ const rect = (w, d, x, z) => ({ w, d, x, z });
 
 export const VICE_LANDMARKS = Object.freeze({
   badInfluence: {
-    label: "Bad Influence Nightclub", sign: "Bad Influence", signFace: "electricScript", lot: [15.0, 12.2],
-    main: shell(8.85, 6.80, 4.17, -1.61, -1.07, .39), roof: "#59314f",
-    rotunda: shell(8.12, 7.34, 5.78, 2.02, .50, 2.78),
-    entryX: 2.49,
-    obstacles: [rect(2.29,.56,-4.10,3.22)],
+    label: "Bad Influence Nightclub", sign: "BAD INFLUENCE", lot: [18.6, 16.2],
+    main: shell(14.4, 9, 5.74, 0, -1.34, .92), roof: "#2b2442",
+    obstacles: [rect(1.46,.76,-5.54,4.52),rect(1.46,.76,5.54,4.52)],
   },
   matineeVice: {
     label: "Matinee Vice Cinema", sign: "MATINEE VICE", signFace: "decoCondensed", lot: [13.6, 11.9],
@@ -42,6 +40,13 @@ export const VICE_LANDMARKS = Object.freeze({
     cemeteryWalls: [rect(.34,9.65,9.18,1.99),rect(5.93,.34,6.38,-2.79),
       rect(1.52,.34,4.19,6.82), rect(2.02,.34,8.30,6.82)],
     graves: [-.75,1.76,4.25].flatMap(z=>[5.01,7.51].map(x=>rect(.76,1.27,x,z))),
+  },
+  velvetHour: {
+    label: "The Velvet Hour", sign: "The Velvet Hour", signFace: "electricScript", lot: [15.0, 12.2],
+    main: shell(8.85, 6.80, 4.17, -1.61, -1.07, .39), roof: "#59314f",
+    rotunda: shell(8.12, 7.34, 5.78, 2.02, .50, 2.78),
+    entryX: 2.49,
+    obstacles: [rect(2.29,.56,-4.10,3.22)],
   },
 });
 
