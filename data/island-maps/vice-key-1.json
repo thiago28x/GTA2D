@@ -15329,14 +15329,6 @@
             27.9
           ],
           [
-            -71.92,
-            31.93
-          ],
-          [
-            -49.91,
-            31
-          ],
-          [
             -29.14,
             22.32
           ],
@@ -16101,55 +16093,6 @@
         ]
       },
       {
-        "id": "blue-market-arc",
-        "name": "Citrus Market Lane",
-        "type": "lane",
-        "sidewalk": "standard",
-        "median": "double_yellow",
-        "crosswalks": false,
-        "poles": true,
-        "smooth": false,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "cutEnd": true,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 1.25,
-        "lampSpacing": 28,
-        "treeSpacing": 30,
-        "homeSetback": 3.2,
-        "homeSpacing": 3.5,
-        "commerceSetback": 1.8,
-        "commerceSpacing": 2,
-        "points": [
-          [
-            -49.91,
-            29.14
-          ],
-          [
-            -51.8,
-            21.93
-          ],
-          [
-            -52.39,
-            17.67
-          ],
-          [
-            -52.29,
-            14.66
-          ],
-          [
-            -51.85,
-            11.68
-          ],
-          [
-            -50.53,
-            9.61
-          ]
-        ]
-      },
-      {
         "id": "blue-mid-terrace-cut-1",
         "name": "Garden Terrace B",
         "type": "lane",
@@ -16906,38 +16849,6 @@
           [
             190.34,
             67.89
-          ]
-        ]
-      },
-      {
-        "id": "road-suburb-mxtim98m-2",
-        "name": "Suburb 26",
-        "type": "suburb",
-        "sidewalk": "standard",
-        "median": "planter",
-        "crosswalks": true,
-        "poles": false,
-        "smooth": true,
-        "culDeSac": false,
-        "culDeSacStart": false,
-        "culDeSacEnd": false,
-        "skipSidewalkAtBridge": false,
-        "bridgeStyle": "concrete",
-        "bridgeHeight": 0.85,
-        "lampSpacing": 30,
-        "treeSpacing": 30,
-        "homeSetback": 0,
-        "homeSpacing": 3.5,
-        "commerceSetback": 1.8,
-        "commerceSpacing": 2,
-        "points": [
-          [
-            -50.53,
-            9.61
-          ],
-          [
-            -57.35,
-            -5.89
           ]
         ]
       },
@@ -31733,11 +31644,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -78.5,
+        -78.726,
         0,
-        14.5
+        12.976
       ],
-      "rotY": -0.063,
+      "rotY": 0.013,
       "scale": 1,
       "assetType": "house:policeStation",
       "seed": 96331,
@@ -31753,11 +31664,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -64.5,
+        -65,
         0,
-        19
+        15.5
       ],
-      "rotY": -0.024,
+      "rotY": 0.096,
       "scale": 1,
       "assetType": "house:donutShop",
       "seed": 33874
@@ -37484,7 +37395,6 @@
       "blue-north-west-cross": 0.8,
       "blue-north-slope": 0.8,
       "blue-south-slope": 0.8,
-      "blue-market-arc": 0.8,
       "blue-mid-terrace-cut-1": 0.8,
       "blue-north-neck": 0.8,
       "blue-central-wing": 0.8,
@@ -37498,7 +37408,6 @@
       "blue-east-long": 1.1,
       "blue-harbor-hill": 0.8,
       "blue-east-south-fork": 0.8,
-      "road-suburb-mxtim98m-2": 1.25,
       "road-lane-mxut04zy-1": 0.8,
       "road-suburb-mxxeaera-1": 1.25,
       "road-suburb-mxxeb4zh-2": 1.25,

@@ -4,6 +4,7 @@ import { createConnection } from "node:net";
 import { networkInterfaces } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { SQL } from "bun";
+import { resolveDevDatabase } from "./server/dev-database-config.js";
 
 const root = resolve(import.meta.dir);
 const gitDir = Bun.spawnSync(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], {
@@ -138,23 +139,9 @@ try {
   }
   const pgPort = Number(process.env.PG_PORT) || 54329;
   const envDatabaseUrl = process.env.DATABASE_URL?.trim() || "";
-  // Persistent by default when .env points at the embedded local database, so
-  // `bun run dev` does not silently discard accounts on restart. A blank or
-  // non-local DATABASE_URL still needs explicit `--db` (`bun run dev:db`);
-  // `--memory` always opts out.
-  let embeddedLocal = false;
-  if (envDatabaseUrl) {
-    try {
-      const parsed = new URL(envDatabaseUrl);
-      embeddedLocal = ["localhost", "127.0.0.1"].includes(parsed.hostname)
-        && Number(parsed.port) === pgPort && parsed.pathname === "/vicekey"
-        && parsed.username === "vicekey";
-    } catch { embeddedLocal = false; }
-  }
-  const useDb = !forceMemory && (forceDb || embeddedLocal);
-  const databaseUrl = useDb
-    ? (envDatabaseUrl || `postgres://vicekey:vicekey@127.0.0.1:${pgPort}/vicekey`)
-    : "";
+  const { useDb, databaseUrl } = resolveDevDatabase({
+    forceDb, forceMemory, envDatabaseUrl, pgPort,
+  });
   if (useDb) await ensureDatabase(databaseUrl, pgPort);
 
   const game = Bun.spawn([process.execPath, "--watch", "--no-clear-screen", "server/local-game.js", String(port)], {
