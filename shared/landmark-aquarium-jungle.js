@@ -7,8 +7,8 @@ const light=(y,radius,strength,color,floorPower,halo)=>({y,radius,strength,color
 const foliageLight=(y=.31,radius=2.8)=>light(y,radius,.42,"#4cbb7b",.19,[.55,.10]);
 const amberLight=(y=1.02)=>light(y,2.75,.92,"#ffd68d",.43,[.75,.29]);
 export const AQUARIUM_JUNGLE_FIXTURES=Object.freeze({
-  aqBasaltPlanter:fixture("Volcanic rock jungle planter",2.58,1.09,1.24,{light:foliageLight()}),
-  aqFernGarden:fixture("Fern and scarlet bromeliad bed",1.49,.92,1.05,{light:foliageLight(.22,1.96)}),
+  aqBasaltPlanter:fixture("Monstera deliciosa basalt planter",2.58,1.09,1.24,{light:foliageLight()}),
+  aqFernGarden:fixture("Tropical fern patch",1.49,.92,1.05,{light:foliageLight(.22,1.96)}),
   aqMangrove:fixture("Twisted mangrove with spreading roots",2.74,1.66,3.74,{light:foliageLight(.28,3.35)}),
   aqCanopy:fixture("Suspended monstera and liana canopy",3.17,1.68,1.40,{solid:false}),
   aqBasaltSpire:fixture("Faceted basalt grotto outcrop",1.34,1.01,2.86),

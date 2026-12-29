@@ -5,13 +5,12 @@ const rng=n=>((Math.imul(n+23879,1597334677)^Math.imul(n+1321,2246822519))>>>0)/
 const stones=["#283e42","#314b4d","#3c5452","#475c56","#53665c","#374946"];
 const stonesPurple=["#2a3547","#373b53","#454559","#484d64","#424356","#353d51"];
 const fernTints=["#4a854d","#79a64c","#5e9a4e","#386943","#8ca852"];
-const tropicalTints=["#418b60","#286e50","#68a86b","#367b48","#6cb27a"];
+const tropicalTints=["#337450","#266748","#3e8158","#296447","#47835b"];
 const grottoTints=["#327273","#4c7d72","#4b687c","#649184","#38605c"];
 const earth=["#4c463a","#554534","#695840","#313b35","#796247"];
 const wood=["#533f37","#645144","#766150","#71584a","#423832"];
 const bladeVein="#9bb575",leafShade="#2a6648";
 const glide=(a,b,t)=>a+(b-a)*t;
-const vecmix=(a,b,t)=>[glide(a[0],b[0],t),glide(a[1],b[1],t),glide(a[2],b[2],t)];
 class Facets{
   constructor(b){this.b=b;this.bins=new Map();}
   tri(c,a,b,d){
@@ -68,20 +67,12 @@ function blade(out,x,y,z,a,l,w,h,col,variant="whole",bend=.16){
   const sn=Math.sin(a),cs=Math.cos(a);
   const point=(t,side,ylift=0)=>[x+sn*l*t+cs*side,y+h*t+l*bend*Math.sin(t*PI)+ylift,z+cs*l*t-sn*side];
   out.sheet(leafShade,point(0,-w*.026),point(0,w*.026),point(.19,w*.034),point(.19,-w*.034));
-  if(variant==="split"){
-    for(const s of [-1,1]){
-      for(let j=0;j<7;j++){
-        const t=.17+j*.107,k=Math.sin(PI*(t-.045))**.68,r=w*k;
-        const a=point(t,0),b=point(t+.048,s*r*.84,-.027*l),c=point(t+.132,s*r,-.052*l),d=point(t+.104,0);
-        out.sheet(col,a,b,c,d);
-        out.sheet(s<0?leafShade:col,a,point(t+.060,s*r*.48,.008),point(t+.112,s*r*.60,-.015),d);
-      }
-    }
-  }else if(variant==="fern"){
+  if(variant==="fern"){
     for(const s of [-1,1])for(let i=0;i<10;i++){
       const t=.14+i*.078,r=w*Math.sin(PI*(t-.04))**.72;
-      const a=point(t,0),b=point(t+.020,s*r*.65),c=point(t+.082,s*r,-.04*l),d=point(t+.064,s*r*.19);
-      out.sheet(col,a,b,c,d);
+      const a=point(t,0),b=point(t+.010,s*r*.53),c=point(t+.058,s*r,-.026*l);
+      const d=point(t+.065,s*r*.65,-.032*l),e=point(t+.047,s*r*.23);
+      out.sheet(col,a,b,c,d);out.sheet(col,a,d,e,a);
     }
   }else{
     const rib=[.17,.35,.58,.78,1];
@@ -103,22 +94,96 @@ function fern(out,x,y,z,s,seed,colors=fernTints) {
     blade(out,x,y,z,a,l,s*.15,s*(.07+rng(seed+j*11)*.33),colors[j%colors.length],"fern",.28);
   }
 }
+// Monstera deliciosa has one broad, cordate blade, with a basal notch,
+// irregular marginal incisions and oval fenestrations *inside* the blade.
+// Cache the triangulation; the same leaf topology is curved per instance.
+const monsteraProfiles=new Map();
+function monsteraProfile(style){
+  if(monsteraProfiles.has(style))return monsteraProfiles.get(style);
+  const edge=[
+    [.081,-.048],[.204,-.096],[.331,-.062],[.419,.027],[.449,.134],
+    [.399,.200],[.225,.206],[.226,.231],[.405,.259],[.443,.334],
+    [.423,.412],[.363,.443],[.185,.434],[.182,.466],[.351,.491],[.400,.554],
+    [.375,.625],[.305,.655],[.159,.622],[.149,.655],[.292,.706],[.311,.760],
+    [.255,.823],[.202,.824],[.126,.778],[.115,.806],[.173,.869],[.098,.945],
+  ];
+  const bank=(side)=>edge.map(([u,v],i)=>{
+    const young=style===2&&i>=5&&i<=25&&[6,7,12,13,18,19,24,25].includes(i);
+    const width=young?u+.088:u;
+    return [side*width*(side===1?1:.93),v+(side===1?0:.039*Math.sin(v*8+style))];
+  });
+  const perimeter=[[0,0],...bank(1),[.010,1.025],...bank(-1).reverse()];
+  const point=(a,b,t)=>[glide(a[0],b[0],t),glide(a[1],b[1],t)];
+  const shape=new THREE.Shape();
+  for(let i=0;i<perimeter.length;i++){
+    const a=perimeter[(i+perimeter.length-1)%perimeter.length],b=perimeter[i],c=perimeter[(i+1)%perimeter.length];
+    const pinch=i===0||i===edge.length+1?.13:.31;
+    const first=point(b,a,pinch),last=point(b,c,pinch);
+    if(i===0)shape.moveTo(...first);else shape.lineTo(...first);
+    shape.quadraticCurveTo(...b,...last);
+  }
+  shape.closePath();
+  const holes=[[.113,.222,.038,.077,-.32],[.105,.412,.037,.078,-.32],
+    [.100,.593,.029,.060,-.38],[-.119,.317,.040,.084,.31],
+    [-.103,.526,.034,.070,.31],[-.072,.709,.025,.054,.33]];
+  for(let i=0;i<holes.length;i++){
+    if(style===2&&i%2===0)continue;
+    const [x,y,rx,ry,a]=holes[i],hole=new THREE.Path();
+    hole.absellipse(x,y+.011*style,rx,ry,0,TAU,true,a);
+    shape.holes.push(hole);
+  }
+  const {shape:outline,holes:gaps}=shape.extractPoints(3);
+  const geo=new THREE.ShapeGeometry(shape,3),positions=geo.attributes.position;
+  const xy=Array.from({length:positions.count},(_,i)=>[positions.getX(i),positions.getY(i)]);
+  const triangles=Array.from(geo.index.array);
+  geo.dispose();
+  const inside=(loop,x,y)=>{
+    let yes=false;
+    for(let i=0,j=loop.length-1;i<loop.length;j=i++){
+      const a=loop[i],b=loop[j];
+      if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)yes=!yes;
+    }
+    return yes;
+  };
+  const result={xy,triangles,on:(x,y)=>inside(outline,x,y)&&!gaps.some(h=>inside(h,x,y))};
+  monsteraProfiles.set(style,result);return result;
+}
+function monsteraBlade(out,x,y,z,a,length,lift,seed,colors=tropicalTints){
+  const {xy,triangles,on}=monsteraProfile(((seed%3)+3)%3);
+  const sn=Math.sin(a),cs=Math.cos(a),roll=(rng(seed*17)-.5)*.33;
+  const point=(u,v,above=0)=>[x+length*(sn*v+cs*u),
+    y+lift*v+length*(.21*Math.sin(v*PI)-.36*u*u+u*roll)+above,
+    z+length*(cs*v-sn*u)];
+  const transformed=xy.map(([x,y])=>point(x,y));
+  const color=colors[((seed%colors.length)+colors.length)%colors.length];
+  const shade=colors[(seed+colors.length*2+2)%colors.length];
+  for(let i=0;i<triangles.length;i+=3){
+    const ia=triangles[i],ib=triangles[i+1],ic=triangles[i+2],mean=(xy[ia][0]+xy[ib][0]+xy[ic][0])/3;
+    const a=transformed[ia],b=transformed[ib],c=transformed[ic];
+    out.tri(mean>0?color:shade,a,c,b);
+    out.tri("#275e47",a,b,c);
+  }
+  const rib=(sx,sy,ex,ey,width,c,n)=>{
+    for(let i=0;i<n;i++){
+      const u=i/n,v=(i+1)/n,a=glide(sx,ex,u),b=glide(sx,ex,v),q=glide(sy,ey,u),r=glide(sy,ey,v);
+      if(!on((a+b)*.5,(q+r)*.5))continue;
+      const l=width*(1-u*.66),m=width*(1-v*.66),rise=length*.007;
+      out.sheet(c,point(a-l,q,rise),point(a+l,q,rise),point(b+m,r,rise),point(b-m,r,rise));
+    }
+  };
+  rib(0,.016,.007,.98,.012,"#719857",13);
+  for(const side of [-1,1])for(const t of [.16,.32,.49,.65])
+    rib(0,t,side*(.39-t*.23),t+.113,.0034,"#598052",9);
+}
 function monstera(out,x,y,z,s,seed,colors=tropicalTints,n=5){
   for(let j=0;j<n;j++){
-    const a=j*TAU/n+seed*.97,l=s*(.54+rng(seed*13+j*19)*.35);
-    const rise=s*(.28+rng(seed+j*11)*.53);
-    const leafPos=[x+Math.sin(a)*l*.21,y+rise*.64,z+Math.cos(a)*l*.21];
-    tube(out,[[x,y,z],[x+Math.sin(a)*l*.065,y+rise*.34,z+Math.cos(a)*l*.065],leafPos],
-      [.022*s,.015*s,.009*s],["#4a7c4d","#708a50"],4);
-    blade(out,...leafPos,a,l*.79,s*.24,rise*.35-s*.17,colors[j%colors.length],j%4===2?"whole":"split",.25);
-  }
-}
-function bromeliad(out,x,y,z,s,seed,purple=false) {
-  const base=purple?["#526c6c","#75868b","#49756d"]:["#5a925c","#84aa55","#4d874b"];
-  const petals=purple?["#a074ab","#806eae","#d096b0"]:["#db7456","#ac5b4e","#da9375"];
-  for(let j=0;j<13;j++){
-    const a=j*2.398+seed*.61,long=j<7;
-    blade(out,x,y,z,a,s*(long?.51:.31),s*(long?.073:.048),s*(long?.11:.37),(long?base:petals)[j%3],"whole",.22);
+    const k=seed*13+j*19,a=j*2.399+seed*.82;
+    const l=s*(.58+rng(k)*.31),rise=s*(.33+rng(k+41)*.53);
+    const sn=Math.sin(a),cs=Math.cos(a);
+    const leafPos=[x+sn*l*.27,y+rise,z+cs*l*.27];
+    tube(out,[[x,y,z],[x+sn*l*.09,y+rise*.48,z+cs*l*.09],leafPos],
+      [.024*s,.016*s,.010*s],["#416f4f","#5b7d50","#487956"],5);
+    monsteraBlade(out,...leafPos,a,l,s*(.10-.43*rng(k+23)),seed+j,colors);
   }
 }
 function vine(out,x,y,z,len,seed,colors=tropicalTints,n=5){
@@ -145,13 +210,14 @@ function forestBed(out,p,small=false){
     rock(out,x,.026,z,w*(small?.14:.116)*s,h*.29*s,d*.24*s,j+5,rocks);
     if(j%3===1)rock(out,x*.89,h*.24*s,z*.89,w*.075*s,h*.092,d*.101,j+31,["#45624b","#496e52","#638154"]);
   }
-  for(let j=0;j<(small?5:7);j++){
-    const x=(rng(37+j*19)-.5)*w*.69,z=(rng(76+j*23)-.5)*d*.47;
-    const s=(.77+.35*rng(j*13+71))*(small?.70:.83)*Math.min(h,1.28);
-    const y=h*(.30+.031*(j%3)),q=j+Math.round(w*31);
-    if(j%3===0)bromeliad(out,x,y,z,s*.77,q,purple);
-    else if(j===2||j===4)monstera(out,x,y,z,s,q,colors,4);
-    else fern(out,x,y,z,s*.77,q,purple?colors:fernTints);
+  // Each bed has one deliberately readable species, not assorted foliage.
+  const groups=small?Math.max(3,Math.round(w*2.25)):w>2.03?3:2;
+  for(let j=0;j<groups;j++){
+    const t=groups===1?.5:j/(groups-1);
+    const x=(t-.5)*w*.66+(rng(j*21+7)-.5)*w*.06,z=(rng(76+j*23)-.5)*d*.36;
+    const y=h*(.28+.042*(j%3)),q=j+Math.round(w*31);
+    if(small)fern(out,x,y,z,Math.min(h*.83,d*.94)*(.82+.29*rng(j*18+22)),q,purple?grottoTints:fernTints);
+    else monstera(out,x,y,z,Math.min(h*.94,d*.97)*(.83+.21*rng(j*23+22)),q,colors,4+(j%2));
   }
 }
 function spire(out,p){
@@ -173,7 +239,6 @@ function tree(out,p){
       [rx*.76,h*.118,rz*.82],[rx,h*.022,rz]];
     tube(out,path,[w*.059,w*.056,w*.037,.019],wood,5);
     if(i%2===0){
-      fern(out,rx*.78,.047,rz*.75,Math.min(d,w)*.30,i+6);
       rock(out,rx*.63,.015,rz*.60,w*.146,h*.092,d*.148,i+31,stones);
     }
   }
@@ -185,8 +250,8 @@ function tree(out,p){
       [w*.065,w*.038,.021],wood,5);
     for(let k=0;k<5;k++){
       const q=k*TAU/5+a;
-      blade(out,x,y,z,q,Math.min(w,d)*(.24+rng(j*9+k)*.18),Math.min(w,d)*.144,-.24,
-        colors[(j+k)%colors.length],k%2?"split":"whole",.22);
+      blade(out,x,y,z,q,Math.min(w,d)*(.24+rng(j*9+k)*.18),Math.min(w,d)*.108,-.24,
+        colors[(j+k)%colors.length],"whole",.22);
     }
     if(j%2===0)vine(out,x,y-.035,z,h*(.10+rng(j*33+41)*.14),j+13,colors,4);
   }
@@ -200,14 +265,14 @@ function canopy(out,p){
     const x=(i/10-.5)*w*.82,z=(rng(i*21)*2-1)*d*.21,top=y*(.81+rng(i*9+4)*.29);
     for(let j=0;j<4;j++){
       const a=j*1.571+i*.81;
-      blade(out,x,top,z,a,Math.min(d,w)*(.24+.22*rng(i*31+j*7)),d*.14,
-        -.16-.19*rng(i*7+j),colors[(i+j)%colors.length],j%3?"split":"whole",.26);
+      const s=.41+.30*rng(i*31+j*7),l=Math.min(d,w)*s;
+      monsteraBlade(out,x,top,z,a,l,-.20-.26*rng(i*7+j),i*3+j,colors);
     }
     if(i%3!==0)vine(out,x,top-.02,z,h*(.27+.47*rng(i*71+8)),i+5,colors,4);
   }
 }
 function arch(out,p){
-  const {w,d,h,variant}=p,colors=variant==="warm"?fernTints:tropicalTints;
+  const {w,d,h,variant}=p,colors=variant==="warm"?["#3a774e","#306749","#508755","#376b48","#508255"]:tropicalTints;
   const rx=w*.48,ix=w*.348,head=h*.56;
   // Clearance follows the original wall gap: 2.39 m of uninterrupted width
   // at body height. Rock, vines and carving only cross above the head.
@@ -216,7 +281,6 @@ function arch(out,p){
       rock(out,s*w*.438,h*j*.099,0,w*(.066+.013*rng(j*11)),h*.138,d*(.40+.12*rng(j+57)),j+56+(s>0?19:0));
     tube(out,[[s*w*.47,0,d*.55],[s*w*.424,h*.35,d*.39],[s*w*.45,h*.60,d*.31],[s*w*.316,h*.78,d*.29]],
       [.125,.091,.070,.029],wood,6);
-    fern(out,s*w*.441,h*.09,d*.42,.48,s+15);
     monstera(out,s*w*.426,h*.59,d*.27,.71,s+33,colors,4);
   }
   const A=(a,outer,z)=>[(outer?rx:ix)*Math.cos(a),head+(outer?h*.40:h*.148)*Math.sin(a),z];
@@ -234,7 +298,7 @@ function arch(out,p){
     // Keep the plaque at the center readable even with foreground leaves.
     const n=i===3||i===4?.13:.28+.23*rng(i*9+5);
     vine(out,x,y,z,n,i+27,colors,4);
-    for(let j=0;j<3;j++)blade(out,x,y,z,a+j*1.99,.28+.12*rng(i+j),.11,-.10,colors[(i+j)%colors.length],"split");
+    if(i!==3&&i!==4)for(let j=0;j<2;j++)monsteraBlade(out,x,y,z,a+j*2.81,.36+.17*rng(i+j),-.14,i*7+j,colors);
   }
 }
 function lantern(b,p){
