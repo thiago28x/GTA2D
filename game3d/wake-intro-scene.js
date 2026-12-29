@@ -18,7 +18,7 @@ const addressEnd = WAKE_INTRO_CUES[addressCue + 1][0];
 const look = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const turnToward = (from, to, amount) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * amount;
 
-export function createWakeIntro({ replayable = false, renderer, layout, map, actors, playerGroup, getPlayerLook, ground, profileId, impactSfx, clearInput }) {
+export function createWakeIntro({ replayable = false, renderer, layout, map, actors, playerGroup, getPlayerLook, ground, profileId, impactSfx, brakeSfx, clearInput }) {
   const wrapper = document.createElement("section");
   wrapper.className = "wake-intro";
   wrapper.hidden = true;
@@ -93,7 +93,7 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
   const seenKey = "tv-wake-corsa-intro:" + WAKE_VERSION + ":" + profileId;
   let seen = false;
   try { seen = sessionStorage.getItem(seenKey) === "1"; } catch {}
-  let playing = false, startedAt = 0, lastCue = -2, didImpact = false, oldMode = null, hadHiddenHud = false, wasPlayerVisible = true;
+  let playing = false, startedAt = 0, lastCue = -2, didImpact = false, didBrake = false, oldMode = null, hadHiddenHud = false, wasPlayerVisible = true;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // English voice lines for the crash intro, preloaded so each cue starts
   // with its subtitle. A blocked autoplay just leaves the subtitles.
@@ -195,6 +195,11 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
       puffs[i].material.opacity = drive.visible ? (1 - f) * .49 : 0;
     }
 
+    // Tire screech as Travis brakes too late, then the crash itself.
+    if (!didBrake && t >= WAKE_CRASH_AT - .85) {
+      didBrake = true;
+      brakeSfx?.();
+    }
     if (hit && !didImpact) {
       didImpact = true;
       impactSfx();
@@ -275,7 +280,7 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
     reset() {
       if (!replayable) return;
       finish(false);
-      seen = didImpact = false;
+      seen = didImpact = didBrake = false;
       lastCue = -2;
     },
     get playing() { return playing; }, get finished() { return seen; },

@@ -1967,7 +1967,12 @@ const wakeIntro = wakeLayout ? createWakeIntro({
   getPlayerLook: () => player.npcConfig, profileId: authUser?.id,
   replayable: inMissionStudio,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
-  impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
+  // Reuse the driving SFX: locked-wheel screech into Codex's crash recipe.
+  brakeSfx: () => {
+    sfxNoise({ dur: .85, vol: .12, filterType: "bandpass", freq: 1150, freqEnd: 720, q: 9 });
+    sfxBrakeSqueal();
+  },
+  impactSfx: () => { sfxCrash(1); sfxScrape(); },
   clearInput: clearGameplayInput,
 }) : null;
 const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
