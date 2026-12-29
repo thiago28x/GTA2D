@@ -1246,6 +1246,7 @@ function setOutdoorVisible(visible) {
   island.group.visible = visible;
   world.group.visible = visible;
   worldVehicles.group.visible = visible;
+  skidmarks.setOutdoorVisible(visible);
   remotePlayers.group.visible = visible;
   npcRenderer.group.visible = visible;
   doorMarkers.setVisible(visible);
@@ -6111,8 +6112,8 @@ function tick(now) {
   }
   worldVehicles.updateYachtWakes(dt);
 
-  // Record dual rear-tire skidmarks for the driven vehicle
-  if (activeVehicle) {
+  // Road-only effects: interiors share coordinates with the outdoor map.
+  if (activeVehicle && !interiorState && skidmarks.group.visible) {
     skidmarks.recordVehicle(activeVehicle, activeInput, dt);
   }
   skidmarks.update(dt);

@@ -58,6 +58,14 @@ export class SkidmarkManager {
     this._puffGeo = puffGeo;
   }
 
+  setOutdoorVisible(visible) {
+    this.group.visible = visible;
+    if (!visible) {
+      this._prevTirePos.clear();
+      this._puffTimer = 0;
+    }
+  }
+
   _stampSegment(x0, z0, x1, z1, width = 0.2) {
     const dx = x1 - x0;
     const dz = z1 - z0;
@@ -101,7 +109,7 @@ export class SkidmarkManager {
    * drifting through corners, or doing a high-torque launch.
    */
   recordVehicle(vehicle, input, dt) {
-    if (!vehicle || vehicle.damage?.exploded || vehicle.sinking || isWaterCapableVehicle(vehicle.spec)) {
+    if (!this.group.visible || !vehicle || vehicle.damage?.exploded || vehicle.sinking || isWaterCapableVehicle(vehicle.spec)) {
       this._prevTirePos.delete(vehicle?.id);
       return false;
     }
