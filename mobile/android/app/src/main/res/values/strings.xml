@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Turbo Vice</string>
+    <string name="title_activity_main">Turbo Vice</string>
+    <string name="package_name">online.turbovice.game</string>
+    <string name="custom_url_scheme">online.turbovice.game</string>
+</resources>

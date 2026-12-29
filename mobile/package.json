@@ -1,0 +1,23 @@
+{
+  "name": "turbovice-mobile",
+  "version": "0.0.1-spike",
+  "private": true,
+  "type": "module",
+  "description": "Turbo Vice Phase 0 Capacitor Android spike shell",
+  "scripts": {
+    "cap": "cap",
+    "sync": "cap sync android",
+    "copy": "cap copy android",
+    "open:android": "cap open android",
+    "build:debug": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1",
+    "install:debug": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1 -Install"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "typescript": "^7.1.2"
+  }
+}
