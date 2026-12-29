@@ -136,7 +136,7 @@ import { createCollectingBag } from "./collecting-bag-ui.js";
 import { createCollectionVenueUI } from "./collection-venue-ui.js";
 import { createCollectionCollectorView } from "./collection-collector-view.js";
 import { createCollectionStorageView } from "./collection-storage-view.js";
-import { createPhotoStore, captureGalleryImage } from "./photo-gallery.js";
+import { createPhotoStore, captureGalleryImage, renderCameraScene } from "./photo-gallery.js";
 import { createCollectionWildlifeView } from "./collection-wildlife-view.js";
 import { collectionIndoorAt,collectionOutdoorAt } from "../shared/collection-interaction.js";
 import { COLLECTION_VENUES } from "../shared/collection-venues.js";
@@ -659,12 +659,18 @@ const collectionVenue=createCollectionVenueUI({
 });
 const photoStore=createPhotoStore(authUser?.id);
 const wildlifeView=createCollectionWildlifeView({scene:renderer.scene,camera:()=>renderer.camera,player:()=>player,
-  captureImage:()=>captureGalleryImage(renderer),
+  captureImage:()=>captureGalleryImage({canvas:renderer.canvas,render:renderGameScene}),
   saveImage:photo=>photoStore.save(photo),
   onPhoto:({birdId,nonce})=>net.sendCollectionAction({op:"photo",targetId:birdId,nonce}),
   onFish:({action,spotId,token})=>net.sendCollectionAction({op:action==="start"?"fishStart":"fishFinish",siteId:spotId,token,nonce:crypto.randomUUID()}),
   onStatus:showPickupToast,
 });
+function renderGameScene(){
+  renderCameraScene(renderer,player.group,wildlifeView.cameraOpen,()=>{
+    renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
+      renderer.target, player, worldVehicles.list, npcRenderer.entries);
+  });
+}
 function openCollectionVenue(site){
   if(!site)return false;
   activeCollectionSite=site;
@@ -6700,21 +6706,19 @@ function tick(now) {
       }
     }
     try {
-      renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
-        renderer.target, player, worldVehicles.list, npcRenderer.entries);
       if (measureMovement) {
         const { info } = renderer.renderer;
         const autoReset = info.autoReset;
         info.autoReset = false;
         info.reset();
         try {
-          renderer.render();
+          renderGameScene();
         } finally {
           // Report all passes, not just the last native-resolution sign pass.
           info.autoReset = autoReset;
         }
       } else {
-        renderer.render();
+        renderGameScene();
       }
     } finally {
       for (const group of hiddenBackground) group.visible = true;

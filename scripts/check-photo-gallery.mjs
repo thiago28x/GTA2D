@@ -35,7 +35,10 @@ try{
   const scene=new THREE.Scene();window.scene=scene;scene.background=new THREE.Color('#44bb88');
   const camera=new THREE.PerspectiveCamera(50,1.6,.1,100);camera.position.set(0,2,-6);camera.lookAt(0,.3,0);
   const webgl=new THREE.WebGLRenderer({canvas:document.querySelector('canvas')});webgl.setSize(640,400,false);
-  window.renderer={canvas:webgl.domElement,render:()=>webgl.render(scene,camera)};
+  window.playerGroup=new THREE.Group();scene.add(playerGroup);
+  const avatar=new THREE.Mesh(new THREE.BoxGeometry(.6,1.8,.5),new THREE.MeshBasicMaterial({color:0x2222ff}));avatar.position.y=.9;playerGroup.add(avatar);
+  window.shadowPlayerVisible=null;
+  window.renderer={canvas:webgl.domElement,render:()=>mod.renderCameraScene({render:()=>webgl.render(scene,camera)},playerGroup,view.cameraOpen,()=>{shadowPlayerVisible=playerGroup.visible;})};
   const {createCollectionWildlifeView}=await import('/game3d/collection-wildlife-view.js');
   const {COLLECTION_BIRDS}=await import('/shared/collection-wildlife-catalog.js');
   const [species,def]=Object.entries(COLLECTION_BIRDS)[0];window.itemId='birdPhoto-'+species;
@@ -47,14 +50,15 @@ try{
   view.sync({birds:[]},0);view.update({worldTime:.5});view.openCamera();view.update({worldTime:.5});
  })()`);
  const waitPhotos=async count=>{for(let i=0;i<100;i++){if(await evaluate(`(async()=> (await store.list()).length===${count}&&!document.querySelector('.shutter').disabled)()`))return;await Bun.sleep(50);}throw Error("Photo save timed out");};
+ await check("(renderer.render(), !shadowPlayerVisible&&playerGroup.visible)","camera preview hides player before contact shadows, then preserves gameplay visibility");
  await check("!document.querySelector('.shutter').disabled&&view.capturePhoto()&&sent.length===0","car shot works without a bird or museum request");
  await waitPhotos(1);
  await check(`(async()=>{
   const rows=await store.list();window.photo=rows[0];
   const image=await createImageBitmap(photo.blob);const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);const data=ctx.getImageData(0,0,image.width,image.height).data;
-  let red=0;for(let i=0;i<data.length;i+=4)if(data[i]>data[i+1]*2&&data[i]>data[i+2]*2)red++;
-  return rows.length===1&&photo.itemId===null&&image.width===640&&red>100;
- })()`,"local JPEG contains the framed car, without drawing-buffer preservation");
+  let red=0,blue=0;for(let i=0;i<data.length;i+=4){if(data[i]>data[i+1]*2&&data[i]>data[i+2]*2)red++;if(data[i+2]>data[i]*2&&data[i+2]>data[i+1]*2)blue++;}
+  return rows.length===1&&photo.itemId===null&&image.width===640&&red>100&&blue===0;
+ })()`,"local JPEG contains the framed car and excludes the player");
  await evaluate("scene.remove(car);view.sync({birds:[bird]},0);view.update({worldTime:.5})");
  await check("view.capturePhoto()&&sent.length===1","bird shot also requests museum evidence");
  await evaluate("view.photoResult({ok:false,nonce:sent.at(-1).nonce})");
@@ -70,10 +74,12 @@ try{
  await check("mod.createPhotoStore('another-player').list().then(p=>p.length===0)","local images isolated by profile");
  await evaluate(`(async()=>{
   const {createDocksidePhone}=await import('/game3d/dockside-phone.js');
-  view.closeCamera();window.phone=createDocksidePhone({profileId:'gallery-qa',photoStore:store,onCamera:()=>{},canUse:()=>true,canAccept:()=>true});
+  view.closeCamera();renderer.render();window.phone=createDocksidePhone({profileId:'gallery-qa',photoStore:store,onCamera:()=>{},canUse:()=>true,canAccept:()=>true});
   phone.update({ready:true,catalog:[]});phone.show();
   [...document.querySelectorAll('.dockside-tabs button')].find(b=>b.textContent==='Gallery').click();
  })()`);
+ await check("shadowPlayerVisible&&playerGroup.visible","closing camera restores player rendering");
+ await check("(()=>{playerGroup.visible=false;renderer.render();const hidden=!playerGroup.visible;playerGroup.visible=true;return hidden;})()","camera closure preserves an already hidden player");
  for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
  await check("document.querySelectorAll('.phone-gallery-tile').length===4&&!document.querySelector('#vice-key-phone').hidden","phone Gallery renders bird and ordinary photo thumbnails");
  await check("[...document.querySelectorAll('.phone-gallery-tile strong')].some(n=>n.textContent==='Photo')","ordinary snapshots have a gallery label");

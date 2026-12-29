@@ -54,6 +54,19 @@ export function createPhotoStore(profileId, indexedDB = globalThis.indexedDB) {
   };
 }
 
+// Apply the camera mask after gameplay has decided visibility. Restore that
+// decision after drawing so boarding, respawns and other views keep ownership.
+export function renderCameraScene(renderer, playerGroup, cameraOpen, beforeRender = () => {}) {
+  const visible = playerGroup.visible;
+  if (cameraOpen) playerGroup.visible = false;
+  try {
+    beforeRender(); // Contact shadows must see the same hidden player.
+    renderer.render();
+  } finally {
+    playerGroup.visible = visible;
+  }
+}
+
 // Copy immediately after rendering: WebGL's default drawing buffer is discarded
 // between frames. No preserveDrawingBuffer cost is added to normal gameplay.
 export function captureGalleryImage(renderer) {
