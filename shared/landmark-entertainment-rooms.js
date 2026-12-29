@@ -111,7 +111,7 @@ const cinemaSigns=[
 ];
 export const matineeViceRoom=serviceRoom({
   label:"Matinee Vice Cinema",width:26,depth:32,wallHeight:theatreHeight,entryX:0,entryWidth:2.76,
-  cinemaPrivacy:{divider:houseFace,revealAt:3.57,returnAt:5.93,doors:houseDoors},
+  cinemaPrivacy:{divider:houseFace,revealAt:5.43,returnAt:5.93,doors:houseDoors},
   style:"landmark",previewElevation:.75,previewAzimuth:.27,
   palette:{wall:"#7f4256",trim:"#d19a67",accent:"#594d66",floor:"#5e4452",textile:"#a45b67",wood:"#ad7853"},
   exterior:{presetKey:"matineeVice"},partitions:cinemaPartitions,props:cinemaProps,signs:cinemaSigns,
