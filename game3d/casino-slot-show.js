@@ -48,7 +48,7 @@ export function casinoSlotShow(parent,props){
   const markPoints=[];
   function bind(f){
     const {p,g}=f,{w,d,h}=p,look=tones[p.variant]??tones.flamingo;
-    const housing=new THREE.Group();housing.visible=false;g.add(housing);
+    const housing=new THREE.Group();g.add(housing);
     piece(housing,box,frame,0,h+.096,-d*.023,w*.96,.215,d*.62);
     const sign=panel(144,44);
     piece(housing,plane,sign.m,0,h+.096,d*.292,w*.916,.185,1);
@@ -91,12 +91,12 @@ export function casinoSlotShow(parent,props){
     const {sign,look}=f.show,key=[kind,score,locked,locale].join("/");
     if(f.show.key===key)return;
     f.show.key=key;
-    const {ctx:c,tex}=sign,[bg,accent,bar]=skins[kind];
+    const {ctx:c,tex}=sign,[bg,accent,bar]=kind==="idle"?[look.deep,look.ink,look.deep]:skins[kind];
     c.fillStyle=bg;c.fillRect(0,0,144,44);
     c.fillStyle=accent;c.fillRect(0,0,144,3);c.fillRect(0,41,144,3);
     c.fillStyle=look.warm;c.fillRect(0,3,3,38);c.fillRect(141,3,3,38);
     c.fillStyle=accent;c.textAlign="center";c.textBaseline="middle";
-    const label=t(labels[kind],locale).toUpperCase();
+    const label=t(kind==="idle"?"Play":labels[kind],locale).toUpperCase();
     if(kind==="spin"){
       c.font="900 16px system-ui, sans-serif";c.fillText(label,72,16,130);
       for(let i=0;i<3;i++){c.fillStyle=i<locked?accent:bar;c.fillRect(39+25*i,29,16,5);}
@@ -128,9 +128,9 @@ export function casinoSlotShow(parent,props){
     const age=result?(now-result.at)/1000:Infinity;
     const tier=spinning?"spin":result?.tier;
     const shown=spinning||Boolean(result&&age*1000<slotResultLife(tier));
-    v.housing.visible=shown;
-    if(!shown||!f.g.visible)return;
-    paint(f,tier,spinning?0:result.net,locked,locale);
+    v.housing.visible=true;
+    if(!f.g.visible)return;
+    if(!shown){paint(f,"idle",0,0,locale);lamp.color.set(look.warm).multiplyScalar(.46);return;} 
     const wobble=reduced?.matches?1:spinning?.55+.45*eas(0,1,Math.sin(now*.006+v.id*.7)*.5+.5):
       tier==="lose"?1-.62*eas(.07,.8,age):tier==="jackpot"?.78+.22*Math.sin(age*5):.78+.22*(1-eas(.12,1.5,age));
     lamp.color.set(skins[tier][1]).multiplyScalar(wobble);
