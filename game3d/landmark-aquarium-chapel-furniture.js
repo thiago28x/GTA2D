@@ -37,12 +37,50 @@ function coral(b,x,y,z,s,col,seed=1){
     b.sphere(.066*s,.073*s,.057*s,x+dx,y+.28*s+h,z+dz,col);
   }
 }
+// Curved broad ribbons, with a transparent lane left in front of each habitat.
 function kelp(b,x,y,z,s,seed){
-  for(let i=0;i<5;i++){
-    const h=(.37+rand(seed*11+i)*.61)*s,dx=(i-2)*.066*s;
-    b.box(.061*s,h,.033*s,x+dx,y+h/2,z+(i%2)*.048*s,
-      ["#4d9e8a","#8abf98","#3e867c","#85b99c"][i%4],{rotZ:(i-2)*.17});
-    b.box(.15*s,.052*s,.036*s,x+dx+.082*s,y+h*.62,z+.018*s,"#68aa8e",{rotZ:.35});
+  const colors=["#3a8770","#58aa84","#377968","#8ac197","#437e65"];
+  for(let i=0;i<6;i++){
+    const verts=[],a=i*2.39+seed*.47,len=s*(.48+.81*rand(seed*13+i));
+    const sn=Math.sin(a),cs=Math.cos(a),dx=(i-2.5)*.044*s;
+    const vertex=(t,side)=>{
+      const wave=.175*s*Math.sin(4.1*t+i+seed)*t;
+      const w=s*(.021+.125*Math.sin(PI*t)**.72)*(1-.52*t);
+      return [x+dx+sn*(.23*s*t+wave)+cs*side*w,y+len*t,z+cs*(.23*s*t+wave)-sn*side*w];
+    };
+    for(let j=0;j<7;j++){
+      const u=j/7,t=(j+1)/7,k=1+.16*(j%2);
+      const a=vertex(u,-1),b=vertex(u,1),d=vertex(t,k),e=vertex(t,-k);
+      verts.push(...a,...b,...d,...a,...d,...e,...a,...d,...b,...a,...e,...d);
+    }
+    const geo=new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
+    geo.computeVertexNormals();b.meshShape(geo,colors[(seed+i)%colors.length]);geo.dispose();
+  }
+}
+function seaFan(b,x,y,z,s,seed,color){
+  const theta=seed*1.23,c=Math.cos(theta),n=Math.sin(theta);
+  const p=(u,v,w=0)=>[x+(c*u+n*w)*s,y+v*s,z+(-n*u+c*w)*s];
+  const twig=(a,d,r,tip)=>{
+    const del=new THREE.Vector3(d[0]-a[0],d[1]-a[1],d[2]-a[2]),len=del.length();
+    const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),del.normalize());
+    const e=new THREE.Euler().setFromQuaternion(q);
+    b.cyl(tip*s,r*s,len,(a[0]+d[0])/2,(a[1]+d[1])/2,(a[2]+d[2])/2,color,{rotX:e.x,rotY:e.y,rotZ:e.z});
+  };
+  for(let i=0;i<7;i++){
+    const a=(i-3)*.157,off=(i%2?.03:-.03),v=.81-.54*Math.abs(a);
+    const trunk=p(0,.09),mid=p(a*.58,v*.59,off),top=p(a,v,off);
+    twig(trunk,mid,.031,.020);twig(mid,top,.021,.011);
+    for(const j of [-1,1])twig(mid,p(a*.77+j*.124,v*.79,off),.017,.006);
+    if(i%2===0)b.sphere(.034*s,.035*s,.030*s,...top,"#e9bd9a",{glow:.13});
+  }
+}
+function tubeCoral(b,x,y,z,s,seed){
+  for(let j=0;j<8;j++){
+    const a=j*2.4,dx=Math.cos(a)*(.08+.17*rand(seed+j))*s,zs=Math.sin(a)*(.08+.16*rand(seed+j*11))*s;
+    const h=(.13+.24*rand(seed*3+j))*s,r=(.043+.026*rand(seed+j*7))*s;
+    b.cyl(r*.84,r*.56,h,x+dx,y+h*.5,z+zs,["#d6a777","#c78572","#d99380"][j%3]);
+    b.cyl(r,r,.022*s,x+dx,y+h,z+zs,"#e7b6a8",{glow:.26});
+    b.cyl(r*.50,r*.50,.008*s,x+dx,y+h+.011*s,z+zs,"#6c5967");
   }
 }
 function staticFish(b,x,y,z,s,color,flip=1){
@@ -78,9 +116,20 @@ function showTank(type,b,p){
     const size=(shallow?.52:.58)+rand(i*7)*.52,col=["#696b78","#7b8a82","#91938b","#526a78"][i%4];
     b.sphere(.28*size,.21*size,.30*size,x,base+.20*size,zz,col);
     if(shallow){
-      if(i%2===0)kelp(b,x,base+.13,zz,.9+rand(i+19)*.24,i);
-    }else if(i%3===0)kelp(b,x,base+.12,zz,.71+size*.35,i);
+      if(i%2===0)kelp(b,x,base+.13,zz,zz<0?1.16+rand(i+19)*.22:.76,i);
+    }else if(i%4===0)kelp(b,x,base+.12,zz,zz<0?1.03+size*.76:.65+size*.30,i);
+    else if(i%4===1)seaFan(b,x,base+.18,zz,size*.89,i+12,["#d88983","#bc88b7","#d8ac71"][i%3]);
+    else if(i%4===2)tubeCoral(b,x,base+.18,zz,size*1.0,i+9);
     else coral(b,x,base+.18,zz,size*.80,["#dda588","#cc7895","#ccca7d","#ad9bc7","#78c49f"][i%5],i+6);
+  }
+  if(type==="aqGreatReefTank"){
+    for(let j=0;j<9;j++){
+      const x=(-.43+j*.105)*w,z=-d*(.29+.062*rand(j+72)),s=.75+rand(j+51)*.65;
+      b.sphere(.46*s,.31*s,.37*s,x,base+.27*s,z,["#486d70","#577c71","#597877"][j%3]);
+      if(j%3===0)kelp(b,x,base+.39*s,z,1.43+rand(j*5)*.39,j+42);
+      else if(j%3===1)seaFan(b,x,base+.40,z,1.27,j+23,"#c597a7");
+      else tubeCoral(b,x,base+.31,z,.88,j);
+    }
   }
   // A facade label strip sits below water level; the frame does not form a
   // walkable platform or opaque barrier in front of the moving wildlife.
@@ -134,9 +183,11 @@ function sharkTank(b,p){
     b.sphere(.60*s,.29*s,.44*s,x,base+.24*s,z,rock[i%5],{rotY:i*.68});
     if(i<11){
       b.sphere(.56*s,.24*s,.37*s,x+.24*s,base+.53*s,z-.15,rock[(i+1)%5],{rotY:i*.78});
-      if(i%2===0)kelp(b,x-.21,base+.46*s,z+.18,.72+s*.34,i);
+      if(i%2===0)kelp(b,x-.21,base+.46*s,z+.18,.92+s*.54,i);
+      else if(i%3===1)seaFan(b,x+.52,base+.29*s,z+.17,1.14,i,"#799ca6");
     }else if(i%3===0){
-      coral(b,x,base+.22,z,.63+rand(i*83)*.47,["#7995a2","#9bac9e","#a8a3bf","#c8a39a"][i%4],i+7);
+      if(i%2===0)tubeCoral(b,x,base+.16,z,.72+rand(i*83)*.33,i);
+      else coral(b,x,base+.22,z,.63+rand(i*83)*.47,["#7995a2","#9bac9e","#a8a3bf","#c8a39a"][i%4],i+7);
     }
   }
   // Reading the display from the promenade: wide uninterrupted central

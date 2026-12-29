@@ -1,6 +1,7 @@
 // Cutaway residential rooms. Finishes and lamp bounce are baked at room-build
 // time; no shadow cameras, full-room light or per-pixel dynamic lights.
 import * as THREE from "three";
+import {buildAquariumJungleFurniture} from "./aquarium-jungle-furniture.js";
 import { buildJakeProp, buildJakeLining } from "./jake-stilt-props.js";
 import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildHomeFurniture } from "./home-furniture.js";
@@ -501,7 +502,7 @@ function lampsFor(all){
 export function buildHomePropMesh(entry) {
   const {p,api:b}=entry;
   if(p.type==="fridge")return buildHingedFridge(entry);
-  if(!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
+  if(!buildAquariumJungleFurniture(p.type,b,p)&&!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
   return buildHomeActivityProp(entry);
 }
 export function buildHomeInterior(plan,parent){

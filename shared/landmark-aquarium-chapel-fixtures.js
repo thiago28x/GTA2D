@@ -1,9 +1,12 @@
 // Public venue fixtures keep their floor footprints in metres. Model recipes
 // live on the client, while the same geometry drives the server colliders.
+import {AQUARIUM_JUNGLE_FIXTURES} from "./landmark-aquarium-jungle.js";
+
 const prop=(label,category,w,d,h,extra={})=>Object.freeze({label,category,w,d,h,solid:true,...extra});
 const aq=(label,w,d,h,extra)=>prop(label,"Aquarium",w,d,h,extra);
 const light=(y,radius,color,strength=.86,extra={})=>({light:{y,radius,color,strength,...extra}});
 export const AQUARIUM_CHAPEL_FIXTURES=Object.freeze({
+  ...AQUARIUM_JUNGLE_FIXTURES,
   aqSharkTank:aq("The Blue Drop shark habitat",24.4,8.90,4.05,light(2.48,6.72,"#75bbdd",1.37,{forward:3.49,floorRadius:6.26,halo:[1.13,.43],floorPower:.53})),
   aqGalleryPortal:aq("Marine gallery portal",2.45,.39,3.84,{solid:false,...light(3.24,2.94,"#a0ded5",.62,{forward:.12,halo:[.53,.28]})}),
   aqGreatReefTank:aq("Rounded reef habitat",8.20,3.70,3.34,light(2.13,5.10,"#74ddd2",1.22,{forward:1.39,halo:[.91,.44],floorPower:.51})),

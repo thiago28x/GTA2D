@@ -1,4 +1,5 @@
 import {serviceRoom,serviceProp as p,segment as wall,zone} from "./service-room-layout.js";
+import {AQ_JUNGLE_GALLERY,AQ_JUNGLE_SHARK} from "./landmark-aquarium-jungle.js";
 const PI=Math.PI;
 const sign=(text,x,z,y,heading,w,color)=>({text,x,z,y,heading,w,h:.29,color});
 const mark=(kind,x,z,heading=PI,extra={})=>({kind,x,z,heading,...extra});
@@ -35,16 +36,16 @@ const aquariumGallery={
   label:"Deep End Aquarium",width:30,depth:24,wallHeight:4.23,entryWidth:2.46,
   previewElevation:.87,previewAzimuth:.24,style:"landmark",
   exterior:{presetKey:"deepEndAquarium"},
-  palette:{wall:"#345e73",trim:"#436e76",accent:"#639d9f",floor:"#506d73",wood:"#8cafa5",textile:"#75a8ae"},
+  palette:{wall:"#233639",trim:"#233e3d",accent:"#577465",floor:"#4a5b4e",wood:"#886f51",textile:"#75a8ae"},
   zones:[
-    zone(0,8.45,29.8,6.78,"tile","#aab7a3"),
-    zone(0,4.00,9.0,2.30,"tile","#6d9d9c"),
-    zone(-9.60,3.83,10.68,6.60,"tile","#77a698"),
-    zone(11.25,7.37,7.30,8.85,"tile","#aabda9"),
-    zone(-11.6,-4.65,6.18,6.98,"tile","#517c8b"),
-    zone(10.45,-2.0,8.74,8.03,"carpet","#394c70"),
-    zone(0,-3.82,11.93,6.72,"tile","#547f8d"),
-    zone(0,-9.54,15.99,4.38,"tile","#345675"),
+    zone(0,8.45,29.8,6.78,"rainstone","#788565"),
+    zone(0,4.00,9.0,2.30,"rainstone","#627c6b"),
+    zone(-9.60,3.83,10.68,6.60,"rainstone","#627c5e"),
+    zone(11.25,7.37,7.30,8.85,"rainstone","#7a8870"),
+    zone(-11.6,-4.65,6.18,6.98,"rainstone","#517971"),
+    zone(10.45,-2.0,8.74,8.03,"grotto","#575372"),
+    zone(0,-3.82,11.93,6.72,"rainstone","#527d6d"),
+    zone(0,-9.54,15.99,4.38,"rainstone","#425e61"),
     zone(-11.61,-10.10,6.72,3.57,"tile","#c3d7ca"),
     zone(11.57,-10.10,6.66,3.57,"concrete","#708585"),
   ],
@@ -57,7 +58,6 @@ const aquariumGallery={
     p("aqGiftRack",13.66,8.02,-PI/2,{variant:"plush"}),p("aqGiftRack",13.66,10.26,-PI/2,{variant:"books"}),
     p("aqGiftRack",9.63,8.55,PI,{variant:"plush",spots:[mark("read",.0,.86,PI)]}),
     p("serviceCounter",7.65,6.07,0,{w:2.07,d:.69,h:1.12,color:"#769b93",spots:[mark("serve",0,-.88,0,{role:"Staff"}),mark("queue",0,.92,PI)]}),
-    p("parlorPalm",12.06,10.98),p("parlorPalm",-10.92,10.94),
     p("aqOceanBench",3.56,10.20,PI,{spots:[mark("chat",-.65,.02,0,{seat:.50,approach:{x:-.65,z:.92}}),mark("read",.65,.02,0,{seat:.50,approach:{x:.65,z:.92}})]}),
     // Fossil and coral education loop before the big habitats.
     p("aqEducationBoard",-1.94,3.48,0,{spots:[mark("read",0,.88,PI)]}),
@@ -85,7 +85,7 @@ const aquariumGallery={
     p("toilet",-14.24,-11.23,0),p("toilet",-13.42,-11.14,0),
     p("vanity",-9.10,-11.46,0,{w:.91}),p("vanity",-10.08,-11.46,0,{w:.91}),
     p("floorDrain",-11.61,-9.94),
-    ...lighting,
+    ...lighting,...AQ_JUNGLE_GALLERY,
   ],
   signs:[
     sign("DEEP END AQUARIUM",0,11.83,3.45,PI,3.7,"#f5d79b"),
@@ -113,17 +113,17 @@ const rearDepth=16.8,shift=rearDepth/2,formerRear=-aquariumGallery.depth/2;
 const atRear=p=>({...p,z:p.z+shift});
 const wallRear=p=>({...p,z1:p.z1+shift,z2:p.z2+shift});
 const dividerWall=(x1,z1,x2,z2,height=4.23)=>
-  wall(x1,z1,x2,z2,{finish:"teal",height});
+  wall(x1,z1,x2,z2,{finish:"basalt",height});
 const exhibitDoorZ=formerRear;
 const reefRearWall=[[-15,-8.18],[-5.72,5.72],[8.18,15]]
   .map(([a,b])=>dividerWall(a,exhibitDoorZ,b,exhibitDoorZ));
 const tankZ=-23.55,viewZ=-18.42;
 const sharkZone=[
-  zone(0,-16.68,29.8,8.99,"tile","#4a7482"),
-  zone(0,-18.67,25.5,1.48,"tile","#64969b"),
-  zone(0,-16.14,20.9,3.69,"carpet","#405d77"),
-  zone(-6.95,-13.31,2.33,2.81,"tile","#72a3a2"),
-  zone(6.95,-13.31,2.33,2.81,"tile","#72a3a2"),
+  zone(0,-16.68,29.8,8.99,"sharkbed","#536978"),
+  zone(0,-18.67,25.5,1.48,"sharkbed","#648b8b"),
+  zone(0,-16.14,20.9,3.69,"sharkbed","#465d66"),
+  zone(-6.95,-13.31,2.33,2.81,"rainstone","#647c64"),
+  zone(6.95,-13.31,2.33,2.81,"rainstone","#647c64"),
 ];
 const viewingMarks=[-10.23,-8.37,-6.50,-4.63,-2.74,-.88,1.07,2.96,4.84,6.79,8.67,10.52]
   .map((x,i)=>p("landmarkActivity",x,viewZ+(Math.abs(x)>9?.35:.035*(i%3)),PI,{
@@ -136,7 +136,7 @@ const sharkBenches=[[-10.50,-14.95,.22],[-5.62,-16.23,.08],[5.62,-16.23,-.08],[1
   ]}));
 const sharkProps=[
   p("aqSharkTank",0,tankZ,0),
-  ...[-6.95,6.95].map(x=>p("aqGalleryPortal",x,exhibitDoorZ,0)),
+  ...AQ_JUNGLE_SHARK,
   ...viewingMarks,...sharkBenches,
   p("aqEducationBoard",-12.13,-15.77,PI/2,{w:1.55,variant:"shark",spots:[mark("read",0,.86,PI)]}),
   p("aqEducationBoard",12.24,-15.68,-PI/2,{w:1.55,variant:"shark",spots:[mark("read",0,.86,PI)]}),
@@ -154,7 +154,7 @@ const sharkProps=[
   })),
 ];
 const sharkSigns=[
-  ...[-6.95,6.95].map(x=>({...sign("SHARK GALLERY",x,exhibitDoorZ+.019,3.29,0,2.11,"#b9e9e6"),face:"roundModern"})),
+  ...[-6.95,6.95].map(x=>({...sign("SHARK GALLERY",x,exhibitDoorZ+.38,3.38,0,2.11,"#b9e9e6"),face:"roundModern"})),
   {...sign("THE BLUE DROP",0,tankZ+4.43,3.93,0,3.79,"#cff3e8"),face:"roundModern"},
   ...[[-8.39,"BLACKTIP"],[0,"SANDBAR"],[8.39,"HAMMERHEAD"]].map(([x,text])=>
     sign(text,x,tankZ+4.43,.27,0,2.52,"#d9ecdf")),

@@ -13,6 +13,8 @@ import {buildEntertainmentFurniture,buildEntertainmentMotion} from "./landmark-e
 import {buildAquariumChapelFurniture,buildAquariumChapelMotion} from "./landmark-aquarium-chapel-furniture.js";
 import {buildChapelFurniture,buildChapelMotion} from "./landmark-chapel-furniture.js";
 import {landmarkTheme,landmarkWallTrim} from "./landmark-wall-theme.js";
+import {buildAquariumJungleFurniture,buildAquariumBasaltWall} from "./aquarium-jungle-furniture.js";
+import {aquariumJungleFloor,buildAquariumJungleMotion,isJungleAquarium} from "./aquarium-jungle-atmosphere.js";
 import {LANDMARK_COPY} from "../shared/landmark-copy.js";
 import {currentLanguage,makeUiTranslator} from "../shared/ui-locale.js";
 import {translationText} from "../shared/translation-overrides.js";
@@ -57,13 +59,16 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
   const obstacles=props.filter(p=>p.solid).map(p=>({...p,c:Math.cos(p.heading||0),s:Math.sin(p.heading||0)}));
   const casino=plan.style==="casino", landmark=plan.style==="landmark", usePools=casino||landmark;
   const lampColors=usePools?[]:lamps.map(l=>({...l,colors:channels(l.tintCss)}));
+  const jungle=isJungleAquarium(plan)?aquariumJungleFloor(plan):null;
   for(let j=0;j<pz;j++)for(let i=0;i<px;i++){
     const x=cx+(i+.5)*plan.width/px-hw,z=cz+(pz-j-.5)*plan.depth/pz-hd;
     let zone=zones[0];for(let k=1;k<zones.length;k++)if(inside(x,z,zones[k]))zone=zones[k];
+    const natural=jungle&&(zone.finish==="rainstone"||zone.finish==="grotto"||zone.finish==="sharkbed");
     const n=noise(i,j), grain=noise(Math.floor(i/4),Math.floor(j/6)),fx=x-cx+hw,fz=z-cz+hd;
     const mod=(v,m)=>((v%m)+m)%m;
     let shade=.91+(n-.5)*.095+grain*.06;
-    if(zone.finish==="tile"){
+    if(natural)shade=.99;
+    else if(zone.finish==="tile"){
       const cell=plan.style==="hotel"?.56:.42;
       if(mod(fx,cell)<.022||mod(fz,cell)<.022)shade*=.72;
       else if((Math.floor(fx/cell)+Math.floor(fz/cell))&1)shade*=.94;
@@ -101,7 +106,11 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
     }
     if(casino)shade*=.28;
     else if(landmark)shade*=landmarkTheme(plan).floor;
-    let r=zone.rgb[0]*shade,g=zone.rgb[1]*shade,b=zone.rgb[2]*shade;
+    const paint=natural?jungle(x,z,i,j,zone.finish,zone.rgb):null;
+    const r0=paint==null?zone.rgb[0]:(paint>>16)&255;
+    const g0=paint==null?zone.rgb[1]:(paint>>8)&255;
+    const b0=paint==null?zone.rgb[2]:paint&255;
+    let r=r0*shade,g=g0*shade,b=b0*shade;
     for(const l of lampColors){
       const a=Math.max(0,1-((x-l.x)**2+(z-l.z)**2)/(l.radius*l.radius))**2*l.strength*.19;
       r+=l.colors[0]*a;g+=l.colors[1]*a;b+=l.colors[2]*a;
@@ -132,6 +141,11 @@ function partitionMesh(w,plan,p,batch){
   const upper=w.level==="mezzanine",h=w.height??.78;
   const b=batch.api({...origin,y:upper?plan.mezzanine.y:0});
   const stall=w.finish==="stall", bath=w.finish==="bath", poker=w.finish==="poker", staff=w.finish==="service";
+  if(w.finish==="basalt"){
+    b.box(l,h,.16,0,h/2,0,"#28383b",{sampleVertices:true});
+    buildAquariumBasaltWall(b,l,h,true);
+    return;
+  }
   const panel=stall?"#54777d":bath?"#81b5b6":poker?"#648d91":staff?"#657880":p.wall,
     lower=stall?"#4f636b":bath?"#5e9299":poker?"#4c596e":staff?"#4c5d63":p.trim;
   const base=Math.min(h*.54,.91);
@@ -229,7 +243,7 @@ function mountedSide(p,plan){
 
 export function buildServicePropMesh(b,p){
   if(p.type==="landmarkActivity")return;
-  if(!buildNightlifeFurniture(p.type,b,p)&&!buildEntertainmentFurniture(p.type,b,p)&&!buildAquariumChapelFurniture(p.type,b,p)&&!buildChapelFurniture(p.type,b,p)&&
+  if(!buildAquariumJungleFurniture(p.type,b,p)&&!buildNightlifeFurniture(p.type,b,p)&&!buildEntertainmentFurniture(p.type,b,p)&&!buildAquariumChapelFurniture(p.type,b,p)&&!buildChapelFurniture(p.type,b,p)&&
       !buildServiceFurniture(p.type,b,p)&&!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildJakeProp(p.type,b,p))
     throw Error("No renderer for "+p.type);
 }
@@ -288,14 +302,22 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
   const localLights=usePools?casinoLighting(group,lights,groundWalls,upperWalls):null;
   const casinoVisuals=casino&&motion?casinoFixtureVisuals(group,props):null;
   const venueMotion=landmark&&motion?[buildNightlifeMotion(group,plan,props),
-    buildEntertainmentMotion(group,plan,props),buildAquariumChapelMotion(group,plan,props),buildChapelMotion(group,plan,props)].filter(Boolean):[];
+    buildEntertainmentMotion(group,plan,props),buildAquariumChapelMotion(group,plan,props),
+    buildAquariumJungleMotion(group,plan,props),buildChapelMotion(group,plan,props)].filter(Boolean):[];
   const landmarkVisuals=venueMotion.length?{
     update:time=>venueMotion.forEach(m=>m.update?.(time)),
     trigger:(kind,index,time,actorId,spot)=>venueMotion.forEach(m=>m.trigger?m.trigger(kind,index,time,actorId,spot):m.activate?.(index,kind,time,actorId,spot)),
     dispose:()=>venueMotion.forEach(m=>m.dispose?.()),
   }:null;
-  const furniture=new Batch(cutawayLevel?groundLights:lights,groundWalls,ambient), mounts=new Map();
+  const furniture=new Batch(cutawayLevel?groundLights:lights,groundWalls,ambient), mounts=new Map(),overhangs=[];
   for(const o of props){
+    if(o.type==="aqCanopy"){
+      const own=new Batch(groundLights,groundWalls,ambient);
+      buildServicePropMesh(own.api(o),o);
+      const mesh=own.addTo(group,"Hanging aquarium canopy");
+      if(mesh)overhangs.push({mesh,x:o.x,z:o.z,w:o.w,d:o.d});
+      continue;
+    }
     const side=mountedSide(o,plan), upstairs=Boolean(cutawayLevel&&o.level==="mezzanine");
     const key=side?side+":"+upstairs:null;
     if(side&&!mounts.has(key))mounts.set(key,{side,upstairs,
@@ -330,6 +352,13 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     for(const {mesh,side,upstairs} of uppers)
       mesh.visible=(!upstairs||!hideUpper)&&side!=="front"&&(sideNormals[side]?.[0]*x+sideNormals[side]?.[1]*z<.28);
     for(const mesh of upperPieces)mesh.visible=!hideUpper;
+    // Don't let a branch hide the avatar while looking down the path.
+    for(const p of overhangs){
+      const dx=player?p.x-player.x:0,dz=player?p.z-player.z:0;
+      const forward=dx*x+dz*z,side=dx*z-dz*x;
+      p.mesh.visible=!(player&&forward>-.27&&forward<1.74&&Math.abs(side)<Math.min(1.45,(p.w+p.d)*.30));
+    }
+    for(const layer of venueMotion)layer.cutaway?.(x,z);
     localLights?.update(x,z,hideUpper,player);
     casinoVisuals?.update(hideUpper);
     return hideUpper;
