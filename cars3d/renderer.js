@@ -306,8 +306,8 @@ export class PixelCarRenderer {
       this._orthoBackground = this.scene.background;
       this.scene.background = new THREE.Color("#8fc3e8"); // sky at horizon
     }
-    this.chaseCamera.position.copy(position);
-    this.chaseCamera.lookAt(lookAt);
+    this.chaseCamera.position.set(position.x, position.y, position.z);
+    this.chaseCamera.lookAt(lookAt.x, lookAt.y, lookAt.z);
     if (Math.abs(this.chaseCamera.fov - fov) > 0.01) {
       this.chaseCamera.fov = fov;
       this.chaseCamera.updateProjectionMatrix();

@@ -36,6 +36,7 @@ import { createPerformanceTuning } from "./performance-tuning.js";
 import { releaseStudioCarModel } from "./studio-model-lifecycle.js";
 import { createStudioRenderGate, studioNeedsContinuousFrame } from "./studio-render-state.js";
 import { createStudioEngine } from "./studio-engine.js";
+import { CAMERA_SETTINGS_KEY, createChaseCameraRig, loadCameraSettings } from "./chase-camera.js";
 import { visibleStudioTriangles, sameStudioValues, studioTriangleStamp } from "./studio-polygon-badges.js";
 import { buildStockShowCar } from "./show-models/coachwork.js";
 import { buildShowroomLayout } from "./showroom-layout.js";
@@ -1546,14 +1547,9 @@ els.rngSun.addEventListener("input", () => {
   renderer.setSunAngle(v);
 });
 
-// Driving camera settings (persisted). Defaults: close to the car, lots
-// of road ahead, slow gentle swing so it is easy on the eyes.
-const CAMERA_SETTINGS_KEY = "cars3d.camera.v3";
-const cameraSettings = {
-  // Professional chase cam: behind + slightly above, look ahead of car.
-  follow: true, distance: 5.5, tilt: 2, speed: 3, lead: 4, fov: 60,
-  ...JSON.parse(window.localStorage.getItem(CAMERA_SETTINGS_KEY) || "{}"),
-};
+// Driving camera settings (persisted). Legacy defaults upgrade automatically
+// to calmer framing; custom slider choices are preserved.
+const cameraSettings = loadCameraSettings();
 const saveCameraSettings = () =>
   window.localStorage.setItem(CAMERA_SETTINGS_KEY, JSON.stringify(cameraSettings));
 const camEls = {
@@ -1687,9 +1683,8 @@ function togglePolyBadges() {
 }
 
 studioRenderGate=createStudioRenderGate();
+const chaseRig = createChaseCameraRig();
 let canvasPointerDown = false;
-let chaseHeading = null;
-let chasePosition = null;
 canvas.addEventListener("pointerdown", () => { canvasPointerDown = true; });
 window.addEventListener("pointerup", () => { canvasPointerDown = false; });
 let lastFrameAt = performance.now();
@@ -1706,8 +1701,8 @@ function animateStudio(now) {
   }
 
   if(!activeEntry){
+    chaseRig.reset();
     renderer.clearChaseCamera();
-    chaseHeading = null; chasePosition = null;
     // Exhaust emitted just before returning to the lots still has to expire;
     // paint its remaining life (including the last removal) then idle.
     const vfx=studioVfx.group.children.length>0;
@@ -1744,44 +1739,19 @@ function animateStudio(now) {
       wheel.rotation.z -= activeEntry.speed * dt / wheel.position.y;
     }
   }
-  // Chase camera (perspective, professional third-person): low behind
-  // the car, looking ahead of it, horizon in frame. Camera heading lags
-  // the car heading in turns instead of snapping. Distance and FOV are
-  // exact at all speeds. Engages on the track / while moving; drag-orbit pauses
-  // it, lots view and follow-off return to the iso camera.
+  // Chase camera (perspective third-person): one damped heading drives both
+  // the camera position and its look-at through the car, with capped yaw rate
+  // and acceleration so turns never whip the horizon around. Distance and FOV
+  // stay exact at all speeds. Engages on the track / while moving; drag-orbit
+  // pauses it, lots view and follow-off return to the iso camera.
   const chaseWanted = cameraSettings.follow && !canvasPointerDown
     && (activeEntry.onTrack || Math.abs(activeEntry.speed) > 0.5);
   if (chaseWanted) {
-    if (chaseHeading === null) chaseHeading = activeEntry.heading;
-    let delta = (activeEntry.heading - chaseHeading) % (Math.PI * 2);
-    if (delta > Math.PI) delta -= Math.PI * 2;
-    if (delta < -Math.PI) delta += Math.PI * 2;
-    const step = delta * Math.min(1, dt * cameraSettings.speed);
-    const cap = dt * 1.8;
-    chaseHeading += Math.max(-cap, Math.min(cap, step));
-    const fx = Math.sin(chaseHeading), fz = Math.cos(chaseHeading);
-    const carY = activeEntry.groundY + (activeEntry.altitude || 0);
-    const desired = new THREE.Vector3(
-      activeEntry.x - fx * cameraSettings.distance,
-      carY + cameraSettings.tilt,
-      activeEntry.z - fz * cameraSettings.distance,
-    );
-    // Exact distance: no positional lag, the camera sits precisely
-    // cameraSettings.distance behind the car at all speeds. (Heading
-    // smoothing above still softens turns.)
-    if (!chasePosition) chasePosition = desired.clone();
-    chasePosition.copy(desired);
-    const lookAt = new THREE.Vector3(
-      activeEntry.x + Math.sin(activeEntry.heading) * cameraSettings.lead,
-      carY + 1.1,
-      activeEntry.z + Math.cos(activeEntry.heading) * cameraSettings.lead,
-    );
-    // Exact FOV too: no speed widening shrinking the car.
-    renderer.setChaseCamera(chasePosition, lookAt, cameraSettings.fov);
+    const pose = chaseRig.step(activeEntry, cameraSettings, dt);
+    renderer.setChaseCamera(pose.position, pose.lookAt, pose.fov);
   } else {
+    chaseRig.reset();
     renderer.clearChaseCamera();
-    chaseHeading = null;
-    chasePosition = null;
     renderer.target.x += (activeEntry.x - renderer.target.x) * Math.min(1, dt * 4);
     renderer.target.z += (activeEntry.z - renderer.target.z) * Math.min(1, dt * 4);
   }
