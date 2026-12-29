@@ -1913,7 +1913,7 @@ const getPresetPortrait = (presetId) => {
 };
 const docksidePhone = createDocksidePhone({
   hudDirector, noticeDock: touchNoticeDock, photoStore,
-  onCamera:()=>{if(!interiorState&&!player.isInVehicle&&!player.isSwimming)wildlifeView.openCamera();else showPickupToast("Camera available outdoors on foot");},
+  onCamera:()=>wildlifeView.openCamera(),
   onInviteHome:inviteCompanionHome,homeInviteProblem,
   getPortrait:getPresetPortrait,
   waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
@@ -5451,9 +5451,9 @@ worldTimeSelect.addEventListener("change", () => {
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
+  {open:()=>wildlifeView.cameraOpen,close:()=>wildlifeView.closeCamera(),confirm:()=>wildlifeView.capturePhoto()},
   {open:()=>casinoMenu.open,close:casinoMenu.close,confirm:casinoMenu.primary},
   {open:()=>collectionVenue.open,close:collectionVenue.close},
-  {open:()=>wildlifeView.cameraOpen,close:()=>wildlifeView.closeCamera(),confirm:()=>wildlifeView.capturePhoto()},
   { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
   { open: () => fridgeMenu?.open, close: () => fridgeMenu?.close(), confirm: () => fridgeMenu?.confirm(), cycle: () => fridgeMenu?.cycle() },
   { open: () => collectingBag.open, close: collectingBag.close },
@@ -5510,14 +5510,17 @@ window.addEventListener("keydown", e => {
 
 window.addEventListener("keydown", (e) => {
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!isPlainGameKey(e) || homeMenuOpen() || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
-
+  if (!isPlainGameKey(e) || isEditingMenuField(e.target)) return;
   const k = e.key.toLowerCase();
+  if(k==="o"&&!e.repeat){
+    e.preventDefault();
+    docksidePhone.close();
+    if(wildlifeView.cameraOpen)wildlifeView.closeCamera();else wildlifeView.openCamera();
+    return;
+  }
+  if (homeMenuOpen() || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen()) return;
   if (handoffLocked && ["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift","f","e","r","q","h"].includes(k)) {e.preventDefault();return;}
   if (islandMap.open && k !== "m") return;
-  if(k==="o"&&!e.repeat&&!interiorState&&!player.isInVehicle&&!player.isSwimming){
-    if(wildlifeView.cameraOpen)wildlifeView.closeCamera();else wildlifeView.openCamera();return;
-  }
   if (k === "c" && !e.repeat) {
     sfxUiClick(chat.isVisible ? "menuClose" : "menuOpen");
     chat.toggle();

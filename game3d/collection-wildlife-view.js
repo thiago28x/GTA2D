@@ -141,13 +141,13 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     return best?.b??null;
   }
   function openCamera(){
-    if(!usable()||fishSession||fishPending||caught)return false;
+    endFish();
     cameraOpen=true;overlay.hidden=false;return true;
   }
   function closeCamera(){cameraOpen=false;overlay.hidden=true;selected=null;return true;}
   const pendingBirdPhotos=new Map();
   function capturePhoto(){
-    if(!cameraOpen||!usable()||photoPending)return false;
+    if(!cameraOpen||photoPending)return false;
     const subject=targetBird(),takenAt=Date.now();
     photoPending=true;capture.disabled=true;
     // Every shutter press saves locally; museum evidence is a separate request.
@@ -210,6 +210,7 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     return true;
   }
   function fishingResult(result={}){
+    if(cameraOpen){endFish();return;}
     fishPending=false;
     if(!result.ok){
       if(result.code==="WAIT"&&fishSession)return;
@@ -262,7 +263,6 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
         for(const {joint,side} of rig.wingJoints)joint.rotation.z=side*(pose.wing+pose.gait*.045*Math.sin(beat)+.10*Math.pow(Math.max(0,Math.sin(birdTime*.0008+b.heading)),8)*Math.sin(birdTime*.012));
       }
     }
-    if(cameraOpen&&!usable())closeCamera();
     for(const [nonce,expires] of pendingBirdPhotos)if(now>expires)pendingBirdPhotos.delete(nonce);
     if(fishPending&&now>fishTimeout)failFish("Fishing timed out");
     if(cameraOpen){

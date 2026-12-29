@@ -45,7 +45,8 @@ try{
   window.bird={id:'synthetic-bird',speciesId:species,itemId,x:0,y:0,z:0,heading:0,hours:[0,24]};
   scene.add(new THREE.HemisphereLight(0xffffff,0x777777,3));
   window.sent=[];window.statuses=[];
-  window.view=createCollectionWildlifeView({scene,camera,player:{x:0,y:0,z:-2,heading:0,mode:'foot'},captureImage:()=>mod.captureGalleryImage(renderer),saveImage:p=>store.save(p),onPhoto:p=>{sent.push(p);return true;},onStatus:s=>statuses.push(s)});
+  window.testPlayer={x:0,y:0,z:-2,heading:0,mode:'foot'};
+  window.view=createCollectionWildlifeView({scene,camera,player:testPlayer,captureImage:()=>mod.captureGalleryImage(renderer),saveImage:p=>store.save(p),onPhoto:p=>{sent.push(p);return true;},onStatus:s=>statuses.push(s)});
   window.car=new THREE.Mesh(new THREE.BoxGeometry(1.8,.6,1),new THREE.MeshBasicMaterial({color:0xff2222}));car.position.y=.3;scene.add(car);
   view.sync({birds:[]},0);view.update({worldTime:.5});view.openCamera();view.update({worldTime:.5});
  })()`);
@@ -74,7 +75,7 @@ try{
  await check("mod.createPhotoStore('another-player').list().then(p=>p.length===0)","local images isolated by profile");
  await evaluate(`(async()=>{
   const {createDocksidePhone}=await import('/game3d/dockside-phone.js');
-  view.closeCamera();renderer.render();window.phone=createDocksidePhone({profileId:'gallery-qa',photoStore:store,onCamera:()=>{},canUse:()=>true,canAccept:()=>true});
+  view.closeCamera();renderer.render();window.phone=createDocksidePhone({profileId:'gallery-qa',photoStore:store,onCamera:()=>view.openCamera(),canUse:()=>true,canAccept:()=>true});
   phone.update({ready:true,catalog:[],taxiJobs:{onShift:false}});phone.show();
 
  })()`);
@@ -113,6 +114,26 @@ try{
  await evaluate("phone.close();phone.show()");
  for(let i=0;i<100;i++){if(await evaluate("!!document.querySelector('.phone-gallery-tile')"))break;await Bun.sleep(50);}
  await check("document.querySelector('#vice-key-phone').dataset.app==='gallery'","closing and reopening restores Gallery");
+ // Exercise public camera entry/capture across actual gameplay states.
+ const unrestrictedModes=[
+  {name:"indoors",interior:true},
+  {name:"driving",isInVehicle:true,mode:"vehicle"},
+  {name:"swimming",isSwimming:true,mode:"swimming"},
+  {name:"indoor vehicle",interior:true,isInVehicle:true,mode:"vehicle"},
+  {name:"airborne",mode:"airborne"},
+ ];
+ let savedCount=await evaluate("store.list().then(p=>p.length)");
+ for(const state of unrestrictedModes){
+  await evaluate(`view.closeCamera();Object.assign(testPlayer,{isInVehicle:false,isSwimming:false,mode:'foot'},${JSON.stringify(state)});view.update({worldTime:.5,interior:${Boolean(state.interior)}})`);
+  await check("view.openCamera()&&(view.update({interior:"+Boolean(state.interior)+"}),view.cameraOpen)&&view.capturePhoto()", "camera opens, stays open and captures while "+state.name);
+  await waitPhotos(++savedCount);
+ }
+ await check("sent.length===2","restricted museum conditions do not send generic camera shots to the server");
+ await evaluate("view.closeCamera();window.dispatchEvent(new CustomEvent('turbo-language-change',{detail:{language:'en'}}));phone.close();phone.show();[...document.querySelectorAll('.dockside-tabs button')].find(b=>b.textContent==='Camera').click()");
+ await check("view.cameraOpen&&!phone.isOpen","phone Camera opens in the current movement state");
+ await evaluate("Object.assign(testPlayer,{isInVehicle:true,isSwimming:false,mode:'vehicle'});view.update({interior:true});renderer.render()");
+ await check("view.cameraOpen&&!shadowPlayerVisible","changing location/movement keeps camera open and player hidden");
+ await evaluate("view.closeCamera();Object.assign(testPlayer,{isInVehicle:false,isSwimming:false,mode:'foot'});view.update({interior:false})");
  await evaluate(`(async()=>{
   const prior=await store.list();
   const added=await Promise.all(Array.from({length:65},(_,i)=>store.save({blob:photo.blob,itemId,takenAt:1000+i})));

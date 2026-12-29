@@ -54,7 +54,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Codex phone navigation: compact Apps/back/title/close header; three-column launcher replaces persistent tabs; gallery storage details expand on demand. Chrome portrait/landscape + Spanish navigation/gallery checks and 5 mission/property tests pass; dev only.
 
-- Codex Phone Gallery: latest 60 camera JPEGs/profile (cars/scenery/birds) in device-only IndexedDB; no upload/download. Camera preview/photos hide the local player and contact shadow, restoring normal visibility on exit (Chrome verified). Ordinary shots save without museum requests; bird credit is separate. Browser car-shot/reload/mobile/limits/errors checks + 8 wildlife/delivery tests pass; dev only. See docs/collection-venues.md.
+- Codex Phone Gallery: latest 60 camera JPEGs/profile (cars/scenery/birds) in device-only IndexedDB; no upload/download. Camera preview/photos hide the local player and contact shadow, restoring normal visibility on exit (Chrome verified). Phone and O shortcut allow camera use in any location/movement state (indoors/driving/swimming/airborne verified); ordinary shots save without museum requests; bird credit is separate. Browser car-shot/reload/mobile/limits/errors checks + 8 wildlife/delivery tests pass; dev only. See docs/collection-venues.md.
 
 - Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.
 
