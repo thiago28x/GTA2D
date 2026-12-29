@@ -326,13 +326,31 @@ export class MissionHUD {
     paidBar.append(this.receiptBarLabel, this.receiptAmount);
     this.receiptThanks = document.createElement("div");
     this.receiptThanks.className = "receipt-thanks";
-    el.append(kicker, this.receiptTitle, this.receiptMission, paidBar, this.receiptThanks);
-    el.addEventListener("click", () => {
-      el.hidden = true;
-      this.hudDirector?.dismissToast("mission-receipt");
-    });
+    const hint = document.createElement("div");
+    hint.className = "receipt-dismiss-hint";
+    const okKey = document.createElement("kbd");
+    okKey.textContent = "E";
+    const escKey = document.createElement("kbd");
+    escKey.textContent = "Esc";
+    hint.append(okKey, ` ${t("OK")} · `, escKey);
+    el.append(kicker, this.receiptTitle, this.receiptMission, paidBar, this.receiptThanks, hint);
+    el.addEventListener("click", () => this.dismissReceipt());
     (this.noticeDock ?? document.body).append(el);
     return el;
+  }
+
+  get receiptOpen() {
+    return !this.receipt.hidden;
+  }
+
+  // E (confirm) / Esc (close) route here through main.js menuLayers, so the
+  // key that dismisses the receipt never also interacts or opens pause.
+  dismissReceipt() {
+    if (this.receipt.hidden) return false;
+    clearTimeout(this.receiptTimer);
+    this.receipt.hidden = true;
+    this.hudDirector?.dismissToast("mission-receipt");
+    return true;
   }
 
   showReceipt(mission, variant, { paid = false } = {}) {

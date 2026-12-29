@@ -5470,6 +5470,11 @@ const menuLayers = [
   { open: () => companionUi.actionMenuOpen && !atInteriorExit(), close: companionUi.close,
     confirm: companionUi.confirmChoice,cycle:companionUi.cycleChoice },
   { open:()=>npcChat.focused,close:npcChat.hide,confirm:npcChat.hide },
+  // Lowest priority: a real menu/dialogue above the JOB DONE receipt gets
+  // E/Esc first; with nothing else open, E OKs it and Esc closes it instead
+  // of interacting or opening pause.
+  { open: () => missionHud.receiptOpen, close: () => missionHud.dismissReceipt(),
+    confirm: () => missionHud.dismissReceipt() },
 ];
 const closePassiveOverlayOrPause = () => {
   if (companionUi.partyMenuOpen) companionUi.closePartyMenu();
