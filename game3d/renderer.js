@@ -14,6 +14,8 @@ import {
 } from "./visual-polish.js";
 
 const NORMAL_FADE_END = 82;
+const INTERIOR_FOLLOW_MAX = 4.60, INTERIOR_FOLLOW_MIN = 2.75;
+const INTERIOR_ZOOM_MAX = INTERIOR_FOLLOW_MAX / INTERIOR_FOLLOW_MIN;
 
 const POST_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -547,10 +549,14 @@ export class PixelGameRenderer {
         e.preventDefault();
         if (e.deltaY !== 0) {
           const factor = e.deltaY > 0 ? 0.9 : 1.1;
-          const minZoom = this.mode === "overview" ? (this.overviewOutline ? 1 : 0.35) : 0.6;
-          const maxZoom = this.mode === "overview" ? 6 : 1.8;
-          this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
-          if (this.mode === "overview") this.clampOverviewPan();
+          if (this.interiorCamera && this.mode !== "overview") {
+            this._interiorZoom = THREE.MathUtils.clamp((this._interiorZoom ?? 1) * factor, 1, INTERIOR_ZOOM_MAX);
+          } else {
+            const minZoom = this.mode === "overview" ? (this.overviewOutline ? 1 : 0.35) : 0.6;
+            const maxZoom = this.mode === "overview" ? 6 : 1.8;
+            this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
+            if (this.mode === "overview") this.clampOverviewPan();
+          }
         }
       },
       { passive: false }
@@ -610,6 +616,21 @@ export class PixelGameRenderer {
     };
   }
 
+  setInteriorCamera(active) {
+    if (this.interiorCamera === active) return;
+    if (active) {
+      this._outdoorZoom = this.zoom;
+      const current = Math.max(4, this.cameraSettings.walkingViewHeight / this.zoom);
+      this._interiorZoom = THREE.MathUtils.clamp(INTERIOR_FOLLOW_MAX / current, 1, INTERIOR_ZOOM_MAX);
+      this._interiorDistanceCap = INTERIOR_FOLLOW_MAX;
+    } else if (this.mode === "overview") {
+      this._resumeOutdoorZoom = this._outdoorZoom;
+    } else {
+      this.zoom = this._outdoorZoom ?? this.zoom;
+    }
+    this.interiorCamera = active;
+  }
+
   setMode(mode) {
     this.mode = mode;
     if (mode === "overview") {
@@ -624,7 +645,8 @@ export class PixelGameRenderer {
     } else {
       this.camera = this.perspectiveCamera;
       this.elevation = THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
-      this.zoom = 1.0;
+      this.zoom = this._resumeOutdoorZoom ?? 1.0;
+      this._resumeOutdoorZoom = null;
       this.postUniforms.uIsPerspective.value = 1.0;
       this.postUniforms.uCameraNear.value = this.perspectiveCamera.near;
       this.postUniforms.uCameraFar.value = this.perspectiveCamera.far;
@@ -914,7 +936,16 @@ export class PixelGameRenderer {
         : this.cameraSettings.drivingViewHeight;
       const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
       const ordinaryDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
-      const camDist = ordinaryDist+(Math.max(9.2,ordinaryDist)-ordinaryDist)*actorFocus;
+      let camDist = ordinaryDist+(Math.max(9.2,ordinaryDist)-ordinaryDist)*actorFocus;
+      if (this.interiorCamera) {
+        // Keep the close follow framing in every gameplay interior. Tiny
+        // authored rooms may pull in farther without changing orbit input.
+        const limit = THREE.MathUtils.clamp(walkOptions?.interiorFollowDistance ?? INTERIOR_FOLLOW_MAX,
+          INTERIOR_FOLLOW_MIN, INTERIOR_FOLLOW_MAX);
+        const cap = this._interiorDistanceCap ?? INTERIOR_FOLLOW_MAX;
+        this._interiorDistanceCap = cap+(limit-cap)*(1-Math.exp(-8*dt));
+        camDist = Math.max(INTERIOR_FOLLOW_MIN,this._interiorDistanceCap/(this._interiorZoom ?? 1));
+      }
 
       const cosE = Math.cos(this.elevation);
       const sinA = Math.sin(this.azimuth);
@@ -937,7 +968,7 @@ export class PixelGameRenderer {
       // lower third of the frame and the player has a full sightline to the horizon.
       // When elevation goes negative and camY clamps at ground level, pitch the look
       // target upward so the player can orbit up to see signs, rooftops, and sky.
-      const defaultLookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
+      const defaultLookAhead = this.interiorCamera ? 0.42 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
       const lookAhead = defaultLookAhead * (1-actorFocus);
       const baseLookY = this.target.y + (isWalking ? 0.1 : 1.05)*(1-actorFocus);
       const clampRise = camY - desiredCamY;

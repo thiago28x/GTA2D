@@ -278,7 +278,8 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     const l=o.light, offset=usePools?(l.forward??0):0, heading=o.heading??0;
     const tintCss=o.color??l.color,color=new THREE.Color(tintCss);
     return [{...l,x:o.x+Math.sin(heading)*offset,z:o.z+Math.cos(heading)*offset,
-      y:(o.y??0)+l.y,tint:color.toArray(),tintCss,color,level:o.level,side:mountedSide(o,plan),
+      y:(o.y??0)+l.y,tint:color.toArray(),tintCss,color,level:o.level,
+      side:o.cutawayGroup?null:mountedSide(o,plan),cutawayGroup:o.cutawayGroup,
       cinemaLayer:cinemaRoomLayer(plan.cinemaPrivacy,o)??roomFocusLayer(plan.roomFocus,o)}];
   });
   const cutawayLevel=plan.mezzanine?.floorCutaway?plan.mezzanine:null;
@@ -292,7 +293,11 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
   const focus=makeRoomFocus(plan),focusParts=[],focusMeshes=[];
   const ceilings=roomFocusCeilings(plan.roomFocus,group);
   const upperPlinth=new Batch(upperLights,upperWalls,ambient);
-  const focusBatches=new Map();
+  const focusBatches=new Map(),cutawayGroups=new Map();
+  const cutawayGroup=id=>{
+    if(!cutawayGroups.has(id))cutawayGroups.set(id,{walls:[],meshes:[],cut:false});
+    return cutawayGroups.get(id);
+  };
   if(cinema&&plan.floorProfile)buildAuditoriumSkirting(cinema.houseFurn,plan);
   for(const w of plan.walls){
     if(focus){
@@ -319,6 +324,12 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     }else wallMesh(w,plan,p,lights,inHouse?cinema.house:group,uppers,base,ambient);
   }
   const focusMounts=focus?[...focusParts,...uppers.filter(o=>o.focusWall).map(o=>({wall:o.focusWall,mesh:o.mesh}))]:[];
+  for(const {wall,mesh} of focusMounts)if(wall.cutawayGroup){
+    const section=cutawayGroup(wall.cutawayGroup);
+    section.walls.push(wall);section.meshes.push(mesh);
+    if(sideNormals[wall.side])section.normal=sideNormals[wall.side];
+  }
+  for(const w of plan.roomFocus?.portalCuts??[])cutawayGroup(w.cutawayGroup).walls.push(w);
   // Door lintels are cut away to show furniture; the bait counter's
   // suspended signage has a real header across the timber partition.
   if(plan.label==="Citrus Fish Packing Warehouse"){
@@ -391,6 +402,12 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
       if(mesh)overhangs.push({mesh,x:o.x,z:o.z,w:o.w,d:o.d});
       continue;
     }
+    if(focus&&o.cutawayGroup){
+      const section=cutawayGroup(o.cutawayGroup);
+      section.batch??=new Batch(groundLights,groundWalls,ambient);
+      buildServicePropMesh(section.batch.api(o),o);
+      continue;
+    }
     const side=mountedSide(o,plan), upstairs=Boolean(cutawayLevel&&o.level==="mezzanine");
     const roomWall=focus&&(side||o.type==="noticeBoard"||o.type==="wallSconce")&&closestFocusWall(o,focusMounts);
     if(roomWall){
@@ -417,6 +434,10 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     const mesh=b.addTo(group,"Room layer - "+key);
     if(mesh)focusMeshes.push({mesh,key});
   }
+  for(const [key,section] of cutawayGroups){
+    const mesh=section.batch?.addTo(group,"Mounted to "+key);
+    if(mesh)section.meshes.push(mesh);
+  }
   cinema?.finish();
   const upperMesh=upperFurniture.addTo(group,"Mezzanine furniture and deck");
   if(upperMesh)upperPieces.push(upperMesh);
@@ -431,6 +452,10 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     });
     const heading=s.heading||0,baseY=interiorFloorHeight(plan.floorProfile,s.x,s.z);
     panel.position.set(s.x+Math.sin(heading)*.096,s.y+baseY,s.z+Math.cos(heading)*.096);panel.rotation.y=heading;
+    if(focus&&s.cutawayGroup){
+      group.add(panel);cutawayGroup(s.cutawayGroup).meshes.push(panel);
+      continue;
+    }
     const layer=cinema?.layer(s);
     const attached=focus?closestFocusWall(s,focusMounts):null;
     if(attached){attached.add(panel);continue;}
@@ -448,10 +473,15 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     const hideUpper=focus?focus.deckCut:Boolean(cutawayLevel&&player&&(player.elevY??0)<.42&&
       Math.abs(player.x-cutawayLevel.x)<cutawayLevel.w/2+.22&&
       Math.abs(player.z-cutawayLevel.z)<cutawayLevel.d/2+.18);
-    for(const {mesh,side,upstairs,focusWall} of uppers)
+    for(const [id,section] of cutawayGroups){
+      const n=section.normal;
+      section.cut=player?focus.cutGroup(id,section.walls):Boolean(n&&n[0]*x+n[1]*z>=.28);
+      for(const mesh of section.meshes)mesh.visible=!section.cut;
+    }
+    for(const {mesh,side,upstairs,focusWall} of uppers)if(!focusWall?.cutawayGroup)
       mesh.visible=(!upstairs||!hideUpper)&&side!=="front"&&
         (focusWall&&player?!focus.cutWall(focusWall):sideNormals[side]?.[0]*x+sideNormals[side]?.[1]*z<.28);
-    for(const {mesh,wall} of focusParts)
+    for(const {mesh,wall} of focusParts)if(!wall.cutawayGroup)
       mesh.visible=(!hideUpper||wall.level!=="mezzanine")&&!focus.cutWall(wall);
     for(const {mesh,key} of focusMeshes)mesh.visible=focus.allows(key);
     for(const {mesh,room} of ceilings)if(mesh)mesh.visible=focus.showCeiling(room);
@@ -464,7 +494,8 @@ export function buildServiceInterior(plan,parent,{motion=true}={}){
     }
     for(const layer of venueMotion)layer.cutaway?.(x,z);
     cinema?.update(x,z,player,camera);
-    localLights?.update(x,z,hideUpper,player,focus?.allows??cinema?.allowsHalo);
+    localLights?.update(x,z,hideUpper,player,focus?.allows??cinema?.allowsHalo,
+      id=>!cutawayGroups.get(id)?.cut);
     casinoVisuals?.update(hideUpper,focus?.allows);
     return hideUpper;
   };

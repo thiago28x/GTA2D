@@ -6,6 +6,13 @@ const levelOf=p=>p.level===up?up:ground;
 const layerFloor=key=>key?.startsWith("up:")?up:ground;
 const prefix=level=>level===up?"up:":"ground:";
 
+export function localInteriorFollowDistance(rooms,player){
+  if(!rooms?.length||!player)return null;
+  const height=player.elevY??0;
+  return rooms.find(r=>r.followDistance&&
+    (r.level===up?height>=1.5:height<1.5)&&within(r,player.x,player.z,.07))?.followDistance??null;
+}
+
 export function roomFocusLayer(config,p){
   if(!config)return null;
   const floor=levelOf(p);
@@ -39,12 +46,12 @@ export function makeRoomFocus(plan){
   const box=deck&&{minX:deck.x-deck.w/2,maxX:deck.x+deck.w/2,minZ:deck.z-deck.d/2,maxZ:deck.z+deck.d/2};
   let floor=ground,active=null,deep=false,wide=false,deckCut=false;
   let player=null,eye=null,head=null,rightX=0,rightZ=0;
-  const cuts=new WeakMap();
+  const cuts=new WeakMap(),groupCuts=new Map();
 
   function update(p,camera,viewX,viewZ){
     player=p;
     if(!p){
-      active=null;floor=ground;wide=deep=deckCut=false;eye=head=null;
+      active=null;floor=ground;wide=deep=deckCut=false;eye=head=null;groupCuts.clear();
       return;
     }
     const y=p.elevY??0;
@@ -101,6 +108,21 @@ export function makeRoomFocus(plan){
       wallHit(w,{x:head.x-rightX*.39,y:head.y+.18,z:head.z-rightZ*.39},eye,k ? .26 : .08)));
     cuts.set(w,on);return on;
   }
+  function cutGroup(id,walls){
+    if(!head)return false;
+    const k=groupCuts.get(id);
+    // Commit the entire authored face in one decision, including the
+    // opening, plaques and mounted lighting. Read the head as well as the
+    // torso so a lintel never masks just the top half of the avatar.
+    const points=[
+      {...head,y:head.y+.55},head,{...head,y:head.y-.33},
+      {x:head.x+rightX*.28,y:head.y+.31,z:head.z+rightZ*.28},
+      {x:head.x-rightX*.28,y:head.y+.31,z:head.z-rightZ*.28},
+    ];
+    const on=walls.some(w=>points.some(t=>wallHit(w,t,eye,k ? .20 : .045)));
+    groupCuts.set(id,on);
+    return on;
+  }
   function showCeiling(r){
     // Interior soffits are visible only from below inside their own room.
     // They never present a roof tile to a top-down or pulled-out camera.
@@ -113,7 +135,7 @@ export function makeRoomFocus(plan){
       built.group.visible=allows(roomFocusLayer(policy,{x:actor.x,z:actor.z,level:(actor.elevY??0)>1.5?up:ground}));
     }
   }
-  return {update,allows,cutWall,showCeiling,actorVisibility,
+  return {update,allows,cutWall,cutGroup,showCeiling,actorVisibility,
     layer:p=>roomFocusLayer(policy,p),get deckCut(){return deckCut;}};
 }
 

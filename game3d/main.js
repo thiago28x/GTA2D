@@ -98,6 +98,7 @@ import {
   resolveDestinationParkingSpot,
 } from "../shared/building-parking.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
+import {localInteriorFollowDistance} from "./interior-room-focus.js";
 import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
 import { MakeItRainHUD } from "./make-it-rain-hud.js";
@@ -1316,9 +1317,10 @@ function enterInteriorLocal(msg) {
     player.setHolstered(true);
     const room = interiorRoom(msg.interiorType);
     visit.floorProfile=room.floorProfile;
+    visit.cameraRooms=room.roomFocus?.rooms;
     const spawn = msg.viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn;
     player.setPosition(spawn.x, spawn.z, spawn.heading);
-    renderer.interiorCamera = true;
+    renderer.setInteriorCamera(true);
     renderer.azimuth = 0; // behind player, looking toward the counter (-Z)
     renderer.elevation = 0.78;
     renderer.target.set(player.x, 1.1, player.z);
@@ -1379,7 +1381,7 @@ function restoreExteriorScene() {
   player.interiorMode = false;
   player.setHolstered(false);
   setOutdoorVisible(true);
-  renderer.interiorCamera = false;
+  renderer.setInteriorCamera(false);
 }
 
 function nearestDoor() {
@@ -6187,7 +6189,6 @@ function tick(now) {
   }
   casinoAudio.tick(now,(!crossingDoor&&interiorState?.type==="luckyTideCasino")
     ? interiorWorld.homeRoom?.casinoVisuals : null,player,renderer.azimuth,interiorWorld.people?.actors);
-  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id,renderer.camera?.position);
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
       player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||
@@ -6620,7 +6621,10 @@ function tick(now) {
       moveSpeed:player.speed||0,
       actorFocus:blend,actorAzimuth:handoffShotAzimuth,
       actorBaseAzimuth:handoffOriginalAzimuth,actorBaseElevation:handoffOriginalElevation,
+      interiorFollowDistance:localInteriorFollowDistance(interiorState?.cameraRooms,player),
     });
+  // Occlusion uses the camera that will actually render this frame.
+  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id,renderer.camera?.position);
 
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
     missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
