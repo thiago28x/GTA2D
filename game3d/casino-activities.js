@@ -246,7 +246,10 @@ export class CasinoActivities {
     const cycle=(duration,start)=>{
       const i=Math.floor((t-start)/duration);
       if(i<0||s.lastCycle===i)return;
-      s.lastCycle=i;this.visuals?.ambient(spot.fixture);
+      s.lastCycle=i;
+      const roll=this.visuals?.ambient(spot.fixture),r=roll?.reels;
+      s.gamingWin=r?((r[0]===r[1]&&r[1]===r[2])||r[0]==="cherry"&&r[1]==="cherry"):
+        roll?.dice?roll.dice[0]+roll.dice[1]>=9:(s.i+i*3)%4===0;
     };
     switch(s.activity){
       case "dealer":{
@@ -281,7 +284,9 @@ export class CasinoActivities {
         const tap=Math.max(frame(t,5.8,.62,.33,.23),frame(t,5.8,1.54,.17,.19));
         handTo(b,spot,spot.focus.y,tap);
         const react=frame(t,5.8,3.23,.43,.36);
-        p.headPivot.rotation.x-=react*.31;p.bodyPivot.rotation.z-=react*.09;
+        p.headPivot.rotation.x+=react*(s.gamingWin?-.31:.15);p.bodyPivot.rotation.z-=react*.09;
+        p.rightElbow.rotation.x-=react*(s.gamingWin?1.01:.21);
+        p.leftArmPivot.rotation.z+=react*(s.gamingWin?.44:.09);
         break;
       }
       case "cards":{
@@ -304,16 +309,19 @@ export class CasinoActivities {
         p.headPivot.rotation.x=.11*play-react*.25;
         p.headPivot.rotation.y+=glance*(s.i%2?.52:-.52);
         p.bodyPivot.rotation.x=.035*play;
-        p.rightElbow.rotation.x-=react*.86;
-        p.leftArmPivot.rotation.z+=react*.18;
+        p.rightElbow.rotation.x-=react*(s.gamingWin?1.00:.37);
+        p.leftArmPivot.rotation.z+=react*(s.gamingWin?.39:.08);
+        p.headPivot.rotation.z+=react*(s.gamingWin?.06:-.10);
         handTo(b,spot,spot.focus.y+.026,play);
         cycle(6.8,1.03);
         break;
       }
       case "chat":{
-        const other=this.states.map(o=>o.entry.actor)
-          .find(q=>q!==a&&sameFloor(q,a)&&gap(a,q)<2.3&&Math.abs(turnToward(0,facing(a,q)-a.heading,1))<1.45);
-        toward(other??spot.focus);
+        const other=this.states.find(o=>{
+          const q=o.entry.actor;
+          return q!==a&&sameFloor(q,a)&&gap(a,q)<2.3&&Math.abs(turnToward(0,facing(a,q)-a.heading,1))<1.45;
+        });
+        toward(other?.entry.actor??spot.focus);
         const beat=frame(t,5.7,.28,1.05,.48);
         p.rightArmPivot.rotation.x-=beat*.37;
         p.rightElbow.rotation.x-=beat*(.58+.18*Math.sin(t*8));

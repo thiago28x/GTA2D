@@ -24,6 +24,8 @@
   border:1px solid #a8885f;border-radius:10px;background:radial-gradient(ellipse at center,#396b5c,#254437 75%);overflow:hidden}
 .casino-board:has(.casino-hand){display:grid;justify-content:stretch}
 .casino-board:has(.casino-reels){background:radial-gradient(ellipse at center,#5d3363,#281c38 76%)}
+.casino-panel[data-cabinet=pearl] .casino-board{background:radial-gradient(ellipse,#355f64,#192940 76%)}
+.casino-panel[data-cabinet=moon] .casino-board{background:radial-gradient(ellipse,#483f75,#211c3b 76%)}
 .casino-reels{position:relative;display:flex;gap:6px;padding:8px;background:#0e0a1b;border:2px solid #c49162;border-radius:9px}
 .casino-reel{display:grid;place-items:center;width:clamp(48px,13vw,74px);height:66px;
   background:linear-gradient(#e6d5bf,#fff7e0 40%,#ffedc9 65%,#bda592);color:#66384c;

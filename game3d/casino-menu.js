@@ -1,5 +1,5 @@
 import {homePropSpec} from "../shared/home-prop-catalog.js";
-import {CASINO_GAMES,CASINO_STAKES,CASINO_PLAY_CHIPS,SLOT_PAY,SLOT_SYMBOLS,ROULETTE_WHEEL,rouletteColor,
+import {CASINO_GAMES,CASINO_STAKES,CASINO_PLAY_CHIPS,slotCabinet,SLOT_SYMBOLS,ROULETTE_WHEEL,rouletteColor,
   cardLabel,blackjackValue,baccaratValue,pokerValue,newCasinoGame,startCasinoRound,casinoMove} from "../shared/casino-games.js";
 
 
@@ -82,7 +82,7 @@ export class CasinoMenu{
     this.mount();
     if(this.visitId!==visitId){this.rounds.clear();this.visitId=visitId;}
     this.returnFocus=document.activeElement;this.fixture=fixture;
-    if(!this.rounds.has(fixture.id))this.rounds.set(fixture.id,newCasinoGame(fixture.kind));
+    if(!this.rounds.has(fixture.id))this.rounds.set(fixture.id,newCasinoGame(fixture.kind,fixture.variant));
     this.root.hidden=false;this.render();
     this.panel.querySelector(".casino-close")?.focus({preventScroll:true});
     this.onOpen?.(fixture);
@@ -136,9 +136,10 @@ export class CasinoMenu{
     const t=this.t,{fixture,busy}=this;
     this.panel.replaceChildren();
     this.panel.dataset.game=g.kind;
+    this.panel.dataset.cabinet=fixture.variant??"";
     const head=element("header","casino-head");
     const title=element("div");title.append(element("div","casino-kicker","LUCKY TIDE • HIGH ROLLER CLUB"));
-    const h=element("h2",null,t(CASINO_TITLES[g.kind]));h.id="casino-game-title";title.append(h);head.append(title);
+    const h=element("h2",null,g.kind==="slots"?slotCabinet(g.variant).title+" · "+t(CASINO_TITLES[g.kind]):t(CASINO_TITLES[g.kind]));h.id="casino-game-title";title.append(h);head.append(title);
     this.button(head,"×",this.close,{klass:"casino-close",key:"close"}).setAttribute("aria-label",t("Close"));
     this.panel.append(head);
     const meta=element("div","casino-meta");
@@ -173,7 +174,7 @@ export class CasinoMenu{
     const rules=element("details","casino-rules");rules.append(element("summary",null,t("How to play")),element("p",null,t(modes[g.kind])));
     if(g.kind==="slots"){
       const pay=element("div","casino-pay");
-      for(const key of SLOT_SYMBOLS)pay.append(element("span",null,symbols[key]+" "+t(symbolNames[key])+" ×"+SLOT_PAY[key]));
+      for(const key of SLOT_SYMBOLS)pay.append(element("span",null,symbols[key]+" "+t(symbolNames[key])+" ×"+slotCabinet(g.variant).pay[key]));
       rules.append(pay);
     }else if(g.kind==="craps")rules.append(element("p",null,t("Field pays on 2, 3, 4, 9, 10, 11 and 12; 2 and 12 pay double.")));
     scroll.append(rules);

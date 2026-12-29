@@ -8,7 +8,15 @@ export const CASINO_STAKES=[20,40,100,200];
 export const CASINO_PLAY_CHIPS=600;
 export const SLOT_SYMBOLS=["cherry","bell","pearl","diamond","seven"];
 export const SLOT_PAY=Object.freeze({cherry:3,bell:5,pearl:8,diamond:15,seven:35});
-const reel=["cherry","cherry","cherry","cherry","bell","bell","bell","pearl","pearl","diamond","seven"];
+const DEFAULT_REEL=["cherry","cherry","cherry","cherry","bell","bell","bell","pearl","pearl","diamond","seven"];
+export const SLOT_CABINETS=Object.freeze({
+  flamingo:{title:"Flamingo",reel:DEFAULT_REEL,pay:SLOT_PAY},
+  pearl:{title:"Pearl",reel:["cherry","cherry","cherry","cherry","bell","bell","pearl","pearl","pearl","diamond","seven"],
+    pay:{cherry:3,bell:6,pearl:7,diamond:16,seven:40}},
+  moon:{title:"Moon",reel:["cherry","cherry","cherry","bell","bell","bell","pearl","pearl","diamond","diamond","seven"],
+    pay:{cherry:4,bell:7,pearl:10,diamond:20,seven:60}},
+});
+export const slotCabinet=variant=>Object.hasOwn(SLOT_CABINETS,variant)?SLOT_CABINETS[variant]:SLOT_CABINETS.flamingo;
 export const ROULETTE_WHEEL=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
 const reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 export const rouletteColor=n=>n===0?"green":reds.has(n)?"red":"black";
@@ -58,8 +66,8 @@ function dealerDraw(g){
   const keep=new Set(v.kind===0?[Math.max(...g.dealer.map(c=>c.rank))]:v.sequence.slice(0,v.kind===2?2:1));
   g.dealer=g.dealer.map(c=>keep.has(c.rank)?c:draw(g,1)[0]);
 }
-export function newCasinoGame(kind){
-  return {kind,phase:"ready",stake:0,paid:0,choice:null,reels:null,wheel:null,dice:null,
+export function newCasinoGame(kind,variant=null){
+  return {kind,variant,phase:"ready",stake:0,paid:0,choice:null,reels:null,wheel:null,dice:null,
     player:[],dealer:[],hands:[],active:0,hold:[],point:0,outcome:null,note:null,lastSpin:null};
 }
 function debit(bank,n){ if(bank.chips<n||n<=0)return false;bank.chips-=n;return true; }
@@ -112,11 +120,12 @@ export function startCasinoRound(g,bank,stake,choice,rng=Math.random){
     g.kind==="baccarat"&&!["player","banker","tie"].includes(choice) ||
     g.kind==="craps"&&!["pass","dont","field"].includes(choice))return false;
   if(!debit(bank,stake))return false;
-  Object.assign(g,newCasinoGame(g.kind),{stake,choice,phase:"live"});
+  Object.assign(g,newCasinoGame(g.kind,g.variant),{stake,choice,phase:"live"});
   if(g.kind==="slots"){
-    g.reels=Array.from({length:3},()=>pick(reel,rng));
+    const cab=slotCabinet(g.variant);
+    g.reels=Array.from({length:3},()=>pick(cab.reel,rng));
     const [a,b,c]=g.reels;
-    const pay=a===b&&b===c?SLOT_PAY[a]:a==="cherry"&&b==="cherry"?2:a==="cherry"?1:0;
+    const pay=a===b&&b===c?cab.pay[a]:a==="cherry"&&b==="cherry"?2:a==="cherry"?1:0;
     finish(g,bank,stake*pay,pay>2?"Triple match":pay===2?"Two cherries":pay===1?"One cherry":"No match");
   }else if(g.kind==="roulette"){
     g.wheel=pick(ROULETTE_WHEEL,rng);

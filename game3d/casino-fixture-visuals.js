@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {CASINO_GAMES,ROULETTE_WHEEL,SLOT_SYMBOLS,rouletteColor} from "../shared/casino-games.js";
+import {CASINO_GAMES,ROULETTE_WHEEL,SLOT_SYMBOLS,rouletteColor,slotCabinet} from "../shared/casino-games.js";
 
 const TAU=Math.PI*2,rand=a=>a[Math.floor(Math.random()*a.length)];
 const ink={cherry:"#bd415e",bell:"#a56d2e",pearl:"#467b8b",diamond:"#9261af",seven:"#ad3857"};
@@ -101,11 +101,13 @@ export function casinoFixtureVisuals(parent,props){
     f.event={...event,start:performance.now()};
   }
   function ambient(id){
-    const f=fixtures.get(id);if(!f)return;
+    const f=fixtures.get(id);if(!f)return null;
+    if(f.event)return f.event;
     const {kind}=f;
     play(id,{kind,ms:kind==="roulette"?2400:kind==="slots"?1400:kind==="craps"?800:850,
-      reels:kind==="slots"?SLOT_SYMBOLS.map(()=>rand(SLOT_SYMBOLS)).slice(0,3):null,
+      reels:kind==="slots"?Array.from({length:3},()=>rand(slotCabinet(f.p.variant).reel)):null,
       wheel:kind==="roulette"?rand(ROULETTE_WHEEL):null,dice:kind==="craps"?[pickDie(),pickDie()]:null},true);
+    return f.event;
   }
   function update(hideUpper){
     const now=performance.now();
