@@ -14,9 +14,14 @@ import {buildAquariumChapelFurniture,buildAquariumChapelMotion} from "./landmark
 import {buildChapelFurniture,buildChapelMotion} from "./landmark-chapel-furniture.js";
 import {landmarkTheme,landmarkWallTrim} from "./landmark-wall-theme.js";
 import {LANDMARK_COPY} from "../shared/landmark-copy.js";
-import {makeUiTranslator} from "../shared/ui-locale.js";
+import {currentLanguage,makeUiTranslator} from "../shared/ui-locale.js";
+import {translationText} from "../shared/translation-overrides.js";
 
-const landmarkText=makeUiTranslator(LANDMARK_COPY);
+const landmarkDefaults=makeUiTranslator(LANDMARK_COPY);
+const landmarkText=(source,locale=currentLanguage())=>{
+  const base=landmarkDefaults(source,locale);
+  return source==="EXIT"?base:translationText("game",source,locale,base);
+};
 export function landmarkAtmosphere(plan){
   const theme=landmarkTheme(plan);
   return {...theme,background:new THREE.Color(theme.background)};

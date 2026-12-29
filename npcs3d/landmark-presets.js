@@ -19,6 +19,7 @@ export const LANDMARK_NPC_PRESETS=Object.freeze([
   glam("landmark_matinee_guest","Landmark: Matinee Guest",{skin:"#b87a50",hair:"highPonytail",topStyle:"sundress",topColor:"#e6a46b",bottomColor:"#c67f57",makeup:"soft"}),
   adult("landmark_aquarist","Landmark: Reef Aquarist",{body:"woman",skin:"#8d5636",hair:"ponytail",topStyle:"striped",topColor:"#296987",patternColor:"#8bddcb",bottomColor:"#4d6268"}),
   adult("landmark_marine_guide","Landmark: Gallery Guide",{skin:"#f5cba7",hair:"parted",glasses:"round",topStyle:"longsleeve",topColor:"#456c83",undershirtColor:"#d8eee2",bottomColor:"#485969"}),
+  adult("landmark_shark_guide","Landmark: Shark Gallery Guide",{body:"woman",skin:"#5e3824",hair:"highPonytail",topStyle:"openShirt",topColor:"#42687b",undershirtColor:"#d2ddd6",patternColor:"#84b6ae",bottomColor:"#374451",shoesColor:"#4c5161"}),
   adult("landmark_tank_visitor","Landmark: Reef Visitor",{body:"woman",skin:"#d69a6c",hair:"bob",hairColor:"#b56849",topStyle:"sundress",topColor:"#76bdb8",bottomStyle:"skirt",bottomColor:"#4e8387",hat:"sunHat",hatColor:"#dcc799"}),
   adult("landmark_marea_barista","Landmark: Cafecito Barista",{body:"woman",skin:"#b87a50",hair:"bun",hairColor:"#392520",topStyle:"striped",topColor:"#d2655d",patternColor:"#ecad76",bottomColor:"#3f736c"}),
   adult("landmark_marea_regular","Landmark: Domino Regular",{body:"heavy",skin:"#8d5636",hair:"parted",hairColor:"#939088",topStyle:"openShirt",topColor:"#ece0b5",bottomColor:"#367571",beard:"mustache",hat:"cap",hatColor:"#b75254"}),

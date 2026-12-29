@@ -4,6 +4,8 @@ const prop=(label,category,w,d,h,extra={})=>Object.freeze({label,category,w,d,h,
 const aq=(label,w,d,h,extra)=>prop(label,"Aquarium",w,d,h,extra);
 const light=(y,radius,color,strength=.86,extra={})=>({light:{y,radius,color,strength,...extra}});
 export const AQUARIUM_CHAPEL_FIXTURES=Object.freeze({
+  aqSharkTank:aq("The Blue Drop shark habitat",24.4,8.90,4.05,light(2.48,6.72,"#75bbdd",1.37,{forward:3.49,floorRadius:6.26,halo:[1.13,.43],floorPower:.53})),
+  aqGalleryPortal:aq("Marine gallery portal",2.45,.39,3.84,{solid:false,...light(3.24,2.94,"#a0ded5",.62,{forward:.12,halo:[.53,.28]})}),
   aqGreatReefTank:aq("Rounded reef habitat",8.20,3.70,3.34,light(2.13,5.10,"#74ddd2",1.22,{forward:1.39,halo:[.91,.44],floorPower:.51})),
   aqDeepRayTank:aq("Deep blue ray gallery",11.80,2.75,3.25,light(1.9,5.75,"#6db8ec",1.25,{forward:1.23,halo:[.89,.42]})),
   aqTropicalTank:aq("Tropical shoal display",4.56,2.20,2.67,light(1.48,3.75,"#76d8c4",1.12,{forward:1.12,halo:[.60,.32]})),

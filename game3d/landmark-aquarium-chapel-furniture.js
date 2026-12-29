@@ -92,6 +92,88 @@ function showTank(type,b,p){
       staticFish(b,(rand(i*31)-.5)*(w-.8),base+.48+rand(i*23+3)*(h-base-1),.35*(i%2),.66+rand(i*7+5)*.31,colors[i%colors.length],i%2?1:-1);
   }
 }
+const sharkTankRadius=p=>Math.min(p.d*.282,p.w*.113);
+const sharkTankBase=.41;
+// Show the same anatomy in the furniture preview, with real swimming rigs
+// replacing these three static models in the live gallery.
+function staticShark(b,x,y,z,s,heading,type){
+  const angled=(u,v)=>[x+u*Math.cos(heading)+v*Math.sin(heading),z-u*Math.sin(heading)+v*Math.cos(heading)];
+  const at=(u,yy,v)=>{const [xx,zz]=angled(u,v);return [xx,y+yy*s,zz]};
+  const hull=type==="hammerhead"?"#a0b8bf":type==="sandbar"?"#899eac":"#718d9f";
+  const belly="#d4ddcf";
+  b.sphere(.327*s,.321*s,1.04*s,...at(0,0,.20*s),hull,{rotY:heading});
+  b.sphere(.269*s,.14*s,.86*s,...at(0,-.135,.23*s),belly,{rotY:heading});
+  b.sphere(.20*s,.17*s,.62*s,...at(0,-.021,-.71*s),hull,{rotY:heading});
+  b.box(.060*s,.61*s,.26*s,...at(0,.25,-.13*s),hull,{rotY:heading,rotX:-.44});
+  for(const side of [-1,1])
+    b.box(.72*s,.059*s,.232*s,...at(side*.28*s,-.093,-.13*s),hull,{rotY:heading+side*.42,rotZ:side*.18});
+  b.box(.067*s,.87*s,.31*s,...at(0,.106,-1.39*s),hull,{rotY:heading,rotX:-.51});
+  b.box(.060*s,.47*s,.22*s,...at(0,-.14,-1.38*s),hull,{rotY:heading,rotX:.48});
+  if(type==="hammerhead")b.sphere(.59*s,.133*s,.27*s,...at(0,-.017,1.10*s),hull,{rotY:heading});
+  else b.sphere(.20*s,.178*s,.35*s,...at(0,-.017,1.05*s),hull,{rotY:heading});
+  for(const side of [-1,1])
+    b.sphere(.028*s,.028*s,.028*s,...at(side*(type==="hammerhead"?.54:.194)*s,.05,1.16*s),ink);
+}
+function sharkTank(b,p){
+  const {w,d,h}=p,r=sharkTankRadius(p),base=sharkTankBase;
+  fill(b,w,d,r,0,base-.105,"#22394d");
+  fill(b,w-.07,d-.07,r-.031,base-.105,.103,"#457582");
+  fill(b,w-.21,d-.21,r-.087,base-.003,.063,"#aebca4");
+  const rock=["#739090","#658188","#879d97","#456b7a","#91a5a0"];
+  // Dark rear depth bands leave the side glazing and whole front arc clear.
+  for(let i=0;i<4;i++){
+    const ht=(h-base-.27)/4;
+    b.box(w-r*1.20,ht+.012,.16,0,base+ht*(i+.5),-d/2+.11,
+      ["#2c516b","#315f79","#356b86","#43829b"][i],{glow:.37});
+  }
+  // Tiered rock outcrops against the deep background, a sandy channel in
+  // the middle and low coral behind the three paths through the foreground.
+  for(let i=0;i<30;i++){
+    const s=(i<11?1.0:.52)+rand(i*5+7)*.67,x=(rand(i*27+37)-.5)*(w-1.5),
+      z=i<11?-d*.42+rand(i*5)*.81:(rand(i*39+9)-.5)*(d-1.4);
+    b.sphere(.60*s,.29*s,.44*s,x,base+.24*s,z,rock[i%5],{rotY:i*.68});
+    if(i<11){
+      b.sphere(.56*s,.24*s,.37*s,x+.24*s,base+.53*s,z-.15,rock[(i+1)%5],{rotY:i*.78});
+      if(i%2===0)kelp(b,x-.21,base+.46*s,z+.18,.72+s*.34,i);
+    }else if(i%3===0){
+      coral(b,x,base+.22,z,.63+rand(i*83)*.47,["#7995a2","#9bac9e","#a8a3bf","#c8a39a"][i%4],i+7);
+    }
+  }
+  // Reading the display from the promenade: wide uninterrupted central
+  // view, slender structural stations and a discreet scalloped light rim.
+  ring(b,w,d,r,h-.195,.195,"#21374c",.144);
+  ring(b,w+.011,d+.009,r,h-.051,.038,"#69aac4",.075);
+  ring(b,w-.042,d-.040,r,base-.015,.060,"#82c6c7",.072);
+  for(const [i,[x,z]] of plan(w-.09,d-.09,r-.049).entries()){
+    if(i%3===0)b.box(.083,h-base-.175,.084,x,(h+base)*.5-.07,z,"#416676");
+  }
+  for(const x of [-w*.344,0,w*.344]){
+    b.box(2.85,.225,.047,x,.255,d/2+.019,"#486e7b");
+    b.box(2.62,.035,.031,x,.114,d/2+.051,"#76b6c1",{glow:.49});
+  }
+  if(!p.liveLandmark){
+    staticShark(b,-w*.292,h*.49,d*.207,1.02,PI*.42,"blacktip");
+    staticShark(b,w*.02,h*.65,-d*.103,1.36,-PI*.48,"sandbar");
+    staticShark(b,w*.273,h*.46,d*.158,1.15,-PI*.62,"hammerhead");
+    for(let i=0;i<29;i++){
+      const x=(i%2?-w*.28:w*.23)+(rand(i*19+9)-.5)*3.47,z=(rand(i*31+53)-.5)*(d*.52);
+      staticFish(b,x,1.59+rand(i*73)*.85,z,.59+rand(i*7+3)*.28,
+        ["#b5d4cf","#a6c3cd","#b7c4ac"][i%3],i%2?1:-1);
+    }
+  }
+}
+function galleryPortal(b,p){
+  const {w,d,h}=p,head=h-.48,depth=d*.93;
+  for(const s of [-1,1]){
+    b.box(.178,h-.42,depth,s*(w/2-.11),(h-.42)*.5,0,trim);
+    b.box(.056,h-.70,.035,s*(w/2-.10),(h-.60)*.5,d*.53,"#8cb9b3");
+    b.box(.083,.42,.042,s*(w/2-.092),2.73,d*.55,"#75bdcf",{glow:.48});
+  }
+  b.box(w,.44,depth,0,head-.12,0,"#304d64");
+  b.box(w+.039,.077,d*.99,0,h-.34,.015,"#75a1a9");
+  b.box(w-.155,.037,d*.91,0,head-.352,.025,"#b0dcc6",{glow:.66});
+}
+
 function showJelly(b,p){
   const {w,h}=p,r=w*.46;
   b.cyl(r*1.05,r*1.05,.26,0,.13,0,ink);
@@ -176,7 +258,8 @@ function edu(b,p){
     b.box(w*.34,.035,.012,w*.19,h-.23-i*.106,d*.06+.076,"#507e87");
     b.box(w*.24,.025,.011,w*.24,h-.288-i*.106,d*.06+.077,"#82ae9f");
   }
-  staticFish(b,-w*.23,h-.40,d*.06+.137,.64,p.variant==="jelly"?"#c3a5dc":"#63a7ad",1);
+  if(p.variant==="shark")staticShark(b,-w*.223,h-.41,d*.06+.111,.191,PI/2,"hammerhead");
+  else staticFish(b,-w*.23,h-.40,d*.06+.137,.64,p.variant==="jelly"?"#c3a5dc":"#63a7ad",1);
   b.box(w*.85,.044,.019,0,h-.106,d*.06+.078,cyan);
 }
 function stand(b,p){
@@ -184,7 +267,12 @@ function stand(b,p){
   fill(b,w,d,.12,0,.10,ink);
   fill(b,w-.13,d-.14,.11,.10,h-.33,"#477479");
   fill(b,w+.02,d+.02,.13,h-.27,.085,"#c4d2b1");
-  if(p.variant==="shell"){
+  if(p.variant==="sharkTooth"){
+    for(const x of [-.18,.04,.23]){
+      b.cyl(.003,.106,.25,x,h-.115,0,"#e8dcb2",{rotZ:.21});
+      b.box(.16,.035,.098,x,h-.225,.0,"#a59179");
+    }
+  }else if(p.variant==="shell"){
     for(let i=0;i<7;i++){
       const a=i*TAU/7,x=Math.cos(a)*.20,z=Math.sin(a)*.14;
       b.sphere(.10,.098,.07,x,h-.112,z,["#ddd3b2","#e8c697","#d3bb92"][i%3]);
@@ -232,6 +320,8 @@ function divider(b,p){
 export function buildAquariumChapelFurniture(type,b,p){
   switch(type){
     case "aqGreatReefTank":case "aqDeepRayTank":case "aqTropicalTank":showTank(type,b,p);break;
+    case "aqSharkTank":sharkTank(b,p);break;
+    case "aqGalleryPortal":galleryPortal(b,p);break;
     case "aqJellyTower":showJelly(b,p);break;
     case "aqTouchPool":showTouch(b,p);break;
     case "aqTicketDesk":ticket(b,p);break;
@@ -300,6 +390,99 @@ function aquariumMotion(parent,props){
     const cord=new THREE.Mesh(cube,color);cord.scale.set(.035*s,.029*s,.45*s);cord.position.z=-.18*s;tail.add(cord);
     return {actor,wings,tail};
   }
+  const sharks=[],schools=[];
+  const sharkBodyMat=mat("#ffffff",{vertexColors:true,side:THREE.DoubleSide});
+  const sharkFins=["#708999","#869da8","#8ca7af"].map(c=>mat(c,{side:THREE.DoubleSide}));
+  const sharkTip=mat("#374f63",{side:THREE.DoubleSide});
+  const sharkBelly=mat("#c8d8d3");
+  const schoolsilver=["#a9c4ce","#98bec7","#c2d0bd","#83aebe"]
+    .map(c=>mat(c,{side:THREE.DoubleSide}));
+  function hullGeometry(rings,topCol,sideCol){
+    const top=new THREE.Color(topCol),side=new THREE.Color(sideCol),bottom=new THREE.Color("#d4ded0");
+    const positions=[],rgb=[];
+    const sections=10;
+    function vertex(i,j,facet){
+      const [z,rx,ry,cy]=rings[i], a=j*TAU/sections;
+      positions.push(rx*Math.cos(a),cy+ry*Math.sin(a),z);
+      const y=Math.sin(a),upper=Math.max(0,y),lower=Math.min(1,Math.max(0,(-y-.13)*1.40));
+      const c=side.clone().lerp(top,upper).lerp(bottom,lower).multiplyScalar(facet);
+      rgb.push(c.r,c.g,c.b);
+    }
+    for(let i=0;i<rings.length-1;i++)for(let j=0;j<sections;j++){
+      const light=.91+.09*Math.sin((j+.5)*TAU/sections+1.1);
+      for(const [r,k] of [[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]])vertex(r,k,light);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+    g.setAttribute("color",new THREE.Float32BufferAttribute(rgb,3));
+    g.computeVertexNormals();
+    return geo(g);
+  }
+  const sharkHulls=[
+    hullGeometry([[-1.21,.052,.044,-.019],[-.91,.095,.109,-.025],[-.59,.205,.209,-.009],[-.16,.313,.318,.003],
+      [.41,.310,.251,-.006],[.77,.254,.188,-.020],[1.026,.167,.104,-.041],[1.22,.01,.014,-.064]],
+      "#4f708a","#849eaf"),
+    hullGeometry([[-1.24,.066,.054,-.036],[-.91,.121,.120,-.039],[-.58,.219,.236,-.023],[-.07,.338,.324,-.003],
+      [.43,.346,.278,.01],[.81,.287,.184,-.03],[1.11,.177,.105,-.072],[1.31,.007,.016,-.091]],
+      "#688394","#9caeb4"),
+    hullGeometry([[-1.18,.051,.045,-.024],[-.88,.083,.103,-.019],[-.54,.191,.186,-.025],[-.10,.272,.274,-.011],
+      [.46,.265,.232,-.017],[.83,.197,.158,-.028],[1.03,.126,.095,-.041],[1.15,.007,.009,-.059]],
+      "#67818f","#97adb8"),
+  ];
+  function plate(points,parent,color){
+    const verts=[];
+    for(let i=1;i<points.length-1;i++)verts.push(...points[0],...points[i],...points[i+1]);
+    const def=geo(new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(verts,3)));
+    const o=new THREE.Mesh(def,color);parent.add(o);return o;
+  }
+  function shark(housing,p,index){
+    const actor=new THREE.Group();housing.add(actor);
+    actor.scale.setScalar([.98,1.29,1.10][index]);
+    actor.name=["Blacktip reef shark","Sandbar shark","Smooth hammerhead"][index];
+    actor.add(new THREE.Mesh(sharkHulls[index],sharkBodyMat));
+    const tint=sharkFins[index],kind=index===2?"hammer":index===1?"sandbar":"blacktip";
+    const dorsal=index===1?.924:index===2?.755:.736;
+    plate([[0,.186,.49],[0,.267,.31],[0,dorsal,-.054],[0,.69,-.244],[0,.215,-.363]],actor,tint);
+    if(index===0)plate([[0,.581,.091],[0,dorsal,-.054],[0,.69,-.244],[0,.556,-.193]],actor,sharkTip);
+    plate([[0,.114,-.66],[0,.308,-.91],[0,.084,-1.033]],actor,tint);
+    const wings=[];
+    for(const s of [-1,1]){
+      const wing=new THREE.Group();wing.position.set(s*.246,-.102,.40);actor.add(wing);wings.push(wing);
+      plate([[0,0,.137],[s*.27,-.064,-.363],[s*.76,-.17,-.680],[s*.58,-.19,-.731],[0,-.023,-.219]],wing,tint);
+      if(index===0)plate([[s*.55,-.137,-.57],[s*.76,-.17,-.68],[s*.58,-.19,-.731],[s*.41,-.115,-.529]],wing,sharkTip);
+      plate([[s*.151,-.108,-.642],[s*.35,-.158,-.990],[s*.091,-.141,-.941]],actor,tint);
+      const eye=new THREE.Mesh(eyeGeo,dark);
+      eye.scale.set(.036,.034,.036);eye.position.set(s*(kind==="hammer"?.625:.220),.015,kind==="hammer"?1.093:.936);actor.add(eye);
+      for(let g=0;g<5;g++){
+        const slit=new THREE.Mesh(cube,dark);slit.scale.set(.009,.075-g*.004,.015);
+        slit.position.set(s*(.286+g*.006),-.045,.62-g*.047);slit.rotation.x=.11+g*.035;actor.add(slit);
+      }
+    }
+    if(kind==="hammer"){
+      const top=new THREE.Mesh(bodyGeo,tint),lower=new THREE.Mesh(bodyGeo,sharkBelly);
+      top.scale.set(.655,.148,.318);top.position.set(0,-.048,.984);
+      lower.scale.set(.601,.053,.283);lower.position.set(0,-.131,.986);actor.add(top,lower);
+    }
+    const stalk=new THREE.Group(),fluke=new THREE.Group();actor.add(stalk);stalk.add(fluke);
+    stalk.position.set(0,-.025,-1.16);fluke.position.z=-.184;
+    const neck=new THREE.Mesh(bodyGeo,tint);neck.scale.set(.075,.078,.225);neck.position.z=-.123;stalk.add(neck);
+    plate([[0,-.045,.105],[0,.122,.072],[0,.609,-.401],[0,.496,-.515],[0,.041,-.253],[0,-.432,-.427],[0,-.361,-.234]],fluke,tint);
+    if(index===0)plate([[0,.427,-.280],[0,.609,-.401],[0,.496,-.515],[0,.333,-.411]],fluke,sharkTip);
+    sharks.push({actor,stalk,fluke,wings,rx:p.w*[.36,.31,.312][index],rz:p.d*[.309,.235,.297][index],
+      y:[1.65,2.31,1.29][index],angle:[.58,2.81,4.91][index],
+      rate:[.157,-.121,.137][index],phase:index*2.66});
+  }
+  function school(housing,p,j){
+    const group=new THREE.Group();housing.add(group);
+    group.name=j?"Silversides":"Pilchard school";
+    const members=[];
+    for(let i=0;i<(j?11:17);i++){
+      const s=.47+rand(i*31+j*5)*.21,f=fish(group,schoolsilver[(i+j)%schoolsilver.length],s,1);
+      members.push({...f,x:(rand(i*13+7)-.5)*1.92,y:(rand(i*43+13)-.5)*.73,
+        z:(rand(i*19+4)-.5)*2.8,phase:i*2.153});
+    }
+    schools.push({group,members,angle:.82+3.1*j,rate:j?-.225:.211,rx:p.w*(j?.214:.199),rz:p.d*(j?.272:.276),y:j?2.7:1.46});
+  }
   const bell=geo(new THREE.SphereGeometry(1,12,6,0,TAU,0,PI*.63)),tentacleGeo=geo(new THREE.CylinderGeometry(.008,.009,1,5));
   const jellyColors=["#c4a9e5","#d9cee8","#a0c5e9","#e3b3d4"].map(color=>mat(color,{transparent:true,opacity:.77,depthWrite:false,side:THREE.DoubleSide}));
   function jelly(housing,p,i,index){
@@ -317,7 +500,8 @@ function aquariumMotion(parent,props){
     jellies.push({actor,cap,tentacles,a,r,base:.83+(i%5)*.38,phase:rand(i*13+index)*TAU,s});
   }
   function glassBox(housing,p){
-    const w=p.w-.03,d=p.d-.03,r=Math.min(d*.37,w*.16),bottom=p.type==="aqDeepRayTank"?.41:.49;
+    const isShark=p.type==="aqSharkTank",w=p.w-.03,d=p.d-.03,
+      r=isShark?sharkTankRadius(p):Math.min(d*.37,w*.16),bottom=isShark?sharkTankBase:p.type==="aqDeepRayTank"?.41:.49;
     const height=p.h-bottom-.21,points=plan(w,d,r);
     for(let i=0;i<points.length;i++){
       const [x,z]=points[i],[xx,zz]=points[(i+1)%points.length];
@@ -346,7 +530,7 @@ function aquariumMotion(parent,props){
   }
   for(const [index,p] of props.entries()){
     const type=p.type;
-    if(!["aqGreatReefTank","aqDeepRayTank","aqTropicalTank","aqJellyTower","aqTouchPool"].includes(type))continue;
+    if(!["aqGreatReefTank","aqDeepRayTank","aqTropicalTank","aqJellyTower","aqTouchPool","aqSharkTank"].includes(type))continue;
     const housing=new THREE.Group();group.add(housing);housing.position.set(p.x,p.y??0,p.z);housing.rotation.y=p.heading??0;
     if(type==="aqJellyTower"){
       jellyTube(housing,p);
@@ -363,6 +547,16 @@ function aquariumMotion(parent,props){
       continue;
     }
     glassBox(housing,p);
+    if(type==="aqSharkTank"){
+      for(let i=0;i<3;i++)shark(housing,p,i);
+      school(housing,p,0);school(housing,p,1);
+      for(let i=0;i<2;i++){
+        const animal=ray(housing,1.37+i*.22,flipper,i);
+        swimmers.push({...animal,rx:p.w*.255,rz:p.d*.243,phase:i*2.75+.44,
+          base:.84+i*.16,range:.119,speed:.146+i*.024,index:i+index,ray:true});
+      }
+      continue;
+    }
     const count=type==="aqGreatReefTank"?16:type==="aqDeepRayTank"?12:9;
     for(let i=0;i<count;i++){
       const isRay=type==="aqDeepRayTank"&&i<3;
@@ -376,6 +570,28 @@ function aquariumMotion(parent,props){
     }
   }
   function update(time){
+    for(const a of sharks){
+      const th=a.angle+time*a.rate,dx=-Math.sin(th)*a.rx*a.rate,dz=Math.cos(th)*a.rz*a.rate;
+      const p=time*2.64+a.phase;
+      a.actor.position.set(Math.cos(th)*a.rx,a.y+.199*Math.sin(th*1.75+a.phase),Math.sin(th)*a.rz);
+      a.actor.rotation.set(.046*Math.cos(th*1.75+a.phase),Math.atan2(dx,dz)+.040*Math.sin(p),
+        Math.sign(a.rate)*(.093+.047*Math.sin(th*2)), "YXZ");
+      a.stalk.rotation.y=.233*Math.sin(p);
+      a.fluke.rotation.y=.215*Math.sin(p-.91);
+      a.wings[0].rotation.z=.043*Math.sin(p*.48);
+      a.wings[1].rotation.z=-.048*Math.sin(p*.51+.7);
+    }
+    for(const s of schools){
+      const a=s.angle+time*s.rate,dx=-Math.sin(a)*s.rx*s.rate,dz=Math.cos(a)*s.rz*s.rate;
+      s.group.position.set(Math.cos(a)*s.rx,s.y+Math.sin(a*1.5)*.191,Math.sin(a)*s.rz);
+      s.group.rotation.y=Math.atan2(dx,dz);
+      for(const f of s.members){
+        const q=time*5.1+f.phase;
+        f.actor.position.set(f.x+.065*Math.sin(q*.50),f.y+.081*Math.cos(q*.63),f.z+.126*Math.sin(q*.56));
+        f.actor.rotation.y=.15*Math.sin(q*.80);
+        f.tail.rotation.y=.50*Math.sin(q);
+      }
+    }
     // Irregular individual paths loop within the true glass perimeter.
     for(const f of swimmers){
       const a=f.phase+time*f.speed,dx=-Math.sin(a)*f.rx,dz=Math.cos(a)*f.rz;

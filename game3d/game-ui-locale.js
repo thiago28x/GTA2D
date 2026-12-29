@@ -4,7 +4,7 @@ import { currentLanguage, makeUiTranslator, normalizeUiLanguage, translateStatic
 import { GAME_UI_COPY } from "./game-ui-copy.js";
 import { GAME_SERVICE_COPY } from "./game-service-copy.js";
 import { CASINO_COPY } from "./casino-copy.js";
-import {LANDMARK_COPY} from "../shared/landmark-copy.js";
+import {LANDMARK_GAME_COPY} from "../shared/landmark-copy.js";
 import { GAME_EXTRA_COPY } from "./game-extra-copy.js";
 import { GAME_MAP_COPY } from "./game-map-copy.js";
 import { NPC_UI_COPY } from "./npc-ui-copy.js";
@@ -14,7 +14,7 @@ import { gamePage } from "./mobile-orientation.js";
 
 export let GAME_LANGUAGE = currentLanguage();
 const LOCALES = ["pt", "es", "it"];
-const copy = overrideTranslationRows("game", [...BOOT_COPY, ...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...CASINO_COPY, ...LANDMARK_COPY, ...GAME_EXTRA_COPY, ...GAME_MAP_COPY, ...NPC_UI_COPY,
+const copy = overrideTranslationRows("game", [...BOOT_COPY, ...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...CASINO_COPY, ...LANDMARK_GAME_COPY, ...GAME_EXTRA_COPY, ...GAME_MAP_COPY, ...NPC_UI_COPY,
   ...Object.values(COMPANION_LINES)]);
 const exact = makeUiTranslator(copy);
 const reverse = new Map(); // translated -> english (first row wins)

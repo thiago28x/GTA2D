@@ -14,6 +14,8 @@ export const LANDMARK_COPY=Object.freeze([
   ["Shoes up front, returns between the lanes.", "Sapatos lá na frente, devolução de bolas entre as pistas.", "Los zapatos están delante; las bolas vuelven entre las pistas."],
   ["You're welcome to sit for a while. No need to rush.", "Pode se sentar um pouco. Não precisa ter pressa.", "Puedes sentarte un rato. No hay prisa."],
   ["The candles are in the side alcove.", "As velas ficam no nicho lateral.", "Las velas están en el nicho lateral."],
+  ["They circle the whole tank. The big sandbar shark likes the far end.","Eles dão a volta no tanque inteiro. O tubarão-galhudo maior prefere o fundo.","Dan la vuelta por todo el tanque. El tiburón trozo grande prefiere el fondo."],
+  ["Look for the hammerhead coming back along the glass.","Procure o tubarão-martelo passando de novo perto do vidro.","Busca al tiburón martillo cuando vuelva junto al cristal."],
   ["STAFF ONLY","SOMENTE FUNCIONÁRIOS","SOLO PERSONAL"],
   ["RESTROOMS","BANHEIROS","BAÑOS"],
   ["RESTROOM","BANHEIRO","BAÑO"],
@@ -32,5 +34,14 @@ export const LANDMARK_COPY=Object.freeze([
   ["DANCE FLOOR","PISTA DE DANÇA","PISTA DE BAILE"],
   ["MUSIC ROOM","SALA DE MÚSICA","SALA DE MÚSICA"],
   ["BACKSTAGE","BASTIDORES","BASTIDORES"],
+  ["SHARK GALLERY","GALERIA DOS TUBARÕES","GALERÍA DE TIBURONES"],
+  ["THE BLUE DROP","ABISMO AZUL","ABISMO AZUL"],
+  ["BLACKTIP","PONTAS-NEGRAS","PUNTAS NEGRAS"],
+  ["SANDBAR","TUBARÃO-GALHUDO","TIBURÓN TROZO"],
+  ["HAMMERHEAD","TUBARÃO-MARTELO","TIBURÓN MARTILLO"],
   ["EXIT","SAÍDA","SALIDA"],
 ]);
+
+// Physical EXIT plaques use their own noun. Keep the existing localized
+// action verb and Italian copy authoritative in the global game UI.
+export const LANDMARK_GAME_COPY=Object.freeze(LANDMARK_COPY.filter(([key])=>key!=="EXIT"));

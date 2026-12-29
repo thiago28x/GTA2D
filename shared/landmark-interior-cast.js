@@ -23,11 +23,12 @@ export const LANDMARK_CAST_PLANS=Object.freeze({
     preferred:["watch","watch","eat","queue","watch","chat","walk","watch","eat"],staff:[
       work("Ivy","landmark_cinema_usher","Usher",["serve","watch","queue"],4),work("Bruno","landmark_cinema_staff","Projectionist",["clean","watch","serve"],4),
       work("Bea","landmark_cinema_usher","Staff",["serve","queue","clean"],4)]},
-  deepEndAquarium:{count:23,looks:["landmark_tank_visitor","landmark_marine_guide","beach_aunt","hiker_sam","sailor_girl","resort_sunhat","heavy_tourist","barista_girl"],
+  deepEndAquarium:{count:30,looks:["landmark_tank_visitor","landmark_marine_guide","beach_aunt","hiker_sam","sailor_girl","resort_sunhat","heavy_tourist","barista_girl"],
     preferred:["viewTank","point","viewTank","read","walk","chat","viewTank","queue","watch"],staff:[
       work("Coral","landmark_aquarist","Aquarist",["point","viewTank","clean","serve"],6),
       work("Reef","landmark_marine_guide","Guide",["point","watch","serve","read"],6),
-      work("Mina","landmark_aquarist","Staff",["serve","queue","clean"],6)]},
+      work("Mina","landmark_aquarist","Staff",["serve","queue","clean"],6),
+      work("Neri","landmark_shark_guide","Shark Guide",["point","read","viewTank"],14)]},
   clubMarea:{count:17,looks:["landmark_marea_regular","landmark_marea_dancer","artist_bob","afro_groove","garota_cidade","postman_al","landmark_retro_bowler","beach_aunt"],
     preferred:["domino","sip","dance","domino","chat","sip","watch","walk","domino"],staff:[
       work("Yoli","landmark_marea_barista","Barista",["serve","pour"],8),

@@ -31,7 +31,7 @@ const lighting=[
   p("wallSconce",-12.83,-11.84,0,{y:1.83,color:"#d9e8ce"}),
   p("wallSconce",-9.28,-11.84,0,{y:1.83,color:"#d9e8ce"}),
 ];
-export const deepEndAquariumRoom=serviceRoom({
+const aquariumGallery={
   label:"Deep End Aquarium",width:30,depth:24,wallHeight:4.23,entryWidth:2.46,
   previewElevation:.87,previewAzimuth:.24,style:"landmark",
   exterior:{presetKey:"deepEndAquarium"},
@@ -104,5 +104,76 @@ export const deepEndAquariumRoom=serviceRoom({
     {x:-6.80,z:-3.61,w:2,d:2},{x:6.8,z:-5.2,w:2,d:2},{x:0,z:-7.2,w:4,d:1.7},
     {x:-10.3,z:6.83,w:2,d:2},{x:11.25,z:3.4,w:2,d:2},
   ],
+};
+
+// The old coordinates are preserved relative to the entrance. A new rear
+// wing extends north, and recentering the larger pocket moves every old
+// prop/light/sign together without changing the original gallery circulation.
+const rearDepth=16.8,shift=rearDepth/2,formerRear=-aquariumGallery.depth/2;
+const atRear=p=>({...p,z:p.z+shift});
+const wallRear=p=>({...p,z1:p.z1+shift,z2:p.z2+shift});
+const dividerWall=(x1,z1,x2,z2,height=4.23)=>
+  wall(x1,z1,x2,z2,{finish:"teal",height});
+const exhibitDoorZ=formerRear;
+const reefRearWall=[[-15,-8.18],[-5.72,5.72],[8.18,15]]
+  .map(([a,b])=>dividerWall(a,exhibitDoorZ,b,exhibitDoorZ));
+const tankZ=-23.55,viewZ=-18.42;
+const sharkZone=[
+  zone(0,-16.68,29.8,8.99,"tile","#4a7482"),
+  zone(0,-18.67,25.5,1.48,"tile","#64969b"),
+  zone(0,-16.14,20.9,3.69,"carpet","#405d77"),
+  zone(-6.95,-13.31,2.33,2.81,"tile","#72a3a2"),
+  zone(6.95,-13.31,2.33,2.81,"tile","#72a3a2"),
+];
+const viewingMarks=[-10.23,-8.37,-6.50,-4.63,-2.74,-.88,1.07,2.96,4.84,6.79,8.67,10.52]
+  .map((x,i)=>p("landmarkActivity",x,viewZ+(Math.abs(x)>9?.35:.035*(i%3)),PI,{
+    spots:[mark(i%4===2?"point":"viewTank",0,0,0,{focus:{x:0,z:1.9}})],
+  }));
+const sharkBenches=[[-10.50,-14.95,.22],[-5.62,-16.23,.08],[5.62,-16.23,-.08],[10.50,-14.95,-.22]]
+  .map(([x,z,a])=>p("aqOceanBench",x,z,PI+a,{w:2.73,color:"#67999d",spots:[
+    mark("viewTank",-.67,.02,0,{seat:.50,approach:{x:-.67,z:.84}}),
+    mark("watch",.67,.02,0,{seat:.50,approach:{x:.67,z:.84}}),
+  ]}));
+const sharkProps=[
+  p("aqSharkTank",0,tankZ,0),
+  ...[-6.95,6.95].map(x=>p("aqGalleryPortal",x,exhibitDoorZ,0)),
+  ...viewingMarks,...sharkBenches,
+  p("aqEducationBoard",-12.13,-15.77,PI/2,{w:1.55,variant:"shark",spots:[mark("read",0,.86,PI)]}),
+  p("aqEducationBoard",12.24,-15.68,-PI/2,{w:1.55,variant:"shark",spots:[mark("read",0,.86,PI)]}),
+  p("aqExhibitPlinth",-11.67,-13.28,PI/2,{variant:"sharkTooth",spots:[mark("read",0,.91,PI)]}),
+  p("aqExhibitPlinth",11.67,-13.28,-PI/2,{variant:"sharkTooth",spots:[mark("point",0,.91,PI)]}),
+  p("landmarkActivity",-2.35,-17.69,0,{spots:[mark("point",0,0,PI,{role:"Shark Guide",focus:{x:0,z:-4.20}})]}),
+  ...[-6.95,6.95].map(x=>p("aqOceanPendant",x,-13.10,0,{
+    y:3.15,color:"#c3cab0",light:{y:.06,radius:2.78,strength:.99,color:"#c3cab0",halo:[.67,.29],floorPower:.35},
+  })),
+  ...[-10.18,-6.52,-2.76,2.76,6.52,10.18].map(x=>p("aqOceanPendant",x,-16.96,0,{
+    y:3.15,color:"#8cced5",light:{y:.10,radius:3.33,strength:.80,color:"#86cdda",halo:[.63,.29],floorPower:.32},
+  })),
+  ...[-9.24,-4.56,0,4.56,9.24].map((x,i)=>p("casinoUplight",x,-18.78,0,{
+    solid:false,color:i%2?"#4cabd0":"#70ccc9",light:{y:.12,radius:2.95,strength:.65,color:i%2?"#4cabd0":"#70ccc9",halo:[.46,.28],floorPower:.40},
+  })),
+];
+const sharkSigns=[
+  ...[-6.95,6.95].map(x=>({...sign("SHARK GALLERY",x,exhibitDoorZ+.019,3.29,0,2.11,"#b9e9e6"),face:"roundModern"})),
+  {...sign("THE BLUE DROP",0,tankZ+4.43,3.93,0,3.79,"#cff3e8"),face:"roundModern"},
+  ...[[-8.39,"BLACKTIP"],[0,"SANDBAR"],[8.39,"HAMMERHEAD"]].map(([x,text])=>
+    sign(text,x,tankZ+4.43,.27,0,2.52,"#d9ecdf")),
+];
+const sharkRegions=[
+  {label:"Shark gallery west passage",x:-6.97,z:-12.90,w:2.36,d:2.2},
+  {label:"Shark gallery east passage",x:6.93,z:-12.92,w:2.36,d:2.2},
+  {label:"The Blue Drop",x:0,z:-17.04,w:10.0,d:3.55},
+  {label:"Shark viewing bench",x:-9.1,z:-14.47,w:2.9,d:2.1},
+  {label:"Open-ocean viewing bench",x:9.1,z:-14.47,w:2.9,d:2.1},
+];
+
+export const deepEndAquariumRoom=serviceRoom({
+  ...aquariumGallery,depth:aquariumGallery.depth+rearDepth,
+  previewElevation:.94,previewAzimuth:.34,
+  partitions:[...aquariumGallery.partitions,...reefRearWall].map(wallRear),
+  props:[...aquariumGallery.props,...sharkProps].map(atRear),
+  signs:[...aquariumGallery.signs,...sharkSigns].map(atRear),
+  regions:[...aquariumGallery.regions,...sharkRegions].map(atRear),
+  zones:[...aquariumGallery.zones,...sharkZone].map(atRear),
 });
 export const AQUARIUM_CHAPEL_ROOMS=Object.freeze({deepEndAquarium:deepEndAquariumRoom});
