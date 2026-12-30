@@ -17,6 +17,7 @@ import {
 const NORMAL_FADE_END = 82;
 const WORLD_OUTLINE_STRENGTH = 0.22;
 const DAYLIT_OUTLINE_STRENGTH = 0.045;
+const STREET_ZOOM_MIN = 0.6, STREET_ZOOM_MAX = 1.8;
 const INTERIOR_FOLLOW_MAX = 4.60, INTERIOR_FOLLOW_MIN = 2.75;
 const INTERIOR_ZOOM_MAX = INTERIOR_FOLLOW_MAX / INTERIOR_FOLLOW_MIN;
 
@@ -578,11 +579,13 @@ export class PixelGameRenderer {
           const factor = e.deltaY > 0 ? 0.9 : 1.1;
           if (this.interiorCamera && this.mode !== "overview") {
             this._interiorZoom = THREE.MathUtils.clamp((this._interiorZoom ?? 1) * factor, 1, INTERIOR_ZOOM_MAX);
+          } else if (this.mode === "overview") {
+            this.zoom = THREE.MathUtils.clamp(this.zoom * factor, this.overviewOutline ? 1 : 0.35, 6);
+            this.clampOverviewPan();
+          } else if (this._walkingOutside) {
+            this._walkZoom = THREE.MathUtils.clamp(this._walkZoom * factor, STREET_ZOOM_MIN, STREET_ZOOM_MAX);
           } else {
-            const minZoom = this.mode === "overview" ? (this.overviewOutline ? 1 : 0.35) : 0.6;
-            const maxZoom = this.mode === "overview" ? 6 : 1.8;
-            this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
-            if (this.mode === "overview") this.clampOverviewPan();
+            this.zoom = THREE.MathUtils.clamp(this.zoom * factor, STREET_ZOOM_MIN, STREET_ZOOM_MAX);
           }
         }
       },
@@ -913,6 +916,9 @@ export class PixelGameRenderer {
     } else {
       this.camera = this.perspectiveCamera;
       const onFoot = isWalking && !this.interiorCamera && !cinematic;
+      // Start at the widest walking view and keep wheel changes separate from vehicles.
+      this._walkingOutside = onFoot;
+      this._walkZoom ??= STREET_ZOOM_MIN;
       const cycling = !isWalking && !this.interiorCamera && walkOptions?.isBicycle && !cinematic;
       const pivotHeight = onFoot ? 0.74 : isWalking ? 1.1 : 1.2;
       this.desiredTarget.set(carX, (targetY || 0) + pivotHeight, carZ);
@@ -964,7 +970,7 @@ export class PixelGameRenderer {
       const baseDist = isWalking || this.interiorCamera
         ? this.cameraSettings.walkingViewHeight
         : cycling ? 5 : this.cameraSettings.drivingViewHeight;
-      const distance = baseDist / this.zoom;
+      const distance = baseDist / (onFoot ? this._walkZoom : this.zoom);
       const walkFov = 34 + 18 * THREE.MathUtils.smoothstep(distance, 3.2, 6.2);
       const targetFov = onFoot ? walkFov : isWalking ? 52 : (cycling ? 48 : 54) + this._currentSpeedFactor * 6;
       this._currentFov += (targetFov - this._currentFov) * (1 - Math.exp(-4 * dt));
