@@ -14,6 +14,7 @@ import {
   isSeaplaneParkingModel,
   localOffsetToWorldSpot,
   pickVehicleForParkingSpot,
+  PIER_BOAT_SPAWN_CHANCE,
 } from "./parking-spots.js";
 import { addAuthoredPierParking } from "./pier-parking.js";
 import { faceBerthOffshore, pierSeawardSign } from "./pier-shore.js";
@@ -782,7 +783,8 @@ function addMooredPierBoats(vehicles, map, rng, authoredPierIds) {
   const moorings = vehicles.filter(({ modelId }) =>
     isSeaplaneParkingModel(getVehicleSpec(modelId)) || getVehicleSpec(modelId).category === "watercraft");
   for (const pier of getPierDefs(map)) {
-    if (rng() >= 0.5) continue;
+    if (authoredPierIds.has(pier.id)) continue;
+    if (rng() >= PIER_BOAT_SPAWN_CHANCE) continue;
     const { modelId, colorHex, spec } = pickWeightedVehicle(rng, { pool: "water", category: "watercraft" });
     if (spec.category !== "watercraft") continue;
 
@@ -790,7 +792,6 @@ function addMooredPierBoats(vehicles, map, rng, authoredPierIds) {
     const c = Math.cos(pier.rotY), s = Math.sin(pier.rotY);
     const side = rng() < 0.5 ? -1 : 1;
     const jitter = (rng() - 0.5) * 0.14;
-    if (authoredPierIds.has(pier.id)) continue;
     const out = pierSeawardSign(pier, map);
     const yaw = pier.rotY + (out < 0 ? Math.PI : 0) + jitter;
     // Put the berth toward the open-water end, parallel to the pier.

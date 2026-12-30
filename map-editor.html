@@ -1178,7 +1178,7 @@ import {
   normalizePad, usesOriginalPadLayout, normalizeIslandMap,
 } from "./shared/island-map-schema.js";
 
-import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
+import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, PIER_BOAT_SPAWN_CHANCE, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
 import { facingPierBerth, isPierParkingClear, parkingFootprintsOverlap, pierParkingPose, pierParkingSize } from "./shared/pier-parking.js";
 import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
 import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
@@ -8255,7 +8255,7 @@ function addQuickParkingAt(e) {
   const headingOffset = water ? 0 : nearest?.headingOffset ?? 0;
   let spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
     allowedCategories: [water ? "watercraft" : "commercial"], allowedModels: [],
-    spawnChance: water ? 0.5 : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
+    spawnChance: water ? PIER_BOAT_SPAWN_CHANCE : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
   const map = serializeState();
   if (water) spot = facingPierBerth(t, spot, map);
   if (offset.some(n => !Number.isFinite(n) || Math.abs(n) > 80) || !quickParkingClear(rec, spot, map)) {
