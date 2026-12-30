@@ -72,7 +72,25 @@ Windows was unavailable and the cloud lacked a hardware GPU. These observations 
 | 5 | Final guard `d6d3edd` vs `57b4f0a`: Lucky Tide warm 940.52→532.70 ms, first bake 1,557.29→816.65 ms; all pair medians improve. Same 576×506, 161×283 and 506×270 floor texture sizes. | Keeps casino-only benefit. Palm Bend broader candidate 458.40→504.57 ms direct CPU medians with identical observed floor/mesh bytes; prior home path restored. |
 | 10 | Archived adjacent comparison: city 5,316.89→5,558.97 ms; terrain + city 10,381.18→10,461.23 ms, mixed pairs. 8 fewer generated CPU canvases; same matched building, collider, cullable and pre-cull visible mesh counts. | Held for real hardware. The archived all-tasks series also had mixed terrain+city timings, 8,970.01→9,120.04 ms; not a measurement of the active no-Task-10 branch or total load. |
 
-Keep the active candidate private pending integration and matched real GPU checks at 300 m. Measure cold/warm startup, fixed shore/streets and first entry separately, with the same rendering settings and no user saves. Do not combine CPU-stage percentages, native module counts and historical software frame results into an FPS claim.
+Keep the active candidate private pending integration approval. See the subsequent Windows hardware results at 300 m. Measure cold/warm startup, fixed shore/streets and first entry separately, with the same rendering settings and no user saves. Do not combine CPU-stage percentages, native module counts and historical software frame results into an FPS claim.
+
+## Windows hardware check, 2026-12-30
+
+Before: Windows `dev` at `baf5aaf9`. After: `4acac6ad`, the same revision plus the five-task candidate (no Task 10 or broader home bake). Both were exported to isolated native-script localhost snapshots. Neither `dev` nor the live game was changed.
+
+Windows / Intel i5-12450H / NVIDIA GeForce RTX 2050, ANGLE D3D11 hardware and valid non-disjoint WebGL GPU timer queries, Chrome 159, Legion Quiet Mode unchanged. Map 1, effective building cull **300 m**, Balanced / 2 px (960×540 viewport, 480×270 render target) / Sun / Enhanced / clear 11:00; autosettings off. Fixed cameras, moving traffic cleared for rendering. Three alternating pairs, 5 s warmup / 9 s recording for integrated GPU and 4 s / 6 s for isolated GPU. Aggregates are medians of per-run estimates, not pooled FPS.
+
+| Comparison | Measured before → after | Interpretation |
+|---|---|---|
+| All five, shore | GPU median **13.96 → 10.28 ms** (−26%); GPU p95 **16.43 → 14.25 ms** (−13%); both improved in every pair. Frame median 19.8 → 16.8 ms; p95 27.5 → 23.2 ms (2/3 faster), p99 31.3 → 31.4 ms (mixed). Median 1,047 draws / 378,290 triangles unchanged. | More GPU headroom in this scene, not a map-wide FPS promise. |
+| 1 — shoreline only | With the same candidate and debug full-scan toggle: GPU median **11.81 → 10.18 ms** (−14%, 3/3 faster), GPU p95 15.05 → 14.59 ms (2/3). Median 1,052 draws and 378,354 triangles unchanged; frame p95 18.9 → 20.4 ms was mixed. | Keep the exact index. No standalone frame-tail claim. |
+| 2 — dormant daylight lighting only | Adjacent revisions `3acb96f4` → `d7bed40e`: fixed street GPU median 37.89 → 41.59 ms, p95 50.70 → 50.18 ms; pair results mixed. Same warmed page control (eight alternating 3 s blocks, 2 s warmup each, exactly 12 zero-output slots): GPU median **29.35 → 28.34 ms**, p95 40.16 → 42.67 ms; 2/4 paired median wins. | Fewer dormant slots verified; standalone speedup not established. Keep it separately reviewable and verify heavier street performance and dusk/sirens before promotion. |
+| 3 — online anchor path | Direct CPU microbenchmark **41.65 → 1.90 ms**, all pairs faster; 139 anchors on both, 63 parked vehicles generated before and zero after. | Measures the online placement path in isolation, not live login latency. Full Solo layout is still built during Solo startup. |
+| 4 — eager JavaScript | On every paired launch: **732 → 685** same-origin JS requests and **8,579,286 → 7,938,144 decoded bytes** (−641,142 B). Combined boot to first frame **6.98 → 6.81 s** median (2/3 faster, first pair unusually slow). | Native-script localhost with network cache disabled; wall time noisy. Not a production bundle transfer result or first-door timing. |
+| 5 — Lucky Tide casino floor | Detached real casino room build, first **820 → 460 ms** (−44%), warm **644 → 275 ms** (−57%), every pair faster in both metrics. | CPU room work excludes cast, fade, GPU upload and door interaction. Casino only; no broader home-bake claim. |
+
+All counts/timings are workload-specific; do not add percentages. Keep both branches reproducible and keep the candidate private until the owner approves integration. Before promotion, check normal in-game first entry/reload/reconnect, dawn/dusk and sirens, plus production bundle topology and a longer matched street route. No unrelated tests, visuals, or live account traffic were used.
+
 
 ## Benchmark evidence from original local commits
 
