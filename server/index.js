@@ -44,6 +44,7 @@ import { createEmailRoutes } from "./http/email-routes.js";
 import { createVehicleOwnershipService } from "./services/vehicle-ownership-service.js";
 import { createLeaderboardService } from "./services/leaderboard-service.js";
 import { bearer, corsHeaders, err } from "./http/util.js";
+import { createChatSafety } from "./realtime/chat-safety.js";
 import { createRateLimiter } from "./realtime/rate-limiter.js";
 import { createSystemMonitor } from "./services/system-monitor.js";
 import { RoomRegistry } from "./services/room-registry.js";
@@ -680,6 +681,13 @@ export async function createGameServer(overrides = {}) {
     adminEmails: config.adminEmails, verify: overrides.verifyAdminGoogleToken });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
+    removeChatMessage(id) {
+      for (const {ws} of sockets.values()) {
+        if (ws.data.chatSeen?.delete(id)) {
+          try { ws.send(encodeMessage({type:S2C.CHAT_CONTROL, removed:id})); } catch {}
+        }
+      }
+    },
     getEconomyInputs: () => ({ map: readMap("vice-key-1"), workshop: storyWorkshop?.snapshot() ?? baseWorkshop,
       housingEnabled: store.housingPlaytest, premiumEnabled: store.housingPremiumPlaytest, hasWallet: !!store.sql }),
     missionPlaytest: missionJumps && {
@@ -797,6 +805,7 @@ export async function createGameServer(overrides = {}) {
   const playerRoutes = createPlayerRoutes({ auth, store, getPresence });
   const emailRoutes = createEmailRoutes({ store });
   const wsMsgLimit = 120; // messages per second per socket
+  const chatSafety = createChatSafety(store, sockets);
   const chatLimiter = createRateLimiter({ max: 2, windowMs: 1000 }); // 2 chat messages/sec per player
   const startedAt = Date.now();
 
@@ -1484,13 +1493,7 @@ export async function createGameServer(overrides = {}) {
                 productionRelease ? { ...res.welcomePayload, serverRelease: productionRelease } : res.welcomePayload
               ));
               // Replay recent global chat history (not gated on the first frame).
-              store.listChatMessages(50)
-                .then((messages) => {
-                  if (ws.data.state === SOCKET_STATE.ACTIVE && messages.length > 0) {
-                    ws.send(encodeMessage({ type: S2C.CHAT_HISTORY, messages }));
-                  }
-                })
-                .catch((e) => console.warn("[chat] history failed:", e.message));
+              chatSafety.queue(ws, () => chatSafety.history(ws));
             } catch (error) {
               console.error("[join] Player load failed", error);
               if (res?.ok && targetRoom.players.get(user.id) === res.player) {
@@ -1516,6 +1519,8 @@ export async function createGameServer(overrides = {}) {
         if (dispatchActiveRoomAction(targetRoom, playerId, msg, config.devMode)) return;
         if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));
+        } else if (msg.type === C2S.CHAT_CONTROL) {
+          return chatSafety.control(ws, msg);
         } else if (msg.type === C2S.CHAT) {
           if (typeof msg.text !== "string" || !chatLimiter.check(playerId)) return;
           const text = msg.text
@@ -1527,32 +1532,24 @@ export async function createGameServer(overrides = {}) {
           const chatRoomId = ws.data.roomId;
           const sentOutside = Boolean(sender && !sender.interior && !sender.pendingRespawn);
           const username = sender?.username || ws.data.user?.username || "Player";
-          // Global chat: one channel for every room and island, persisted
-          // so history survives reconnects/travel/restarts. A DB hiccup
-          // must not eat the message — broadcast with a fallback id/time.
-          let message;
-          try {
-            message = await store.appendChatMessage({ playerId, username, text });
-          } catch (e) {
-            console.warn("[chat] persist failed:", e.message);
-            message = { id: crypto.randomUUID(), fromId: playerId, username, text, time: Date.now() };
-          }
-          const payload = encodeMessage({ type: S2C.CHAT, ...message });
-          // Only eligible nearby recipients get a transient model reference.
-          // Do not persist it, include it in history, or send it across rooms.
-          const canAnchor = sentOutside && sockets.get(playerId)?.ws === ws &&
-            ws.data.roomId === chatRoomId && targetRoom.players.get(playerId) === sender &&
-            !sender.interior && !sender.pendingRespawn;
-          const nearbyPayload = canAnchor
-            ? encodeMessage({ type:S2C.CHAT, ...message, speakerNetId:sender.netId })
-            : null;
-          for (const [id,entry] of sockets) {
-            const listener = nearbyPayload && id !== playerId && entry.roomId === chatRoomId
-              ? targetRoom.players.get(id) : null;
-            const nearby = listener && !listener.interior && !listener.pendingRespawn &&
-              Math.hypot(sender.x-listener.x,sender.z-listener.z) <= WORLD_CHAT_RADIUS;
-            try { entry.ws.send(nearby ? nearbyPayload : payload); } catch {}
-          }
+          return chatSafety.queue(ws, () => chatSafety.publish(ws, text, username, msg.friendsOnly, message => {
+            const payload = encodeMessage({ type: S2C.CHAT, ...message });
+            // Only eligible nearby recipients get a transient model reference.
+            // Do not persist it, include it in history, or send it across rooms.
+            const canAnchor = sentOutside && sockets.get(playerId)?.ws === ws &&
+              ws.data.roomId === chatRoomId && targetRoom.players.get(playerId) === sender &&
+              !sender.interior && !sender.pendingRespawn;
+            const nearbyPayload = canAnchor
+              ? encodeMessage({ type:S2C.CHAT, ...message, speakerNetId:sender.netId })
+              : null;
+            return (id, entry) => {
+              const listener = nearbyPayload && id !== playerId && entry.roomId === chatRoomId
+                ? targetRoom.players.get(id) : null;
+              const nearby = listener && !listener.interior && !listener.pendingRespawn &&
+                Math.hypot(sender.x-listener.x,sender.z-listener.z) <= WORLD_CHAT_RADIUS;
+              entry.ws.send(nearby ? nearbyPayload : payload);
+            };
+          }));
         }
       },
       async close(ws, code, reason) {

@@ -53,6 +53,7 @@ export class NetClient {
     onPickupTaken,
     onChat,
     onChatHistory,
+    onChatControl,
     onPlayerEvent,
     onServerVersion,
     onProtocolMismatch,
@@ -84,6 +85,7 @@ export class NetClient {
     this.onPickupResult = onPickupResult || (() => {});
     this.onPickupTaken = onPickupTaken || (() => {});
     this.onChat = onChat || (() => {});
+    this.onChatControl = onChatControl || (() => {});
     this.onChatHistory = onChatHistory || (() => {});
     this.onPlayerEvent = onPlayerEvent || (() => {});
     this.onServerVersion = onServerVersion || (() => {});
@@ -336,7 +338,9 @@ export class NetClient {
       } else if (msg.type === S2C.CHAT) {
         this.onChat(msg);
       } else if (msg.type === S2C.CHAT_HISTORY) {
-        this.onChatHistory(msg.messages || []);
+        this.onChatHistory(msg.messages || [], msg);
+      } else if (msg.type === S2C.CHAT_CONTROL) {
+        this.onChatControl(msg);
       } else if (msg.type === S2C.PLAYER_EVENT) {
         this.onPlayerEvent(msg);
       } else if (msg.type === S2C.SERVER_VERSION) {
@@ -676,14 +680,20 @@ export class NetClient {
     return true;
   }
 
-  sendChat(text) {
+  chatControl(action, fields) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.CHAT_CONTROL, action, ...fields }));
+    return true;
+  }
+
+  sendChat(text, friendsOnly = false) {
     if (!this.isOnline) return false;
     const clean = String(text ?? "")
       .replace(/[\r\n\t]+/g, " ")
       .trim()
       .slice(0, 140);
     if (!clean) return false;
-    this.ws.send(encodeMessage({ type: C2S.CHAT, text: clean }));
+    this.ws.send(encodeMessage({ type: C2S.CHAT, text: clean, friendsOnly }));
     return true;
   }
 

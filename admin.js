@@ -717,6 +717,37 @@ import { CHANGELOG } from "./shared/changelog.js";
         rowsEl2.appendChild(tr);
       }
   }
+  const reports = document.getElementById("chat-reports");
+  async function loadReports() {
+    try {
+      await readLane("chat-reports", "/admin/chat-reports", data => {
+        reports.replaceChildren();
+        if (!data.reports.length) reports.textContent = "No pending reports.";
+        for (const report of data.reports) {
+          const row = document.createElement("p");
+          row.textContent = new Date(Number(report.time)).toLocaleString() +
+            " | " + report.count + " reported | " + report.username + " (" + report.fromId + ") " + report.text + " ";
+          for (const remove of [true, false]) {
+            const action = document.createElement("button");
+            action.textContent = remove ? "Remove message" : "Dismiss report";
+            action.onclick = async () => {
+              if (remove && !confirm("Remove this message from chat and history?")) return;
+              action.disabled = true;
+              try {
+                await api("POST", "/admin/chat-reports", { id: report.id, remove });
+                await loadReports();
+              } catch (error) { say(error.message); action.disabled = false; }
+            };
+            row.append(action);
+          }
+          reports.append(row);
+        }
+      });
+    } catch (error) { say(error.message); }
+  }
+  document.getElementById("chat-review").ontoggle = e => { if (e.target.open) loadReports(); };
+  document.getElementById("refresh-reports").onclick = loadReports;
+
   async function loadUsers() {
     const query=qEl.value.trim(), offset=userOffset, sort=userSortEl?.value||DEFAULT_USER_SORT;
     const total=document.getElementById("total");
@@ -1233,6 +1264,8 @@ import { CHANGELOG } from "./shared/changelog.js";
   }
   function clearDashboardData(){
     clearTimeout(timer);clearTimeout(searchTimer);
+    reports.replaceChildren();
+    document.getElementById("chat-review").open = false;
     qEl.value="";rowsEl.replaceChildren();islandRowsEl.replaceChildren();
     document.getElementById("total").textContent="";usersPage.textContent="";
     usersPrev.disabled=usersNext.disabled=true;

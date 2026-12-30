@@ -26,8 +26,51 @@ export function createChat({ net }) {
       setVisible() {},
       addMessage() {},
       addHistory() {},
+      control() {},
       get isVisible() { return false; },
     };
+  }
+
+  const privacy = document.getElementById("chatPrivacy");
+  const blocked = document.getElementById("chatBlocked");
+  const list = document.getElementById("chatBlocks");
+  const status = document.getElementById("chatNotice");
+  const rules = document.getElementById("chatRules");
+  const agreementKey = () => "chat-rules-v1:" + net.playerId;
+  let acceptedBy;
+  function showComposer() {
+    try {
+      if (localStorage.getItem(agreementKey()) === "yes") acceptedBy = net.playerId;
+    } catch {}
+    rules.hidden = Boolean(net.playerId && acceptedBy === net.playerId);
+    formEl.hidden = !rules.hidden;
+  }
+  document.getElementById("chatAgree").onclick = () => {
+    if (!net.playerId) return;
+    acceptedBy = net.playerId;
+    try { localStorage.setItem(agreementKey(), "yes"); } catch {}
+    showComposer();
+  };
+  showComposer();
+  let friendsOnly = false;
+  function send(action, fields) {
+    if (!net.chatControl(action, fields)) status.textContent = "Chat offline.";
+  }
+  function button(label, click) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.textContent = label;
+    el.onclick = click;
+    return el;
+  }
+  privacy.onclick = () => send("privacy", { enabled: !friendsOnly });
+  blocked.onclick = () => { list.hidden = !list.hidden; };
+
+  function control({ notice, removed }) {
+    if (notice) status.textContent = notice;
+    if (removed) {
+      for (const line of messagesEl.children) if (line.dataset.id === removed) line.remove();
+    }
   }
 
   let visible = !windowEl.hidden;
@@ -69,7 +112,22 @@ export function createChat({ net }) {
       line.appendChild(timeEl);
     }
 
-    const nameEl = document.createElement("span");
+    line.dataset.id = msg.id;
+    const nameEl = msg.id && msg.fromId && msg.fromId !== net.playerId
+      ? button("", () => {
+          const open = line.querySelector(".chat-actions");
+          messagesEl.querySelector(".chat-actions")?.remove();
+          if (open) return;
+          const actions = document.createElement("div");
+          actions.className = "chat-actions";
+          actions.append(
+            button("Report player & message", () => send("report", { messageId: msg.id })),
+            button("Block in chat", () => send("block", { messageId: msg.id }))
+          );
+          line.append(actions);
+          actions.scrollIntoView({ block: "nearest" });
+        })
+      : document.createElement("span");
     nameEl.className = "chat-name";
     nameEl.textContent = `${msg.username || "Player"}:`;
 
@@ -77,16 +135,32 @@ export function createChat({ net }) {
     textEl.className = "chat-text";
     textEl.textContent = ` ${msg.text}`;
 
+    if (msg.friendsOnly) line.append("[Friends] ");
     line.append(nameEl, textEl);
     messagesEl.appendChild(line);
     while (messagesEl.childElementCount > MAX_LINES) {
+      seenIds.delete(messagesEl.firstElementChild.dataset.id);
       messagesEl.removeChild(messagesEl.firstElementChild);
     }
     messagesEl.scrollTop = messagesEl.scrollHeight;
     return true;
   }
 
-  function addHistory(messages) {
+  function addHistory(messages, settings = {}) {
+    showComposer();
+    messagesEl.replaceChildren();
+    seenIds.clear();
+    friendsOnly = settings.friendsOnly === true;
+    privacy.disabled = false;
+    privacy.setAttribute("aria-pressed", String(friendsOnly));
+    document.getElementById("chatTitle").textContent = friendsOnly ? "Friends" : "Global";
+    status.textContent = settings.notice || "Tap a name to report or block.";
+    list.replaceChildren();
+    for (const {id, username} of settings.blocked || []) {
+      list.append(button("Unblock " + username, () => send("unblock", { target: id })));
+    }
+    blocked.hidden = !list.childElementCount;
+    list.hidden = true;
     if (!Array.isArray(messages)) return;
     for (const msg of messages) addMessage(msg);
   }
@@ -95,7 +169,8 @@ export function createChat({ net }) {
 
   formEl.addEventListener("submit", (e) => {
     e.preventDefault();
-    const sent = net.sendChat(inputEl.value);
+    if (formEl.hidden) return;
+    const sent = net.sendChat(inputEl.value, friendsOnly);
     if (sent) {
       inputEl.value = "";
       inputEl.blur();
@@ -107,6 +182,7 @@ export function createChat({ net }) {
     setVisible,
     addMessage,
     addHistory,
+    control,
     get isVisible() { return visible; },
   };
 }

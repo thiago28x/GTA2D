@@ -2558,8 +2558,13 @@ const net = new NetClient({
     if (chat.addMessage(msg) !== false && msg.speakerNetId != null && msg.fromId !== net.playerId &&
       !interiorState && !pendingInteriorDoor) worldSpeech.player(msg);
   },
-  onChatHistory(messages) {
-    chat.addHistory(messages);
+  onChatControl(msg) {
+    chat.control(msg);
+    if (msg.removed) worldSpeech.clearPlayers();
+  },
+  onChatHistory(messages, settings) {
+    worldSpeech.clearPlayers();
+    chat.addHistory(messages, settings);
   },
   onMissionState(msg) {
     applyMissionState(msg, true);

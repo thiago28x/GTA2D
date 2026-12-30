@@ -19,7 +19,8 @@ async function joinPlayer(srv, email) {
   });
   ws.send(JSON.stringify({ type: "join", protocol: 2 }));
   await waitFor(messages, (m) => m.type === "welcome");
-  return { ws, messages };
+  return { ws, messages, id: messages.find(m => m.type === "welcome").playerId,
+    send: packet => ws.send(JSON.stringify(packet)) };
 }
 
 async function waitFor(messages, predicate, timeoutMs = 4000) {
@@ -80,3 +81,64 @@ describe("global chat", () => {
     }
   });
 });
+
+test("chat safety applies to live delivery, replay, reports and moderator removal", async () => {
+  const srv = await createGameServer({ port:0, databaseUrl:"", liveViceKeyStory:false });
+  const clients = [];
+  async function join(name) {
+    const client = await joinPlayer(srv, name + "@test.dev");
+    clients.push(client);
+    await waitFor(client.messages, m => m.type === "chat_history");
+    return client;
+  }
+  async function control(client, action, fields, type = "chat_history") {
+    const start = client.messages.length;
+    client.send({ type:"chat_control", action, ...fields });
+    return waitFor(client.messages, (m, i) => i >= start && m.type === type);
+  }
+  try {
+    const a = await join("safety-a"), b = await join("safety-b"), c = await join("safety-c");
+    await srv.store.sendFriendRequest(a.id, b.id);
+    await srv.store.respondFriendRequest(b.id, a.id, true);
+    await srv.store.sendFriendRequest(a.id, c.id);
+    expect((await control(a, "privacy", {enabled:true})).friendsOnly).toBe(true);
+    a.send({type:"chat", text:"private", friendsOnly:true});
+    const secret = await waitFor(b.messages, m => m.text === "private");
+    expect(secret.audience).toBeUndefined();
+    expect(secret.friendsOnly).toBe(true);
+    c.send({type:"chat", text:"public"});
+    await waitFor(b.messages, m => m.text === "public");
+    expect((await control(c,"report",{messageId:secret.id},"chat_control")).notice).toMatch(/unavailable/i);
+    expect(c.messages.some(m => m.text === "private")).toBe(false);
+    expect((await control(a,"privacy",{enabled:false})).messages.length).toBe(2);
+    expect(a.messages.some(m => m.text === "public")).toBe(false);
+    const d = await join("safety-d");
+    expect(d.messages.find(m => m.type === "chat_history").messages.map(m => m.text)).toEqual(["public"]);
+
+    for (let i=0;i<2;i++)
+      await control(b,"report",{messageId:secret.id},"chat_control");
+    const blocked = await control(b,"block",{messageId:secret.id});
+    expect(blocked.blocked[0].id).toBe(a.id);
+    expect(blocked.messages.some(m => m.id === secret.id)).toBe(false);
+    a.send({type:"chat",text:"blocked"});
+    await waitFor(d.messages,m => m.text === "blocked");
+    expect((await control(b,"unblock",{target:a.id})).blocked).toEqual([]);
+    expect(b.messages.some(m => m.text === "blocked")).toBe(false);
+
+    const url = srv.url + "/admin/chat-reports";
+    expect((await fetch(url,{headers:{"X-Forwarded-For":"203.0.113.2"}})).status).toBe(403);
+    const { reports } = await (await fetch(url)).json();
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({id:secret.id,count:1,text:"private",fromId:a.id});
+    expect((await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({id:secret.id,remove:true})})).status).toBe(200);
+    await waitFor(a.messages,m => m.removed === secret.id);
+    expect(await srv.store.listChatReports()).toEqual([]);
+    b.send({type:"chat",text:"kill yourself"});
+    await waitFor(b.messages,m => m.notice?.includes("Message blocked"));
+    expect((await srv.store.listChatMessages()).map(m => m.text)).toEqual(["public","blocked"]);
+  } finally {
+    for (const {ws} of clients) ws.close();
+    await srv.stop();
+  }
+}, 20000);

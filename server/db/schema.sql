@@ -423,6 +423,20 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 CREATE INDEX IF NOT EXISTS chat_messages_created_idx
   ON chat_messages (created_at DESC);
 
+-- Chat safety (migration 029).
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS audience JSONB;
+CREATE TABLE IF NOT EXISTS chat_friends_only (player_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS chat_blocks (
+  owner_id TEXT NOT NULL, target_id TEXT NOT NULL, username TEXT NOT NULL,
+  PRIMARY KEY(owner_id,target_id)
+);
+CREATE INDEX IF NOT EXISTS chat_blocks_target ON chat_blocks(target_id);
+CREATE TABLE IF NOT EXISTS chat_reports (
+  message_id UUID REFERENCES chat_messages(id) ON DELETE CASCADE,
+  reporter_id TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY(message_id,reporter_id)
+);
+
 -- Email suppression list (migration 026; kept here for fresh installs).
 CREATE TABLE IF NOT EXISTS email_suppressions (
   email TEXT PRIMARY KEY,

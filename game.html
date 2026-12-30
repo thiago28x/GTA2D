@@ -238,6 +238,27 @@
       letter-spacing: 0.05em;
     }
 
+    #chatWindow button:not(.chat-close, [type="submit"]) {
+      font: inherit;
+      font-weight: 700;
+      padding: 5px;
+      cursor: pointer;
+    }
+    #chatWindow button.chat-name {
+      border: none;
+      background: transparent;
+      padding: 2px 0;
+      text-decoration: underline;
+    }
+    #chatPrivacy[aria-pressed="true"] { background: var(--th-ink); color: white; }
+    #chatRules { padding: var(--hud-pad, 8px); overflow-y: auto; touch-action: pan-y; }
+    #chatForm[hidden] { display: none; }
+    #chatNotice, #chatBlocks { padding: 4px 10px; }
+    #chatBlocks { max-height: 30%; overflow-y: auto; touch-action: pan-y; }
+    #chatWindow .chat-actions { display: flex; gap: 6px; }
+    body.touch-device #chatWindow button { min-height: 40px; }
+    body.touch-device #chatWindow .chat-header { padding: var(--hud-pad-sm); gap: var(--hud-gap); }
+
     .chat-hint {
       color: #9ba8b8;
       font-size: 10px;
@@ -2308,11 +2329,18 @@
 
   <div id="chatWindow" class="chat-window" hidden>
     <div class="chat-header">
-      <span>GLOBAL CHAT</span>
-      <span class="chat-hint">C: show/hide &bull; Click to type &bull; Enter: send &bull; Esc: close</span>
+      <span id="chatTitle">Chat</span>
+      <button id="chatPrivacy" type="button" aria-pressed="false" disabled>Friends only</button>
+      <button id="chatBlocked" type="button" hidden>Blocked</button>
       <button id="chatClose" class="chat-close" type="button" aria-label="Close chat">&times;</button>
     </div>
+    <div id="chatNotice" role="status">Tap a name to report or block.</div>
+    <div id="chatBlocks" hidden></div>
     <div id="chatMessages" class="chat-messages" role="log" aria-live="polite"></div>
+    <div id="chatRules" hidden>
+      No harassment, hate, threats, sexual content, personal information or spam. Violations can lead to removal or a ban.
+      <button type="button" id="chatAgree">I agree</button>
+    </div>
     <form id="chatForm" class="chat-form">
       <input id="chatInput" type="text" maxlength="140" placeholder="Type a message..." autocomplete="off"
         aria-label="Chat message" />

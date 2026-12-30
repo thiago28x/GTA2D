@@ -12,6 +12,7 @@ import {activityFixtureKey,buildHingedFridge,buildHomeActivityProp,createHomeFur
 import { azulejoInk, buildAzulejoArch, buildAzulejoDado } from "./azulejo-interior-details.js";
 
 export const HOME_ATMOSPHERE = Object.freeze({
+  postProfile: "home",
   background: new THREE.Color("#191921"), sunColor: 0xffe6c9,
   sunIntensity: .16, hemiIntensity: .69,
 });
