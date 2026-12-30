@@ -21,6 +21,7 @@ import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
+import { OutdoorScene } from "./outdoor-scene.js";
 import { configureWakeText, TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_UP_BROKE, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
@@ -873,10 +874,14 @@ function updatePeoplePanel() {
   }
 }
 
+// Exterior-only scene objects stay hidden even when their own updates change visibility.
+const outdoorScene = new OutdoorScene(renderer.scene);
+const outdoorEffects = outdoorScene.group;
+
 // Skidmarks & Vehicle Damage / Explosion VFX
 const skidmarks = new SkidmarkManager(renderer.scene, regionMap);
-const foamWash = new FoamWashVfx(renderer.scene);
-const damageVfx = new DamageVfxManager(renderer.scene);
+const foamWash = new FoamWashVfx(outdoorEffects);
+const damageVfx = new DamageVfxManager(outdoorEffects);
 let explosionShakeTimer = 0;
 let explosionShakeMag = 0;
 
@@ -895,7 +900,7 @@ const npcManager = new NpcManager({
       Math.hypot(player.x - x, player.z - z));
   },
 });
-const policeView = new PoliceView(renderer.scene, regionMap);
+const policeView = new PoliceView(outdoorEffects, regionMap);
 let respawns = 0;
 const captureScreen = document.getElementById("captureScreen");
 const captureSound = new Audio(new URL("../assets/music/sfx/erro.mp3", import.meta.url).href);
@@ -1005,28 +1010,28 @@ const resolveObjectiveParkingBox = (objective) => resolveDestinationParkingSpot(
   sampledRoads: minimapRoads,
   fallbackToRoadStall: true,
 });
-const missionMarker = new MissionMarker(renderer.scene,
+const missionMarker = new MissionMarker(outdoorEffects,
   (x, z) => surfaceHeight(x, z, regionMap),
   { resolveParkingBox: resolveObjectiveParkingBox });
 const missionInteractionVisual = new MissionInteractionVisual(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
 const curbsideMissionVisual = new CurbsideMissionVisual(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
-const waypointMarker = new MissionMarker(renderer.scene,
+const waypointMarker = new MissionMarker(outdoorEffects,
   (x, z) => surfaceHeight(x, z, regionMap),
   { showChevron: false });
 ownedBayMarkers = new OwnedGarageBayMarkers(renderer.scene,
   (x, z) => surfaceHeight(x, z, regionMap));
 syncOwnedGarageBayMarkers();
-const raceMarker = new MissionMarker(renderer.scene, null);
-const companionMarker = new MissionMarker(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap));
+const raceMarker = new MissionMarker(outdoorEffects, null);
+const companionMarker = new MissionMarker(outdoorEffects,(x,z)=>surfaceHeight(x,z,regionMap));
 const companionSpotRing = new THREE.Mesh(new THREE.RingGeometry(.53,.60,26),
   new THREE.MeshBasicMaterial({color:0xed69b4,transparent:true,opacity:.83,side:THREE.DoubleSide,depthWrite:false}));
 companionSpotRing.rotation.x=-Math.PI/2;
 companionSpotRing.visible=false;
 renderer.scene.add(companionSpotRing);
 let raceFinish = null;
-const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
+const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(outdoorEffects) : null;
 const docksideLoader = activeRegionId === DOCKSIDE_REGION
-  ? new DocksideLoader(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap)) : null;
+  ? new DocksideLoader(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap)) : null;
 const crimeUi = new CrimeUI({ onLevelUp: isTouchDevice ? showPickupToast : null });
 
 // Interiors + pickups derive from the same anchors the server uses, so
@@ -1245,6 +1250,7 @@ function isCrossingDoor() {
   return Boolean(interiorTransition.pending || pendingInteriorDoor || pendingInteriorExit);
 }
 function setOutdoorVisible(visible) {
+  outdoorScene.setVisible(visible);
   island.group.visible = visible;
   world.group.visible = visible;
   worldVehicles.group.visible = visible;
