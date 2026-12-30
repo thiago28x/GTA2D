@@ -23,7 +23,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - [ ] **P1 seasonal dresses** — pricing and checkout pending. Existing account unlocks work from home wardrobes. No relationship progress or seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
 - [ ] **P1 load:** v21 live with load bundle (−53% desktop / −57% emulated mobile in matched QA); integrated candidate keeps viewport-first boot and bundling. Real phone test pending. `docs/game-load-performance.md`.
-- [ ] **P1 performance:** profile Map 1 slow frames on Lenovo/phone at fixed visuals; distinguish GPU, simulation/network and cold mesh builds. No big visually safe gain proven yet; `docs/city-rendering-visual-first-plan.md`.
+- [ ] **P1 performance:** Tasks 1-5 on dev (RTX 2050 shoreline GPU -26%, not city-wide FPS); tasks 6-10 handed to next Codex via `ANA-CODEX-TODO.md`. Busy-street benchmarks at fixed settings, shoreline only for water; see `docs/performance-decisions.md`.
 - [ ] **P1 Vice Key missions:** live cards now use real linked venue actions, beach rescue and curbside NPC handoffs; Phone Missions supports server-acknowledged resume/restart/retry; preserve mission version/receipts, parking and player control restoration. Manual full drive-through on target devices remains pending. See `docs/vice-key-mission-location-audit.md`.
 - [ ] **P2 email:** SES sender adapter exists; auth/receipt integration not verified. Confirm before wiring or sending.
 

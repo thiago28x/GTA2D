@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
 
+**Current status (Dec 30, 12:52 BRT):** Tasks 1-5 integrated into dev at 339c6e93; Windows hardware results below are historical measurement, not a city-wide guarantee. Task 10 remains withheld after mixed measurements, and tasks 6-9 are pending. See [ANA-CODEX-TODO.md](../ANA-CODEX-TODO.md) for all five remaining investigations. Later recovery/archive descriptions below are retained as historical evidence, not current integration status.
+
 ## Protect the gains
 
 - Treat performance as a feature contract. Preserve player-selected draw distance, pixel scale, haze, lighting, silhouettes, readable signs, animation, collision, navigation, simulation and game rules. Optimize duplicate or unnecessary work before reducing quality.
