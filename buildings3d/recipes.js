@@ -2381,10 +2381,7 @@ export function generateRecipeFromSeed(seed, archetype = null) {
   if (archetype === "beigeCompliance") {
     return { ...structuredClone(PRESETS.beige_compliance), seed };
   }
-  if (archetype === "waveMall") {
-    const palette = structuredClone(pick(rng, Object.values(PALETTES)));
-    return { ...structuredClone(PRESETS.tidal_wave_mall), seed, palette };
-  }
+  if (archetype === "waveMall") return { ...structuredClone(PRESETS.tidal_wave_mall), seed };
   const allArchetypes = [
     "bungalow",
     "porchCottage",

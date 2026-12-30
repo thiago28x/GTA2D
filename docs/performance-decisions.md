@@ -258,3 +258,5 @@ The camera target changes after sync. A previous-frame check could miss a reveal
 ## 2026-12-30 · Tidal Wave exterior
 
 Keep the single-storey shell on the existing landmark with opaque color batches and one native lettering block. The archived model and recipe are outside the import graph. Isolated Chrome r170 mesh inspection at native scale against e9d60367 showed 23 → 12 meshes, 2,704 → 2,732 triangles and peak height 8.68 → 5.45 m. No new textures, lights, frame callbacks or indoor imports. These are asset counts only. City frame times, GPU, memory and startup were not measured for this local art edit.
+
+Aqua Paradise follow-up. The saved Vice Key seed substituted Sunny Canary colors at placement. Preserve the authored palette during placement and preview generation. Verified generated mesh colors on the saved seed. No geometry or frame loop changes.
