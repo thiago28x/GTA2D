@@ -1,22 +1,10 @@
-import { expect, mock, test } from "bun:test";
+import { expect, mock, onTestFinished, spyOn, test } from "bun:test";
 import fs from "node:fs";
 import * as THREE from "./vendor/three.module.min.js";
+import { installNpcPixelCanvas } from "../scripts/test-fixtures/npc-pixel-canvas.mjs";
+import { getNpc } from "../shared/npc-registry.js";
 
 mock.module("three", () => THREE);
-mock.module("../npcs3d/builders.js", () => ({
-  buildNpc: () => ({
-    group: new THREE.Group(),
-    parts: {
-      bodyPivot: new THREE.Group(),
-      leftArmPivot: new THREE.Group(),
-      rightArmPivot: new THREE.Group(),
-      leftElbow: new THREE.Group(),
-      rightElbow: new THREE.Group(),
-    },
-    setPose() {},
-    dispose() {},
-  }),
-}));
 const { MissionMarker, DocksideLoader } = await import("./mission-world.js");
 const { docksideLocations } = await import("../shared/dockside-playtest.js");
 const { LOAD_WALK_MS, LOAD_PAUSE_MS, UNLOAD_MS } = await import("../shared/dockside-mission.js");
@@ -92,10 +80,14 @@ test("Dockside Drop and car-required missions use green dashed parking rectangle
 test("DocksideLoader animates crate loading at Citrus Fish Packing and unloading at Sundial Bait & Ice", () => {
   const loc = docksideLocations(viceKeyMap);
   const scene = new THREE.Scene();
+  const fixture = installNpcPixelCanvas(THREE);
+  onTestFinished(() => fixture.restore());
   const loader = new DocksideLoader(scene, () => 0);
 
   // 1. Load stage: carry crate to van rear, lean/drop into van, walk back empty.
-  const now = Date.now();
+  const now = 1_800_000_000_000;
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
   const loadObj = (elapsed) => ({
     status: "active",
     stepIndex: 2,
@@ -112,6 +104,9 @@ test("DocksideLoader animates crate loading at Citrus Fish Packing and unloading
   loader.update(loadObj(LOAD_WALK_MS * 0.5));
   loader.tick(0.05, noseInVan);
   expect(loader.group.visible).toBe(true);
+  const carrier = loader.worker;
+  expect(carrier.config.id).toBe(getNpc("travis-philips").bodyPreset);
+  expect(loader.crate.parent).toBe(loader.worker.group);
   expect(loader.deliveryBay.visible).toBe(false);
   expect(loader.crate.visible).toBe(true);
   expect(loader.worker.parts.leftArmPivot.rotation.x).toBeLessThan(-0.8);
@@ -132,10 +127,12 @@ test("DocksideLoader animates crate loading at Citrus Fish Packing and unloading
   loader.update({
     status: "active",
     stepIndex: 3,
-    objective: { ...loc.BAIT_SHOP, dockside: { stage: "delivery", phase: "unloading", phaseStartedAt: Date.now() - UNLOAD_MS * 0.85 } },
+    objective: { ...loc.BAIT_SHOP, dockside: { stage: "delivery", phase: "unloading", phaseStartedAt: now - UNLOAD_MS * 0.85 } },
   });
   loader.tick(0.05, delVan);
   expect(loader.group.visible).toBe(true);
+  expect(loader.crate.parent).toBe(loader.worker.group);
+  expect(carrier.group.parent).toBeNull();
   expect(loader.deliveryBay.visible).toBe(true);
   expect(loader.crate.visible).toBe(true);
 

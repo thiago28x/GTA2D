@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { buildNpc } from "../npcs3d/builders.js";
+import { getNpc } from "../shared/npc-registry.js";
 import { createNameTag } from "./nametag.js";
 import { LOAD_PAUSE_MS, LOAD_WALK_MS, UNLOAD_MS } from "../shared/dockside-mission.js";
 import { DEFAULT_CAR_PARKING_SIZE, isCarParkingObjective } from "../shared/building-parking.js";
@@ -533,7 +534,7 @@ function samplePath(start, mid, end, t) {
 
 /**
  * Dockside Drop loading & unloading sequence:
- * - At Citrus Fish Packing ("load"): a dock worker carries a crate from the
+ * - At Citrus Fish Packing ("load"): Travis carries a crate from the
  *   warehouse staging pallet around to the back of Redban's parked van, sets
  *   it inside, and walks back.
  * - At Sundial Bait & Ice ("delivery"): a dock worker waits by the painted
@@ -548,11 +549,10 @@ export class DocksideLoader {
     this.group = new THREE.Group();
     this.group.visible = false;
     scene.add(this.group);
-    this.worker = buildNpc(WORKER_CONFIG);
+    this.worker = null;
     this.crate = crateMesh(0.66);
     this.crate.position.set(0, 1.18, 0.48);
-    this.worker.group.add(this.crate);
-    this.group.add(this.worker.group);
+
     // Staging pallet + waiting crates beside the active drop bay.
     this.props = new THREE.Group();
     const pallet = new THREE.Mesh(
@@ -708,6 +708,17 @@ export class DocksideLoader {
     }
 
     const stageChanged = this.stage !== stage;
+    if (stageChanged) {
+      const actor = stage === "load"
+        ? (this.travis ??= buildNpc(getNpc("travis-philips").bodyPreset))
+        : (this.receiver ??= buildNpc(WORKER_CONFIG));
+      if (this.worker !== actor) {
+        this.worker?.group.removeFromParent();
+        this.worker = actor;
+        actor.group.add(this.crate);
+        this.group.add(actor.group);
+      }
+    }
     this.postDelivery = null;
     this.objective = objective;
     this.stage = stage;
