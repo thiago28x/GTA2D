@@ -100,7 +100,7 @@ function at(site, dx, dz, baseRotation) {
   return { x: site.pos[0] + dx * cos + dz * sin, z: site.pos[2] - dx * sin + dz * cos };
 }
 
-export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
+export function wakeUpBrokeLocations(map, { allowUnplaced = false, getMarinaColliders } = {}) {
   if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Wake Up Broke only takes place on Vice Key");
   const home = landmark(map, WAKE_HOME_ID, allowUnplaced);
   const bay = getEffectiveParkingSpots(home).find(s => s.allowedModels?.includes(WAKE_CAR_ID) && s.spawnChance !== 0);
@@ -121,8 +121,8 @@ export function wakeUpBrokeLocations(map, { allowUnplaced = false } = {}) {
       "jake-duval": storyPoint(map, "wake.jake", byHome(5.25, .825)),
       "luana-caminos": luana,
       "travis-philips": storyPoint(map, "wake.travis", byTrailer(-3.073, -4.775)),
-      [DOCKSIDE_NPC]: dryMarinaNpcOrPark(map, "wake.redban", 6.2, 0.2, { allowUnplaced }),
-      "bob-mechanic": dryMarinaNpcOrPark(map, "wake.bob", 4.6, -4.4, { allowUnplaced }),
+      [DOCKSIDE_NPC]: dryMarinaNpcOrPark(map, "wake.redban", 6.2, 0.2, { allowUnplaced, getMarinaColliders }),
+      "bob-mechanic": dryMarinaNpcOrPark(map, "wake.bob", 4.6, -4.4, { allowUnplaced, getMarinaColliders }),
     },
   };
 }

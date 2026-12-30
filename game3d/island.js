@@ -779,7 +779,7 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
 export function buildIslandTerrain(map = null, roadFootprints = null, {
-  editorTerrainChunks = false, editorStaticMatrices = false, gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight, editorPartialTerrainUploads = true,
+  editorTerrainChunks = false, editorStaticMatrices = false, gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight, editorPartialTerrainUploads = true, indexShoreline = false,
 } = {}) {
   // This map has been finalized before gameplay boot. Register before the
   // expensive cap tessellation and road build, not after it. The editor
@@ -825,7 +825,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   const shoreSandMat = createPixelMaterial(harbor ? "#948873" : "#ecd8a4");
   const shoreWallMat = createPixelMaterial(harbor ? "#736a59" : "#c9b386");
   const stainedBankMat = createPixelMaterial("#ffffff", { vertexColors: true });
-  const water = new WaterSystem(map);
+  const water = new WaterSystem(map, { indexShoreline });
   const oceanMat = water.oceanMaterial;
   const surfaceBias = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
   const markingBias = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
