@@ -1,7 +1,14 @@
 import "../landing-i18n.js";
 import { createLandingAutoJoin, createLandingSession } from "./landing-session.js";
+import { isFeatureEnabled } from "./platform-runtime.js";
 
 (function () {
+  if (!isFeatureEnabled("externalStore")) {
+    document.querySelectorAll('a[href*="showroom.html"], #seasonalEntry, #authCommerceBack').forEach(function (el) {
+      el.hidden = true;
+      el.style.display = 'none';
+    });
+  }
   var modal = document.getElementById('authModal'),
     tabLogin = document.getElementById('tabLogin'), tabSignup = document.getElementById('tabSignup'),
     nameField = document.getElementById('nameField'), title = document.getElementById('authTitle'),
@@ -418,6 +425,14 @@ import { createLandingAutoJoin, createLandingSession } from "./landing-session.j
   }
   var googleButtonLoader;
   function initGoogleAuth() {
+    // Play Store v1: web GIS popup is blocked in Android WebView.
+    // TODO(android-v1.1): wire native Android Credential Manager -> POST /auth/google
+    // after Play App Signing provides the production SHA-1 fingerprint.
+    if (!isFeatureEnabled("webGoogleAuth")) {
+      var googleSection = document.getElementById('googleAuthSection');
+      if (googleSection) googleSection.hidden = true;
+      return Promise.resolve();
+    }
     if (!googleButtonLoader) {
       googleButtonLoader = import('./landing-google.js').then(function (google) {
         return google.createGoogleButton({

@@ -7,6 +7,7 @@ import { normalizePlayerMesh } from "../data/player-meshes.js";
 import { WARDROBE_DEFAULT_LOOK } from "../shared/home-wardrobe.js";
 import { soloEconomy } from "./solo-economy.js";
 import { GameRoom } from "../shared/room.js";
+import { checkpointPose } from "../shared/room-persistence.js";
 import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { C2S, S2C, decodeMessage } from "../shared/protocol.js";
 import { NpcService } from "../shared/npc-service.js";
@@ -33,6 +34,16 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
       try { localStorage.setItem(storageKey,JSON.stringify(contacts)); } catch {}
     },
   };
+  const positionKey = "turboVice.soloInterior.v1:" + regionId;
+  const economy = soloEconomy(500,{playerMesh:look,onPlayerMesh});
+  const savePosition = (_id, state) => {
+    try {
+      if (state.interior) localStorage.setItem(positionKey,JSON.stringify({
+        x:state.x,z:state.z,heading:state.heading,interior:state.interior,
+      }));
+      else localStorage.removeItem(positionKey);
+    } catch {}
+  };
   const room = new GameRoom({
     map,
     regionId,
@@ -42,9 +53,17 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
     maxPlayers: 1,
     npcs: new NpcService(companionStore, regionId, map),
     store: {
-      ...soloEconomy(500,{playerMesh:look,onPlayerMesh}),
-      savePlayerCheckpoint: async () => {},
-      savePlayerCheckpointsBatch: async () => {},
+      ...economy,
+      async loadOrCreatePlayer(args) {
+        const player = await economy.loadOrCreatePlayer(args);
+        try {
+          const saved = JSON.parse(localStorage.getItem(positionKey) || "null");
+          if(saved?.interior && [saved.x,saved.z,saved.heading].every(Number.isFinite)) return {...player,...saved};
+        } catch {}
+        return player;
+      },
+      savePlayerCheckpoint: async (id,state) => savePosition(id,state),
+      savePlayerCheckpointsBatch: async entries => { for(const entry of entries)savePosition(entry.playerId,entry); },
     },
   });
   const id = "solo";
@@ -139,6 +158,11 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
     },
   };
   net.soloRoom = room;
+  globalThis.window?.addEventListener("pagehide", () => {
+    net.flushInteriorInput();
+    const actor = room.players.get(id);
+    if(actor) savePosition(id,checkpointPose(actor));
+  });
   net.state = NET_STATE.ONLINE;
   net.onWelcome(welcomePayload);
   net.onStatusChange({ status: "offline" });

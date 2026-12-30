@@ -34,6 +34,7 @@ import { CHERRY_POPPERS, cherryPoppersBodyParts } from "./cherry-poppers.js";
 import {COLLECTION_MUSEUM,collectionMuseumBody} from "./collection-museum.js";
 import { PELICAN_BANK, pelicanBankBody } from "./pelican-bank.js";
 import { luckyTideCasinoBody, luckyTideCasinoBodyParts } from "./lucky-tide-casino.js";
+import { viceLandmarkFootprint } from "./vice-landmarks.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
 import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
@@ -180,6 +181,12 @@ export function getApproxBuildingSize(recipe, scale = 1.0) {
     const body=collectionMuseumBody(factor);size.bodyParts=[body];size.skipLegacyParking=true;
     size.body={halfW:body.halfW,halfD:body.halfD,offsetZ:body.z};
   }
+  if (arch === "viceLandmark") {
+    const {body,parts}=viceLandmarkFootprint(recipe.viceLandmark,factor);
+    size.body=body;
+    size.bodyParts=parts;
+    size.skipLegacyParking=true;
+  }
   if (arch === "luckyTideCasino") {
     const body=luckyTideCasinoBody(factor,recipe.casino);
     size.bodyParts=luckyTideCasinoBodyParts(factor,recipe.casino);
@@ -283,6 +290,10 @@ function lotSize(recipe, scale) {
   }
   if (arch === "collectionMuseum") {
     const w=COLLECTION_MUSEUM.lotW*effectiveScale,d=COLLECTION_MUSEUM.lotD*effectiveScale;
+    return {w,d,radiusX:w/2,radiusZ:d/2};
+  }
+  if (arch === "viceLandmark") {
+    const [w,d]=recipe.viceLandmark.lot.map(n=>n*effectiveScale);
     return {w,d,radiusX:w/2,radiusZ:d/2};
   }
   if (arch === "luckyTideCasino") {

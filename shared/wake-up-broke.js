@@ -22,17 +22,19 @@ export const WAKE_STEPS = Object.freeze([
 
 // Cue times leave room for each English voice line (see WAKE_INTRO_VOICE_EN
 // seconds) plus a short beat, so subtitles and speech never overlap.
+// Times are seconds into the cutscene: crash at 1.6, Travis/Luana exit
+// 3.12-4.42, so dialogue only starts once they are out of the car.
 export const WAKE_INTRO_CUES = Object.freeze([
-  [0.7, "travis-philips", "wake.intro.travis.drive"],
-  [4.61, "luana-caminos", "wake.intro.luana.crash"],
-  [10.05, "travis-philips", "wake.intro.travis.wall"],
-  [13.09, "luana-caminos", "wake.intro.luana.stuff"],
-  [17.2, "travis-philips", "wake.intro.travis.jake"],
-  [22.99, "luana-caminos", "wake.intro.luana.gta"],
-  [25.78, "travis-philips", "wake.intro.travis.worse"],
-  [30.25, "luana-caminos", "wake.intro.luana.job"],
+  [4.70, "travis-philips", "wake.intro.travis.drive"],
+  [8.61, "luana-caminos", "wake.intro.luana.crash"],
+  [14.05, "travis-philips", "wake.intro.travis.wall"],
+  [17.09, "luana-caminos", "wake.intro.luana.stuff"],
+  [21.20, "travis-philips", "wake.intro.travis.jake"],
+  [26.99, "luana-caminos", "wake.intro.luana.gta"],
+  [29.78, "travis-philips", "wake.intro.travis.worse"],
+  [34.25, "luana-caminos", "wake.intro.luana.job"],
 ]);
-export const WAKE_INTRO_END = 37.4;
+export const WAKE_INTRO_END = 41.4;
 // English voice for the crash intro only; other languages slot in beside
 // assets/voice/wake-intro/en/ later. Travis: loud raspy gravel, speed 115.
 // Luana: angry/bright, speed 112.

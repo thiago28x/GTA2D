@@ -42,6 +42,7 @@ export const PUBLIC_ROOT_FILES = new Set([
   "landing-i18n.js",
   "features.html",
   "features.js",
+  "privacy.html",
   "models.html",
   "cars.html",
 ]);

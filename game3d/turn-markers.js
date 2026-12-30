@@ -1,6 +1,7 @@
 import * as THREE from "three";
+import { dividedRoadLayout, getRoadTypeSpec } from "../shared/road-network.js";
 
-const SPACING = 4.5;
+const SPACING = 5.4;
 const COUNT = 10;
 const REACH = SPACING * COUNT;
 const SMOOTH = 2.4;
@@ -31,9 +32,42 @@ function sampleRoad(route, start, distance) {
   return route.at(-1);
 }
 
+export function roadLaneOffsetAt(x, z, sampledRoads) {
+  if (!Array.isArray(sampledRoads) || !Number.isFinite(x) || !Number.isFinite(z)) return 0;
+  let bestDistSq = Infinity;
+  let bestRoad = null;
+  for (const road of sampledRoads) {
+    const samples = road?.samples;
+    if (!Array.isArray(samples) || samples.length < 2) continue;
+    const maxDist = (road.width || 6) * 0.65 + 1.5;
+    const maxDistSq = maxDist * maxDist;
+    for (let i = 0; i + 1 < samples.length; i++) {
+      const [ax, az] = samples[i];
+      const [bx, bz] = samples[i + 1];
+      const dx = bx - ax, dz = bz - az;
+      const lenSq = dx * dx + dz * dz;
+      const t = lenSq > 1e-8 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / lenSq)) : 0;
+      const px = ax + dx * t - x;
+      const pz = az + dz * t - z;
+      const dSq = px * px + pz * pz;
+      if (dSq <= maxDistSq && dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestRoad = road;
+      }
+    }
+  }
+  if (!bestRoad) return 0;
+  const spec = getRoadTypeSpec(bestRoad.road?.type);
+  const divided = spec ? dividedRoadLayout(spec) : null;
+  if (divided) return divided.offset;
+  if ((bestRoad.width || 0) >= 5) return Math.max(1.4, bestRoad.width * 0.25);
+  return 0;
+}
+
 export class TurnMarkers {
-  constructor(scene, heightAt) {
+  constructor(scene, heightAt, { laneOffsetAt = null } = {}) {
     this.heightAt = heightAt;
+    this.laneOffsetAt = laneOffsetAt;
     const geometry = new THREE.BufferGeometry();
     const indices = [], colors = [];
     const rim = new THREE.Color(0xe1fbff), blue = new THREE.Color(0x257eff);
@@ -79,12 +113,17 @@ export class TurnMarkers {
       const center = sampleRoad(route, start, d);
       const after = sampleRoad(route, start, d + SMOOTH);
       // Round off the tip of sharp corners and face down the next street.
-      const cx = (before[0] + 2 * center[0] + after[0]) / 4;
-      const cz = (before[1] + 2 * center[1] + after[1]) / 4;
+      let cx = (before[0] + 2 * center[0] + after[0]) / 4;
+      let cz = (before[1] + 2 * center[1] + after[1]) / 4;
       const dx = after[0] - before[0], dz = after[1] - before[1];
       const len = Math.hypot(dx, dz);
       if (len < 0.1) continue;
       const fx = dx / len, fz = dz / len;
+      const laneOffset = this.laneOffsetAt ? this.laneOffsetAt(cx, cz) : 0;
+      if (laneOffset) {
+        cx -= fz * laneOffset;
+        cz += fx * laneOffset;
+      }
       const old = previous.find(c => Math.abs(c.cx - cx) < 0.01 && Math.abs(c.cz - cz) < 0.01 &&
         c.fx * fx + c.fz * fz > 0.9999);
       const plane = old || this.roadPlane(cx, cz, fx, fz);

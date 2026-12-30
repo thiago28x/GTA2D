@@ -8,6 +8,7 @@ import {
   NPC_TOP_STYLES,
 } from "./archetypes.js";
 import {CASINO_NPC_PRESETS} from "./casino-presets.js";
+import {LANDMARK_NPC_PRESETS} from "./landmark-presets.js";
 
 /**
  * Coastal island color palettes tuned to stay readable against our
@@ -169,6 +170,7 @@ export const NPC_PRESETS = [
 export const NPC_STUDIO_PRESETS = [
   ...NPC_PRESETS,
   ...CASINO_NPC_PRESETS,
+  ...LANDMARK_NPC_PRESETS,
   { id: "firefighter", name: "Firefighter", body: "heavy", skin: "#b87a50", topStyle: "turnoutCoat", topColor: "#ad7841", patternColor: "#e2ed55", undershirtColor: "#353238", bottomStyle: "turnoutPants", bottomColor: "#a27446", shoesColor: "#292930", hair: "short", hairColor: "#382725", beard: "none", hat: "fireHelmet", hatColor: "#e4a521", glasses: "none" },
   { id: "fishnet_clubber", name: "Fishnet Clubber", body: "glam", bustShape: "contoured", skin: "#e8b48a",
     topStyle: "clubCorset", topColor: "#292331", patternColor: "#4af0d6", bottomStyle: "miniSkirt", bottomColor: "#23202e",

@@ -312,4 +312,28 @@ describe("Parking spots system", () => {
     expect(seen.has("fireTruck")).toBe(true);
     expect(seen.has("policeCruiser") || seen.has("policeSUV") || seen.has("swatVan")).toBe(true);
   });
+
+  test("authored parking spot vehicles record their ownerId for editor dragging", () => {
+    const owner = {
+      id: "test-owner-building",
+      source: "added",
+      category: "building",
+      assetType: "house:modern",
+      pos: [0, 0, 20],
+      rotY: 0,
+      scale: 1,
+      deleted: false,
+      parkingSpots: [{ id: "bay-1", offset: [4, 4], headingOffset: 0, allowedCategories: ["sedan"], allowedModels: [], spawnChance: 1, respawnDelay: 0 }],
+    };
+    const map = normalizeIslandMap({
+      version: 2,
+      regionId: "vice-key-1",
+      terrain: { noParkedVehicles: true, halfLen: 120, halfWidth: 80 },
+      roads: { paths: [] },
+      objects: [owner],
+    }, "vice-key-1");
+    const { initialParkedVehicles } = buildIslandStaticLayout({ map, generatedLotsOnly: true });
+    expect(initialParkedVehicles.length).toBeGreaterThanOrEqual(1);
+    expect(initialParkedVehicles.every(v => v.ownerId === owner.id)).toBe(true);
+  });
 });

@@ -114,6 +114,7 @@ export function applyStudioRoutine(entry,clip,elapsed){
       entry.npc.group.add(bench);
       entry.routinePreview.fixture=bench;
       entry.routinePreview.fixtureY=(slat.centerY+slat.thickness*.5)*scale+entry.npc.group.position.y;
+      entry.routinePreview.benchEdge=slat.depth*.5*scale;
     }
   }
   if(clip.previewRoutine==="grocery"){
@@ -122,6 +123,6 @@ export function applyStudioRoutine(entry,clip,elapsed){
   }else{
     const remaining=clip.duration-elapsed;
     const settle=ambientTowelPose(clip.id)?TOWEL_SETTLE_SECONDS:ambientBenchPose(clip.id)?BENCH_SETTLE_SECONDS:.6;
-    applyAmbientLifePose(entry.routinePreview,{pose:clip.id,animPhase:remaining>settle?elapsed:-Math.max(.01,remaining),previewWaterY:0},undefined,entry.routinePreview.fixtureY);
+    applyAmbientLifePose(entry.routinePreview,{pose:clip.id,animPhase:remaining>settle?elapsed:-Math.max(.01,remaining),previewWaterY:0},undefined,entry.routinePreview.fixtureY,entry.routinePreview.benchEdge);
   }
 }

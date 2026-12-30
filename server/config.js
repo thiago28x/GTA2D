@@ -1,3 +1,17 @@
+export const CAPACITOR_ANDROID_ORIGIN = "https://localhost";
+
+function parseCorsOrigins(env) {
+  const configured = String(env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowCapacitor = String(env.ALLOW_CAPACITOR_ORIGIN ?? "true").toLowerCase() !== "false";
+  if (allowCapacitor && !configured.includes(CAPACITOR_ANDROID_ORIGIN)) {
+    configured.push(CAPACITOR_ANDROID_ORIGIN);
+  }
+  return configured;
+}
+
 function num(val, fallback) {
   const n = Number(val);
   return Number.isFinite(n) && n > 0 ? n : fallback;
@@ -33,6 +47,6 @@ export function loadConfig(env = process.env) {
     metaPixelId: String(env.META_PIXEL_ID || "").trim(),
     trustProxy: String(env.TRUST_PROXY ?? "true").toLowerCase() === "true",
     adminEmails: String(env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
-    corsOrigins: String(env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173").split(",").map((s) => s.trim()).filter(Boolean),
+    corsOrigins: parseCorsOrigins(env),
   };
 }

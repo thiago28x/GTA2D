@@ -1,17 +1,18 @@
 // Preview in NPC Studio without adding these looks to outdoor or player pools.
+import {CASINO_DRESS_STYLES,CASINO_DRESS_COLORS,casinoDressConfig} from "../shared/casino-wardrobe.js";
 const gown={body:"glam",bustShape:"contoured",topStyle:"dress",bottomStyle:"skirt",shoesStyle:"heels",makeup:"glam"};
 const tux={body:"regular",topStyle:"jacket",bottomStyle:"pants",undershirtColor:"#f7edda",shoesColor:"#231f2b",formalTie:"bow"};
-export const CASINO_NPC_PRESETS=Object.freeze([
+const corePresets=[
   {...gown,id:"casino_velvet_rose",name:"Casino: Velvet Rose",skin:"#d69a6c",
     hair:"bun",hairColor:"#211822",lipColor:"#bd243e",topColor:"#a22946",bottomColor:"#a6314b",
     shoesColor:"#531525",atelierDress:"xmas-velvet-kiss",clutchColor:"#341d2e"},
-  {...gown,id:"casino_champagne_deco",name:"Casino: Champagne Deco",skin:"#8d5636",
+  {...gown,id:"casino_champagne_deco",name:"Casino: Champagne Deco",skin:"#b88965",
     hair:"bob",hairColor:"#211b20",lipColor:"#b1535e",topColor:"#ce9c66",bottomColor:"#aa754c",
     shoesColor:"#a46e45",atelierDress:"xmas-champagne-christmas",clutchColor:"#e5c696"},
   {...gown,id:"casino_emerald_silk",name:"Casino: Emerald Silk",skin:"#f5cba7",body:"woman",
     hair:"sidePartLong",hairColor:"#ae5531",lipColor:"#a93643",topColor:"#167961",bottomColor:"#27957d",
     shoesColor:"#225546",atelierDress:"xmas-mistletoe-muse",clutchColor:"#d1a66a"},
-  {...gown,id:"casino_sapphire_beads",name:"Casino: Sapphire Beads",skin:"#5e3824",
+  {...gown,id:"casino_sapphire_beads",name:"Casino: Sapphire Beads",skin:"#c39976",
     hair:"afro",hairColor:"#21191f",lipColor:"#b9517e",topColor:"#365e9b",bottomColor:"#436fae",
     shoesColor:"#283a61",atelierDress:"xmas-champagne-christmas",atelierPalette:{
       edge:["#294577",.52,.21],pale:["#e0e9ff",.38,.27],gold:["#a3bdf0",.42,.36]
@@ -37,4 +38,13 @@ export const CASINO_NPC_PRESETS=Object.freeze([
   {...tux,id:"casino_staff_server",name:"Casino: Floor Attendant",skin:"#916145",
     hair:"short",hairColor:"#2d2028",topColor:"#cfb992",bottomColor:"#333046",
     patternColor:"#944761",undershirtColor:"#fff0d0"},
-].map(p=>Object.freeze(p)));
+];
+const studioWardrobe=CASINO_DRESS_STYLES.flatMap(style=>{
+  const muse=corePresets.find(p=>p.id===style.muse);
+  return CASINO_DRESS_COLORS.map(color=>({
+    ...muse,...casinoDressConfig(style.id,color.id),
+    id:"casino_dress_"+style.id+"_"+color.id,
+    name:"Casino: "+style.name+" · "+color.name,
+  }));
+});
+export const CASINO_NPC_PRESETS=Object.freeze([...corePresets,...studioWardrobe].map(Object.freeze));

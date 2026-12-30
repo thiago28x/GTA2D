@@ -1,7 +1,9 @@
 import { serviceRoom, serviceProp as p, segment as wall, zone } from "./service-room-layout.js";
 import { LUCKY_TIDE_CASINO } from "./lucky-tide-casino.js";
+import { luckyTideAnnex as annex } from "./lucky-tide-annex.js";
 
 const PI=Math.PI, width=32, depth=22;
+const entryX=LUCKY_TIDE_CASINO.canopyX,entryWidth=3.50;
 const deck={x:0,z:-4.95,w:22,d:11.70,y:2.72};
 const stair={x:5.94,z:deck.z+deck.d/2+2.10,w:1.73,d:4.20,h:deck.y};
 const upper=(type,x,z,heading=0,extra={})=>p(type,x,z,heading,{
@@ -23,23 +25,17 @@ const southSlots=slots("moon",Array.from({length:9},(_,i)=>[-13.38+i*.92,9.50,PI
 const divider=(x1,z1,x2,z2,finish="teal",level)=>wall(x1,z1,x2,z2,{
   finish,height:finish==="stall"?1.72:2.29,...(level?{level}:{}),
 });
-const staffWalls=[
-  divider(-16,-6.31,-11.40,-6.31,"service"),
-  divider(-16,-2.68,-11.40,-2.68,"service"),
-  ...[[-11,-9.31],[-7.89,-5.25],[-3.83,-2.68]].map(([a,b])=>divider(-11.40,a,-11.40,b,"service")),
-];
-const bathWalls=[
-  divider(10.65,-8.40,16,-8.40,"bath"),
-  divider(10.65,-2.40,16,-2.40,"bath"),
-  divider(10.65,-8.40,10.65,-4.27,"bath"),
-  divider(10.65,-2.83,10.65,-2.40,"bath"),
-  ...[12.45,14.18].map(x=>divider(x,-8.34,x,-6.21,"stall")),
-  ...[10.78,12.56,14.29].map(x=>divider(x,-6.21,x+.45,-6.21,"stall")),
-];
 const pokerRooms=[
   {label:"Pearl Room",x:-7.20,min:-10.79,max:-3.60,color:"#65969a",light:"#ffcd97"},
   {label:"Coral Room",x:0,min:-3.60,max:3.60,color:"#986383",light:"#ffb1c7"},
   {label:"Moon Room",x:7.20,min:3.60,max:10.79,color:"#5e7894",light:"#99dfda"},
+];
+// The ground support rooms occupy a lower, attached pocket off the west wall.
+const viewRooms=[
+  ...annex.focusRooms,
+  ...pokerRooms.map((r,i)=>({id:["pearl","coral","moon"][i],level:"mezzanine",
+    minX:r.min,maxX:r.max,minZ:-10.79,maxZ:-6.40,ceiling:deck.y+2.33,
+    collection:"private-poker",surface:["#8293a7","#a9869d","#879eb0"][i]})),
 ];
 const pokerWall=(x1,z1,x2,z2)=>divider(x1,z1,x2,z2,"poker","mezzanine");
 const pokerWalls=[
@@ -76,34 +72,16 @@ const groundLamps=[
   pendant(p,2.78,-9.40,"#ffc783"),
   pendant(p,13.40,6.65,"#ffab80",2.88),
   pendant(p,13.40,8.94,"#f9aa92",2.71),
-  ...[-8.22,-4.12,.18,5.07,9.44].map((z,i)=>sconce(p,-15.86,z,PI/2,2.05,i%2?"#82deda":"#ffc48d")),
+  ...[-8.22,-4.12,2.64,5.07,9.44].map((z,i)=>({...sconce(p,-15.86,z,PI/2,2.05,i%2?"#82deda":"#ffc48d"),cutawayGroup:annex.hallGate})),
   ...[-7.36,-4.98,-.24,4.41,8.96].map((z,i)=>sconce(p,15.86,z,-PI/2,2.00,i%2?"#f9b0cc":"#8de4d6")),
   ...[-8.1,-4.5,-1.0,3.7,8.0].map((x,i)=>sconce(p,x,-10.86,0,2.04,i%2?"#fbb3c9":"#ffcc98")),
   ...[[-10.5,-3.15,"#ffca98"],[-7.75,4.23,"#f7a9ce"],[-3.1,8.3,"#ffcb9e"],[4.19,6.83,"#ffd49e"],
        [7.88,-4.01,"#a2e6d5"],[10.02,3.05,"#ffb1cf"],[4.35,-7.51,"#ffbe93"]]
     .map(([x,z,color])=>p("floorLamp",x,z,0,{color,light:{y:1.42,radius:3.03,strength:.86,color}})),
 ];
-const supportRooms=[
-  p("steelShelf",-14.65,-10.45,0,{color:"#72847b"}),
-  p("storageShelf",-15.53,-8.88,PI/2),
-  p("utilitySink",-13.04,-10.46),
-  p("serviceCart",-13.32,-6.87,0,{color:"#879284"}),
-  p("floorDrain",-13.79,-8.22),
-  p("noticeBoard",-13.20,-10.86,0,{y:1.42}),
-  p("steelCabinet",-14.83,-5.73,0),
-  p("storageShelf",-15.54,-4.36,PI/2),
-  p("plasticTotes",-13.26,-5.78),
-  p("handTruck",-15.29,-3.27),
-  ...[-8.62,-4.43].map(z=>p("serviceStrip",-14.00,z,0,{y:2.10,color:"#cdede7"})),
-  ...[11.60,13.31,15.02].map(x=>p("toilet",x,-7.86,0)),
-  ...[-5.40,-4.34,-3.29].map(z=>p("vanity",15.59,z,-PI/2,{color:"#b4d1cd"})),
-  p("entryBench",13.48,-2.77,PI,{color:"#789f9b"}),
-  p("floorDrain",13.42,-5.87),
-  p("serviceStrip",13.12,-5.79,0,{y:2.18,color:"#d5f2e7"}),
-];
 const privatePokerFurniture=pokerRooms.flatMap(({x,color,light})=>[
   upper("casinoPokerTable",x,-8.54,0,{color}),
-  pendant(upper,x,-8.54,"#ffd494",2.86),
+  pendant((type,lx,lz,rot,extra)=>upper(type,lx,lz,rot,{...extra,y:1.91}),x,-8.54,"#ffd494",2.86),
   ...[-.74,.74].flatMap((dx)=>[-1.09,1.09].map(dz=>upper("casinoStool",x+dx,-8.54+dz,0,{color:"#8f5d7b"}))),
   ...[-1.50,1.50].map(dx=>upper("casinoStool",x+dx,-8.54,0,{color:"#a67086"})),
   upper("coffeeTable",x-2.21,-9.99,0,{w:.96,color:"#997674"}),
@@ -126,9 +104,21 @@ const upperLamps=[
 export const luckyTideCasinoRoom=serviceRoom({
   label:LUCKY_TIDE_CASINO.label,
   width,depth,wallHeight:5.33,
-  entryX:LUCKY_TIDE_CASINO.canopyX,entryWidth:3.50,
+  entryX,entryWidth,
   previewElevation:.88,previewAzimuth:.13,
   style:"casino",
+  // Full collision hull of the main hall and the adjoining single-storey
+  // wing. Keep the exterior threshold, central room origin and deck fixed.
+  perimeter:[
+    wall(-16,-11,16,-11,{side:"rear"}),
+    wall(16,-11,16,11,{side:"right"}),
+    ...annex.boundary,
+    wall(-16,11,entryX-entryWidth/2,11,{side:"front"}),
+    wall(entryX-entryWidth/2,11,entryX+entryWidth/2,11,{side:"front",threshold:true}),
+    wall(entryX+entryWidth/2,11,16,11,{side:"front"}),
+  ],
+  floorExtensions:[annex.wing],
+  roomFocus:{rooms:viewRooms,farCamera:8.6,portalCuts:annex.portalCuts},
   exterior:{presetKey:"luckyTideCasino"},
   palette:{wall:"#76c3bb",trim:"#28545f",accent:"#dc7488",floor:"#4e3c50",wood:"#745058",textile:"#77526a"},
   mezzanine:{
@@ -142,7 +132,7 @@ export const luckyTideCasinoRoom=serviceRoom({
       ...pokerRooms.map(r=>({label:r.label,x:r.x,z:-7.28,y:deck.y})),
     ],
   },
-  partitions:[...staffWalls,...bathWalls,...pokerWalls],
+  partitions:[...annex.partitions,...pokerWalls],
   zones:[
     zone(-5.54,-.30,8.10,9.70,"carpet","#4a425e"),
     zone(2.90,-2.41,9.12,6.20,"carpet","#653f55"),
@@ -152,9 +142,9 @@ export const luckyTideCasinoRoom=serviceRoom({
     zone(1.05,7.86,6.1,6.20,"tile","#ad928d"),
     zone(-5.6,6.1,9.6,6.15,"carpet","#554660"),
     zone(-4.40,-8.11,12.8,4.70,"carpet","#4b4055"),
-    zone(13.33,-5.40,5.35,6.0,"tile","#7da8a7"),
-    zone(-13.70,-8.62,4.6,4.65,"tile","#7c8784"),
-    zone(-13.70,-4.50,4.6,3.60,"tile","#748381"),
+    ...annex.zones,
+    zone(13.35,-5.40,5.18,6.00,"carpet","#4e4156"),
+    zone(-13.55,-5.74,4.64,5.25,"carpet","#51485e"),
     zone(12.3,6.62,6.8,6.1,"carpet","#684760"),
   ],
   props:[
@@ -194,7 +184,7 @@ export const luckyTideCasinoRoom=serviceRoom({
     p("steelColumn",-10.76,-10.52,0,{w:.27,d:.27,h:deck.y-.08,color:"#a38475"}),
     p("steelColumn",10.76,-10.52,0,{w:.27,d:.27,h:deck.y-.08,color:"#a38475"}),
     ...groundLamps,
-    ...supportRooms,
+    ...annex.props,
     // High Tide Club: poker in the west, card pits in the east, and a
     // listening lounge on the rail. Leave the stair arrival in open space.
     upper("casinoPokerTable",-4.08,-3.69,0,{color:"#50707a"}),
@@ -214,23 +204,21 @@ export const luckyTideCasinoRoom=serviceRoom({
     upper("parlorPalm",-5.42,.45,0,{h:1.44}),
     ...privatePokerFurniture,
     ...upperLamps,
+    ...annex.trim,
   ],
   signs:[
     ...privatePokerSigns,
-    sign("RESTROOM",10.55,-4.98,2.19,-PI/2,1.48,"#c4eadd"),
-    sign("CLEANING", -11.32,-9.95,2.13,PI/2,1.12,"#f4deac"),
-    sign("SUPPLIES", -11.32,-5.49,2.13,PI/2,1.12,"#f4deac"),
+    ...annex.signs,
     sign("COCKTAIL LOUNGE",15.84,7.74,2.15,-PI/2,2.45,"#ffb3d3"),
     {text:"LUCKY TIDE",x:-.13,z:-10.88,y:2.01,heading:0,w:2.30,h:.45,color:"#f9d0d9"},
     {text:"CASHIER",x:2.78,z:-10.88,y:2.13,heading:0,w:2.24,h:.32,color:"#fff0bb"},
-    {text:"SLOTS",x:-15.87,z:.41,y:2.54,heading:PI/2,w:1.54,h:.38,color:"#ffc4d7"},
+    {text:"SLOTS",x:-15.87,z:4.02,y:2.54,heading:PI/2,w:1.54,h:.38,color:"#ffc4d7",cutawayGroup:annex.hallGate},
     {text:"ROULETTE",x:-5.48,z:-10.88,y:1.38,heading:0,w:1.47,h:.26,color:"#a4e7d6"},
     {text:"HIGH TIDE CLUB",x:.94,z:-10.88,y:4.82,heading:0,w:3.36,h:.43,color:"#f9d9a0",level:"mezzanine"},
   ],
   regions:[
     {label:"Valet entrance",x:LUCKY_TIDE_CASINO.canopyX,z:9.45},
-    {label:"Restroom",x:12.46,z:-4.15},
-    {label:"Janitor corridor",x:-10.38,z:-6.10},
+    ...annex.regions,
     {label:"Guest lounge",x:12.38,z:7.38},
     {label:"Slot bank",x:-5.31,z:.03},
     {label:"Roulette pit",x:1.09,z:-.95},

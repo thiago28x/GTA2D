@@ -445,9 +445,9 @@ export function createRoomCompanions(room) {
       partyPose:{id:a.id,visitId:s.visitId,x:a.x,z:a.z,heading:a.heading,moving}})); } catch {}
   }
   function seatPartner(s) {
-    const {x,z,seat,heading}=s.table.partner;
+    const {x,z,seat,fit,heading}=s.table.partner;
     const browse=s.venue?.mode==="browse";
-    Object.assign(s.actor,{x,z,seat,heading,routine:browse?"browse":"wait",dance:null});
+    Object.assign(s.actor,{x,z,seat,fit,heading,routine:browse?"browse":"wait",dance:null});
     s.dirtyActor=true;s.escort=null;s.stage=browse?"browse":"table";
   }
   function enter(player,visit) {
@@ -469,7 +469,7 @@ export function createRoomCompanions(room) {
   function resumeHome(player,visit) {
     const s=sessions.get(player.id);
     if(!s?.invited || s.home || s.venue || s.stage!=="following" || player.interior!==visit ||
-       !canHost(player,visit) || !canInvite(player,s.profile) || missionOwnsAttention(player))return false;
+       !canHost(visit) || !canInvite(player,s.profile) || missionOwnsAttention(player))return false;
     if(s.actor && !homeCanStand(visit,s.actor)){
       visit.cast=visit.cast.filter(a=>a!==s.actor);
       s.actor=null;
@@ -607,9 +607,8 @@ export function createRoomCompanions(room) {
       ...(alreadyInside?{alreadyInside:true}:{})}));}catch{}
     return !problem;
   }
-  function canHost(player,visit) {
-    return (!player.isImpersonation || room.store?.housingPlaytest===true) &&
-      isHomeInterior(visit?.type) && homeGuestAccess(visit,visit.doorId,visit.property?.id);
+  function canHost(visit) {
+    return isHomeInterior(visit?.type) && homeGuestAccess(visit,visit.doorId,visit.property?.id);
   }
   function canInvite(player,profile) {
     return profile && player.npcs?.ready && player.npcs.durableContacts?.has(profile.id) &&
@@ -631,7 +630,7 @@ export function createRoomCompanions(room) {
     const visit=player.interior;
     // Play As participates in normal housing playtests; never allow it in a
     // release, and still require the exact current server-verified deed.
-    if(!visit || msg.visitId!==visit.visitId || !canHost(player,visit))return finish("home_not_owner");
+    if(!visit || msg.visitId!==visit.visitId || !canHost(visit))return finish("home_not_owner");
     if(visit.busy || missionOwnsAttention(player) || player.mode!==PLAYER_MODE.ON_FOOT || player.vehicleId!=null)
       return finish("home_busy");
     const profile = companionProfile(msg.npcId);

@@ -3,14 +3,21 @@ import { landHeight } from "../shared/island-math.js";
 import { MAX_FENCE_LINES } from "../shared/island-map-schema.js";
 import { resolveStandaloneFences } from "../shared/ground-resolver.js";
 import { closestPointOnSegment2D } from "../shared/road-network.js";
-import { sampleWalkway, validWalkway, MAX_WALKWAYS, WALK_SURFACES, WALK_COLORS } from "../shared/island-walks.js";
+import { sampleWalkway, validWalkway, isWidePromenade, DEFAULT_WALK_WIDTH, WIDE_PROMENADE_WIDTH, MAX_WALKWAYS, WALK_SURFACES, WALK_COLORS } from "../shared/island-walks.js";
 import { createEditorProjectionFrame, sameProjectionValues, createEditorPointProjectionCache } from "./editor-projection-state.js";
 
 const length = ({a, b}) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const $ = id => document.getElementById(id);
 const END_SNAP_PX = 16;
 const surfaceLabel = value => value ? value[0].toUpperCase()+value.slice(1) : "Path";
-const walkLabel = walk => surfaceLabel(walk.surface)+(walk.color ? " · "+walk.color : "");
+const PATH_PATTERNS = [
+  ...Array.from(WALK_SURFACES, value => ({ value, surface: value, label: surfaceLabel(value) })),
+  { value: "wide-promenade", surface: "promenade", width: WIDE_PROMENADE_WIDTH, label: "Wide promenade" },
+];
+const PATTERN_BY_VALUE = new Map(PATH_PATTERNS.map(entry => [entry.value, entry]));
+const walkPattern = walk => isWidePromenade(walk) ? "wide-promenade" : walk.surface;
+const patternLabel = value => PATTERN_BY_VALUE.get(value)?.label || surfaceLabel(value);
+const walkLabel = walk => patternLabel(walkPattern(walk))+(walk.color ? " · "+walk.color : "");
 const isHedgeKind = k => k === "hedge" || k === "box-hedge" || k === "bushy-hedge";
 const HEDGE_COLORS = [
   ["", "Natural", "#468234"],
@@ -23,7 +30,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
   const overlay = $("fenceOverlay"), ctx = overlay.getContext("2d");
   const styles = $("fenceInspector").querySelectorAll("[data-fence]");
   let active = false, drawing = false, kind = "picket", hedgeColor = "";
-  let path = false, surface = "brick", color = "", handle = null;
+  let path = false, pattern = "brick", color = "", handle = null;
   let selected, hover, anchor, preview, press, snapPoint;
   let ground, runs, hits = [], labelHits = [];
   const projectionFrame=createEditorProjectionFrame(),pointCache=createEditorPointProjectionCache();
@@ -62,7 +69,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
 
   function update(message) {
     const line = preview || selected;
-    const label = drawing ? selected ? "Redraw" : path ? "New "+surfaceLabel(surface).toLowerCase()+" path" : "New fence"
+    const label = drawing ? selected ? "Redraw" : path ? "New "+patternLabel(pattern).toLowerCase()+" path" : "New fence"
       : selected?.walk ? `${selected.walk.name} · ${walkLabel(selected.walk)}` : (selected?.key ? "Automatic" : selected?.objectId ? "Placed object" : selected ? "Drawn line" : "Select a fence or path");
     const meters = line?.walk ? line.segments.reduce((sum,s) => sum+length(s),0) : line && length(line);
     $("fenceInfo").textContent = label + (line ? " · " + meters.toFixed(1) + " m" : "");
@@ -81,7 +88,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     $("hedgeColorWrap").hidden = path || !isHedgeKind(kind);
     for (const btn of styles) btn.classList.toggle("active", btn.dataset.fence === kind);
     for (const btn of $("hedgeColors").children) btn.classList.toggle("active", btn.value === hedgeColor);
-    for (const btn of $("pathPatterns").children) btn.classList.toggle("active", btn.value === surface);
+    for (const btn of $("pathPatterns").children) btn.classList.toggle("active", btn.value === pattern);
     for (const btn of $("pathColors").children) btn.classList.toggle("active", btn.value === color);
     canvas.classList.toggle("placing", drawing);
   }
@@ -90,7 +97,7 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
     selected = run;
     path = isPath;
     if (run?.walk) {
-      surface = run.walk.surface;
+      pattern = walkPattern(run.walk);
       color = run.walk.color || "";
     } else if (run) {
       kind = run.kind;
@@ -128,8 +135,15 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
       return select();
     }
     if (index >= MAX_WALKWAYS) return update("Path limit reached.");
-    const walk = {...(old || {id:"path-"+Date.now().toString(36), name:"Footpath", width:1.65}),
-      surface, points:line.walk.points.map(p => p.map(n => Math.round(n*1000)/1000))};
+    const spec = PATTERN_BY_VALUE.get(pattern) || { surface: pattern };
+    const oldPattern = old ? walkPattern(old) : null;
+    const width = !old
+      ? (spec.width ?? DEFAULT_WALK_WIDTH)
+      : pattern === oldPattern
+        ? old.width
+        : (spec.width ?? (oldPattern === "wide-promenade" ? DEFAULT_WALK_WIDTH : old.width));
+    const walk = {...(old || {id:"path-"+Date.now().toString(36), name:"Footpath"}),
+      width, surface: spec.surface, points:line.walk.points.map(p => p.map(n => Math.round(n*1000)/1000))};
     if (color) walk.color = color;
     else delete walk.color;
     if (!validWalkway(walk)) return update("Keep handles at least 0.4 m apart and inside the map.");
@@ -182,13 +196,13 @@ export function createFenceEditor({ canvas, camera, groundPoint, snapValue, reco
       if (btn.classList.contains("active")) return;
       if (group === "pathColors") color = value;
       else if (group === "hedgeColors") hedgeColor = value;
-      else surface = value;
+      else pattern = value;
       if (selected && !drawing) save(selected);
       else update();
     };
     $(group).append(btn);
   }
-  for (const name of WALK_SURFACES) addOption("pathPatterns",name,surfaceLabel(name));
+  for (const {value, label} of PATH_PATTERNS) addOption("pathPatterns",value,label);
   addOption("pathColors","","Natural");
   for (const [name,tint] of Object.entries(WALK_COLORS)) addOption("pathColors",name,name,tint);
   for (const [val,label,tint] of HEDGE_COLORS) addOption("hedgeColors",val,label,tint);

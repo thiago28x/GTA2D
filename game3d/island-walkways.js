@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { addConcretePromenade } from "./beach-promenade.js";
-import { sampleWalkway, WALK_COLORS } from "../shared/island-walks.js";
+import { sampleWalkway, mergeWidePromenadeWalks, WALK_COLORS } from "../shared/island-walks.js";
 import { landHeight, onCustomLand } from "../shared/island-math.js";
 import { harborFinish } from "../buildings3d/harbor-finishes.js";
 import { createWoodPlankTexture } from "../buildings3d/textures.js";
@@ -17,7 +17,7 @@ export function buildIslandWalkways(map) {
   group.name="Pedestrian routes";
   if(!map.terrain?.walkways?.length)return group;
   const mats=new Map();
-  for(const walk of map.terrain.walkways) {
+  for(const walk of mergeWidePromenadeWalks(map.terrain.walkways)) {
     const samples=sampleWalkway(walk.points);
     if (walk.surface === "promenade") {
       addConcretePromenade(group, map, walk, samples, mats);

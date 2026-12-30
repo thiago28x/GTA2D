@@ -27,7 +27,8 @@ export function ambientBenchPlacement(object,map){
   // Sit facing into the open apron, not into the table. One seat per
   // picnic unit is enough to keep the other side of the prop clear.
   const along=picnic?parts.side:.032, apron=(picnic?parts.side+.21:.72)+.51/scale;
-  const place=u=>({id:object.id,heading,height,seat:local(u,along),front:local(u,apron)});
+  const edge=(picnic?parts.depth*.5:parts.depth*.5-along)*scale;
+  const place=u=>({id:object.id,heading,height,edge,seat:local(u,along),front:local(u,apron)});
   return {...place(u),mate:wide?place(.58):null};
 }
 

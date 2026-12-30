@@ -14,6 +14,10 @@ import {
 } from "./visual-polish.js";
 
 const NORMAL_FADE_END = 82;
+const WORLD_OUTLINE_STRENGTH = 0.22;
+const DAYLIT_OUTLINE_STRENGTH = 0.045;
+const INTERIOR_FOLLOW_MAX = 4.60, INTERIOR_FOLLOW_MIN = 2.75;
+const INTERIOR_ZOOM_MAX = INTERIOR_FOLLOW_MAX / INTERIOR_FOLLOW_MIN;
 
 const POST_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -55,6 +59,7 @@ const POST_FRAG = /* glsl */ `
   uniform vec2 uSunScreenPosition;
   uniform float uAspect;
   uniform float uInteriorMode;
+  uniform float uDaylitInterior;
 
   varying vec2 vUv;
 
@@ -133,6 +138,9 @@ const POST_FRAG = /* glsl */ `
   void main() {
     vec4 sceneColor = texture2D(tColor, vUv);
     vec3 base = linearToSRGB(sceneColor.rgb);
+    // Bright glass/ceramic atria should retain texture and white detail
+    // rather than entering the same highlight ramp as a dark nightclub.
+    base /= 1.0 + max(base - vec3(0.76), vec3(0.0)) * (0.32 * uDaylitInterior);
     float dC = readDepth(vUv);
     float skyMask = smoothstep(0.992, 0.9999, dC);
     float viewDist = dC * uCameraFar;
@@ -142,7 +150,8 @@ const POST_FRAG = /* glsl */ `
       float ao = computeStylizedAO(vUv, viewDist);
       vec3 aoTint = mix(vec3(0.30, 0.27, 0.52), vec3(0.44, 0.24, 0.50), uTwilight);
       aoTint = mix(aoTint, vec3(0.32, 0.26, 0.44), uInteriorMode);
-      base *= mix(vec3(1.0), aoTint, ao * (1.0 - skyMask));
+      aoTint = mix(aoTint, vec3(0.48, 0.66, 0.76), uDaylitInterior);
+      base *= mix(vec3(1.0), aoTint, ao * mix(1.0, 0.68, uDaylitInterior) * (1.0 - skyMask));
     }
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
@@ -192,14 +201,14 @@ const POST_FRAG = /* glsl */ `
         float vibAmt = (0.14 + uTwilight * 0.10) * (1.0 - clamp(sat, 0.0, 1.0) * 0.65);
         worldGraded = mix(vec3(gLum), worldGraded, 1.0 + vibAmt);
       } else {
-        float vibAmt = 0.10 * (1.0 - clamp(sat, 0.0, 1.0) * 0.65);
+        float vibAmt = mix(0.10, 0.035, uDaylitInterior) * (1.0 - clamp(sat, 0.0, 1.0) * 0.65);
         worldGraded = mix(vec3(gLum), worldGraded, 1.0 + vibAmt);
       }
 
       // Gentle S-curve micro-contrast for punchy sunlit/shaded separation.
       vec3 sCurve = clamp(worldGraded, 0.0, 1.0);
       sCurve = sCurve * sCurve * (3.0 - 2.0 * sCurve);
-      worldGraded = mix(worldGraded, sCurve, mix(0.15, 0.12, uNightAmount));
+      worldGraded = mix(worldGraded, sCurve, mix(mix(0.15, 0.12, uNightAmount), 0.055, uDaylitInterior));
       base = mix(worldGraded, base, skyMask * (1.0 - uInteriorMode));
 
       // Wide multi-pass selective bloom with soft highlight rolloff so neon/lamps keep rich color.
@@ -207,6 +216,8 @@ const POST_FRAG = /* glsl */ `
       float bloomGain = mix(0.24, 0.52, uTwilight);
       bloomGain = mix(bloomGain, 0.72, uNightAmount);
       bloomGain = mix(bloomGain, 0.84, uInteriorMode);
+      // The mall is a daylit white-tile space; only its true highlights glow.
+      bloomGain = mix(bloomGain, 0.15, uDaylitInterior);
       vec3 softBloom = (wideBloom * bloomGain) / (1.0 + wideBloom * 0.36);
       base += softBloom;
 
@@ -218,12 +229,12 @@ const POST_FRAG = /* glsl */ `
     } else {
       vec2 blurStep = uTexelSize * 2.0;
       vec3 bloom = vec3(0.0);
-      float bloomThresh = mix(0.78, 0.68, uInteriorMode);
+      float bloomThresh = mix(mix(0.78, 0.68, uInteriorMode), 0.96, uDaylitInterior);
       bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2( blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
       bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(-blurStep.x, 0.0)).rgb) - vec3(bloomThresh), 0.0);
       bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0,  blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
       bloom += max(linearToSRGB(texture2D(tColor, vUv + vec2(0.0, -blurStep.y)).rgb) - vec3(bloomThresh), 0.0);
-      base += bloom * mix(0.10 + uTwilight * 0.24, 0.18, uInteriorMode);
+      base += bloom * mix(mix(0.10 + uTwilight * 0.24, 0.18, uInteriorMode), 0.035, uDaylitInterior);
     }
 
     if (uInteriorMode < 0.5 && uIsPerspective > 0.5) {
@@ -298,9 +309,15 @@ const POST_FRAG = /* glsl */ `
       : 1.0;
 
     float edgeWeight = max(depthEdge, normalEdge * 0.30 * normalDistFade);
-    float edge = clamp(edgeWeight, 0.0, 1.0) * uOutlineStrength * (1.0 - distOutlineT * 0.48) * farOutlineFade;
+    // A little more definition on strong, nearby silhouettes keeps walking
+    // characters readable without inking distant exhibit details or creases.
+    float closeSilhouette = uDaylitInterior * uIsPerspective * depthEdge
+      * (1.0 - smoothstep(4.0, 9.0, viewDist)) * smoothstep(adaptiveThreshold, adaptiveThreshold * 2.0, depthDiff);
+    float edge = (clamp(edgeWeight, 0.0, 1.0) * uOutlineStrength + 0.09 * closeSilhouette)
+      * (1.0 - distOutlineT * 0.48) * farOutlineFade;
 
     vec3 nearInk = mix(uOutlineColor, base * 0.42, 0.22);
+    nearInk = mix(nearInk, mix(vec3(0.08, 0.30, 0.39), base, 0.20), uDaylitInterior);
     vec3 farInk = mix(horizonSRGB * 0.34, uOutlineColor, 0.24);
     vec3 inkColor = mix(nearInk, farInk, distOutlineT * 0.85);
     vec3 outCol = mix(base, inkColor, edge);
@@ -314,7 +331,9 @@ export class PixelGameRenderer {
     this.canvas = canvas;
     this.pixelScale = normalizePixelScale(pixelScale);
     this.normalOutlines = quality.normalOutlines ?? true;
-    this.outlineStrength = 0.78;
+    this.outlineStrength = WORLD_OUTLINE_STRENGTH;
+    this.daylitInterior = false;
+    this.nativeDaylit = quality.id !== "low";
     this.visualPolish = "enhanced";
     this.worldTime = 11 / 24;
     this.twilightAmount = 0;
@@ -435,6 +454,7 @@ export class PixelGameRenderer {
       uSunScreenPosition: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 },
       uInteriorMode: { value: 0 },
+      uDaylitInterior: { value: 0 },
     };
 
     const postMat = new THREE.ShaderMaterial({
@@ -456,6 +476,7 @@ export class PixelGameRenderer {
       uTwilight: this.postUniforms.uTwilight,
       uNightAmount: this.postUniforms.uNightAmount,
       uInteriorMode: this.postUniforms.uInteriorMode,
+      uDaylitInterior: this.postUniforms.uDaylitInterior,
     };
     this.bloomExtractScene = new THREE.Scene();
     this.bloomExtractScene.add(new THREE.Mesh(screenQuad, new THREE.ShaderMaterial({
@@ -547,10 +568,14 @@ export class PixelGameRenderer {
         e.preventDefault();
         if (e.deltaY !== 0) {
           const factor = e.deltaY > 0 ? 0.9 : 1.1;
-          const minZoom = this.mode === "overview" ? (this.overviewOutline ? 1 : 0.35) : 0.6;
-          const maxZoom = this.mode === "overview" ? 6 : 1.8;
-          this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
-          if (this.mode === "overview") this.clampOverviewPan();
+          if (this.interiorCamera && this.mode !== "overview") {
+            this._interiorZoom = THREE.MathUtils.clamp((this._interiorZoom ?? 1) * factor, 1, INTERIOR_ZOOM_MAX);
+          } else {
+            const minZoom = this.mode === "overview" ? (this.overviewOutline ? 1 : 0.35) : 0.6;
+            const maxZoom = this.mode === "overview" ? 6 : 1.8;
+            this.zoom = Math.max(minZoom, Math.min(maxZoom, this.zoom * factor));
+            if (this.mode === "overview") this.clampOverviewPan();
+          }
         }
       },
       { passive: false }
@@ -610,6 +635,35 @@ export class PixelGameRenderer {
     };
   }
 
+  get activePixelScale() {
+    return this.daylitInterior && this.nativeDaylit ? 1 : this.pixelScale;
+  }
+
+  setInteriorPostProfile(profile) {
+    const daylit = profile === "daylit";
+    if (this.daylitInterior === daylit) return;
+    this.daylitInterior = daylit;
+    this.postUniforms.uDaylitInterior.value = +daylit;
+    this.postUniforms.uOutlineStrength.value = daylit ? DAYLIT_OUTLINE_STRENGTH : this.outlineStrength;
+    this.resize();
+  }
+
+  setInteriorCamera(active) {
+    if (this.interiorCamera === active) return;
+    if (active) {
+      this._outdoorZoom = this.zoom;
+      const current = Math.max(4, this.cameraSettings.walkingViewHeight / this.zoom);
+      this._interiorZoom = THREE.MathUtils.clamp(INTERIOR_FOLLOW_MAX / current, 1, INTERIOR_ZOOM_MAX);
+      this._interiorDistanceCap = INTERIOR_FOLLOW_MAX;
+    } else if (this.mode === "overview") {
+      this._resumeOutdoorZoom = this._outdoorZoom;
+    } else {
+      this.zoom = this._outdoorZoom ?? this.zoom;
+    }
+    this.interiorCamera = active;
+    if (!active) this.setInteriorPostProfile(null);
+  }
+
   setMode(mode) {
     this.mode = mode;
     if (mode === "overview") {
@@ -624,7 +678,8 @@ export class PixelGameRenderer {
     } else {
       this.camera = this.perspectiveCamera;
       this.elevation = THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
-      this.zoom = 1.0;
+      this.zoom = this._resumeOutdoorZoom ?? 1.0;
+      this._resumeOutdoorZoom = null;
       this.postUniforms.uIsPerspective.value = 1.0;
       this.postUniforms.uCameraNear.value = this.perspectiveCamera.near;
       this.postUniforms.uCameraFar.value = this.perspectiveCamera.far;
@@ -670,8 +725,10 @@ export class PixelGameRenderer {
     this.resize();
   }
 
-  setGraphicsQuality({ shadows, normalOutlines }) {
-    const resize = this.normalOutlines !== normalOutlines;
+  setGraphicsQuality({ id, shadows, normalOutlines }) {
+    const nativeDaylit = id == null ? this.nativeDaylit : id !== "low";
+    const resize = this.normalOutlines !== normalOutlines || (this.daylitInterior && this.nativeDaylit !== nativeDaylit);
+    this.nativeDaylit = nativeDaylit;
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
       // The changed light list also invalidates materials compiled with shadows.
@@ -787,8 +844,13 @@ export class PixelGameRenderer {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
     const useBloom = this.visualPolish === "enhanced";
+    const scale = this.activePixelScale;
+    // The bright atrium omits the normal pass, and its soft highlight halo
+    // does not need a larger render target just because the scene is native.
+    const normalOutlines = this.normalOutlines && !this.daylitInterior;
+    const bloomScale = this.daylitInterior ? Math.max(2, this.pixelScale) : scale;
     const { screenChanged, passesChanged, lowWidth, lowHeight, bloomWidth, bloomHeight } =
-      this.targets.resize(w, h, this.pixelScale, this.normalOutlines, useBloom);
+      this.targets.resize(w, h, scale, normalOutlines, useBloom, bloomScale);
     if (screenChanged) {
       this.renderer.setSize(w, h, false);
       this.perspectiveCamera.aspect = w / h;
@@ -914,7 +976,16 @@ export class PixelGameRenderer {
         : this.cameraSettings.drivingViewHeight;
       const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
       const ordinaryDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
-      const camDist = ordinaryDist+(Math.max(9.2,ordinaryDist)-ordinaryDist)*actorFocus;
+      let camDist = ordinaryDist+(Math.max(9.2,ordinaryDist)-ordinaryDist)*actorFocus;
+      if (this.interiorCamera) {
+        // Keep the close follow framing in every gameplay interior. Tiny
+        // authored rooms may pull in farther without changing orbit input.
+        const limit = THREE.MathUtils.clamp(walkOptions?.interiorFollowDistance ?? INTERIOR_FOLLOW_MAX,
+          INTERIOR_FOLLOW_MIN, INTERIOR_FOLLOW_MAX);
+        const cap = this._interiorDistanceCap ?? INTERIOR_FOLLOW_MAX;
+        this._interiorDistanceCap = cap+(limit-cap)*(1-Math.exp(-8*dt));
+        camDist = Math.max(INTERIOR_FOLLOW_MIN,this._interiorDistanceCap/(this._interiorZoom ?? 1));
+      }
 
       const cosE = Math.cos(this.elevation);
       const sinA = Math.sin(this.azimuth);
@@ -937,7 +1008,7 @@ export class PixelGameRenderer {
       // lower third of the frame and the player has a full sightline to the horizon.
       // When elevation goes negative and camY clamps at ground level, pitch the look
       // target upward so the player can orbit up to see signs, rooftops, and sky.
-      const defaultLookAhead = this.interiorCamera ? 0.6 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
+      const defaultLookAhead = this.interiorCamera ? 0.42 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
       const lookAhead = defaultLookAhead * (1-actorFocus);
       const baseLookY = this.target.y + (isWalking ? 0.1 : 1.05)*(1-actorFocus);
       const clampRise = camY - desiredCamY;
@@ -1014,7 +1085,8 @@ export class PixelGameRenderer {
     observePass?.("color", this.renderer.info.render);
 
     // Near keeps the silhouette ink from the color pass's depth texture.
-    const normalEdges = this.normalOutlines && this.outlineStrength > 0.001 && (!this.depthOnly || this.mode === "overview");
+    const normalEdges = Boolean(this.targets.normalTarget) && this.outlineStrength > 0.001 &&
+      (!this.depthOnly || this.mode === "overview");
     this.postUniforms.uNormalEdges.value = normalEdges;
     if (normalEdges) {
       // Beyond the normal fade only color and depth contribute to the
@@ -1102,7 +1174,7 @@ export class PixelGameRenderer {
     this.renderer.autoClear = false;
     this.scene.matrixWorldAutoUpdate = false;
     const viewport = this.renderer.getDrawingBufferSize(this._worldSignBufferSize);
-    setWorldSignDepth(this.targets.colorTarget.depthTexture, viewport.x, viewport.y, this.pixelScale);
+    setWorldSignDepth(this.targets.colorTarget.depthTexture, viewport.x, viewport.y, this.activePixelScale);
     try {
       this.renderer.render(this.scene, this.camera);
     } finally {

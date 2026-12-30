@@ -1,6 +1,20 @@
 import {COLLECTION_MUSEUM} from "./collection-museum.js";
 import {DEFINITELY_YOURS} from "./definitely-yours.js";
 import {LUCKY_TIDE_CASINO} from "./lucky-tide-casino.js";
+import {VICE_LANDMARKS} from "./vice-landmarks.js";
+import {WAVE_MALL} from "./wave-mall.js";
+
+const landmarkFront=p=>p.z+p.d/2;
+// The offsets follow the actual glass/wood door planes in viceLandmarks.js.
+const landmarkDoor={
+  badInfluence:p=>({x:0,z:landmarkFront(p.main)+.43}),
+  velvetHour:p=>({x:p.entryX,z:landmarkFront(p.rotunda)+.128}),
+  matineeVice:p=>({x:p.lobby.x+.695,z:landmarkFront(p.lobby)+.071}),
+  deepEndAquarium:p=>({x:p.entryRecess.x,z:landmarkFront(p.main)-p.entryRecess.d+.135}),
+  clubMarea:p=>({x:0,z:landmarkFront(p.main)+.076}),
+  splitDecisionLanes:p=>({x:0,z:landmarkFront(p.main)+.29}),
+  santaPalomaChapel:p=>({x:p.main.x,z:landmarkFront(p.main)+.207}),
+};
 // Exact authored Vice Key venue placements, with matching model entrances.
 // Explicit editor links on another instance of the same preset are safe;
 // merely placing a decorative copy must not add a mission location.
@@ -15,6 +29,8 @@ export const SERVICE_EXTERIOR_LINKS = Object.freeze({
   outfitters:Object.freeze({presetKey:"viceLaurelBoutique",allPlacements:true}),
   fishMarket:Object.freeze({presetKey:"viceNetMarket",allPlacements:true}),
   luckyTideCasino:Object.freeze({presetKey:"luckyTideCasino",allPlacements:true}),
+  tidalWaveMall:Object.freeze({presetKey:"tidal_wave_mall",allPlacements:true}),
+  ...Object.fromEntries(Object.keys(landmarkDoor).map(id=>[id,Object.freeze({presetKey:id,allPlacements:true})])),
 });
 
 // New personnel doors use these coordinates in both the actual exterior mesh
@@ -32,6 +48,18 @@ export function serviceExteriorType(anchor) {
 
 export function serviceDoorLocal(type, anchor, pad=1.15) {
   const scale = anchor.scale || 1;
+  if(Object.hasOwn(landmarkDoor,type)){
+    const spec=VICE_LANDMARKS[type],door=landmarkDoor[type](spec);
+    // Approx size includes the preset's studio modelScale as well as the lot.
+    const factor=anchor.bodyHalfW>0?2*anchor.bodyHalfW/spec.main.w:scale;
+    return {x:door.x*factor,z:door.z*factor+pad,yaw:0};
+  }
+  if(type==="tidalWaveMall"){
+    // The open mall plaza is approached from local +Z. Use the actual
+    // scaled forecourt, not the middle of the curved solid retail shell.
+    const factor=anchor.radiusX>0?2*anchor.radiusX/WAVE_MALL.width:scale;
+    return {x:0,z:12.85*WAVE_MALL.exteriorScale*factor+Math.min(pad,.84*factor),yaw:0};
+  }
   if(type==="luckyTideCasino"){
     const spec=LUCKY_TIDE_CASINO;
     return {x:spec.canopyX*scale,z:(spec.offsetZ+spec.depth/2)*scale+pad,yaw:0};

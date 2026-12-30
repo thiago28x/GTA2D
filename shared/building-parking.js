@@ -258,6 +258,7 @@ export function resolveDestinationParkingSpot(target, {
   ground = null,
   sampledRoads = null,
   maxSearchDist = 14,
+  includeDefault = true,
   fallbackToRoadStall = false,
 } = {}) {
   if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return null;
@@ -352,7 +353,7 @@ export function resolveDestinationParkingSpot(target, {
 
   // 4. Direct buildingId match
   if (target.buildingId && objById.has(target.buildingId)) {
-    const box = resolveBuildingParkingSpot(objById.get(target.buildingId), { map, ground, near: target });
+    const box = resolveBuildingParkingSpot(objById.get(target.buildingId), { map, ground, near: target, includeDefault });
     if (box) return box;
   }
 

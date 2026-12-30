@@ -36,6 +36,7 @@ import { CHERRY_POPPERS } from "./cherry-poppers.js";
 import {COLLECTION_MUSEUM,collectionMuseumBody} from "./collection-museum.js";
 import { PELICAN_BANK, pelicanBankBody } from "./pelican-bank.js";
 import { luckyTideCasinoBodyParts } from "./lucky-tide-casino.js";
+import { viceLandmarkFootprint } from "./vice-landmarks.js";
 import { gatorGalsLayout, gatorGalsBodyParts } from "./gator-gals.js";
 import { MELONS, melonsBodyParts } from "./melons.js";
 import { TACO_TANTRUM, tacoTantrumBodyParts } from "./taco-tantrum.js";
@@ -491,6 +492,10 @@ function recipeFootprint(assetType, seed, scale, shopMassing) {
   if (arch === "collectionMuseum") {
     const w=COLLECTION_MUSEUM.lotW*factor,d=COLLECTION_MUSEUM.lotD*factor;
     return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts:[collectionMuseumBody(factor)]};
+  }
+  if (arch === "viceLandmark") {
+    const {w,d,parts}=viceLandmarkFootprint(recipe.viceLandmark,factor);
+    return {w,d,halfW:w/2,halfD:d/2,offsetZ:0,arch,recipe,flat:false,parts};
   }
   if (arch === "luckyTideCasino") {
     const w=recipe.casino.lotWidth*factor,d=recipe.casino.lotDepth*factor;

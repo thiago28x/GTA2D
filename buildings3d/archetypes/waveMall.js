@@ -12,7 +12,7 @@ const tones = {
 function roofHeight(u, v) {
   const crest = Math.exp(-(((u - .66) / .21) ** 2));
   const curl = Math.sin(Math.PI * (.21 + .66 * v)) ** 1.55;
-  return 6.8 + .7 * Math.sin(Math.PI * u) + 8.3 * crest * curl - 1.05 * v;
+  return 6.55 + .45 * Math.sin(Math.PI * u) + 2.7 * crest * curl - .48 * v;
 }
 
 /** An open-air Art Deco mall under an asymmetrical breaking-wave skylight. */
@@ -77,7 +77,7 @@ export function buildWaveMall(recipe) {
       for (let floor = 0; floor < 2; floor++) {
         const y = floor * 2.74;
         const glass = front ? ["dark","blue","lilac","metal"][(i+floor) % 4] : "metal";
-        const count = front ? 3 : 2;
+        const count = front ? 2 : 1;
         const width = (b-a-2*margin) / count;
         for (let pane=0; pane < count; pane++) {
           const l = a + margin + pane * width;
@@ -154,6 +154,7 @@ export function buildWaveMall(recipe) {
 
   const marquee = new THREE.Group();
   marquee.position.set(0, 4.93, -11.1);
+  marquee.scale.y=WAVE_MALL.exteriorScale/WAVE_MALL.exteriorHeightScale;
   const frame = new THREE.Mesh(new THREE.BoxGeometry(9.65, 1.16, .25),
     new THREE.MeshLambertMaterial({ color: tones.dark }));
   frame.castShadow = true;
@@ -172,10 +173,16 @@ export function buildWaveMall(recipe) {
     const sign = new THREE.Group();
     sign.position.set(x, 3.05, z);
     sign.rotation.y = angle;
+    sign.scale.y=WAVE_MALL.exteriorScale/WAVE_MALL.exteriorHeightScale;
     sign.add(new THREE.Mesh(new THREE.BoxGeometry(4.15,.7,.20),
       new THREE.MeshLambertMaterial({color:tones.dark})),
     createSignLettering(label,3.85,.49,{color,depth:.125}));
     root.add(sign);
   }
-  return root;
+  // The outer wrapper is necessary: buildProceduralHouse applies instance
+  // modelScale to the returned group, so keep the native compact proportions
+  // on a child. Signs and windows retain legible, human-scaled heights.
+  root.scale.set(WAVE_MALL.exteriorScale,WAVE_MALL.exteriorHeightScale,WAVE_MALL.exteriorScale);
+  const compact=new THREE.Group();compact.add(root);
+  return compact;
 }

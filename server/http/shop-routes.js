@@ -3,12 +3,12 @@ import { paymentHistory, paymentReport } from "../db/payment-history.js";
 import { garageMessage } from "../../shared/garage-messages.js";
 import { heatCatalog } from "../services/heat-catalog.js";
 import { bearer, err, json, readJson, readTextBounded, privateHeaders } from "./util.js";
-import { wallet, buyHeatItem, dailyHeat, grantHeat, DAILY_LOGIN_HEAT } from "../db/heat.js";
+import { buyHeatItem, dailyHeat, grantHeat, DAILY_LOGIN_HEAT } from "../db/heat.js";
 import { checkout, packs, paymentProvider, processEvent } from "../services/heat-payments.js";
 import { buildShowroomCatalog } from "../services/showroom-catalog.js";
 import { createRateLimiter } from "../realtime/rate-limiter.js";
 import { publicSeasonalCars,publicShowroomCars } from "../services/seasonal-cars.js";
-import { buySeasonalCar, claimSeasonalCar, readSeasonalCars, readSeasonalTestWallet } from "../db/seasonal-cars.js";
+import { buySeasonalCar, claimSeasonalCar, readSeasonalCars, readPlayerWallet } from "../db/seasonal-cars.js";
 
 export function createShopRoutes({ auth, store, provider = paymentProvider(), readMap, seasonalClock }) {
   const sql = store.sql;
@@ -70,14 +70,15 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
     // checkout, purchase, receipt, or webhook route accepts it as a bearer.
     const user = remoteOperator || await auth.authenticate(bearer(req));
     if (!user) return fail("UNAUTHORIZED", 401);
-    // Only explicitly flagged test profiles on an existing nonproduction,
-    // no-live-Stripe playtest server may use admin Play-as for seasonal QA.
-    // Even they cannot use card checkout, generic paid items, or daily grants.
+    // Viewing inventory and parking an already owned car cost nothing.
+    // Spending test currency still requires the isolated seasonal QA wallet.
+    const inventory = (req.method==="GET" && ["wallet","seasonal/owned"].includes(action)) ||
+      (req.method==="POST" && action==="seasonal/claim");
     const stripeKey=process.env.STRIPE_SECRET_KEY;
     const seasonalTest=!!(user.isImpersonation && user.isTest && store.housingPremiumPlaytest &&
       (!stripeKey||stripeKey.startsWith("sk_test_")) &&
-      (action.startsWith("seasonal/")||(action==="wallet"&&req.method==="GET")));
-    if (user.isImpersonation&&!seasonalTest) return fail("IMPERSONATION_FORBIDDEN", 403);
+      action==="seasonal/buy");
+    if (user.isImpersonation && !inventory && !seasonalTest) return fail("IMPERSONATION_FORBIDDEN", 403);
     const player = user.id;
     const ensureDailyHeat = async () => dailyHeat(sql, player, { tokenHash: await hashToken(bearer(req)) });
     const adminOperation = Boolean(remoteOperator || (local && user.role === "admin"));
@@ -88,7 +89,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       if(!["seasonal/owned","seasonal/buy","seasonal/claim"].includes(action))return err(404,"NOT_FOUND","Not found.",headers);
       if(req.method!==method)return err(405,"METHOD_NOT_ALLOWED","Method not allowed.",headers);
       const map=readMap?.("vice-key-1");
-      if(req.method==="GET")result=await readSeasonalCars(sql,player,map,{testOnly:seasonalTest});
+      if(req.method==="GET")result=await readSeasonalCars(sql,player,map);
       else {
         if(!seasonalLimiter.check(player))return err(429,"RATE_LIMITED",garageMessage("RATE_LIMITED"),headers);
         const {value:body,bad}=await readJson(req);
@@ -96,7 +97,7 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
         if (action==="seasonal/buy" && !seasonalTest && !await ensureDailyHeat()) return fail("UNAUTHORIZED",401);
         result=action==="seasonal/buy"
           ? await buySeasonalCar(sql,player,map,body,{clock:seasonalClock,testOnly:seasonalTest})
-          : await claimSeasonalCar(sql,player,map,body,{testOnly:seasonalTest});
+          : await claimSeasonalCar(sql,player,map,body);
       }
       return result.error?err(seasonalStatus(result.error),result.error,garageMessage(result.error),headers):json(result,200,headers);
     }
@@ -121,24 +122,14 @@ export function createShopRoutes({ auth, store, provider = paymentProvider(), re
       return json(await paymentHistory(sql, player, id, id ? 0 : page), 200, headers);
     }
     if (action === "wallet" && req.method === "GET") {
-      if(seasonalTest){
-        const state=await readSeasonalTestWallet(sql,player);
-        const headers={...cors,"Cache-Control":"private, no-store"};
-        if(state.error)return err(403,state.error,garageMessage(state.error),headers);
-        return json({...state,dailyReward:null,prices:Object.fromEntries(heatCatalog),packs,checkoutEnabled:false},200,headers);
-      }
-      const dailyReward = await ensureDailyHeat();
-      if (!dailyReward) return fail("UNAUTHORIZED",401);
-      const state = await sql.begin(async (tx) => {
-        const account = await wallet(tx, player);
-        const [row] = await tx`SELECT money FROM players WHERE id=${player}`;
-        const items = await tx`SELECT item_id FROM player_entitlements WHERE player_id=${player}`;
-        return { cash: Number(row.money), balance: account.balance, owned: items.map((i) => i.item_id) };
-      });
+      const dailyReward = user.isImpersonation ? null : await ensureDailyHeat();
+      if (!user.isImpersonation && !dailyReward) return fail("UNAUTHORIZED",401);
+      const state = await readPlayerWallet(sql,player);
+      if(state.error)return fail(state.error,401);
       return json(
-        { ...state, dailyReward, prices: Object.fromEntries(heatCatalog), packs, checkoutEnabled: !!provider },
+        { ...state, dailyReward, prices: Object.fromEntries(heatCatalog), packs, checkoutEnabled: !!provider && !user.isImpersonation },
         200,
-        cors,
+        {...cors,"Cache-Control":"private, no-store"},
       );
     }
     if (req.method !== "POST") return fail("METHOD_NOT_ALLOWED", 405);

@@ -232,6 +232,40 @@ export function buildHolidayDress(id, {wearer=null,scale,articulated=true,palett
       pos.getZ(j)*arch.torso.d/.25);
     pos.needsUpdate=true;mesh.geometry.computeVertexNormals();
   }
+  // Fold the lower fabric to the lap, then down around the knees. The
+  // bodice and jewelry keep their original fit. Build one deformation only
+  // when this outfit first sits; standing/walking restores the exact mesh.
+  let seatPanels;
+  parts.seatDrape=(pitch,shin,weight)=>{
+    if(weight>0&&!seatPanels){
+      seatPanels=[];
+      const thigh=arch.leg.upperH-.014;
+      const a=-pitch,ca=Math.cos(a),sa=Math.sin(a);
+      const cb=Math.cos(shin),sb=Math.sin(shin);
+      for(const mesh of seamGroup.children){
+        const geo=mesh.geometry,src=geo.attributes.position,fold=src.clone();
+        let changed=false;
+        for(let j=0;j<src.count;j++){
+          const y=src.getY(j),z=src.getZ(j),v=.038-y;
+          if(v<=0)continue;
+          const blend=Math.min(1,v/.095),u=Math.min(v,thigh),l=v-u;
+          // Keep the front panel over the thighs, not beneath them, and
+          // gather the back seam close to the knee above the seat apron.
+          const hy=.038-u*ca-l*cb, hz=u*sa-l*sb;
+          const t=Math.min(1,Math.max(0,(v-thigh+.055)/.13));
+          const cross=z*(z<0?.49:.81);
+          fold.setXYZ(j,src.getX(j),mix(y,hy+cross*sa*(1-t),blend),
+            mix(z,hz+cross*mix(.66,cb,t),blend));
+          changed=true;
+        }
+        if(!changed)continue;
+        const normals=geo.clone();normals.setAttribute("position",fold);normals.computeVertexNormals();
+        geo.morphAttributes.position=[fold];geo.morphAttributes.normal=[normals.attributes.normal];
+        normals.dispose();mesh.updateMorphTargets();seatPanels.push(mesh);
+      }
+    }
+    for(const mesh of seatPanels??[])mesh.morphTargetInfluences[0]=weight;
+  };
   const earrings=new THREE.Group();parts.headPivot.add(earrings);
   const earringsBatch=new Tailor(earrings,palette);
   for(const sign of [-1,1]){

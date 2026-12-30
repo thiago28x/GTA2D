@@ -47,12 +47,22 @@ body.th-game .dockside-sms-pill[hidden], .game-ui-hidden .dockside-sms-pill,
   border-radius:20px; background:#050b12; box-shadow:inset 0 1px 2px #000; }
 .dockside-notch::after { content:""; position:absolute; left:42%; top:5px; width:15%; height:2px;
   border-radius:5px; background:#40536a; }
-.dockside-top { flex:none; display:flex; justify-content:space-between; align-items:center; gap:7px;
-  padding:14px 16px 12px; background:linear-gradient(130deg,#152336,#1d3a54); color:#fff; }
-.dockside-top small { display:block; color:#91dcff; font-size:9px; font-weight:850; letter-spacing:.15em; }
-.dockside-top h2 { margin:2px 0 0; font:800 clamp(22px,4vw,28px)/1.13 system-ui,sans-serif; letter-spacing:-.035em; }
-.dockside-tabs { flex:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:6px 9px;
-  border-bottom:1px solid var(--phone-line); background:#e9f0f9; }
+.dockside-top { flex:none; display:grid; grid-template-columns:72px minmax(0,1fr) 72px; align-items:center; gap:7px;
+  padding:6px 10px; background:linear-gradient(130deg,#152336,#1d3a54); color:#fff; }
+.dockside-heading { min-width:0; text-align:center; }
+.dockside-top h2 { margin:0; font:800 19px/1.2 system-ui,sans-serif; letter-spacing:-.025em; overflow-wrap:anywhere; }
+.dockside-tabs { flex:1; min-height:0; overflow:auto; align-content:start; display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:14px 10px;
+  background:#e9f0f9; overscroll-behavior:contain; }
+/* Keep the title centered when the launcher has no back control. */
+.dockside-heading { grid-column:2; }
+body.th-game .dockside-phone .dockside-apps-back,
+body.th-game .dockside-phone .dockside-top .dockside-icon-button {
+  min-width:44px; min-height:44px; padding:0; border-color:transparent; background:transparent; color:#f1f8ff;
+}
+body.th-game .dockside-phone .dockside-apps-back { grid-column:1; grid-row:1; justify-content:flex-start; gap:0; }
+body.th-game .dockside-phone .dockside-top .dockside-icon-button { grid-column:3; grid-row:1; justify-self:end; }
+body.th-game .dockside-phone .dockside-top button:hover { background:#3b617d; color:#fff; }
 .dockside-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 13px 21px; }
 .dockside-phone button { -webkit-tap-highlight-color: transparent; }
 body.th-game .dockside-phone button {
@@ -68,7 +78,7 @@ body.th-game .dockside-phone button:focus-visible, body.th-game .dockside-sms-pi
 body.th-game .dockside-phone .dockside-icon-button { padding:0; min-width:37px; min-height:37px;
   border-color:#809ab080; color:#f1f8ff; background:#6c92b02b; }
 body.th-game .dockside-phone .dockside-icon-button:hover { background:#3b617d; }
-body.th-game .dockside-tabs button { background:transparent; border-color:transparent; }
+body.th-game .dockside-tabs button { background:#fff; border-color:var(--phone-line); }
 body.th-game .dockside-tabs button[aria-pressed="true"] { color:#004a9c; background:#fff; border-color:#b8d1ee; }
 .dockside-list-caption { margin:14px 0 7px; color:var(--phone-muted); font-weight:850; font-size:10px; letter-spacing:.16em; }
 .dockside-list { display:grid; gap:5px; }
@@ -138,7 +148,6 @@ body.th-game .dockside-respray-sms .dockside-receipt-dismiss:hover { background:
   body.th-game .dockside-replay-pill { bottom:87px; }
 }
 
-.dockside-tabs.has-taxi-jobs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .dockside-phone[data-app="waifus"] .dockside-top { background:linear-gradient(130deg,#351c4d,#752e69); }
 .dockside-phone[data-app="waifus"] .dockside-body { touch-action:pan-y; }
 .waifu-app { padding:8px 0; }
@@ -164,17 +173,13 @@ body.th-game .waifu-toast { position:fixed; z-index:34; right:16px; bottom:18px;
 @media (pointer:coarse) { body.th-game .waifu-toast { right:84px; bottom:52px; } }
 .dockside-tabs > button[hidden] { display: none; }
 
-.dockside-tabs.is-homes-only { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.dockside-tabs.has-waifu-inbox { grid-template-columns:repeat(3,minmax(0,1fr)); }
-body.th-game .dockside-tabs .dockside-showroom-link { color:#904c0a; background:#fff3d6; border-color:#f1cf83; }
 
 /* Homes is an app within the handset; the other apps keep their existing themes. */
-body.th-game .dockside-tabs > button { flex-direction:column; gap:2px; padding:4px 2px; min-height:44px;
-  font-size:10px; line-height:1.15; text-align:center; overflow-wrap:anywhere; }
-.dockside-tabs > button > svg { width:16px; height:16px; }
+body.th-game .dockside-tabs > button { flex-direction:column; gap:8px; padding:10px 4px; min-height:88px; min-width:0;
+  font-size:12px; line-height:1.25; text-align:center; overflow-wrap:break-word; }
+.dockside-tabs > button > svg { width:26px; height:26px; color:var(--phone-accent); }
 body.th-game #mobilePhone { min-height:44px; }
 .dockside-phone[data-app="homes"] .dockside-top { background:#0645cb; }
-.dockside-phone[data-app="homes"] .dockside-top small { color:#d6e5ff; }
 .dockside-phone[data-app="homes"] .dockside-body { padding:0 12px 18px; background:#f7f9fc; touch-action:pan-y; }
 .vice-homes-list-view { color:#17253a; }
 .vice-homes-filters { padding:11px 0 0; }
@@ -282,3 +287,25 @@ body.th-game .vice-property-panel button {min-height:44px;}
 body.th-game .vice-property-panel button:disabled {opacity:.65;}
 body.touch-device .vice-property-card, body.touch-device .vice-property-confirmation {padding:var(--hud-pad);gap:var(--hud-gap);}
 body.touch-device .vice-property-nav {padding:var(--hud-pad-sm) 0;gap:var(--hud-pad-sm);}
+
+/* Device-only camera roll lives inside the phone's existing HUD lock. */
+.phone-gallery-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.phone-gallery-grid[hidden], .phone-gallery-detail[hidden] { display:none; }
+body.th-game .phone-gallery-tile { display:flex; flex-direction:column; gap:5px; padding:4px; min-width:0; text-align:left; }
+.phone-gallery-tile img { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; image-rendering:pixelated; }
+.phone-gallery-tile strong { font-size:11px; }
+.phone-gallery-detail { display:flex; flex-direction:column; gap:8px; }
+.phone-gallery-detail img { display:block; width:100%; height:auto; image-rendering:pixelated; }
+.phone-gallery-detail time { font-size:11px; }
+body.th-game.touch-device .dockside-phone[data-app="gallery"] .dockside-body { padding:0 var(--hud-pad) var(--hud-pad); }
+body.th-game.touch-device .phone-gallery-grid, body.th-game.touch-device .phone-gallery-detail { gap:var(--hud-gap); }
+body.th-game.touch-device .phone-gallery-tile { padding:var(--hud-pad-sm); }
+
+.phone-gallery-storage { margin:8px 0; color:var(--phone-muted); font-size:11px; }
+.phone-gallery-storage summary { cursor:pointer; min-height:44px; display:flex; align-items:center; gap:6px; }
+.phone-gallery-storage summary::after { content:"ⓘ"; margin-left:auto; color:var(--phone-accent); }
+.phone-gallery-storage[open] summary::after { content:"−"; }
+.phone-gallery-storage p { margin:0 0 8px; }
+body.th-game.touch-device .dockside-phone .dockside-top { padding:var(--hud-pad-sm) var(--hud-pad); gap:var(--hud-gap); }
+body.th-game.touch-device .dockside-phone .dockside-tabs { padding:var(--hud-pad); gap:var(--hud-gap); }
+body.th-game.touch-device .dockside-tabs > button { padding:var(--hud-pad); gap:var(--hud-gap); }

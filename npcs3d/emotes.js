@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { NPC_BODY_TYPES } from "./archetypes.js";
 import {reachNpcHand as handTo} from "./arm-reach.js";
+import {applyFurnitureSeat,retainFurnitureFeet} from "../game3d/furniture-seat-pose.js";
 
 export { NPC_EMOTES } from "../shared/npc-emote-catalog.js";
 
@@ -16,7 +17,7 @@ const face = new THREE.Vector3();
 
 // Preview clips animate solid blocks only: root, shoulders, elbows, hips,
 // knees and whole-head turns. They finish back in the same neutral pose.
-export function applyNpcEmote(npc, clip, seconds, {seated=false}={}) {
+export function applyNpcEmote(npc, clip, seconds, {seated=false,fit,weight}={}) {
   if(!npc?.parts?.leftElbow || !npc.parts.rightElbow || !npc.parts.leftKnee || !npc.parts.rightKnee)return;
   const u = clamp(seconds / clip.duration, 0, 1);
   const arch = NPC_BODY_TYPES[npc.config.body];
@@ -29,14 +30,13 @@ export function applyNpcEmote(npc, clip, seconds, {seated=false}={}) {
 
   // Start every frame neutral so replay, a paused preset swap, or returning
   // to locomotion leaves no residual transform on the mesh.
+  const before=npc.parts.seatFrame;
+  const contact=fit??(before?.active?before.contact:{height:.46,edge:.20});
+  const seatWeight=weight??(before?.active?before.weight:1);
+  const origin=before?.active?before.groundOffset:null;
   npc.setPose("idle", 0);
   const g = swell(u, .02, .20, .77, .98);
-  const sit=()=>{
-    body.position.y=.083;
-    ll.rotation.set(-1.49,0,0);rl.rotation.set(-1.49,0,0);
-    lk.rotation.x=rk.rotation.x=1.53;
-  };
-  if(seated)sit();
+  if(seated)applyFurnitureSeat(npc.parts,contact,seatWeight,origin,false);
   if (!g) return;
   const shoulderY = la.position.y;
   const front = arch.torso.d * .5;
@@ -183,5 +183,5 @@ export function applyNpcEmote(npc, clip, seconds, {seated=false}={}) {
       break;
     }
   }
-  if(seated)sit();
+  if(seated)retainFurnitureFeet(npc.parts);
 }

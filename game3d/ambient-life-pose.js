@@ -5,6 +5,7 @@ import { createDockRoutineProp, updateDockRoutineProp } from "./ambient-dock-pro
 import { makeIslandRoutineProp, updateIslandRoutinePose } from "./ambient-island-small-props.js";
 import { ambientColoredBoxes } from "./ambient-colored-boxes.js";
 import { applyAmbientBenchSeat } from "./ambient-bench-pose.js";
+import { retainFurnitureFeet } from "./furniture-seat-pose.js";
 import { createNpcFishingRod, settleNpcFishingLine } from "./npc-fishing-prop.js";
 import { AMBIENT_ACTIVITY_BY_POSE } from "../shared/ambient-life-activities.js";
 
@@ -145,7 +146,7 @@ export function clearAmbientLifePose(entry) {
   entry.ambient=null;
 }
 
-export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod,fixtureY) {
+export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRod,fixtureY,benchEdge) {
   const activity=AMBIENT_ACTIVITY_BY_POSE[npc.pose];
   if(!activity){clearAmbientLifePose(entry);return false;}
   const {id}=activity,built=entry.built;
@@ -171,7 +172,7 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
     return true;
   }
   built.setPose(id==="fish"?"fish":"idle",t);
-  const seated=usesBench&&applyAmbientBenchSeat(built,fixtureY,amount);
+  const seated=usesBench&&applyAmbientBenchSeat(built,fixtureY,amount,benchEdge);
   const sway=Math.sin(t*2.2), other=Math.sin(t*1.17);
   const arm=(a,x,y=0,z=0)=>a.rotation.set(x*amount,y*amount,z*amount);
   switch(id){
@@ -408,5 +409,6 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
       head.rotation.set(-.09*shade*amount,.30*other*amount,.02*amount);break;
     }
   }
+  if(seated)retainFurnitureFeet(built.parts);
   return true;
 }

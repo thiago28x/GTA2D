@@ -1,4 +1,4 @@
-import { homePropSpec } from "./home-prop-catalog.js";
+import { homePropCollisionSpec } from "./home-prop-catalog.js";
 import { JAKE_BLUE_STILT_SHELL, jakeUpperSlider } from "./stilt-house-layout.js";
 
 export const JAKE_STILT_PRESET = "jake_blue_stilt";
@@ -50,7 +50,7 @@ const rect=(x,z,halfW,halfD,rotY)=>({x,z,halfW,halfD,rotY,body:{halfW,halfD,offs
 const colliders=walls.map(w=>rect((w.x1+w.x2)/2,(w.z1+w.z2)/2,Math.hypot(w.x2-w.x1,w.z2-w.z1)/2,
   .065,Math.atan2(w.z1-w.z2,w.x2-w.x1)));
 for(const prop of props){
-  const spec=homePropSpec(prop);
+  const spec=homePropCollisionSpec(prop);
   if(spec.solid)colliders.push(rect(prop.x,prop.z,spec.w/2,spec.d/2,prop.heading));
 }
 

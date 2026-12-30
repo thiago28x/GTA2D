@@ -2,6 +2,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import {dateIsFood,sampleDateWalk} from "../shared/date-venues.js";
 import {applyDancePose,dancerTiming} from "./interior-dance.js";
 import {animateDateGrip,animateDateTray,dateSeatRigReady,DATE_HAND_OFFSET} from "./date-grips.js";
+import {applyFurnitureSeat} from "./furniture-seat-pose.js";
 
 const clamp=THREE.MathUtils.clamp;
 const loopEase=(n,a,b)=>THREE.MathUtils.smoothstep(n,a,b);
@@ -62,20 +63,8 @@ export function disposeDateProp(group) {
   group.traverse(mesh=>{mesh.geometry?.dispose();mesh.material?.dispose();});
 }
 
-export function applyDateSeat(parts,weight=1) {
-  if(!dateSeatRigReady(parts))return false;
-  const p=parts;
-  const lr=THREE.MathUtils.lerp;
-  p.bodyPivot.position.y=lr(p.bodyPivot.position.y,.083,weight);
-  p.leftLegPivot.rotation.x=lr(p.leftLegPivot.rotation.x,-1.325,weight);
-  p.rightLegPivot.rotation.x=lr(p.rightLegPivot.rotation.x,-1.245,weight);
-  p.leftKnee.rotation.x=lr(p.leftKnee.rotation.x,1.525,weight);
-  p.rightKnee.rotation.x=lr(p.rightKnee.rotation.x,1.445,weight);
-  p.leftArmPivot.rotation.x=lr(p.leftArmPivot.rotation.x,-.18,weight);
-  p.rightArmPivot.rotation.x=lr(p.rightArmPivot.rotation.x,-.18,weight);
-  p.leftElbow.rotation.x=lr(p.leftElbow.rotation.x,-.88,weight);
-  p.rightElbow.rotation.x=lr(p.rightElbow.rotation.x,-.88,weight);
-  return true;
+export function applyDateSeat(parts,weight=1,fit={height:.50,edge:.285}) {
+  return applyFurnitureSeat(parts,fit,weight);
 }
 function toastAt(age,offset=0) {
   const t=age-offset;
@@ -165,7 +154,7 @@ export class DateSceneVisual {
     const toast=s.activity==="toast";
     const timing=TEMPERAMENT_TIMING[s.temperament]??TEMPERAMENT_TIMING.quiet;
     const beat=eating?(toast?toastAt(time-this.activityAnchor,.13):sipAt(time-this.activityAnchor,timing)):0;
-    applyDateSeat(entry.built.parts,seatWeight);
+    applyDateSeat(entry.built.parts,seatWeight,s.table.partner.fit);
     if(s.seated)faceDatePartner(entry.built.parts,s.table.partner,s.table.player,.65*(1-beat*.68)*seatWeight);
     animateDateGrip(entry.built,s.kind,beat,{toast});
     this.hand(entry.built,1,beat>.16);
@@ -269,7 +258,7 @@ export class DateSceneVisual {
     const p=player.group.position,r=player.group.rotation;
     p.set(lr(p.x,seat.x,ease),lr(p.y,seat.seat,ease),lr(p.z,seat.z,ease));
     r.y+=Math.atan2(Math.sin(seat.heading-r.y),Math.cos(seat.heading-r.y))*ease;
-    applyDateSeat(player.npc.parts,ease);
+    applyDateSeat(player.npc.parts,ease,seat.fit);
     faceDatePartner(player.npc.parts,seat,scene.table.partner,.57*(1-beat*.68)*ease);
     animateDateGrip(player.npc,scene.kind,beat,{toast});
     this.hand(player.npc,0,beat>.16);

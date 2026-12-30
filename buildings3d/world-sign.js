@@ -1,5 +1,12 @@
 import * as THREE from "three";
 import { signTrianglePositions } from "./sign-glyphs.js";
+import { FACADE_FACES, facadeTrianglePositions } from "./facade-type.js";
+export { FACADE_FACES } from "./facade-type.js";
+
+const signGeometry = (text, width, height, depth, twoSided, compact, face) =>
+  Object.hasOwn(FACADE_FACES, face)
+    ? facadeTrianglePositions(text, width, height, depth, twoSided, face)
+    : signTrianglePositions(text, width, height, depth, twoSided, compact);
 
 export const WORLD_SIGN_LAYER = 2;
 const pass = {
@@ -51,17 +58,17 @@ export function signInk(background, preferred) {
 
 /** Opaque in-world lettering. No atlas, texture sampling, lighting mask or bloom. */
 export function createSignLettering(text, width, height, {
-  color = "#fff5dc", depth = .09, twoSided = false, compact = false,
+  color = "#fff5dc", depth = .09, twoSided = false, compact = false, face,
 } = {}) {
-  const { label, verts } = signTrianglePositions(text, width, height, depth, twoSided, compact);
+  const { label, verts } = signGeometry(text, width, height, depth, twoSided, compact, face);
   return makeSignMesh(label, verts, color);
 }
 
 /** Pack several lines into the same depth-tested lettering mesh. */
 export function createSignLetteringBlock(lines, { color = "#fff5dc", depth = .09, twoSided = false } = {}) {
   const vertices = [], labels = [];
-  for (const { text, width, height, y, aspect = 1 } of lines) {
-    const { label, verts } = signTrianglePositions(text, width / aspect, height, depth, twoSided, true);
+  for (const { text, width, height, y, aspect = 1, face } of lines) {
+    const { label, verts } = signGeometry(text, width / aspect, height, depth, twoSided, true, face);
     labels.push(label);
     for (let i = 0; i < verts.length; i += 3) {
       vertices.push(verts[i] * aspect, verts[i+1] + y, verts[i+2]);
@@ -81,13 +88,13 @@ function makeSignMesh(label, verts, color) {
 }
 
 export function createSignPanel(text, width, height, {
-  bgColor = "#252231", textColor = "#fff5dc", depth = .1, twoSided = false, compact = false,
+  bgColor = "#252231", textColor = "#fff5dc", depth = .1, twoSided = false, compact = false, face,
 } = {}) {
   const panel = new THREE.Group();
   const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth),
     new THREE.MeshBasicMaterial({ color: bgColor, toneMapped: false }));
   panel.add(backing, createSignLettering(text, width, height, {
-    color: signInk(bgColor, textColor), depth: depth / 2 + .004, twoSided, compact,
+    color: signInk(bgColor, textColor), depth: depth / 2 + .004, twoSided, compact, face,
   }));
   return panel;
 }

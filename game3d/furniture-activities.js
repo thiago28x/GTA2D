@@ -17,7 +17,11 @@ export function furnitureActivities(plan,rules){
     const bounds=y?deck:{x:0,z:0,w:plan.width,d:plan.depth};
     const options={interior:true,elevY:y};
     const stand=p=>{
-      if(Math.abs(p.x-bounds.x)>=bounds.w/2-.27||Math.abs(p.z-bounds.z)>=bounds.d/2-.27)return false;
+      // Connected floor patches meet the main floor without a nav seam.
+      // Wall colliders, not an inset box, establish clearance at their edges.
+      const extensions=y?null:plan.floorExtensions,inset=extensions?0:.27;
+      const inMain=Math.abs(p.x-bounds.x)<bounds.w/2-inset&&Math.abs(p.z-bounds.z)<bounds.d/2-inset;
+      if(!inMain&&!extensions?.some(r=>p.x>=r.minX&&p.x<=r.maxX&&p.z>=r.minZ&&p.z<=r.maxZ))return false;
       const s=deck?.stairs;
       // Guests stay on their own floor, leaving the actual stair for the player.
       if(s&&Math.abs(p.x-s.x)<s.w/2+.27&&Math.abs(p.z-s.z)<s.d/2+.32)return false;

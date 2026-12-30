@@ -4,7 +4,8 @@ import {orientNpcHand,reachNpcHand} from "../npcs3d/arm-reach.js";
 import {applyNpcEmote} from "../npcs3d/emotes.js";
 import {NPC_EMOTE_BY_ID} from "../shared/npc-emote-catalog.js";
 import { animateDateGrip, DATE_HAND_OFFSET } from "./date-grips.js";
-import { applyDateSeat, disposeDateProp, makeDateServing } from "./date-scene.js";
+import { disposeDateProp, makeDateServing } from "./date-scene.js";
+import { applyFurnitureSeat, retainFurnitureFeet } from "./furniture-seat-pose.js";
 
 const smooth=THREE.MathUtils.smoothstep;
 const envelope=(t,a,b,c,d)=>smooth(t,a,b)*(1-smooth(t,c,d));
@@ -162,7 +163,7 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     if(Object.hasOwn(NPC_EMOTE_BY_ID,clip))applyNpcEmote(built,NPC_EMOTE_BY_ID[clip],t);
     return true;
   }
-  if(actor.seat && id!=="sleep" && id!=="shower")applyDateSeat(p,seatWeight);
+  if(actor.seat && id!=="sleep" && id!=="shower")applyFurnitureSeat(p,actor.fit??{height:actor.seat,edge:.29},seatWeight);
   if(seatWeight>.94)setDownHomeBag(entry,actor.homeRoutine.bagPoint);
   p.headPivot.rotation.y += .09*Math.sin(t*1.36);
   const reach=(x,y=0,elbow=-.45)=>{
@@ -275,5 +276,6 @@ export function applyHomeActivityPose(entry,t,seatWeight=1,responding=false) {
     if(flex>.01)left(-.2-.9*flex,-.08,-1.0+.24*flex);
   }
   if(responding && !["sleep","shower","toilet","washFace"].includes(id))left(-.65-.13*Math.sin(t*6),-.1,-.65);
+  retainFurnitureFeet(p);
   return true;
 }

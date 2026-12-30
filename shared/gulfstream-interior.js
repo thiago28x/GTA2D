@@ -1,6 +1,6 @@
 // Mirrors the 7.6 × 2.6 m Gulfstream's real shell: two cropped ends, side
 // entry near the hitch, and a single unobstructed aisle past the galley.
-import { homePropSpec } from "./home-prop-catalog.js";
+import { homePropCollisionSpec } from "./home-prop-catalog.js";
 
 export const GULFSTREAM_PRESET = "trailer_gulfstream";
 export const GULFSTREAM_ENTRY = Object.freeze({x:1.90, z:.63, approachZ:1.6});
@@ -31,7 +31,7 @@ const rect=(x,z,halfW,halfD,rotY)=>({x,z,halfW,halfD,rotY,body:{halfW,halfD,offs
 const colliders=walls.map(w=>rect((w.x1+w.x2)/2,(w.z1+w.z2)/2,Math.hypot(w.x2-w.x1,w.z2-w.z1)/2,
   .065,Math.atan2(w.z1-w.z2,w.x2-w.x1)));
 for(const prop of props){
-  const spec=homePropSpec(prop);
+  const spec=homePropCollisionSpec(prop);
   if(spec.solid)colliders.push(rect(prop.x,prop.z,spec.w/2,spec.d/2,prop.heading));
 }
 export const GULFSTREAM_INTERIOR = Object.freeze({

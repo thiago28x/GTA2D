@@ -263,6 +263,19 @@ export const memoryAccountMethods = {
     for (const s of this.sessions.values()) if (s.playerId === playerId) s.revoked = true;
   },
 
+  async deleteAccount(playerId) {
+    if (!this.players.has(playerId)) return false;
+    const cred = this.credentials.get(playerId);
+    if (cred?.emailNorm) this.emailIndex.delete(cred.emailNorm);
+    this.credentials.delete(playerId);
+    this.identityEmails.delete(playerId);
+    for (const [tokenHash, s] of this.sessions.entries()) {
+      if (s.playerId === playerId) this.sessions.delete(tokenHash);
+    }
+    this.players.delete(playerId);
+    return true;
+  },
+
   async listUsers({ q = "", limit = 50, offset = 0, sort } = {}) {
     const needle = lc(q);
     const all = [];
@@ -656,5 +669,13 @@ export const pgAccountMethods = {
       throw e;
     }
     return { ok: true, user: await this.getUserById(id) };
+  },
+
+  async deleteAccount(id) {
+    return this.sql.begin(async (tx) => {
+      await tx`UPDATE auth_sessions SET revoked_at = NOW() WHERE player_id = ${id} AND revoked_at IS NULL`;
+      const rows = await tx`DELETE FROM players WHERE id = ${id} RETURNING id`;
+      return rows.length > 0;
+    });
   },
 };

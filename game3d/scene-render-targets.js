@@ -23,7 +23,7 @@ export class SceneRenderTargets {
     this.bloomA = this.bloomB = null;
   }
 
-  resize(width, height, pixelScale, normalOutlines, useBloom = false) {
+  resize(width, height, pixelScale, normalOutlines, useBloom = false, bloomPixelScale = pixelScale) {
     const screenChanged = width !== this.screenWidth || height !== this.screenHeight;
     this.screenWidth = width;
     this.screenHeight = height;
@@ -54,8 +54,8 @@ export class SceneRenderTargets {
       this.postTarget = null;
       passesChanged = true;
     }
-    const bloomWidth = Math.max(1, Math.floor(lowWidth / 2));
-    const bloomHeight = Math.max(1, Math.floor(lowHeight / 2));
+    const bloomWidth = Math.max(1, Math.floor(width / (2 * bloomPixelScale)));
+    const bloomHeight = Math.max(1, Math.floor(height / (2 * bloomPixelScale)));
     if (useBloom && !matches(this.bloomA, bloomWidth, bloomHeight)) {
       this.bloomA?.dispose();
       this.bloomB?.dispose();

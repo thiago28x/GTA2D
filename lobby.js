@@ -7,6 +7,7 @@ import { REGIONS } from "./shared/regions.js";
 import { createLobbyDispatch, isLobbyAdmission, regionUnlocked, islandCardKey, friendCardKey } from "./shared/lobby-client-state.js";
 import { getAutoJoinRegion } from "./shared/auto-join.js";
 import { createStandaloneUiClickPlayer, installUiClickSounds } from "./game3d/ui-sfx.js";
+import { isFeatureEnabled } from "./shared/platform-runtime.js";
 
 // Every lobby button and menu clicks, same sounds as in game.
 installUiClickSounds(createStandaloneUiClickPlayer());
@@ -58,8 +59,15 @@ function renderStaticCopy() {
   document.title = t("title");
   const feedback = document.querySelector("[data-lobby-copy=feature]");
   feedback.href = entryUrl("features.html", language);
-  document.getElementById("showroomLink").href = entryUrl("showroom.html", language);
-  document.getElementById("heatHistory").href = entryUrl("/payments.html", language);
+  const showroomLink = document.getElementById("showroomLink");
+  const heatHistory = document.getElementById("heatHistory");
+  if (!isFeatureEnabled("externalStore")) {
+    if (showroomLink) { showroomLink.hidden = true; showroomLink.style.display = "none"; }
+    if (heatHistory) { heatHistory.hidden = true; heatHistory.style.display = "none"; }
+  } else {
+    showroomLink.href = entryUrl("showroom.html", language);
+    heatHistory.href = entryUrl("/payments.html", language);
+  }
   for (const node of document.querySelectorAll("[data-lobby-placeholder]")) {
     node.placeholder = t(node.dataset.lobbyPlaceholder);
   }
@@ -631,6 +639,39 @@ async function initLobby() {
       try{if(getToken()===state.token)localStorage.removeItem(STORAGE_TOKEN_KEY);}catch{}
       location.href=entryUrl("landing.html",language);
     }
+  }
+
+  const deleteAccountBtn = document.getElementById("deleteAccountBtn");
+  if (deleteAccountBtn) {
+    deleteAccountBtn.addEventListener("click", async () => {
+      if (state.unloading) return;
+      const typed = window.prompt('Permanently delete your Turbo Vice account and all saved progress? Type DELETE to confirm:');
+      if (!typed || typed.trim().toUpperCase() !== "DELETE") return;
+      deleteAccountBtn.disabled = true;
+      try {
+        const res = await fetch(API_URL + "/auth/delete-account", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + state.token,
+          },
+          body: JSON.stringify({ confirm: "DELETE" }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          window.alert(data.message || "Could not delete account. Please try again.");
+          deleteAccountBtn.disabled = false;
+          return;
+        }
+        stopLobby();
+        try { localStorage.removeItem(STORAGE_TOKEN_KEY); } catch {}
+        location.href = entryUrl("landing.html", language);
+      } catch {
+        window.alert("Network error while deleting account. Please try again.");
+        deleteAccountBtn.disabled = false;
+      }
+    });
   }
 
   languages.addEventListener("click", (event) => {

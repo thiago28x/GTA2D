@@ -14,11 +14,12 @@ const STATUS={
 
 export function createWaifuRoutes({auth,store,env=process.env,overrides={},isInGame=()=>false}) {
   const sql=store.sql, enabled=env.WAIFU_ENABLED==="1" && Boolean(sql);
+  const unlocked=enabled && env.WAIFU_UNLOCKED==="1";
   const ai=enabled ? (overrides.ai ?? openRouterConfig(env)) : null;
   const billingConfig=enabled ? (overrides.billing ?? waifuBillingConfig(env)) : null;
   const pushConfig=enabled ? (overrides.push ?? waifuPushConfig(env)) : null;
   const push=createWaifuPush({sql,config:pushConfig,deliver:overrides.deliver});
-  const chat=createWaifuChat({sql,ai,notify:(player,npc,locale)=>{
+  const chat=createWaifuChat({sql,ai,unlocked,notify:(player,npc,locale)=>{
     if (!isInGame(player)) return push.notify(player,npc,locale);
   },generate:overrides.generate});
   const billing=createWaifuBilling({sql,config:billingConfig});
@@ -53,21 +54,24 @@ export function createWaifuRoutes({auth,store,env=process.env,overrides={},isInG
       } catch { return fail("WAIFU_BILLING_UNAVAILABLE"); }
     }
     const user=await auth.authenticate(bearer(req));
-    if (!user || user.isImpersonation || user.isBanned) return fail("UNAUTHORIZED",401);
-    if (billingConfig?.live && user.isTest) return fail("WAIFU_UNAVAILABLE");
+    if (!user || user.isBanned) return fail("UNAUTHORIZED",401);
+    const accountOwner=!user.isImpersonation;
+    if (!accountOwner && ["checkout","portal","push/on","push/off"].includes(action))
+      return fail("IMPERSONATION_FORBIDDEN",403);
+    if (!unlocked && billingConfig?.live && user.isTest) return fail("WAIFU_UNAVAILABLE");
     const player=user.id;
     try {
       let result;
       if (req.method==="GET") {
-        if (!readLimiter.check(player)) return fail("WAIFU_RATE_LIMIT");
+        if (!unlocked && !readLimiter.check(player)) return fail("WAIFU_RATE_LIMIT");
         if (action==="status") {
-          if (url.searchParams.get("billing")==="1") await billing.refresh(player).catch(()=>{});
-          result={enabled:true,billingReady:Boolean(billingConfig),pushKey:pushConfig?.publicKey??null,
+          if (accountOwner && url.searchParams.get("billing")==="1") await billing.refresh(player).catch(()=>{});
+          result={enabled:true,billingReady:accountOwner && Boolean(billingConfig),pushKey:accountOwner ? pushConfig?.publicKey??null : null,
             ...await chat.inbox(player)};
         } else if (action==="history") result=await chat.history(player,url.searchParams.get("npc"),url.searchParams.get("before"));
         else return fail("NOT_FOUND",404);
       } else if (req.method==="POST") {
-        if (!writeLimiter.check(player)) return fail("WAIFU_RATE_LIMIT");
+        if (!unlocked && !writeLimiter.check(player)) return fail("WAIFU_RATE_LIMIT");
         const {value:body,bad}=await readJson(req);
         if (bad) return fail("WAIFU_BAD_REQUEST");
         if (action==="send") result=await chat.send(player,body.npc,body.id,body.text,body.locale);

@@ -120,15 +120,16 @@ function groundAuthoredObject(obj, assetType, scale, map) {
   }
 }
 
-export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading }, seq, map = null) {
+export function buildLocalParkedCar({ modelId: carId, colorHex, x, z, heading, ownerId = null }, seq, map = null) {
   const built = buildCar(carId, { forwardAxis: "z", color: colorHex });
   const y = isWaterCapableVehicle(getVehicleSpec(carId)) && !isOnLandOrBridge(x, z, 0, map) ? vehicleWaterY(carId) : 0.06;
   built.group.position.set(x, y, z);
   built.group.rotation.y = heading;
   built.group.userData.stableId = `parked-car-${seq}`;
+  built.group.userData.parkingOwnerId = ownerId || null;
   return {
     id: `parked_${seq}_${carId}`,
-    carId, colorHex, name: built.meta.name, x, z, heading,
+    carId, colorHex, ownerId: ownerId || null, name: built.meta.name, x, z, heading,
     rotY: heading - Math.PI * 0.5, built, group: built.group, dispose: built.dispose,
   };
 }

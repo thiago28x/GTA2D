@@ -1,5 +1,5 @@
 // Local dev PostgreSQL (no install, no admin rights). Data lives in ./.pgdata (gitignored).
-// Run: bun run db   (keep it running), then set DATABASE_URL in .env.
+// The dev launcher starts it on demand; `bun run db` can also start it manually.
 import EmbeddedPostgres from "embedded-postgres";
 import { existsSync } from "fs";
 

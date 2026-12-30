@@ -162,7 +162,7 @@ function actorPatch(actor,fields) {
   return {kind:"actor"};
 }
 function standing(actor,point) {
-  return actorPatch(actor,{...point,seat:0,routine:"party_follow",homeRoutine:null});
+  return actorPatch(actor,{...point,seat:0,fit:null,routine:"party_follow",homeRoutine:null});
 }
 function homeBagPoint(visit,focus){
   const c=Math.cos(focus.heading),s=Math.sin(focus.heading);

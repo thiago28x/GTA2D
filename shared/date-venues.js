@@ -2,18 +2,21 @@ import {BAR_COUNTER_SURFACE_Y,BAR_LAYOUTS} from "./bar-layouts.js";
 import {GATOR_GALS_ROOM} from "./gator-gals-room.js";
 import {SHOP_COUNTER, interiorRoom} from "./interiors.js";
 import {canPlayerMoveTo} from "./player-physics.js";
+import {legacySeat} from "./furniture-seating.js";
 
 const d = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const facing = (from,to) => Math.atan2(to.x-from.x,to.z-from.z);
 const point = (x,z) => ({x,z});
-const place = (x,z,seat,heading,ax,az) => ({x,z,seat,heading,approach:point(ax,az)});
+const place = (x,z,fit,heading,ax,az) => ({x,z,seat:fit.height,fit,heading,approach:point(ax,az)});
+const cafeSeat=legacySeat("diner",.50), boothSeat=legacySeat("gatorGals",.4915);
+const saloonStool=legacySeat("bar",.86), tropicalStool=legacySeat("tikiBar",.888);
 const venue = (key,name,building,type,favorite,items,pairs,dance=null) =>
   Object.freeze({key,name,doorId:"door:"+building,type,favorite,items:Object.freeze(items),pairs:Object.freeze(pairs),dance});
 const pair = (id,player,partner,x,z,y,serve,props=null) => ({id,player,partner,
   surface:{x,z,y},serve,props});
 const cafe = [-2.4,0,2.4].map(x=>pair("cafe-"+x,
-  place(x,1.75,.50,Math.PI,x+1.04,1.90),
-  place(x,.05,.50,0,x+.73,.02), x,.9,.84,point(x-.90,.9)));
+  place(x,1.75,cafeSeat,Math.PI,x+1.04,1.90),
+  place(x,.05,cafeSeat,0,x+.73,.02), x,.9,.84,point(x-.90,.9)));
 const counterPair = (id,x1,x2,z,y,barZ,barY,staff,approachZ=z+.92) =>
   pair(id,place(x2,z,y,Math.PI+.24,x2,approachZ),
     place(x1,z,y,Math.PI-.24,x1,approachZ), (x1+x2)/2,barZ,barY,staff,
@@ -28,13 +31,13 @@ const browseVenue=(key,name,building,type,choices,pairs)=>Object.freeze({
 const gator = GATOR_GALS_ROOM.booths.map(({x,z,w,d:depth},i)=>{
   const side=Math.sign(x), chairX=x-side*.45;
   return pair("booth-"+i,
-    place(chairX,z+depth/2-.365,.492,Math.PI,x-side*(w/2+.52),z+.79),
-    place(chairX,z-depth/2+.365,.492,0,x-side*(w/2+.52),z-.79),
+    place(chairX,z+depth/2-.365,boothSeat,Math.PI,x-side*(w/2+.52),z+.79),
+    place(chairX,z-depth/2+.365,boothSeat,0,x-side*(w/2+.52),z-.79),
     chairX,z,.84,point(x-side*(w/2+.53),z));
 });
 const tiki = pair("tiki-counter",
-  place(2.65,-1.08,.888,Math.PI+.58,2.63,-.25),
-  place(1.32,-.52,.888,Math.PI+.22,1.45,.27),
+  place(2.65,-1.08,tropicalStool,Math.PI+.58,2.63,-.25),
+  place(1.32,-.52,tropicalStool,Math.PI+.22,1.45,.27),
   1.8,-1.44,BAR_COUNTER_SURFACE_Y+.002,point(1.6,-2.60),[point(2.37,-1.97),point(1.32,-1.33)]);
 
 // Each pair describes real furniture, not a free-form marker. Seats may
@@ -42,18 +45,18 @@ const tiki = pair("tiki-counter",
 export const COMPANION_VENUES = Object.freeze({
   diner: venue("diner","Seagrape Diner","shoreline-diner","diner","diner",["coffee","meal"],cafe),
   bar: venue("bar","Midnight Bar","added-12-house-midnightBar","bar","bar",["beer","rum"],[
-    counterPair("midnight-stools",-1.3,0,SHOP_COUNTER.stoolZ,.86,-2.90,SHOP_COUNTER.height+.002,point(-.65,-3.72),-1.53),
+    counterPair("midnight-stools",-1.3,0,SHOP_COUNTER.stoolZ,saloonStool,-2.90,SHOP_COUNTER.height+.002,point(-.65,-3.72),-1.53),
   ],point(-2.3,4.0)),
   donut: venue("donut","Glazed","added-5-house-donutShop","donut","diner",["coffee","glazedDonut"],cafe),
   gator: venue("gator","Gator Gal’s","added-1-house-gatorGals","gatorGals","diner",["swampStack","keyLimeShake"],gator),
   tiki: venue("tiki","Salty Parrot","added-2-house-tikiBar","tikiBar","bar",["rum","special"],[tiki],point(.10,2.72)),
   neon: venue("neon","Rusty Anchor","added-3-house-neonBar","neonBar","bar",["beer","special"],[
-    pair("rusty-stools",place(.95,-2.07,.888,Math.PI+.22,.65,-1.14),
-      place(-.12,-2.07,.888,Math.PI-.22,-.12,-1.23),
+    pair("rusty-stools",place(.95,-2.07,tropicalStool,Math.PI+.22,.65,-1.14),
+      place(-.12,-2.07,tropicalStool,Math.PI-.22,-.12,-1.23),
       .42,-3.04,BAR_COUNTER_SURFACE_Y+.002,point(.48,-4.20),[point(.95,-3.04),point(-.12,-3.04)]),
   ],point(-2.03,-.43)),
   fish: venue("fish","Snapper Jack","added-1-house-fishBar","fishBar","bar",["special","beer"],[
-    counterPair("snapper-stools",-3.45,-2.61,-1.21,.888,-2.11,BAR_COUNTER_SURFACE_Y+.002,point(-3.03,-3.34),-.41),
+    counterPair("snapper-stools",-3.45,-2.61,-1.21,tropicalStool,-2.11,BAR_COUNTER_SURFACE_Y+.002,point(-3.03,-3.34),-.41),
   ]),
   surf: browseVenue("surf","Surf Shop","vk-lot-225","surf",["boards","colors","day_off"],[
     browsePair("surf-rack",point(3.66,1.75),point(3.60,.40),Math.PI/2),

@@ -115,7 +115,7 @@
     <label class="check">Map
       <select id="selMap"></select>
     </label>
-    <button id="btnPlayMap" type="button" class="primary" hidden title="Open the saved map in a new tab as the active Admin Login as player">Play</button>
+    <button id="btnPlayMap" type="button" class="primary" hidden title="Open the saved map in a new tab at the camera center as the first admin user">Play</button>
   </div>
   <div class="tb-row">
     <span class="tb-group"><span class="tb-label">Edit</span>
@@ -165,8 +165,7 @@
       <button id="btnFlow" data-icon="squares-four" aria-pressed="false" title="Show lane directions and junction routes. Green goes straight, yellow turns left, red turns right or makes a U-turn. Hover ! for missing lanes. Shortcut: '">Flow (')</button>
     </span>
     <span class="tb-group">
-      <label class="check" title="Automatically save to data/island-maps/ a couple of seconds after your last edit (Objects mode: U)"><input type="checkbox" id="chkAutoSave" checked /> Auto-save (U)</label>
-      <button id="btnSaveProject" data-icon="floppy-disk" class="primary" title="Save directly to the map file on the dev server (Ctrl+S)">Save File (Ctrl+S)</button>
+      <button id="btnSaveProject" data-icon="floppy-disk" class="primary" title="Save directly to the map file on the dev server">Saved</button>
     </span>
     <details id="editorNotifications">
       <summary aria-label="Notifications" title="Notifications" data-icon="bell"><span id="editorNotificationCount" aria-live="polite"></span></summary>
@@ -861,7 +860,7 @@
 
 <div id="statusbar" style="display: none;" class="panel">
   <span id="status">Loading…</span>
-  <span id="help">I: toggle UI · 1–7: mode · 8: traffic · Shift+4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate · C: accent color · Arrows: nudge · F: focus</span>
+  <span id="help">I: toggle UI · 1–7: mode · 8: traffic · Shift+4–9/0 + letters: contextual tools (see buttons) · Drag object: move · Middle-drag: pan · Right-drag: orbit · Wheel: zoom · Shift+click: multi-select · Q/E: rotate selection or camera · C: accent color · Arrows: nudge · F: focus</span>
 </div>
 <script>
 const editorErrors = new Map();
@@ -1582,7 +1581,7 @@ function rebuildBaseWorld(mapConfig) {
     trackEditorResources: true,
   });
   editableRoot = world.group;
-  parkingLayoutKey = parkingKey(normalized);
+  resetParkingLayoutState(normalized);
   view.scene.add(editableRoot);
 
   records.clear();
@@ -2101,11 +2100,11 @@ function setDirty(flag) {
   if (hasUnsavedChanges) showMapSaveState("Unsaved map changes");
   else showMapSaveState("Map file up to date", "#81e6be");
   const btn = $("btnSaveProject");
-  btn.textContent = hasUnsavedChanges ? "Save File * (Ctrl+S)" : "Save File (Ctrl+S)";
+  if (!readOnlyMapPreview) btn.textContent = hasUnsavedChanges ? "Saving..." : "Saved";
   btn.classList.toggle("dirty", hasUnsavedChanges);
   btn.classList.toggle("primary", !hasUnsavedChanges);
   clearTimeout(autoSaveTimer);
-  if (hasUnsavedChanges && $("chkAutoSave").checked && mapSession.canSave(activeMapId) && mapAuthoring.canAutoSave(activeMapId)) {
+  if (hasUnsavedChanges && !readOnlyMapPreview && mapSession.canSave(activeMapId) && mapAuthoring.canAutoSave(activeMapId)) {
     autoSaveTimer = setTimeout(() => saveToServer({ auto: true }), AUTO_SAVE_DELAY_MS);
   }
 }
@@ -2192,7 +2191,10 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   updateStoryNotifications(state);
   const { changes } = revision;
   const deferGround = refreshGround && changes?.ground && (deferObjects || rebuilds.pending.has("roads"));
-  if (deferGround) rebuilds.request("ground", state);
+  if (deferGround) {
+    rebuilds.request("ground", state);
+    syncParkingCars(state);
+  }
   else if (!refreshGround && changes?.ground && rebuilds.pending.has("ground")) rebuilds.request("ground", state);
   else if (changes?.ground) syncParkingCars(state);
   if (!changes || changes.ground) {
@@ -2276,7 +2278,7 @@ function autosave(json) {
   if (pendingConflictDraft) mapAuthoring.preserveOrdinary(activeMapId,json);
   try {
     editorDrafts.write(activeMapId, json);
-    showMapSaveState($("chkAutoSave").checked && automatic ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
+    showMapSaveState(!readOnlyMapPreview && automatic ? "Browser draft saved · Auto-save pending" : "Browser draft saved · Save File to apply");
   } catch {
     showMapSaveState("Draft unavailable · Save File to apply", "#fca5a5");
   }
@@ -3606,6 +3608,7 @@ function rotateSelection(deg) {
   const recs = selectedRecords();
   const center = selectionPivot();
   if (!recs.length || !center) return false;
+  const followers = captureParkingFollowers(recs.map(rec => ({ rec })));
   const rad = THREE.MathUtils.degToRad(deg);
   const cos = Math.cos(rad), sin = Math.sin(rad);
   for (const r of recs) {
@@ -3615,6 +3618,13 @@ function rotateSelection(deg) {
     r.obj.position.z = center.z + dx * sin + dz * cos;
     r.obj.rotation.y -= rad;
   }
+  for (const f of followers) {
+    const dx = f.pos.x - center.x;
+    const dz = f.pos.z - center.z;
+    f.obj.position.x = center.x + dx * cos - dz * sin;
+    f.obj.position.z = center.z + dx * sin + dz * cos;
+    f.obj.rotation.y = f.rotY - rad;
+  }
   refreshInspectorValues();
   return true;
 }
@@ -3622,17 +3632,27 @@ function scaleSelection(factor) {
   const recs = selectedRecords();
   const center = selectionCenter();
   if (!recs.length || !center) return false;
+  const followers = captureParkingFollowers(recs.map(rec => ({ rec })));
   for (const r of recs) {
     r.obj.position.x = center.x + (r.obj.position.x - center.x) * factor;
     r.obj.position.z = center.z + (r.obj.position.z - center.z) * factor;
     r.obj.scale.setScalar(THREE.MathUtils.clamp(r.obj.scale.x * factor, 0.1, 5));
   }
+  for (const f of followers) {
+    f.obj.position.x = center.x + (f.pos.x - center.x) * factor;
+    f.obj.position.z = center.z + (f.pos.z - center.z) * factor;
+  }
   refreshInspectorValues();
   return true;
 }
 function nudgeSelection(dx, dz, dy = 0) {
-  for (const r of selectedRecords()) {
+  const recs = selectedRecords();
+  const followers = captureParkingFollowers(recs.map(rec => ({ rec })));
+  for (const r of recs) {
     r.obj.position.x += dx; r.obj.position.y += dy; r.obj.position.z += dz;
+  }
+  for (const f of followers) {
+    f.obj.position.x += dx; f.obj.position.z += dz;
   }
   refreshInspectorValues();
 }
@@ -6836,11 +6856,13 @@ canvas.addEventListener("pointerdown", (e) => {
   if (gizmoAxis) {
     const anchor = gizmo.position.clone(); // pivot around the gizmo's visual bounds axis
     const center = anchor;
+    const starts = selectedRecords().map(captureEditorPose);
     drag = {
       mode: "gizmo", pointerId: e.pointerId, axis: gizmoAxis, center, anchor, moved: false,
       startT: gizmoAxis === "rot" ? null : gizmoAxisParam(e, anchor, GIZMO_AXIS_DIR[gizmoAxis]),
       startAngle: gizmoAxis === "rot" ? gizmoRingAngle(e, anchor) : null,
-      starts: selectedRecords().map(captureEditorPose),
+      starts,
+      parkingFollowers: captureParkingFollowers(starts),
     };
     canvas.style.cursor = "grabbing";
     return;
@@ -6859,10 +6881,12 @@ canvas.addEventListener("pointerdown", (e) => {
       selectRecord(rec);
     }
     const p = groundPoint(e);
+    const starts = selectedRecords().map(captureEditorPose);
     drag = {
       mode: "move", pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false,
       startGround: p, primaryId: rec.id,
-      starts: selectedRecords().map(captureEditorPose),
+      starts,
+      parkingFollowers: captureParkingFollowers(starts),
     };
   } else if (!e.shiftKey) clearSelection();
 }, { capture: true });
@@ -6904,6 +6928,7 @@ function cancelEditorDrag(pointerId) {
         restoreEditorPose(pose);
         editorGrades.mark(pose.rec);
       }
+      restoreParkingFollowers(d.parkingFollowers);
       refreshInspectorValues();
     }
     if (d.mode === "selectRect") $("selectionRect").style.display = "none";
@@ -7003,6 +7028,12 @@ function applyEditorPointerMove(e) {
         s.rec.obj.position.z = drag.center.z + dx * sin + dz * cos;
         s.rec.obj.rotation.y = s.rotY - delta;
       }
+      for (const f of drag.parkingFollowers || []) {
+        const dx = f.pos.x - drag.center.x, dz = f.pos.z - drag.center.z;
+        f.obj.position.x = drag.center.x + dx * cos - dz * sin;
+        f.obj.position.z = drag.center.z + dx * sin + dz * cos;
+        f.obj.rotation.y = f.rotY - delta;
+      }
       if (delta) drag.moved = true;
     } else {
       const dir = GIZMO_AXIS_DIR[drag.axis];
@@ -7014,6 +7045,12 @@ function applyEditorPointerMove(e) {
         delta = snapValue(primaryStart[drag.axis] + delta) - primaryStart[drag.axis];
       }
       for (const pose of drag.starts) applyEditorAxisPose(pose, dir, delta);
+      if (drag.axis !== "y") {
+        for (const f of drag.parkingFollowers || []) {
+          f.obj.position.x = f.pos.x + dir.x * delta;
+          f.obj.position.z = f.pos.z + dir.z * delta;
+        }
+      }
       if (delta) drag.moved = true;
     }
     refreshInspectorValues(false, true);
@@ -7093,6 +7130,21 @@ function applyEditorPointerMove(e) {
         s.rec.obj.position.x = nx;
         s.rec.obj.position.z = nz;
         s.rec.obj.rotation.y = s.rotY;
+      }
+    }
+    for (const f of drag.parkingFollowers || []) {
+      const nx = f.pos.x + deltaX;
+      const nz = f.pos.z + deltaZ;
+      if (rotDelta && primaryStart) {
+        const rx = nx - pivotX;
+        const rz = nz - pivotZ;
+        f.obj.position.x = pivotX + rx * cosR + rz * sinR;
+        f.obj.position.z = pivotZ - rx * sinR + rz * cosR;
+        f.obj.rotation.y = f.rotY + rotDelta;
+      } else {
+        f.obj.position.x = nx;
+        f.obj.position.z = nz;
+        f.obj.rotation.y = f.rotY;
       }
     }
     refreshInspectorValues(false, true);
@@ -7223,6 +7275,9 @@ canvas.addEventListener("pointerup", (e) => {
       const roadFoliage = clearRoadFoliage(changed);
       const removedFoliage = roadFoliage + clearBuildingFoliage(changed);
       pushHistory({ deferObjects: true });
+      if (drag.parkingFollowers?.length || changed.some(hasParkingSpots)) {
+        syncParkingCars(serializeState());
+      }
       const first = selectedRecords()[0];
       const suffix = removedFoliage ? ` (deleted ${removedFoliage} foliage)` : "";
       if (first) setStatus(drag.axis === "rot"
@@ -7231,6 +7286,8 @@ canvas.addEventListener("pointerup", (e) => {
           ? `Moved to ${first.obj.position.x.toFixed(1)}, ${first.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`
           : `Moved to ${first.obj.position.x.toFixed(1)}, ${first.obj.position.y.toFixed(1)}, ${first.obj.position.z.toFixed(1)}${suffix}. Click Save File to update the game map.`);
       else if (roadFoliage) setStatus("Foliage cannot be placed on pavement. Sidewalks and planted medians are open.");
+    } else if (drag.moved) {
+      restoreParkingFollowers(drag.parkingFollowers);
     }
   }
   drag = null;
@@ -7884,20 +7941,67 @@ document.querySelectorAll(".chk-garage-kind").forEach((cb) => {
 
 // ---------- Parking spots editor & 3D bay gizmos ----------
 let parkingLayoutKey = "";
+let parkingOwnerSnapshots = new Map();
+
+function parkingOwnerEntries(map) {
+  const activeBerths = map.objects.some(o => isPierParkingTarget(o));
+  return map.objects.filter(o =>
+    o.parkingSpots || getPresetRecipeForAssetType(o.assetType)?.defaultParkingSpots || (activeBerths && isPierParkingTarget(o))
+  ).map(o => [o.id, o.assetType, o.deleted, o.pos, o.rotY, o.scale, o.parkingSpots]);
+}
+
+function resetParkingLayoutState(map) {
+  parkingOwnerSnapshots = new Map(parkingOwnerEntries(map).map(entry => [entry[0], JSON.stringify(entry)]));
+  parkingLayoutKey = parkingKey(map);
+}
 
 // Editing a spot can change the seeded choices for later spots. Use the same
 // placement pass as loading the map, but only replace changed vehicle meshes.
 function parkingKey(map) {
   const activeBerths = map.objects.some(o => isPierParkingTarget(o));
-  const entries = map.objects.filter(o =>
-    o.parkingSpots || getPresetRecipeForAssetType(o.assetType)?.defaultParkingSpots || (activeBerths && isPierParkingTarget(o))
-  ).map(o => [o.id, o.assetType, o.deleted, o.pos, o.rotY, o.scale, o.parkingSpots]);
+  const entries = parkingOwnerEntries(map);
   return JSON.stringify(activeBerths ? [entries, map.terrain, map.roads] : entries);
+}
+
+function hasParkingSpots(rec) {
+  return Boolean(rec && (
+    Array.isArray(rec.parkingSpots) || getPresetRecipeForAssetType(rec.assetType)?.defaultParkingSpots || isPierParkingTarget(rec)
+  ));
+}
+
+function captureParkingFollowers(starts) {
+  const ownerIds = new Set(starts.map(s => s.rec.id));
+  const selected = new Set(starts.map(s => s.rec));
+  const followers = [];
+  for (const car of world.parkedCars) {
+    const ownerId = car?.ownerId || car?.group?.userData?.parkingOwnerId;
+    if (!ownerId || !ownerIds.has(ownerId) || !car.group?.visible) continue;
+    const rec = records.get(car.group.userData?.editorId);
+    if (rec?.deleted || (rec && selected.has(rec))) continue;
+    followers.push({
+      obj: car.group,
+      pos: car.group.position.clone(),
+      rotY: car.group.rotation.y,
+    });
+  }
+  return followers;
+}
+
+function restoreParkingFollowers(followers) {
+  for (const f of followers || []) {
+    f.obj.position.copy(f.pos);
+    f.obj.rotation.y = f.rotY;
+  }
 }
 
 function syncParkingCars(map) {
   const key = parkingKey(map);
   if (key === parkingLayoutKey) return;
+  const nextOwnerSnapshots = new Map(parkingOwnerEntries(map).map(entry => [entry[0], JSON.stringify(entry)]));
+  const movedOwnerIds = new Set();
+  for (const [id, snap] of nextOwnerSnapshots) {
+    if (parkingOwnerSnapshots.get(id) !== snap) movedOwnerIds.add(id);
+  }
   const { initialParkedVehicles: next } = buildIslandStaticLayout({ map, generatedLotsOnly: true });
   const cars = world.parkedCars;
   const count = Math.max(cars.length, next.length);
@@ -7905,10 +8009,12 @@ function syncParkingCars(map) {
   for (let i = 0; i < count; i++) {
     const old = cars[i], spec = next[i];
     if (old && spec && old.carId === spec.modelId && old.colorHex === spec.colorHex &&
+        old.ownerId === (spec.ownerId || null) &&
         old.x === spec.x && old.z === spec.z && old.heading === spec.heading) continue;
     const id = `parked-car-${i + 1}`;
     let rec = records.get(id);
-    const overridden = rec && isChanged(rec);
+    const followOwner = Boolean(spec?.ownerId && movedOwnerIds.has(spec.ownerId) && !rec?.deleted);
+    const overridden = rec && isChanged(rec) && !followOwner;
     if (old) {
       editableRoot.remove(old.group);
       old.dispose();
@@ -7944,6 +8050,7 @@ function syncParkingCars(map) {
     editableRoot.add(obj);
   }
   cars.length = world.parkedCarCount = next.length;
+  parkingOwnerSnapshots = nextOwnerSnapshots;
   parkingLayoutKey = key;
   if (listChanged) refreshList();
   refreshParkingPreviewState();
@@ -8362,6 +8469,7 @@ function bindTransformInput(id, apply) {
       liveChanged = false;
       clearRoadFoliage();
       pushHistory({ deferObjects: true });
+      if (selectedRecords().some(hasParkingSpots)) syncParkingCars(serializeState());
     }
     refreshInspectorValues(true);
   });
@@ -8414,71 +8522,67 @@ playMapButton.hidden = readOnlyMapPreview || editorGameConfig?.localDev !== true
   !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 playMapButton.addEventListener("click", async () => {
   if (playMapButton.hidden || playMapButton.disabled) return;
-  const region = REGIONS_BY_ID[activeMapId];
+  const region = REGIONS_BY_ID[activeMapId] || REGIONS[0];
   if (!region) return;
-  const useAdminPlayer = "In Admin, use Login as... to choose your playtest player, then try Play again.";
-  const readPlayerSession = () => {
-    try { return localStorage.getItem("vk_token"); } catch { return null; }
-  };
-  const token = readPlayerSession();
-  if (!token) { setStatus(useAdminPlayer); return; }
-  // Keep the browser gesture for opening a tab while we validate the existing player.
+  // Keep the browser user gesture for opening a tab while we prepare the admin session.
   const gameTab = window.open("about:blank", "_blank");
   if (!gameTab) { setStatus("Allow pop-ups for this editor to open Play in a new tab."); return; }
   gameTab.opener = null;
   let launchingMap = false;
   playMapButton.disabled = true;
-  setStatus("Checking the active admin playtest player…");
+  setStatus("Opening " + region.name + "…");
   try {
-    const response = await fetch("/me", {
-      cache: "no-store", headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(8000),
+    const response = await fetch("/__editor-play", {
+      method: "POST",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
-    if (response.status === 401 || response.status === 403) { setStatus(useAdminPlayer); return; }
-    if (!response.ok) throw new Error("Could not verify the active playtest player.");
-    const { user } = await response.json();
-    if (readPlayerSession() !== token || user?.isImpersonation !== true) { setStatus(useAdminPlayer); return; }
-    if (!user.onboarded) { setStatus("Finish player setup from Admin Login as... before playing this map."); return; }
+    if (!response.ok) throw new Error("Editor play session failed (" + response.status + ").");
+    const { token, user } = await response.json();
+    if (typeof token !== "string" || !token || !user) throw new Error("Invalid editor play session.");
+    try { localStorage.setItem("vk_token", token); } catch {}
     if (gameTab.closed) { setStatus("The Play tab was closed."); return; }
     const gameUrl = new URL("./game.html", location.href);
     gameUrl.searchParams.set("regionId", region.id);
-    const roadPaths = Array.isArray(currentRoads?.paths) ? currentRoads.paths : [];
-    const nearestRoad = editorRoadFrame(cam.target.x, cam.target.z, { maxDist: Infinity });
-    if (nearestRoad) {
-      gameUrl.searchParams.set("spawnX", nearestRoad.x.toFixed(2));
-      gameUrl.searchParams.set("spawnZ", nearestRoad.z.toFixed(2));
-      gameUrl.searchParams.set("spawnHeading", Math.atan2(nearestRoad.tx, nearestRoad.tz).toFixed(3));
+    gameUrl.searchParams.set("editorPlay", "1");
+    let nearestRoad = null;
+    try {
+      nearestRoad = editorRoadFrame(cam.target.x, cam.target.z, { maxDist: Infinity });
+    } catch {}
+    const hasCamTarget = Number.isFinite(cam?.target?.x) && Number.isFinite(cam?.target?.z);
+    let camOnDryLand = false;
+    if (hasCamTarget) {
+      try {
+        camOnDryLand = landHeight(cam.target.x, cam.target.z, { terrain: currentTerrain }) > OCEAN_SURFACE_Y + 0.05;
+      } catch {}
+    }
+    const spawnX = camOnDryLand ? cam.target.x : (nearestRoad ? nearestRoad.x : (hasCamTarget ? cam.target.x : null));
+    const spawnZ = camOnDryLand ? cam.target.z : (nearestRoad ? nearestRoad.z : (hasCamTarget ? cam.target.z : null));
+    if (Number.isFinite(spawnX) && Number.isFinite(spawnZ)) {
+      gameUrl.searchParams.set("spawnX", spawnX.toFixed(2));
+      gameUrl.searchParams.set("spawnZ", spawnZ.toFixed(2));
+      if (nearestRoad) {
+        gameUrl.searchParams.set("spawnHeading", Math.atan2(nearestRoad.tx, nearestRoad.tz).toFixed(3));
+      }
     }
     gameTab.location.replace(gameUrl.href);
     launchingMap = true;
-    const where = nearestRoad ? " on the nearest road to the camera" : "";
-    setStatus("Opened " + region.name + " as " + user.username + where + ". Play loads the saved map only.");
+    const where = Number.isFinite(spawnX) && Number.isFinite(spawnZ) ? " around the camera center" : "";
+    setStatus("Opened " + region.name + " as " + user.username + where + ".");
     return;
-  } catch {
-    setStatus("Could not open Play. Check that the local dev server is running, then try again.");
+  } catch (err) {
+    setStatus("Could not open Play: " + (err?.message || "Check that the local dev server is running."));
   } finally {
     playMapButton.disabled = false;
-    if (!gameTab.closed) {
-      // On failure, remove our blank tab; leave a successfully navigating tab open.
-      if (!launchingMap) gameTab.close();
-    }
+    if (!gameTab.closed && !launchingMap) gameTab.close();
   }
 });
 $("btnSaveProject").addEventListener("click", () => saveToServer());
-$("chkAutoSave").checked = !readOnlyMapPreview && editorDrafts.autoSaveEnabled();
 if (readOnlyMapPreview) {
   $("btnSaveProject").disabled = true;
-  $("chkAutoSave").disabled = true;
   $("btnSaveProject").textContent = "Read-only preview";
   $("btnSaveProject").title = "Save map edits in the original editor.";
 }
-$("chkAutoSave").addEventListener("change", (e) => {
-  editorDrafts.setAutoSaveEnabled(e.currentTarget.checked);
-  if (e.currentTarget.checked && hasUnsavedChanges) setDirty(true);
-  else {
-    clearTimeout(autoSaveTimer);
-    if (hasUnsavedChanges) showMapSaveState("Unsaved map changes · Save File to apply");
-  }
-});
 
 function showMapSourceConflict() {
   showMapSaveState(editorMapAuthoringText("Map file changed on disk", editorLocale), "#fca5a5");
@@ -8509,6 +8613,7 @@ async function saveToServer({ auto = false } = {}) {
     showMapSaveState("Deed prices changed · Use Save File (Ctrl+S) to apply."); return;
   }
   const json = JSON.stringify(state);
+  $("btnSaveProject").textContent = "Saving...";
   showMapSaveState("Saving map file…");
   let job;
   try {
@@ -8628,20 +8733,22 @@ $("btnReset").addEventListener("click", () => {
 // ---------- keyboard ----------
 const keysDown = new Set();
 let keyboardRotation = null;
-function applyKeyboardRotation(degrees, preview) {
+function applyKeyboardRotation(degrees, preview, camera = false) {
   if (preview) {
     if (!placing || !placingPreview) return false;
     placingPreviewRotY -= THREE.MathUtils.degToRad(degrees);
     if (placingPierAnchor) applyAssetPlacementPreview(placingPierAnchor, { regionId: activeMapId, terrain: currentTerrain });
     else placingPreview.rotation.y = placingPreviewRotY;
     if (previewPads.length || placingPreview.userData.fitFoundation) fitPreviewPads();
+  } else if (camera) {
+    cam.azimuth += THREE.MathUtils.degToRad(degrees);
   } else if (!rotateSelection(degrees)) return false;
   updateGizmo();
   requestEditorDraw();
   return true;
 }
 function finishKeyboardRotation() {
-  if (keyboardRotation?.changed && !keyboardRotation.preview) pushHistory({ deferObjects: true });
+  if (keyboardRotation?.changed && !keyboardRotation.preview && !keyboardRotation.camera) pushHistory({ deferObjects: true });
   keyboardRotation = null;
 }
 function toggleEditorUI() {
@@ -8915,7 +9022,6 @@ addEventListener("keydown", (e) => {
       case "0": if (!e.repeat) $("btnReset").click(); return;
       case "g": if (!e.repeat) { const sel = $("selSnap"); sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length; } return;
       case "t": if (!e.repeat) $("chkLot").click(); return;
-      case "u": if (!e.repeat) $("chkAutoSave").click(); return;
       case "x": if (!e.repeat) $("btnExport").click(); return;
       case "o": if (!e.repeat) $("btnImport").click(); return;
       case "l": if (!e.repeat) $("btnReloadFile").click(); return;
@@ -8965,8 +9071,10 @@ addEventListener("keydown", (e) => {
     finishKeyboardRotation();
     const direction = key === "q" ? -1 : 1;
     const preview = Boolean(placing && placingPreview);
-    const changed = applyKeyboardRotation(direction * (e.shiftKey ? 1 : 15), preview);
-    if (changed) keyboardRotation = { key, direction, preview, fine: e.shiftKey, changed, held: 0 };
+    const camera = !preview && !selectedRecords().length && !selectedGroundPad && !selectedProp &&
+      !(editorMode === "roads" && roadEditor.getSelectedRoad());
+    const changed = applyKeyboardRotation(direction * (e.shiftKey ? 1 : 15), preview, camera);
+    if (changed) keyboardRotation = { key, direction, preview, camera, fine: e.shiftKey, changed, held: 0 };
     return;
   }
   if (key === "r") { if (rotateSelection(90)) pushHistory({ deferObjects: true }); return; }
@@ -9116,7 +9224,7 @@ function frame(now, dt) {
     keyboardRotation.held += dt;
     if (keyboardRotation.held > 0.2) {
       const degrees = keyboardRotation.direction * (keyboardRotation.fine ? 15 : 240) * dt;
-      if (!applyKeyboardRotation(degrees, keyboardRotation.preview)) finishKeyboardRotation();
+      if (!applyKeyboardRotation(degrees, keyboardRotation.preview, keyboardRotation.camera)) finishKeyboardRotation();
     }
   }
 

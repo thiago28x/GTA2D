@@ -66,31 +66,29 @@ async function receiptBySku(tx,player,sku) {
 function result(account,row,idempotentReplay=false) {
   return {ok:true,balance:account.balance,owned:ownedShape(row),idempotentReplay};
 }
-export async function readSeasonalCars(sql,player,map,{testOnly=false}={}) {
+export async function readSeasonalCars(sql,player,map) {
   if (!sql) return fail("POSTGRES_REQUIRED");
   return sql.begin(async tx=>{
     // Read only: a zero/uninitialized wallet doesn't need to create a row.
     await tx`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;
-    const [row]=await tx`SELECT p.banned,p.is_test,COALESCE(w.balance,0) AS balance FROM players p
+    const [row]=await tx`SELECT p.banned,COALESCE(w.balance,0) AS balance FROM players p
       LEFT JOIN economy_accounts w ON w.owner_type='player' AND w.owner_player_id=p.id AND w.currency_code='HEAT'
       WHERE p.id=${player}`;
     if (!row) return fail("PLAYER_NOT_FOUND");
     if (row.banned) return fail("UNAUTHORIZED");
-    if(testOnly&&!await testWalletAllowed(tx,player,row.is_test))return fail("IMPERSONATION_FORBIDDEN");
     return {balance:Number(row.balance),owned:await receipts(tx,player),garages:await garageChoices(tx,player,map)};
   });
 }
 
-// Existing wallet UI is useful for admin gameplay QA, but a Play-as read
-// must neither mint the daily login reward nor advertise a card checkout.
-export async function readSeasonalTestWallet(sql,player) {
+// A snapshot never creates a wallet or grants a daily reward.
+export async function readPlayerWallet(sql,player) {
   if(!sql)return fail("POSTGRES_REQUIRED");
   return sql.begin(async tx=>{
     await tx`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`;
-    const [row]=await tx`SELECT p.money,p.banned,p.is_test,COALESCE(w.balance,0) AS balance FROM players p
+    const [row]=await tx`SELECT p.money,p.banned,COALESCE(w.balance,0) AS balance FROM players p
       LEFT JOIN economy_accounts w ON w.owner_type='player' AND w.owner_player_id=p.id AND w.currency_code='HEAT'
       WHERE p.id=${player}`;
-    if(!row||row.banned||!await testWalletAllowed(tx,player,row.is_test))return fail("IMPERSONATION_FORBIDDEN");
+    if(!row||row.banned)return fail("UNAUTHORIZED");
     const items=await tx`SELECT item_id FROM player_entitlements WHERE player_id=${player}`;
     return {cash:Number(row.money),balance:Number(row.balance),owned:items.map(i=>i.item_id)};
   });

@@ -1,4 +1,5 @@
 import { gamePage, setupLoadingFullscreen } from "./mobile-orientation.js";
+import { isBundledCapacitorOrigin, setNativeGameMode } from "../shared/platform-runtime.js";
 import { currentLanguage, translateStaticUi } from "../shared/ui-locale.js";
 import { bootText } from "./boot-copy.js";
 import { setLoadProgress, finishLoading, waitForFirstFrame } from "./loading.js";
@@ -6,11 +7,13 @@ import { requireAuth } from "./auth.js";
 import { requestRegionMap } from "../shared/region-map-request.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { prepareDevResume } from "./dev-resume.js";
+import { gameplayProfile } from "../shared/gameplay-profile.js";
 
 function fetchMap(regionId) {
   performance.mark("tv:map-request-start");
   const config = window.__GAME_CONFIG__;
-  return requestRegionMap(regionId, { baseUrl: config?.missionStudioMount ? config.apiUrl : undefined }).then(result => {
+  const baseUrl = (config?.missionStudioMount || isBundledCapacitorOrigin()) ? config?.apiUrl : undefined;
+  return requestRegionMap(regionId, { baseUrl }).then(result => {
     performance.mark("tv:map-request-end");
     return result;
   });
@@ -21,7 +24,10 @@ export async function startGame() {
   const language = currentLanguage();
   document.documentElement.lang = language === "pt" ? "pt-BR" : language;
   const page = gamePage();
-  document.getElementById("changeIslandBtn").onclick = () => page.location.assign("lobby.html");
+  document.getElementById("changeIslandBtn").onclick = () => {
+    setNativeGameMode(false);
+    page.location.assign("lobby.html");
+  };
   const loadingScreen = document.getElementById("loadingScreen");
   if (loadingScreen) translateStaticUi(loadingScreen, (copy) => bootText(copy));
   setupLoadingFullscreen(document.getElementById("loadingFullscreen"), bootText("Retry fullscreen"));
@@ -63,6 +69,7 @@ export async function startGame() {
   } else {
     window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
   }
+  if (window.__AUTH__) window.__AUTH__.user = gameplayProfile(window.__AUTH__.user);
   if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
     page.location.replace("lobby.html");
     return;

@@ -146,6 +146,29 @@ describe("standardized building parking spot resolution", () => {
       source: "road-stall",
     });
     expect(streetBox.heading).toBeCloseTo(Math.PI / 2, 4);
+
+    const shopMap = {
+      objects: [
+        { id: "shop-bare", category: "building", assetType: "house:bungalow", pos: [15, 0, 10], rotY: 0, scale: 1 },
+        {
+          id: "shop-preset",
+          category: "building",
+          assetType: "house:bungalow",
+          pos: [45, 0, 10],
+          rotY: 0,
+          scale: 1,
+          parkingSpots: [{ id: "bay-1", offset: [0, 5], headingOffset: 0, kind: "car" }],
+        },
+      ],
+    };
+    expect(resolveDestinationParkingSpot(
+      { x: 15, z: 10, buildingId: "shop-bare" },
+      { map: shopMap, sampledRoads: roads, includeDefault: false, fallbackToRoadStall: false },
+    )).toBeNull();
+    expect(resolveDestinationParkingSpot(
+      { x: 45, z: 10, buildingId: "shop-preset" },
+      { map: shopMap, sampledRoads: roads, includeDefault: false, fallbackToRoadStall: false },
+    )).toMatchObject({ x: 45, z: 15, source: "parking-spot" });
   });
 
   test("connectDestination routes off the road centerline all the way into the parking spot", () => {

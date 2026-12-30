@@ -117,7 +117,7 @@ export function addAuthoredPierParking(vehicles, map, rng) {
       if (parked.some(other => parkingFootprintsOverlap(pose, boatSize(spec), other,
         boatSize(getVehicleSpec(other.modelId)), 0.3))) continue;
       const vehicle = { modelId: picked.modelId, colorHex: picked.colorHex ?? null, x, z, heading,
-        respawnDelay: spot.respawnDelay };
+        ownerId: entry.id, respawnDelay: spot.respawnDelay };
       vehicles.push(vehicle);
       parked.push(vehicle);
     }

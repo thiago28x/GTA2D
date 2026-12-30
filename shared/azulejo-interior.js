@@ -1,6 +1,6 @@
 import { spec } from "./estate-azulejo.js";
 import { expandResidentialGarage,residentialInteriorBays,RESIDENTIAL_GARAGE_SPACE } from "./residential-garage-space.js";
-import { homePropSpec } from "./home-prop-catalog.js";
+import { homePropCollisionSpec } from "./home-prop-catalog.js";
 
 export const AZULEJO_PRESET = "mansion_azulejo";
 const [main,tower,exteriorGarage,porch]=spec.parts;
@@ -188,7 +188,7 @@ const colliders=[
     (w.x1+w.x2)/2,(w.z1+w.z2)/2,Math.hypot(w.x2-w.x1,w.z2-w.z1)/2,.079,
     Math.atan2(w.z1-w.z2,w.x2-w.x1))),
   ...props.flatMap(p=>{
-    const {w,d,solid}=homePropSpec(p);
+    const {w,d,solid}=homePropCollisionSpec(p);
     return solid?[collider(p.x,p.z,w/2,d/2,p.heading??0)]:[];
   }),
 ];

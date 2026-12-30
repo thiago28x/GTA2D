@@ -98,6 +98,7 @@ import {
   resolveDestinationParkingSpot,
 } from "../shared/building-parking.js";
 import { DoorMarkers, InteriorWorld } from "./interior-world.js";
+import {localInteriorFollowDistance} from "./interior-room-focus.js";
 import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
 import { MakeItRainHUD } from "./make-it-rain-hud.js";
@@ -127,7 +128,7 @@ import {highFiveFrame} from "./paired-social-pose.js";
 import {HIGH_FIVE_DURATION} from "../shared/paired-social.js";
 import { RouteChevron } from "./route-chevron.js";
 import { createHudDirector, HUD_TIER, TOAST_PRIORITY } from "./hud-director.js";
-import { TurnMarkers } from "./turn-markers.js";
+import { TurnMarkers, roadLaneOffsetAt } from "./turn-markers.js";
 import { WalkingTrail } from "./walking-trail.js";
 import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
@@ -136,6 +137,7 @@ import { createCollectingBag } from "./collecting-bag-ui.js";
 import { createCollectionVenueUI } from "./collection-venue-ui.js";
 import { createCollectionCollectorView } from "./collection-collector-view.js";
 import { createCollectionStorageView } from "./collection-storage-view.js";
+import { createPhotoStore, captureGalleryImage, renderCameraScene } from "./photo-gallery.js";
 import { createCollectionWildlifeView } from "./collection-wildlife-view.js";
 import { collectionIndoorAt,collectionOutdoorAt } from "../shared/collection-interaction.js";
 import { COLLECTION_VENUES } from "../shared/collection-venues.js";
@@ -153,6 +155,7 @@ import { npcLabelForPreset, pickNpcLine } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, syncNamedNpcNameTags, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
+import { isInteriorEnterable } from "../shared/platform-runtime.js";
 import { createGarageUI } from "./garage-ui.js";
 import { createCollectorGarageUI } from "./collector-garage-ui.js";
 import { extractCustomsFromMap, extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
@@ -656,11 +659,20 @@ const collectionVenue=createCollectionVenueUI({
   canOpen:()=>!shopMenu.open&&!wardrobeMenu?.open&&!fridgeMenu?.open,
   onClose:()=>{activeCollectionSite=null;},
 });
+const photoStore=createPhotoStore(authUser?.id);
 const wildlifeView=createCollectionWildlifeView({scene:renderer.scene,camera:()=>renderer.camera,player:()=>player,
-  onPhoto:({birdId})=>net.sendCollectionAction({op:"photo",targetId:birdId,nonce:crypto.randomUUID()}),
+  captureImage:()=>captureGalleryImage({canvas:renderer.canvas,render:renderGameScene}),
+  saveImage:photo=>photoStore.save(photo),
+  onPhoto:({birdId,nonce})=>net.sendCollectionAction({op:"photo",targetId:birdId,nonce}),
   onFish:({action,spotId,token})=>net.sendCollectionAction({op:action==="start"?"fishStart":"fishFinish",siteId:spotId,token,nonce:crypto.randomUUID()}),
   onStatus:showPickupToast,
 });
+function renderGameScene(){
+  renderCameraScene(renderer,player.group,wildlifeView.cameraOpen,()=>{
+    renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
+      renderer.target, player, worldVehicles.list, npcRenderer.entries);
+  });
+}
 function openCollectionVenue(site){
   if(!site)return false;
   activeCollectionSite=site;
@@ -1021,7 +1033,7 @@ const crimeUi = new CrimeUI({ onLevelUp: isTouchDevice ? showPickupToast : null 
 // editor move/delete updates doors/spawns identically on both peers.
 const staticLayout = buildIslandStaticLayout({ map: regionMap });
 const buildingAnchors = staticLayout.buildingAnchors || [];
-const interiorDoors = deriveDoors(buildingAnchors);
+const interiorDoors = deriveDoors(buildingAnchors).filter((door) => isInteriorEnterable(door.type));
 doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
 const saleSignSites=propertySaleSignSites(regionMap,world.colliders,regionProperties);
 if(saleSignSites.length){
@@ -1236,6 +1248,7 @@ function setOutdoorVisible(visible) {
   island.group.visible = visible;
   world.group.visible = visible;
   worldVehicles.group.visible = visible;
+  skidmarks.setOutdoorVisible(visible);
   remotePlayers.group.visible = visible;
   npcRenderer.group.visible = visible;
   doorMarkers.setVisible(visible);
@@ -1251,6 +1264,7 @@ function setOutdoorVisible(visible) {
   ambientPlane?.setVisible(visible);
 }
 function enterInteriorLocal(msg) {
+  if (!isInteriorEnterable(msg?.type)) return;
   collectionVenue.close();wildlifeView.closeCamera?.();
   homeTvController.clear();
   homeSeatController.clear();
@@ -1287,6 +1301,8 @@ function enterInteriorLocal(msg) {
     pendingGarageEnterVehicleId = null;
     interiorWorld.show(msg.interiorType, msg.cast, {
       id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
+      presetKey: msg.doorId === "playtest:sevenEleven" ? "sevenEleven"
+        : door?.type === "grocery" ? buildingAnchors.find(a => a.id === door.buildingId)?.presetKey : undefined,
       parkedVehicles,
     });
     collectionStorageView.sync(msg.collectionDrops??[]);
@@ -1302,12 +1318,14 @@ function enterInteriorLocal(msg) {
     player.interiorMode = true;
     player.setHolstered(true);
     const room = interiorRoom(msg.interiorType);
-    const spawn = msg.viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn;
-    player.setPosition(spawn.x, spawn.z, spawn.heading);
-    renderer.interiorCamera = true;
+    visit.floorProfile=room.floorProfile;
+    visit.cameraRooms=room.roomFocus?.rooms;
+    const spawn = msg.interiorPosition ?? (msg.viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn);
+    player.setPosition(spawn.x, spawn.z, spawn.heading, spawn.elevY ?? 0);
+    renderer.setInteriorCamera(true);
     renderer.azimuth = 0; // behind player, looking toward the counter (-Z)
     renderer.elevation = 0.78;
-    renderer.target.set(player.x, 1.1, player.z);
+    renderer.target.set(player.x, player.y + 1.1, player.z);
     renderer.desiredTarget.copy(renderer.target);
     updateControlsHud();
   });
@@ -1365,7 +1383,7 @@ function restoreExteriorScene() {
   player.interiorMode = false;
   player.setHolstered(false);
   setOutdoorVisible(true);
-  renderer.interiorCamera = false;
+  renderer.setInteriorCamera(false);
 }
 
 function nearestDoor() {
@@ -1532,7 +1550,9 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
 const missionNav = new MissionNav();
 const routeChevron = new RouteChevron();
 if (touchNoticeDock) touchNoticeDock.append(routeChevron.el);
-const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
+const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap), {
+  laneOffsetAt: (x, z) => roadLaneOffsetAt(x, z, minimapRoads),
+});
 const walkingTrail = new WalkingTrail(renderer.scene, (x, z) =>
   Math.max(surfaceHeight(x, z, regionMap), padHeight(regionMap, x, z)));
 const missionHud = new MissionHUD({
@@ -1902,11 +1922,11 @@ const getPresetPortrait = (presetId) => {
   return src;
 };
 const docksidePhone = createDocksidePhone({
-  hudDirector, noticeDock: touchNoticeDock,
-  onCamera:()=>{if(!interiorState&&!player.isInVehicle&&!player.isSwimming)wildlifeView.openCamera();else showPickupToast("Camera available outdoors on foot");},
+  hudDirector, noticeDock: touchNoticeDock, photoStore,
+  onCamera:()=>wildlifeView.openCamera(),
   onInviteHome:inviteCompanionHome,homeInviteProblem,
   getPortrait:getPresetPortrait,
-  waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
+  waifuOptions: authUser && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
     apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
     onAvailability:()=>npcUi.updateContacts(npcUi.contacts),
     canAlert:()=>!missionBlocksSocialMessages() && !wakeIntro?.playing && !missionState?.travisScene &&
@@ -1967,7 +1987,14 @@ const wakeIntro = wakeLayout ? createWakeIntro({
   getPlayerLook: () => player.npcConfig, profileId: authUser?.id,
   replayable: inMissionStudio,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
-  impactSfx: () => sfxTone({ type: "triangle", f0: 95, f1: 35, dur: .18, vol: .13 }),
+  // Reuse the driving SFX: locked-wheel screech into Codex's crash recipe.
+  brakeSfx: () => {
+    sfxNoise({ dur: .85, vol: .12, filterType: "bandpass", freq: 1150, freqEnd: 720, q: 9 });
+    sfxBrakeSqueal();
+  },
+  impactSfx: () => { sfxCrash(1); sfxScrape(); },
+  audioReady: () => !(window.AudioContext || window.webkitAudioContext)
+    || audioCtx?.state === "running",
   clearInput: clearGameplayInput,
 }) : null;
 const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
@@ -2102,7 +2129,7 @@ function getInteriorActorWorldPos(actor) {
     interactNpcWorldPos.y += 1.05;
     return interactNpcWorldPos;
   }
-  interactNpcWorldPos.set(actor.x, (actor.seat || 0.04) + 1.05, actor.z);
+  interactNpcWorldPos.set(actor.x, (actor.seat || 0.04)+1.05+(interiorState?.floorProfile?(actor.elevY??0):0), actor.z);
   return interactNpcWorldPos;
 }
 
@@ -2825,6 +2852,11 @@ const net = new NetClient({
         renderer.target.set(player.x, (returningFromInterior ? player.y : 0) + 0.6, player.z);
         renderer.desiredTarget.copy(renderer.target);
       }
+    }
+    if (msg.interior?.inside) {
+      // Build the restored room before the loading cover is lifted; the
+      // ordinary interior transition marks the first actual indoor frame.
+      net.onInteriorState(msg.interior);
     }
     if (firstWelcome) markSpawnSettled("server");
     updateStatsHud();
@@ -4477,6 +4509,7 @@ window.addEventListener("focus", () => {
   syncAudioWithTabState();
 });
 window.addEventListener("pagehide", () => {
+  net.flushInteriorInput();
   if (inLocalStoryPlaytest) net.disconnect();
   else if (net.isOnline) rememberDevRegion(authUser?.id, net.resumeRegionId);
   tabHidden = true;
@@ -5434,9 +5467,9 @@ worldTimeSelect.addEventListener("change", () => {
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
+  {open:()=>wildlifeView.cameraOpen,close:()=>wildlifeView.closeCamera(),confirm:()=>wildlifeView.capturePhoto()},
   {open:()=>casinoMenu.open,close:casinoMenu.close,confirm:casinoMenu.primary},
   {open:()=>collectionVenue.open,close:collectionVenue.close},
-  {open:()=>wildlifeView.cameraOpen,close:()=>wildlifeView.closeCamera(),confirm:()=>wildlifeView.capturePhoto()},
   { open: () => wardrobeMenu?.open, close: () => wardrobeMenu?.close(), confirm: () => wardrobeMenu?.confirm() },
   { open: () => fridgeMenu?.open, close: () => fridgeMenu?.close(), confirm: () => fridgeMenu?.confirm(), cycle: () => fridgeMenu?.cycle() },
   { open: () => collectingBag.open, close: collectingBag.close },
@@ -5463,6 +5496,11 @@ const menuLayers = [
   { open: () => companionUi.actionMenuOpen && !atInteriorExit(), close: companionUi.close,
     confirm: companionUi.confirmChoice,cycle:companionUi.cycleChoice },
   { open:()=>npcChat.focused,close:npcChat.hide,confirm:npcChat.hide },
+  // Lowest priority: a real menu/dialogue above the JOB DONE receipt gets
+  // E/Esc first; with nothing else open, E OKs it and Esc closes it instead
+  // of interacting or opening pause.
+  { open: () => missionHud.receiptOpen, close: () => missionHud.dismissReceipt(),
+    confirm: () => missionHud.dismissReceipt() },
 ];
 const closePassiveOverlayOrPause = () => {
   if (companionUi.partyMenuOpen) companionUi.closePartyMenu();
@@ -5488,14 +5526,17 @@ window.addEventListener("keydown", e => {
 
 window.addEventListener("keydown", (e) => {
   // Debugger is a passive top-left panel: driving/control stays live.
-  if (!isPlainGameKey(e) || homeMenuOpen() || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen() || isEditingMenuField(e.target)) return;
-
+  if (!isPlainGameKey(e) || isEditingMenuField(e.target)) return;
   const k = e.key.toLowerCase();
+  if(k==="o"&&!e.repeat){
+    e.preventDefault();
+    docksidePhone.close();
+    if(wildlifeView.cameraOpen)wildlifeView.closeCamera();else wildlifeView.openCamera();
+    return;
+  }
+  if (homeMenuOpen() || isCrossingDoor() || paintGarage?.active || !settingsOverlay.hidden || garageUI.isOpen()) return;
   if (handoffLocked && ["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," ","shift","f","e","r","q","h"].includes(k)) {e.preventDefault();return;}
   if (islandMap.open && k !== "m") return;
-  if(k==="o"&&!e.repeat&&!interiorState&&!player.isInVehicle&&!player.isSwimming){
-    if(wildlifeView.cameraOpen)wildlifeView.closeCamera();else wildlifeView.openCamera();return;
-  }
   if (k === "c" && !e.repeat) {
     sfxUiClick(chat.isVisible ? "menuClose" : "menuOpen");
     chat.toggle();
@@ -5628,7 +5669,8 @@ function setMapWaypoint(point, { snapToParking = true } = {}) {
     customs: authoredCustoms,
     garageLocation,
     sampledRoads: minimapRoads,
-    fallbackToRoadStall: Boolean(point.isCarTarget || player?.isInVehicle),
+    includeDefault: false,
+    fallbackToRoadStall: false,
   }) : null;
   if (box) {
     mapWaypoint = {
@@ -6086,8 +6128,8 @@ function tick(now) {
   }
   worldVehicles.updateYachtWakes(dt);
 
-  // Record dual rear-tire skidmarks for the driven vehicle
-  if (activeVehicle) {
+  // Road-only effects: interiors share coordinates with the outdoor map.
+  if (activeVehicle && !interiorState && skidmarks.group.visible) {
     skidmarks.recordVehicle(activeVehicle, activeInput, dt);
   }
   skidmarks.update(dt);
@@ -6139,6 +6181,7 @@ function tick(now) {
   const playerState = crossingDoor ? null : player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
     azimuth: renderer.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
+    floorProfile:interiorState?.floorProfile,
     vehicles: interiorState ? [] : worldVehicles.list,
     enterable: interiorState ? (isHomeInterior(interiorState.type) ? interiorWorld.vehicles : []) : allVehicles,
   });
@@ -6157,13 +6200,12 @@ function tick(now) {
   }
   casinoAudio.tick(now,(!crossingDoor&&interiorState?.type==="luckyTideCasino")
     ? interiorWorld.homeRoom?.casinoVisuals : null,player,renderer.azimuth,interiorWorld.people?.actors);
-  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id);
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
       player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||
       missionBlocksSocialMessages() || !companionUi.hasParty ||
       !activeCompanionEmote(playerCompanionEmote.clip,performance.now()/1000,player.npc,
-        {seated:Boolean(interiorState?.dateScene?.seated && player.group.position.y>.42)}))
+        {seated:Boolean(player.npc?.parts?.seatFrame?.active)}))
       playerCompanionEmote=null;
   }
 
@@ -6540,10 +6582,14 @@ function tick(now) {
 
   // The shown room outlives its visit briefly during the exit fade.
   const roomAtmos = interiorWorld.atmosphere;
+  renderer.setInteriorPostProfile(roomAtmos?.postProfile ?? null);
   const timeState = dayNight.update(dt, roomAtmos?.background);
   if (roomAtmos?.sunIntensity !== undefined) {
     renderer.sunLight.color.setHex(roomAtmos.sunColor);
     renderer.sunLight.intensity = roomAtmos.sunIntensity;
+    if (roomAtmos.sunPosition) renderer.sunLight.position.set(...roomAtmos.sunPosition);
+    if (roomAtmos.hemiColor != null) renderer.hemiLight.color.setHex(roomAtmos.hemiColor);
+    if (roomAtmos.hemiGroundColor != null) renderer.hemiLight.groundColor.setHex(roomAtmos.hemiGroundColor);
     if (renderer.sunLight.shadow && "intensity" in renderer.sunLight.shadow) {
       renderer.sunLight.shadow.intensity = 0.45;
     }
@@ -6590,7 +6636,10 @@ function tick(now) {
       moveSpeed:player.speed||0,
       actorFocus:blend,actorAzimuth:handoffShotAzimuth,
       actorBaseAzimuth:handoffOriginalAzimuth,actorBaseElevation:handoffOriginalElevation,
+      interiorFollowDistance:localInteriorFollowDistance(interiorState?.cameraRooms,player),
     });
+  // Occlusion uses the camera that will actually render this frame.
+  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id,renderer.camera?.position);
 
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
     missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
@@ -6684,21 +6733,19 @@ function tick(now) {
       }
     }
     try {
-      renderControls.updateContactShadows(interiorState || renderer.mode === "overview",
-        renderer.target, player, worldVehicles.list, npcRenderer.entries);
       if (measureMovement) {
         const { info } = renderer.renderer;
         const autoReset = info.autoReset;
         info.autoReset = false;
         info.reset();
         try {
-          renderer.render();
+          renderGameScene();
         } finally {
           // Report all passes, not just the last native-resolution sign pass.
           info.autoReset = autoReset;
         }
       } else {
-        renderer.render();
+        renderGameScene();
       }
     } finally {
       for (const group of hiddenBackground) group.visible = true;
@@ -6752,9 +6799,10 @@ if (urlParams.get("offline") === "1") {
   soloRoom = await connectSolo(net, regionMap, activeRegionId, staticLayout);
   // The building viewer can start an isolated playtest even on a map that
   // lacks this business. Leaving the room returns to the normal solo spawn.
-  const type = urlParams.get("interior");
+  const preview = urlParams.get("interior");
+  const type = preview === "sevenEleven" ? "grocery" : preview;
   if (Object.hasOwn(INTERIOR_TYPES,type)) {
-    const doorId = "playtest:" + type;
+    const doorId = "playtest:" + preview;
     soloRoom.doorsById.set(doorId,{doorId,type,x:player.x,z:player.z,exitHeading:player.heading});
     net.sendInteriorEnter(doorId);
     soloRoom.doorsById.delete(doorId);

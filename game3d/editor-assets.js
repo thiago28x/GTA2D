@@ -77,7 +77,7 @@ function varyPresetRecipe(base, seed) {
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
   // These storefronts & civic landmarks keep their branded colors on every placement.
-  if (["donutShop", "midnightBar", "luckyTideCasino", "pelicanBank", "gatorGals", "melons", "tacoTantrum", "cluckTilDawn", "floridaSuburban", "noQuestionsStorage", "humanToast", "suddenFoam", "beigeCompliance", "sofaKingTired", "almostNewAuto", "refundPelican", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
+  if (["donutShop", "midnightBar", "luckyTideCasino", "viceLandmark", "waterTower", "pelicanBank", "gatorGals", "melons", "tacoTantrum", "cluckTilDawn", "floridaSuburban", "noQuestionsStorage", "humanToast", "suddenFoam", "beigeCompliance", "sofaKingTired", "almostNewAuto", "refundPelican", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
     || base.commercial?.variant === "sevenEleven") {
     return recipe;
   }

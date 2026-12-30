@@ -39,7 +39,7 @@ export function homeSeatAt(type,position,{guestFixture=null,cast=[]}={}){
       if(!homeApproachNear(type,position,point,.60))continue;
       const rank=distance(position,point);
       if(rank<score){score=rank;best={id:slot.id,fixtureId:slot.fixtureId,
-        x:slot.x,z:slot.z,seat:slot.seat,heading:slot.heading,approach:point};}
+        x:slot.x,z:slot.z,seat:slot.seat,fit:slot.fit,heading:slot.heading,approach:point};}
     }
   }
   return best;

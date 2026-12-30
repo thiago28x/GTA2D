@@ -36,3 +36,29 @@ Thumbs.db
 VPS-ssh.txt
 /reference art
 /tmp
+
+# Mobile / Android build outputs, IDE caches, and signing secrets
+mobile/www/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/app/release/
+mobile/android/captures/
+mobile/android/.cxx/
+mobile/android/.externalNativeBuild/
+mobile/android/local.properties
+mobile/android/app/google-services.json
+mobile/android/capacitor-cordova-android-plugins/
+mobile/android/app/src/main/assets/public/
+mobile/android/app/src/main/assets/capacitor.config.json
+mobile/android/app/src/main/assets/capacitor.plugins.json
+mobile/android/app/src/main/res/xml/config.xml
+*.apk
+*.aab
+*.ap_
+*.dex
+*.hprof
+*.iml
+*.jks
+*.keystore
+keystore.properties

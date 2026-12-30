@@ -1,9 +1,11 @@
 import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
+import { buildKonbini } from "./konbini-interior.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar, buildJukebox } from "./bar-interiors.js";
-import { buildServiceInterior, CASINO_ATMOSPHERE, SERVICE_ATMOSPHERE } from "./service-interior.js";
-import { isServiceInterior } from "../shared/service-interiors.js";
+import { buildServiceInterior, CASINO_ATMOSPHERE, SERVICE_ATMOSPHERE, landmarkAtmosphere } from "./service-interior.js";
+import {buildAeroAquariumInterior,getAeroAquariumAtmosphere} from "./aquarium-aero-interior.js";
+import { isServiceInterior, isLandmarkInterior } from "../shared/service-interiors.js";
 import { buildPelicanBankInterior, BANK_ATMOSPHERE } from "./pelican-bank-interior.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
 import {HomeSeatVisual} from "./home-seat-visual.js";
@@ -156,7 +158,17 @@ export class DoorMarkers {
       entry.holder.visible = !(hideUnownedHomes && randomUnownedHome) &&
         matchesInteriorDoorHeight(entry.door,player.elevY) &&
         d < (entry.home ? Math.min(maxDist, 13) : maxDist);
-      if(entry.badge && entry.holder.visible)entry.badge.position.y=1.18+Math.sin(now*.0027)*.055;
+      if (entry.holder.visible) {
+        if (entry.badge) entry.badge.position.y = 1.18 + Math.sin(now * .0027) * .055;
+        if (!entry.home || entry.badge) {
+          const pulse = 1 + Math.sin(now * 0.0032) * 0.045;
+          entry.entryRing.scale.set(pulse, pulse, 1);
+          entry.entryRing.material.opacity = 0.78 + Math.sin(now * 0.0032) * 0.14;
+        } else {
+          entry.entryRing.scale.set(1, 1, 1);
+          entry.entryRing.material.opacity = 0.9;
+        }
+      }
     }
   }
 
@@ -195,8 +207,19 @@ export class InteriorWorld {
   show(type, cast = interiorCast(type), placement = {}) {
     this.type = type;
     this._build(type, placement);
+    // Color/depth transparency stays intact. Only omit the glass/water
+    // overlays from the normal-only pass (game camera enables layer 1).
+    // Otherwise the opaque normal override outlines every transparent pane,
+    // underwater ray and bubble as though it were a solid wall.
+    if(type==="tidalWaveMall"&&!placement.previewBuilder){
+      this.homeRoom?.group?.traverse(node=>{
+        const material=node.material;
+        if(material?.transparent && material.depthWrite===false)node.layers.set(1);
+      });
+    }
     const home = isHomeInterior(type);
-    const emissiveLift = type === "luckyTideCasino" ? .10 : type === "tikiBar" ? .13 : .38;
+    const landmark=isLandmarkInterior(type);
+    const emissiveLift = type === "luckyTideCasino" || landmark ? .10 : type === "tikiBar" ? .13 : .38;
     if (!home) this.group.traverse((node) => {
       const m = node.material;
       // Instanced trim has a white base material and individual tint colors.
@@ -204,7 +227,7 @@ export class InteriorWorld {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = home ? HOME_ATMOSPHERE : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
+    this.atmosphere = placement.previewAtmosphere ?? (type==="tidalWaveMall"?getAeroAquariumAtmosphere():home ? HOME_ATMOSPHERE : landmark ? landmarkAtmosphere(interiorRoom(type)) : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
@@ -212,11 +235,11 @@ export class InteriorWorld {
         hemiIntensity: 0.0,
       }
       // The seafood shack keeps its daytime atmosphere.
-      : isBarInterior(type) && type !== "fishBar" ? NIGHT_BAR_ATMOSPHERE : null;
+      : isBarInterior(type) && type !== "fishBar" ? NIGHT_BAR_ATMOSPHERE : null);
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
-    this.people = new InteriorPeople(this.group, cast, type, this.homeRoom?.casinoVisuals);
+    this.people = new InteriorPeople(this.group, cast, type, this.homeRoom?.casinoVisuals,this.homeRoom?.landmarkVisuals,placement.previewPlan);
     this.cashRain = isBarInterior(type) ? new CashRainFX(this.group) : null;
     this.group.visible = true;
     this.tick(0);
@@ -269,7 +292,9 @@ export class InteriorWorld {
     this._clear();
     const plan = BAR_LAYOUTS[type];
     if (isServiceInterior(type)) {
-      this.homeRoom = buildServiceInterior(interiorRoom(type), this.group);
+      this.homeRoom = placement.previewBuilder ? placement.previewBuilder(this.group) :
+        type==="tidalWaveMall" ? buildAeroAquariumInterior(this.group,()=>true) :
+        buildServiceInterior(interiorRoom(type), this.group);
     } else if (isHomeInterior(type)) {
       this.homeRoom = buildHomeInterior(interiorRoom(type), this.group);
       for (const pv of placement.parkedVehicles ?? []) {
@@ -307,7 +332,7 @@ export class InteriorWorld {
     } else {
       this._buildShop(type, placement);
     }
-    const { exit } = interiorRoom(type);
+    const { exit } = placement.previewPlan??interiorRoom(type);
     const home = isHomeInterior(type);
     this.exitRing = ring(home ? .37 : isServiceInterior(type) ? Math.min(.72,exit.radius*.65) : EXIT_RING_RADIUS, AVAILABLE_ACTION_COLOR);
     this.exitRing.name = "InteriorExitRing";
@@ -335,12 +360,14 @@ export class InteriorWorld {
       bar: { floor: 0x6b4a34, wall: 0x4a3a30, trim: 0xffb02a },
     }[type] || { floor: 0xd8cfb8, wall: 0xf2e8ce, trim: 0x3f7a4e };
 
-    if (type === "grocery") skin.tileColor = placement.previewTileColor ?? groceryTileColor(placement.id, placement.seed);
+    const konbini = type === "grocery" && placement.presetKey === "sevenEleven";
+    if (konbini) Object.assign(skin, {wall:0xfff8e5, trim:0x008359, tileColor:0x008359});
+    else if (type === "grocery") skin.tileColor = placement.previewTileColor ?? groceryTileColor(placement.id, placement.seed);
     this.finish = new InteriorFinishes(type, skin);
     const floor = box(width + 0.6, 0.12, depth + 0.6, skin.floor, 0, -0.06, centerZ);
     floor.castShadow = false;
     this.group.add(floor);
-    this.floorMap = interiorFloor(type, width, depth);
+    this.floorMap = interiorFloor(konbini ? "sevenEleven" : type, width, depth);
     const surface = new THREE.Mesh(
       new THREE.PlaneGeometry(width, depth),
       new THREE.MeshLambertMaterial({ map: this.floorMap, emissiveMap: this.floorMap }),
@@ -372,25 +399,29 @@ export class InteriorWorld {
     if (type === "grocery") {
       this.partition = rear;
       this.group.add(rear);
-      buildStockroom(this.group, rear, this.finish, box);
+      buildStockroom(this.group, rear, this.finish, box, {awning: !konbini});
     }
-    const wallAccent = skin.tileColor ?? skin.trim;
-    rear.add(box(width, 0.32, 0.06, wallAccent, 0, wallHeight - 0.35, minZ + 0.04));
-    const sign = box(4.6, 0.85, 0.08, wallAccent, 0, wallHeight - 0.95, minZ + 0.06);
-    rear.add(sign);
-    const tag = createNameTag(INTERIOR_TYPES[type]?.label || "Shop", { y: 0, color: "#ffffff" });
-    tag.position.set(0, wallHeight - 0.73, minZ + 0.25);
-    rear.add(tag);
-    this.signTag = tag;
+    if (konbini) {
+      buildKonbini(this.group, rear, this.finish, box);
+    } else {
+      const wallAccent = skin.tileColor ?? skin.trim;
+      rear.add(box(width, 0.32, 0.06, wallAccent, 0, wallHeight - 0.35, minZ + 0.04));
+      const sign = box(4.6, 0.85, 0.08, wallAccent, 0, wallHeight - 0.95, minZ + 0.06);
+      rear.add(sign);
+      const tag = createNameTag(INTERIOR_TYPES[type]?.label || "Shop", { y: 0, color: "#ffffff" });
+      tag.position.set(0, wallHeight - 0.73, minZ + 0.25);
+      rear.add(tag);
+      this.signTag = tag;
 
-    if (type === "grocery") this._buildGrocery(skin);
-    else if (type === "diner") this._buildDiner(skin);
-    else if (type === "donut") this._buildDonut(skin);
-    else if (type === "barber") this._buildBarber(skin);
-    else if (type === "surf") this._buildSurf(skin);
-    else if (type === "ammuNation") this._buildAmmu(skin);
-    else if (type === "bar") this._buildBar(skin);
-    else this._buildCounter(skin);
+      if (type === "grocery") this._buildGrocery(skin);
+      else if (type === "diner") this._buildDiner(skin);
+      else if (type === "donut") this._buildDonut(skin);
+      else if (type === "barber") this._buildBarber(skin);
+      else if (type === "surf") this._buildSurf(skin);
+      else if (type === "ammuNation") this._buildAmmu(skin);
+      else if (type === "bar") this._buildBar(skin);
+      else this._buildCounter(skin);
+    }
 
     shadeInteriorFloor(this.floorMap, this.group.children, centerZ);
     this.finish.decorate(this.group, room);
@@ -733,15 +764,16 @@ export class InteriorWorld {
     return this.people?.celebrateRain(player, radius, duration, intensity) ?? [];
   }
 
-  tick(dt, player, azimuth = 0, speakerId = null) {
+  tick(dt, player, azimuth = 0, speakerId = null, camera = null) {
     if (!this.group.visible) return;
-    const hideUpper=this.homeRoom?.updateCutaway?.(azimuth,player);
+    const hideUpper=this.homeRoom?.updateCutaway?.(azimuth,player,camera);
     this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge,this.localTv);
     if (this.partition && player) {
       const inside = player.z < STOCKROOM.partitionZ;
       this.partition.visible = !inside;
     }
     this.time += dt;
+    this.homeRoom?.landmarkVisuals?.update(this.time);
     this.bar?.animate?.(this.time);
     if (this.exitRing && player) {
       const dx = player.x - this.exitRing.position.x;
@@ -753,6 +785,7 @@ export class InteriorWorld {
       }
     }
     this.people?.tick(this.time,player,hideUpper,speakerId);
+    this.homeRoom?.updateActorVisibility?.(this.people?.actors,player);
     this.homeRoom?.updateActorLighting?.(this.people?.actors);
     this.localSeat.tick(dt,player);
     this.cashRain?.tick(dt, player);

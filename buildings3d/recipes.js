@@ -9,6 +9,7 @@ import { almostNewAutoSpots } from "../shared/almost-new-auto.js";
 import { TRAVIS_MOTORHOME_PRESET, TRAVIS_MOTORHOME_SCALE } from "../shared/travis-interior-layout.js";
 
 import { LUCKY_TIDE_CASINO } from "../shared/lucky-tide-casino.js";
+import { VICE_LANDMARKS } from "../shared/vice-landmarks.js";
 
 function makeRng(seed) {
   let s = (Math.floor(Number(seed)) >>> 0) || 1;
@@ -598,6 +599,13 @@ const GATOR_GALS_PALETTE = {
 };
 
 export const PRESETS = {
+  ...Object.fromEntries(Object.entries(VICE_LANDMARKS).map(([key, viceLandmark], i)=>[key,{
+    archetype:"viceLandmark", category:"landmarks",
+    label:viceLandmark.label, signText:viceLandmark.sign, seed:7781+i,
+    viceLandmarkKey:key, viceLandmark,
+    palette:{name:viceLandmark.label,roof:viceLandmark.roof},
+    roofStyle:"flat", features:{yardBase:false},
+  }])),
   bad_decisions_deli: {
     archetype: "badDecisionsDeli",
     category: "commercial",
@@ -904,12 +912,11 @@ export const PRESETS = {
     category: "landmarks",
     label: "Key Lento Water Tower",
     seed: 801,
-    palette: PALETTES.colonyDeco,
+    palette: { ...PALETTES.colonyDeco, wall: "#ffdf20", roof: "#f8ce18", roofTrim: "#f8ce18" },
     tower: {
       legHeight: 9.5,
       tankRadius: 3.1,
       tankHeight: 3.6,
-      sign: "KEY LENTO",
     },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },

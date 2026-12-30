@@ -15,7 +15,7 @@ export function createIslandMapPins({
   let staticPins = null;
   let lastGarages, lastOwnedIds, accessiblePins;
   const objById = new Map((map?.objects || []).filter(o => o && !o.deleted && o.id).map(o => [o.id, o]));
-  const parkingForEntry = (entry, opts) => entry ? resolveBuildingParkingSpot(entry, { map, ...opts }) : null;
+  const parkingForEntry = (entry, opts) => entry ? resolveBuildingParkingSpot(entry, { map, includeDefault: false, ...opts }) : null;
   function buildStaticPins() {
     const runner = missionRunner(regionId);
     const missions = [];

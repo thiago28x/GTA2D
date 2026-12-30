@@ -5,12 +5,16 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex separated Play As audit data from gameplay. Profile, mission deed/restart, messages, inventory, admin and daily HEAT checks passed (20 tests). Keep session checks out of gameplay.
+- [x] Codex aligned Play As home access and invites with regular login, refreshed tours on purchase. Home/housing tests 36 pass, 3 layout failures reproduced on e1d97101. Pull blocked by concurrent edits.
+- [x] Codex made lightweight decor passable across interiors and tightened chair footprints. Narrow aisle and casino simulations checked. 85 passed, same 16 failures as 37b4786d.
 - [x] Codex bounded stale controls and ordered boarding/exit acknowledgements. Touch Chrome 2px delayed snapshots and real WS passed. 102 pass, 3 baseline failures (solo diner, wall escape, garage SERVER_BUSY). Verify on A25 with updated room and client.
 - [x] Codex editor performance on dev. Chrome road click 7 ms, keyboard undo/redo 80–92 ms. Terrain, poles, road drawing and transforms batch detail work. Mixed edits matched history after idle.
 - [ ] Map 1 route gap in rays_beach_rescue from vicekey.beach_rescue to vicekey.beach_checkpoint_4 on both committed and working maps (editor-story-routes.test.js). Verify authored access before release.
 
 - [ ] **P0 Waifus:** verify actual OpenRouter, Stripe test subscription/webhook/portal and browser push opt-in before enabling paid access. Providers were mocked in smoke. See `docs/hooker.md`; no live charges or credentials in repo.
 - [ ] **P0 release:** manual Map 1 smoke on target PC/phone; check production-mode gates before deployment. Housing is enabled on dev, gated in production; do not silently enable paid deeds. Unmapped estates stay off the shop.
+- [ ] **P1 Android v1.1 native Google Sign-In:** web GIS button is intentionally hidden on Capacitor Android for Play Store v1 (Email/Password only). After uploading v1 and enrolling in Play App Signing, copy the Play App Signing SHA-1 into Google Cloud Console (Android OAuth Client ID for `online.turbovice.game`) and wire Android Credential Manager (`androidx.credentials` + `googleid`) in `MainActivity.java` + `shared/landing-page.js` -> existing `POST /auth/google`.
 - [ ] **P1 seasonal dresses** — pricing and checkout pending. Existing account unlocks work from home wardrobes. No relationship progress or seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
 - [ ] **P1 load:** v21 live with load bundle (−53% desktop / −57% emulated mobile in matched QA); integrated candidate keeps viewport-first boot and bundling. Real phone test pending. `docs/game-load-performance.md`.
@@ -51,6 +55,12 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — sevenEleven konbini uses grocery gameplay. Chrome Map 1 door and models.html#sevenEleven offline entry verified. 71 pass, same 10 failures as e1d97101.
+- Codex — sevenEleven storefront, lit Japanese drink machines and rooftop detail. Chrome day/night mesh previews and 20 building/lighting tests passed on dev.
+
+- Codex phone navigation: compact Apps/back/title/close header; three-column launcher replaces persistent tabs; gallery storage details expand on demand. Chrome portrait/landscape + Spanish navigation/gallery checks and 5 mission/property tests pass; dev only.
+
+- Codex Phone Gallery: latest 60 camera JPEGs/profile (cars/scenery/birds) in device-only IndexedDB; no upload/download. Camera preview/photos hide the local player and contact shadow, restoring normal visibility on exit (Chrome verified). Phone and O shortcut allow camera use in any location/movement state (indoors/driving/swimming/airborne verified); ordinary shots save without museum requests; bird credit is separate. Browser car-shot/reload/mobile/limits/errors checks + 8 wildlife/delivery tests pass; dev only. See docs/collection-venues.md.
 
 - Overnight candidate integration: preserve exact user collecting prototype on dev only; DO NOT deploy collecting without explicit approval. Game/editor runtime and Waifu work merged with load optimizations; see docs/overnight-integration-dev.md. No production promotion.
 
@@ -62,6 +72,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Home safehouse music (OpenCode): `assets/music/safehouse/Safehouse-Lounge.m4a` fades in whenever the player enters any home interior view. Fixed a keydown-unlock path that restarted the beach track while driving on water (missing `onWater` argument). `1be0b9db`; 9 focused tests pass. Not pushed; other agents' edits uncommitted.
 
-- Music rotation sync (OpenCode): added the tracks present on disk but missing from `MUSIC_TRACKS` in `game3d/music-controller.js` — morning `neon-skyline.m4a` (Neon Skyline), night `MagentaDuskRoam.m4a` + `NeonDrift.m4a`, beach `Island Breezes.m4a` + `Seaside Drift.m4a`, casino `casino1.m4a` + `casino2.m4a` (casino interior type `luckyTideCasino`, two-track rotation). Uncommitted (other agents' edits in tree); 8 focused music tests pass. Still outside rotation: `interior/saltyparrot/VelvetTropic.m4a` + `SaltyParrot.m4a` (tikiBar station is single-track, needs array support to rotate).
+- Music rotation sync (OpenCode): added the tracks present on disk but missing from `MUSIC_TRACKS` in `game3d/music-controller.js` — morning `neon-skyline.m4a` (Neon Skyline), night `MagentaDuskRoam.m4a` + `NeonDrift.m4a`, beach `Island Breezes.m4a` + `Seaside Drift.m4a`, casino `casino1.m4a` (casino interior type `luckyTideCasino`, two-track rotation). Uncommitted (other agents' edits in tree); 8 focused music tests pass. Still outside rotation: `interior/saltyparrot/VelvetTropic.m4a` + `SaltyParrot.m4a` (tikiBar station is single-track, needs array support to rotate).
 
 - Seaplane descent braking (OpenCode): `shared/seaplane-physics.js` airborne braking now uses full `brakeDecel` in takeoff/cruise/landing, Space brake works airborne, landing coast-down and braking sink rate strengthened; takeoff/landing thresholds and 8 m/s touchdown floor unchanged. 36 focused plane tests pass (seaplane/small-planes/mangrove-sawgrass/offshore-limit/ambient/helicopter).
+
+- Android APK / Play Store v1 (Gemini): zero-IAP Play Store release ready on `dev`. Hid all Showroom/Payments/Stripe UI on Android (`isCapacitorAndroid()` + blocked in `MainActivity`), generated Turbo Vice adaptive icons + `mobile/play-store-icon-512.png`, added `privacy.html` + `POST /auth/delete-account` (Memory + PG) + Lobby delete-account flow, configured release signing (`keystore.properties` gitignored) and built signed `mobile/android/app/build/outputs/bundle/release/app-release.aab` (24.78 MB, R8 + lintVital passed). 10/10 mobile/account-deletion tests pass. Deploy `dev` -> `main` before Play Console upload so live server has `https://localhost` CORS, `privacy.html`, and `/auth/delete-account`.
