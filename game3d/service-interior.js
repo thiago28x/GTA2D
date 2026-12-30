@@ -63,23 +63,29 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
   const zones=[{x:cx,z:cz,w:plan.width,d:plan.depth,finish:baseFinish,color:p.floor},...plan.zones]
     .map(z=>({...z,rgb:channels(z.color??p.floor)}));
   const obstacles=props.filter(p=>p.solid).map(p=>({...p,c:Math.cos(p.heading||0),s:Math.sin(p.heading||0)}));
-  const xs=Array.from({length:px},(_,i)=>cx+(i+.5)*plan.width/px-hw);
-  const zs=Array.from({length:pz},(_,j)=>cz+(pz-j-.5)*plan.depth/pz-hd);
+  const casino=plan.style==="casino", landmark=plan.style==="landmark", usePools=casino||landmark;
+  // Lucky Tide's dense room footprints justify a broad phase. Small venues
+  // keep the ordinary scan: building and probing a grid can cost more there.
+  const xs=casino?Array.from({length:px},(_,i)=>cx+(i+.5)*plan.width/px-hw):null;
+  const zs=casino?Array.from({length:pz},(_,j)=>cz+(pz-j-.5)*plan.depth/pz-hd):null;
   const bounds=(x,z,w,d)=>[x-w,z-d,x+w,z+d];
-  const zoneTiles=floorRasterBuckets(xs,zs,zones.slice(1),q=>bounds(q.x,q.z,q.w/2,q.d/2));
-  const obstacleTiles=floorRasterBuckets(xs,zs,obstacles,o=>{
+  const zoneTiles=casino?floorRasterBuckets(xs,zs,zones.slice(1),q=>bounds(q.x,q.z,q.w/2,q.d/2)):null;
+  const obstacleTiles=casino?floorRasterBuckets(xs,zs,obstacles,o=>{
     const c=Math.abs(o.c),s=Math.abs(o.s),w=o.w/2+.11,d=o.d/2+.11;
     return bounds(o.x,o.z,c*w+s*d,s*w+c*d);
-  });
-  const casino=plan.style==="casino", landmark=plan.style==="landmark", usePools=casino||landmark;
+  }):null;
   const lampColors=usePools?[]:lamps.map(l=>({...l,colors:channels(l.tintCss)}));
   const jungle=isJungleAquarium(plan)?aquariumJungleFloor(plan):null;
   const themeFloor=landmark?landmarkTheme(plan).floor:1;
   const mod=(v,m)=>((v%m)+m)%m;
   for(let j=0;j<pz;j++)for(let i=0;i<px;i++){
-    const x=xs[i],z=zs[j],ti=(i/FLOOR_RASTER_TILE)|0,tj=(j/FLOOR_RASTER_TILE)|0;
-    let zone=zones[0];
-    for(const candidate of zoneTiles[tj][ti])if(inside(x,z,candidate))zone=candidate;
+    const x=xs?xs[i]:cx+(i+.5)*plan.width/px-hw,z=zs?zs[j]:cz+(pz-j-.5)*plan.depth/pz-hd;
+    let zone=zones[0],nearbyObstacles=obstacles;
+    if(zoneTiles){
+      const ti=(i/FLOOR_RASTER_TILE)|0,tj=(j/FLOOR_RASTER_TILE)|0;
+      for(const candidate of zoneTiles[tj][ti])if(inside(x,z,candidate))zone=candidate;
+      nearbyObstacles=obstacleTiles[tj][ti];
+    }else for(let k=1;k<zones.length;k++)if(inside(x,z,zones[k]))zone=zones[k];
     const natural=jungle&&(zone.finish==="rainstone"||zone.finish==="grotto"||zone.finish==="sharkbed");
     const n=noise(i,j), grain=noise(Math.floor(i/4),Math.floor(j/6)),fx=x-cx+hw,fz=z-cz+hd;
     let shade=.91+(n-.5)*.095+grain*.06;
@@ -123,7 +129,7 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
     }
     const edge=Math.min(hw-Math.abs(x-cx),hd-Math.abs(z-cz));
     if(edge<.12)shade*=.75;
-    for(const o of obstacleTiles[tj][ti]){
+    for(const o of nearbyObstacles){
       const dx=x-o.x,dz=z-o.z,u=o.c*dx-o.s*dz,v=o.s*dx+o.c*dz;
       if(Math.abs(u)<o.w/2+.11&&Math.abs(v)<o.d/2+.11){shade*=.75;break;}
     }
