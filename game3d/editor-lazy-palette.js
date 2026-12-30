@@ -3,7 +3,7 @@ export function assetSearchTerms(query){
   return String(query??"").trim().toLowerCase().split(/\s+/).filter(Boolean);
 }
 export function assetPaletteEntries(items,name,aliases=""){
-  return items.map((item,index)=>({item,index,search:`${item.label} ${item.type} ${name} ${aliases}`.toLowerCase(),button:null}));
+  return items.map((item,index)=>({item,index,search:`${item.label} ${item.type} ${name} ${aliases} ${(item.tags??[]).join(" ")}`.toLowerCase(),button:null}));
 }
 export function assetPaletteMatches(entries,terms){
   return terms.length?entries.filter(entry=>terms.every(term=>entry.search.includes(term))):entries;

@@ -572,7 +572,7 @@
     <details id="editorObjectBrowser" class="editor-fold" data-tone="objects" open>
       <summary data-icon="list-bullets">Find Object <span class="editor-count" id="objectCount"></span></summary>
     <div id="listTools">
-      <input type="search" id="inSearch" placeholder="Name or ID…" aria-label="Search objects" />
+      <input type="search" id="inSearch" placeholder="Name, ID or use…" aria-label="Search objects" />
       <select id="selCategory" aria-label="Filter objects by type">
         <option value="">All types</option><option value="building">Buildings</option>
         <option value="pier">Piers</option>
@@ -3595,7 +3595,16 @@ function refreshInspectorValues(force = false, moving = false) {
 var objectBrowser=createEditorObjectBrowser({
   list:$("objectList"),count:$("objectCount"),search:$("inSearch"),category:$("selCategory"),
   readRecords:()=>records.values(),readMode:()=>editorMode,readScope:()=>activeMapId,isFoliageEditable:rec=>isFoliageEditable(rec),
-  recordLabel:rec=>rec.name,recordCategory:rec=>CATEGORY_LABEL[rec.category]||rec.category,
+  searchForRecord:rec=>{
+    const def=assetByType.get(rec.assetType);
+    return `${rec.assetType??""} ${def?.label??""} ${(def?.tags??[]).join(" ")}`;
+  },
+  recordLabel:rec=>rec.name,
+  recordCategory:rec=>{
+    const cat=CATEGORY_LABEL[rec.category]||rec.category;
+    const label=assetByType.get(rec.assetType)?.label;
+    return label&&label!==rec.name&&label.length<=28?`${cat} · ${label}`:cat;
+  },
   selected:rec=>selection.has(rec.id)||selectedGroundPad?.record?.id===rec.id,
   onSelect:(rec,additive)=>selectRecord(rec,{additive,lot:false}),
   onFocus:rec=>{selectRecord(rec,{lot:false});focusSelection();}
