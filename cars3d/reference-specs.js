@@ -120,11 +120,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 7. Fjord Mustbang Convertible (classic open-top cruiser)
+  // 7. Mustbang Convertible (classic open-top cruiser)
   redConvertible: makeCarSpec({
     id: "redConvertible",
-    name: "Fjord Mustbang Convertible",
-    label: "7. Fjord Mustbang Convertible",
+    name: "Mustbang Convertible",
+    label: "7. Mustbang Convertible",
     width: 1.56,
     xRear: -1.78,
     xFront: 1.78,
@@ -572,11 +572,11 @@ export const REFERENCE_CAR_SPECS = {
     },
   }),
 
-  // 15. Fjord Exploder (SUV / station wagon)
+  // 15. Exploder (SUV / station wagon)
   brownSUV: makeCarSpec({
     id: "brownSUV",
-    name: "Fjord Exploder",
-    label: "15. Fjord Exploder",
+    name: "Exploder",
+    label: "15. Exploder",
     width: 1.62,
     xRear: -1.82,
     xFront: 1.82,
@@ -637,8 +637,8 @@ export const REFERENCE_CAR_SPECS = {
   // 16. Cream Pickup Truck (Open dark cargo bed)
   pickupTruck: makeCarSpec({
     id: "pickupTruck",
-    name: "Fjord F-OneFiddy",
-    label: "16. Fjord F-OneFiddy",
+    name: "F-OneFiddy",
+    label: "16. F-OneFiddy",
     width: 1.62,
     xRear: -1.86,
     xFront: 1.84,
@@ -693,8 +693,8 @@ export const REFERENCE_CAR_SPECS = {
   // 17. Cargo Van (Tall cream panel delivery van)
   cargoVan: makeCarSpec({
     id: "cargoVan",
-    name: "Fjord Transhit",
-    label: "17. Fjord Transhit",
+    name: "Transhit",
+    label: "17. Transhit",
     width: 1.68,
     xRear: -1.94,
     xFront: 1.90,

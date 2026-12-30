@@ -424,7 +424,7 @@ export const FAMOUS_CAR_SPECS = {
   }),
 
   // 79. GT40 Gulf (baby blue / orange, low racer)
-  gt40Gulf: famous("gt40Gulf", "Fjord GT-40oz Gulf", 79, {
+  gt40Gulf: famous("gt40Gulf", "GT-40oz Gulf", 79, {
     ...wedge({ noseY: 0.42, hoodY: 0.56, roofY: 0.86, tailY: 0.72, xF: 1.86, xR: -1.82 }),
     width: 1.66,
     wheels: [W(-1.12, 0.26), W(1.12, 0.24)],
