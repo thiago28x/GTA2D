@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
 
-**Current status (Dec 30)** — Tasks 1–5 integrated at `339c6e93`. Tasks 6–7 have scoped CPU improvements. Task 8 retained the original shader. Task 9 is pending and Task 10 remains withheld after mixed measurements. See [ANA-CODEX-TODO.md](../ANA-CODEX-TODO.md). Historical Windows results apply to the measured scenes only.
+**Current status (Dec 30)** — Tasks 1–5 integrated at `339c6e93`. Tasks 6–7 have scoped CPU improvements. Task 8 retained the original shader. Tasks 9 and 10 remain outside defaults after mixed measurements. See [ANA-CODEX-TODO.md](../ANA-CODEX-TODO.md). Historical Windows results apply to the measured scenes only.
 
 ## Protect the gains
 
@@ -46,7 +46,7 @@ Original dev baseline: `6592fefe9db25a62cbab6f377e9e6361ca4902c4`. Tasks 1–5 o
 | 6 | Hidden exterior matrix and presentation work | Accepted for CPU submission only, see Task 6 below. |
 | 7 | Vehicle cold-block build/upload/closeup hitch: `world-vehicles.js` / `vehicle-closeups.js`. Reuse/budget geometry work without delaying authoritative pose, collision/boarding or adding pop-in/memory growth. | Exact road asset and returning closeup reuse below. First HD build pending. |
 | 8 | Pixel-art post pass: share only exactly equivalent adjacent depth reads (border clamps differ); skip normal samples only when contribution is zero. Preserve edges, pixel scale and road shading. | Keep original. See Task 8 below. |
-| 9 | Native sign-only rendering list: avoid full scene walk while preserving ancestor visibility, world transforms, occlusion and same-frame cutaways. CPU submission opportunity, not assumed GPU win. | Pending |
+| 9 | Native sign-only rendering list: avoid full scene walk while preserving ancestor visibility, world transforms, occlusion and same-frame cutaways. CPU submission opportunity, not assumed GPU win. | Held for GPU comparison. See Task 9 below. |
 | 10 | Seven static seed-independent prop factories reused finished geometry (245 placements including 151 potted shrubs); independent metadata/transforms; scoped foliage passes, skip hidden legacy driveways, reuse identical gravel/sand source pixels with independent texture tiling/disposal. Seeded and editor generation unchanged. | `8433b28d` (separate) |
 
 ## Active and archived recovery revisions
@@ -191,3 +191,29 @@ Original → candidate in ms. Each variant had two 91-frame blocks with a single
 | 300 m / 1 px | 2.032 / 3.347 → 1.994 / 2.645 | 16.6 → 16.7 | 24.0 / 27.2 → 26.3 / 28.3 | 4923 / 1026985 → 4843 / 1020199 |
 
 Separately, alternating the draw order on identical same-frame attachments gave 31, 31 and 32 faster candidate post queries out of 64 pairs respectively. Outside timing, RGBA8 readbacks matched every pixel including borders at both scales, on Low with both styles, at the shore and inside Palm Bend with bloom off in both styles. The fixture bypassed the online guard for entry. Both shaders used the same color-pass depth texture. No separate atrium, sign overlay, PC or phone verification. Short live blocks cannot isolate the cause of frame-tail changes.
+
+## 2026-12-30 · Task 9, native lettering traversal
+
+**Hold outside defaults.** On `439067bd`, CPU submission and frame p95 improved in every pair. Median GPU duration rose at both distances, including all three 300 m pairs. GPU p95 improved in aggregate. Check the GPU tradeoff on the target PC before promotion. No gameplay or editor default changed.
+
+Three r170 still walks visible branches for layer 2 when matrix updates are off. The city census counts frustum-eligible building draws, omitting other roots and traversal cost. World lettering comes from the two factories in `buildings3d/world-sign.js`. Property sale boards use ordinary textured meshes. The map editor shares the game renderer and can skip the pass. The building preview enables the lettering layer on its own camera.
+
+A local prototype indexed the current signs at each comparison. The second run collected the actual lettering meshes in scene order during the color matrix walk, including frozen meshes, then filtered by current layer and ancestor visibility. A separate Scene borrowed the leaves with matrix updates disabled. Three kept frustum tests, materials, sorting and the original world transforms. Layered ancestor groups and non-leaf signs fall back to the full scene. No reparenting, persistent registration, duplicate geometry or depth copy. The collector relies on sign factories and the color matrix walk. A new independent layer-2 mesh or an addition between color and lettering would need special handling.
+
+**Attribution.** At Max, a separate Scene that still visited the entire world took 10.6 ms median CPU submit and 0.4 ms in lettering in one control block. The filtered scene took 10.1 and 0.2 ms. Most of the total saving therefore appears related to separating Three's per-scene render state. Switching between lit world and unlit lettering on the same scene can invalidate light state. The exact internal cost was not instrumented.
+
+**Method.** Two local Solo runs using the city runner, Chrome 159.0.8154.113 headless, Apple M5 ANGLE Metal on battery. Map 1 (172.6, 65.94), yaw π/4, seed 7261, clear 11:00, High, Sun, Enhanced, autos off, 960×540 DPR 1, 2 px. Stock Max (265 m haze, 270 m building cutoff) and a fixture-only 300 m cutoff, static window reach and haze. Live traffic and pedestrians varied across blocks. In the second run 11 then 5 moving cars and as many NPCs were within 60 m at sampling start. The loopback fixture switched between the original pass and collector in the same page. Three pairs, AB/BA/AB at Max and BA/AB/BA at 300 m, 5 s initial warmup, 220 ms settling and 116 frames per block. Median of block percentiles in ms, original → candidate. Full-render non-disjoint GPU queries every fourth frame, 87 per variant per distance.
+
+| Street | Max | 300 m |
+|---|---|---|
+| Sign traversal visits including hidden roots, sampled | 7940 → 120 | 8194 → 120 |
+| Native sign draws | 93 → 93 | 93 → 93 |
+| Sign CPU median / p95 | 0.4 / 0.5 → 0.2 / 0.3 | 0.4 / 0.5 → 0.2 / 0.3 |
+| All passes CPU median / p95 | 15.6 / 16.4 → 10.1 / 10.6 | 16.3 / 17.1 → 10.5 / 11.1 |
+| Frame median / p95 / p99 | 16.8 / 22.1 / 22.6 → 16.7 / 17.0 / 18.6 | 17.8 / 22.5 / 23.0 → 16.7 / 17.3 / 17.9 |
+| GPU median / p95 / p99 | 4.697 / 5.880 / 6.623 → 4.792 / 5.285 / 6.274 | 4.619 / 5.978 / 6.274 → 4.850 / 5.709 / 5.828 |
+| Median draws / triangles | 4713 / 996207 → 4683 / 995501 | 4766 / 1022011 → 4850 / 1021241 |
+
+The preliminary 76-frame blocks also showed higher median GPU (4.502 → 4.658 and 4.590 → 4.989 ms) and lower frame p95 (20.8 → 17.4 and 21.5 → 17.6 ms). Short windows and differing frame cadence limit attribution.
+
+Full RGBA readbacks and ordered sign draw IDs matched on same-tick paired renders at both distances, 1 px, panel addition/hide/removal, Lucky Tide and Matinee Vice entry, camera reversal and exit. Room entry bypassed the online guard locally. One Bun case passed for hierarchy changes, cutaways, skipped lettering and state restoration after a thrown draw. The plain Scene fallback and skipped-pass cleanup were added after browser measurement. Actual editor regeneration, continuous doorway occlusion, sustained flicker, heap usage, PC and phone remain unverified. Local-only patch, test, harness and JSON are in `tmp/task9-439067bd/` on the measurement machine.
