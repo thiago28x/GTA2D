@@ -138,6 +138,7 @@ export function createStaticRoutes({
         lang: acceptLanguage(req),
         ...(productionRelease ? { release: productionRelease } : {}),
         ...(relPath === "/admin.html" ? { localAdmin: isDirectLocalRequest(req, srv) } : {}),
+        ...(relPath === "/admin.html" && localDev && config.devMode && !config.trustProxy && process.env.NODE_ENV !== "production" && isDirectLocalRequest(req, srv) ? { localUserDeletion: true } : {}),
         ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
         ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
         ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),

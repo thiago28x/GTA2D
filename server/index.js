@@ -683,6 +683,7 @@ export async function createGameServer(overrides = {}) {
     adminEmails: config.adminEmails, verify: overrides.verifyAdminGoogleToken });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
+    allowLocalUserDeletion: Boolean(localDev && config.devMode && !config.trustProxy && process.env.NODE_ENV !== "production"),
     removeChatMessage(id) {
       for (const {ws} of sockets.values()) {
         if (ws.data.chatSeen?.delete(id)) {
