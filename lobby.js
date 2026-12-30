@@ -7,7 +7,7 @@ import { REGIONS } from "./shared/regions.js";
 import { createLobbyDispatch, isLobbyAdmission, regionUnlocked, islandCardKey, friendCardKey } from "./shared/lobby-client-state.js";
 import { getAutoJoinRegion } from "./shared/auto-join.js";
 import { createStandaloneUiClickPlayer, installUiClickSounds } from "./game3d/ui-sfx.js";
-import { isFeatureEnabled } from "./shared/platform-runtime.js";
+import { cleanupNativePushOnLogout, consumeNativePendingWaifuNpc, getNativePushPlugin, isFeatureEnabled, WAIFU_TARGET_STORAGE_KEY } from "./shared/platform-runtime.js";
 
 // Every lobby button and menu clicks, same sounds as in game.
 installUiClickSounds(createStandaloneUiClickPlayer());
@@ -172,11 +172,24 @@ function hasWaifuTarget() {
   try { return Boolean(sessionStorage.getItem("tv-waifu-target")); } catch { return false; }
 }
 
+function rememberWaifuTarget(npc) {
+  if (typeof npc !== "string" || !npc || npc.length > 240) return;
+  try { sessionStorage.setItem(WAIFU_TARGET_STORAGE_KEY, npc); } catch {}
+}
+
 async function initLobby() {
   if (new URLSearchParams(location.search).get("waifu")==="1" && location.hash.startsWith("#waifu=")) {
-    try { sessionStorage.setItem("tv-waifu-target",decodeURIComponent(location.hash.slice(7)).slice(0,240)); } catch {}
+    rememberWaifuTarget(decodeURIComponent(location.hash.slice(7)));
     history.replaceState(history.state,"",location.pathname+location.search);
   }
+  const nativeNpc = consumeNativePendingWaifuNpc();
+  if (nativeNpc) rememberWaifuTarget(nativeNpc);
+  window.addEventListener("turbovice:waifu-open", (event) => {
+    rememberWaifuTarget(event?.detail?.npc);
+  });
+  Promise.resolve(getNativePushPlugin()?.addListener?.("pushNotificationActionPerformed", (action) => {
+    rememberWaifuTarget(action?.notification?.data?.npc);
+  })).catch(() => {});
   const { token, user: initialUser } = await requireAuth();
 
   const state = {
@@ -633,6 +646,7 @@ async function initLobby() {
     if(state.unloading)return;
     dom.logoutBtn.disabled=true;stopLobby();
     try{
+      await cleanupNativePushOnLogout(API_URL,state.token);
       if(getToken()===state.token)await fetch(API_URL+"/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+state.token},signal:AbortSignal.timeout(5000)});
     }catch{}
     finally{

@@ -6,6 +6,10 @@ import { createAuthService } from "../auth/auth-service.js";
 import { createAuthRoutes } from "../http/auth-routes.js";
 import { isAllowedStaticPath } from "../http/static-policy.js";
 import {
+  NATIVE_FCM_TOKEN_STORAGE_KEY,
+  cleanupNativePushOnLogout,
+  consumeNativePendingWaifuNpc,
+  getNativePushPlugin,
   getPlatform,
   getPlatformConfig,
   isBundledCapacitorOrigin,
@@ -17,8 +21,11 @@ import {
   isMobileApp,
   isPlayBillingPlatform,
   isWebPlatform,
+  readStoredNativeFcmToken,
   resolveRemoteAssetUrl,
+  writeStoredNativeFcmToken,
 } from "../../shared/platform-runtime.js";
+import { createWaifuApp } from "../../game3d/waifu-app.js";
 import { mountLandscapeGame, setupLoadingFullscreen } from "../../game3d/mobile-orientation.js";
 
 test("loadConfig includes Capacitor Android origin by default and allows opt-out", () => {
@@ -187,4 +194,244 @@ test("platform feature flags disable casinoInterior, externalStore, and webGoogl
   expect(isFeatureEnabled("casinoInterior", overrideAndroid)).toBe(true);
   expect(isInteriorEnterable("luckyTideCasino", overrideAndroid)).toBe(true);
   expect(isFeatureEnabled("externalStore", overrideAndroid)).toBe(true);
+});
+
+test("native push runtime helpers resolve PushNotifications plugin, consume pending deep link, and clean up on logout", async () => {
+  const store = new Map();
+  const unregister = mock(async () => {});
+  const fetchMock = mock(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const plugin = { unregister };
+  let pendingNpc = "companion:kandy";
+  const view = {
+    Capacitor: {
+      isNativePlatform: () => true,
+      getPlatform: () => "android",
+      Plugins: { PushNotifications: plugin },
+    },
+    TurboViceNative: {
+      consumePendingWaifuNpc: () => {
+        const v = pendingNpc;
+        pendingNpc = null;
+        return v;
+      },
+    },
+    localStorage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, v),
+      removeItem: (k) => store.delete(k),
+    },
+    fetch: fetchMock,
+  };
+
+  expect(getNativePushPlugin(view)).toBe(plugin);
+  expect(getNativePushPlugin({})).toBeNull();
+  expect(consumeNativePendingWaifuNpc(view)).toBe("companion:kandy");
+  expect(consumeNativePendingWaifuNpc(view)).toBeNull();
+
+  writeStoredNativeFcmToken("fcm-token-abc123", view);
+  expect(readStoredNativeFcmToken(view)).toBe("fcm-token-abc123");
+  expect(store.get(NATIVE_FCM_TOKEN_STORAGE_KEY)).toBe("fcm-token-abc123");
+
+  await cleanupNativePushOnLogout("https://turbovice.online", "jwt-123", view);
+  expect(readStoredNativeFcmToken(view)).toBeNull();
+  expect(unregister).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  const [url, reqInit] = fetchMock.mock.calls[0];
+  expect(url).toBe("https://turbovice.online/api/waifus/push/fcm-unsubscribe");
+  expect(reqInit.headers.Authorization).toBe("Bearer jwt-123");
+  expect(JSON.parse(reqInit.body)).toEqual({ token: "fcm-token-abc123" });
+});
+
+test("waifu-app asks Android notification permission only on settings click, subscribes/unsubscribes FCM, and routes notification taps", async () => {
+  const listeners = new Map();
+  const storage = new Map();
+  let permState = "prompt";
+  const requestPermissions = mock(async () => {
+    permState = "granted";
+    return { receive: "granted" };
+  });
+  const checkPermissions = mock(async () => ({ receive: permState }));
+  const createChannel = mock(async () => {});
+  const register = mock(async () => {
+    queueMicrotask(() => {
+      for (const cb of listeners.get("registration") ?? []) cb({ value: "android-fcm-token-xyz" });
+    });
+  });
+  const unregister = mock(async () => {});
+  const plugin = {
+    checkPermissions,
+    requestPermissions,
+    createChannel,
+    register,
+    unregister,
+    addListener: async (event, cb) => {
+      if (!listeners.has(event)) listeners.set(event, []);
+      listeners.get(event).push(cb);
+      return { remove: async () => {} };
+    },
+  };
+
+  const savedGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    fetch: globalThis.fetch,
+    localStorage: globalThis.localStorage,
+  };
+  const apiCalls = [];
+  let deviceCount = 0;
+
+  const makeEl = (tag, className = "", text = "") => {
+    const node = {
+      tagName: tag.toUpperCase(),
+      className,
+      textContent: text,
+      style: {},
+      children: [],
+      attributes: new Map(),
+      append(...items) {
+        for (const item of items) if (item) this.children.push(item);
+      },
+      replaceChildren(...items) {
+        this.children = [];
+        this.append(...items);
+      },
+      setAttribute(k, v) {
+        this.attributes.set(k, String(v));
+      },
+      querySelector(sel) {
+        const cls = sel.startsWith(".") ? sel.slice(1) : sel;
+        for (const child of this.children) {
+          if (child?.className?.split(/\s+/).includes(cls)) return child;
+          const nested = child?.querySelector?.(sel);
+          if (nested) return nested;
+        }
+        return null;
+      },
+    };
+    return node;
+  };
+
+  try {
+    globalThis.localStorage = {
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: (k, v) => storage.set(k, v),
+      removeItem: (k) => storage.delete(k),
+    };
+    globalThis.document = {
+      hidden: false,
+      activeElement: null,
+      createElement: (tag) => makeEl(tag),
+      addEventListener: () => {},
+    };
+    globalThis.window = {
+      location: { origin: "https://localhost" },
+      localStorage: globalThis.localStorage,
+      Capacitor: {
+        isNativePlatform: () => true,
+        getPlatform: () => "android",
+        Plugins: { PushNotifications: plugin },
+      },
+      addEventListener: () => {},
+      confirm: () => true,
+    };
+    globalThis.fetch = async (url, init = {}) => {
+      const path = new URL(url).pathname;
+      const body = init.body ? JSON.parse(init.body) : null;
+      apiCalls.push({ path, body });
+      if (path === "/api/waifus/status") {
+        return new Response(
+          JSON.stringify({
+            enabled: true,
+            billingReady: false,
+            pushKey: null,
+            fcmPushReady: true,
+            consent: true,
+            paid: true,
+            remaining: 0,
+            aiReady: true,
+            proactive: true,
+            mutedAlerts: false,
+            deviceCount,
+            threads: [{ id: "companion:kandy", name: "Kandy", presetId: "diva_noite", muted: false, unread: false }],
+          }),
+          { status: 200 },
+        );
+      }
+      if (path === "/api/waifus/push/fcm-subscribe") {
+        deviceCount = 1;
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (path === "/api/waifus/push/fcm-unsubscribe") {
+        deviceCount = 0;
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    };
+
+    const opened = [];
+    const rootBody = makeEl("div");
+    const app = createWaifuApp({
+      apiUrl: "https://turbovice.online",
+      getToken: () => "token-android-1",
+      onOpenNotification: (npc) => opened.push(npc),
+      el: makeEl,
+      button: (cls, text) => makeEl("button", cls, text),
+    });
+
+    try {
+      app.init();
+      await Bun.sleep(15);
+      // Permission is never prompted cold on launch.
+      expect(requestPermissions).not.toHaveBeenCalled();
+
+      app.mount(rootBody, null);
+      await Bun.sleep(15);
+
+      // Open Waifu settings pane.
+      const findButton = (node, label) => {
+        if (node.tagName === "BUTTON" && node.textContent === label) return node;
+        for (const child of node.children || []) {
+          const hit = findButton(child, label);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      findButton(rootBody, "Waifu settings").onclick();
+      await Bun.sleep(15);
+      expect(requestPermissions).not.toHaveBeenCalled();
+
+      const enableBtn = findButton(rootBody, "Enable device notifications");
+      expect(enableBtn).toBeTruthy();
+      enableBtn.onclick();
+      await Bun.sleep(25);
+
+      expect(requestPermissions).toHaveBeenCalledTimes(1);
+      expect(createChannel).toHaveBeenCalledTimes(1);
+      expect(register).toHaveBeenCalledTimes(1);
+      expect(apiCalls.some((c) => c.path === "/api/waifus/push/fcm-subscribe" && c.body?.token === "android-fcm-token-xyz" && c.body?.platform === "android")).toBe(true);
+      expect(storage.get(NATIVE_FCM_TOKEN_STORAGE_KEY)).toBe("android-fcm-token-xyz");
+
+      // Disable device notifications.
+      const disableBtn = findButton(rootBody, "Turn off device notifications");
+      expect(disableBtn).toBeTruthy();
+      disableBtn.onclick();
+      await Bun.sleep(25);
+      expect(apiCalls.some((c) => c.path === "/api/waifus/push/fcm-unsubscribe" && c.body?.token === "android-fcm-token-xyz")).toBe(true);
+      expect(unregister).toHaveBeenCalledTimes(1);
+      expect(storage.has(NATIVE_FCM_TOKEN_STORAGE_KEY)).toBe(false);
+
+      // Notification tap routes to companion thread.
+      for (const cb of listeners.get("pushNotificationActionPerformed") ?? []) {
+        cb({ actionId: "tap", notification: { data: { npc: "companion:kandy" } } });
+      }
+      expect(opened).toEqual(["companion:kandy"]);
+    } finally {
+      app.dispose();
+    }
+  } finally {
+    globalThis.window = savedGlobals.window;
+    globalThis.document = savedGlobals.document;
+    globalThis.fetch = savedGlobals.fetch;
+    globalThis.localStorage = savedGlobals.localStorage;
+  }
 });

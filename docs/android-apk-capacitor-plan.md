@@ -25,7 +25,7 @@ Billing policy: **v1 Play Store release ships with zero IAPs** (Showroom/Payment
 - **Phase 4 (Google Play Billing):** 🟡 **v1 Store Gating DONE / Backend & BillingClient PENDING**
   - ✅ All Showroom, Payments, and Stripe links/CTAs hidden on `android`/`ios` via `externalStore: false` (`shared/landing-page.js`, `lobby.js`, `game3d/collector-garage-ui.js`, `game3d/dockside-phone.js`, `game3d/waifu-app.js`).
   - ⬜ **Next thread:** Postgres migrations + `POST /api/shop/google-play/verify`, `POST /api/waifus/google-play/verify`, `POST /api/billing/google-play/rtdn` + mocked unit tests. *(Hold adding `com.android.vending.BILLING` permission to `AndroidManifest.xml` until ready to declare IAPs in Play Console.)*
-- **Phase 5 (Android FCM Push):** ⬜ **Next thread:** `waifu_push_fcm_devices` migration, `fcm-subscribe`/`fcm-unsubscribe` routes, FCM HTTP v1 dispatch in `server/services/waifu-push.js` + mocked tests. *(Hold `POST_NOTIFICATIONS` permission & `google-services.json` until Firebase project is ready.)*
+- **Phase 5 (Android FCM Push):** 🟡 **Code DONE / Firebase project config pending:** `030_waifu_push_fcm.sql` (`waifu_push_fcm_devices`), `POST /api/waifus/push/fcm-subscribe` & `fcm-unsubscribe`, FCM HTTP v1 dispatch + `UNREGISTERED` cleanup in `server/services/waifu-push.js`, `@capacitor/push-notifications` + contextual `POST_NOTIFICATIONS` permission + tap deep-linking in `game3d/waifu-app.js`, `dockside-phone.js`, `lobby.js`, and `MainActivity.java`. *(Place `google-services.json` in `mobile/android/app/` and set `WAIFU_FCM_*` server env vars once Firebase project is created; declare `POST_NOTIFICATIONS` in Play Console before uploading a new `.aab`.)*
 - **Phase 6 (Hardening):** ⬜ **Next thread:** WebGL context-lost/restored recovery on app switch, Phone Gallery IndexedDB quota error handling, and `platform`/`appVersion` analytics metadata.
 - **Phase 7 (Release & Play Store Compliance):** ✅ **v1 DONE (in Play Console Testing)**
   - ✅ Branded Turbo Vice adaptive icons + `mobile/play-store-icon-512.png`.
@@ -241,16 +241,16 @@ Never trust client-side purchase success alone — **always verify `purchaseToke
 Current `server/services/waifu-push.js` uses `web-push` (VAPID endpoints in `waifu_push_devices`), which works for browsers/PWAs but **not** inside a Capacitor Android WebView.
 
 - **Keep existing Web Push untouched** for web/PWA users.
-- **Add Firebase Cloud Messaging (FCM):**
-  - Create a Firebase project (free tier), add the Android app package ID, place `google-services.json` in `mobile/android/app/`.
-  - Install `@capacitor/push-notifications`.
-  - Ask notification permission **contextually** (when the player opts into companion alerts, not cold on first launch — Android 13+ requires `POST_NOTIFICATIONS` runtime permission).
-- **Backend changes:**
-  - Add `waifu_push_fcm_devices` table (`token`, `player_id`, `platform`, `updated_at`) with the same 5-device-per-player cap and ownership rules as `waifu_push_devices`.
-  - New endpoints: `POST /api/waifus/push/fcm-subscribe` and `POST /api/waifus/push/fcm-unsubscribe`.
-  - Update `notify()` in `server/services/waifu-push.js` to dispatch Web Push rows via `web-push` and FCM rows via **FCM HTTP v1 API** (using Firebase service account JWT).
-  - Clean up invalid/unregistered tokens (`UNREGISTERED`) automatically.
-  - Preserve existing consent, mute, and `isInGame(player)` suppression.
+- **Firebase Cloud Messaging (FCM) — Implemented in codebase:**
+  - Installed `@capacitor/push-notifications` (`^9.0.3`) in `mobile/`, added `POST_NOTIFICATIONS` permission in `mobile/android/app/src/main/AndroidManifest.xml`, and set `PushNotifications.presentationOptions: []` in `mobile/capacitor.config.ts` so foreground updates go through the in-game phone UI without duplicate native alerts.
+  - Updated `mobile/android/app/src/main/java/online/turbovice/game/MainActivity.java` to create the `turbovice_waifu` (`VISIBILITY_PRIVATE`) notification channel on Android 8+ and pass tapped notification `npc` payloads (`consumePendingWaifuNpc()` / `turbovice:waifu-open`) through `lobby.js` and `game3d/dockside-phone.js`.
+  - Updated `game3d/waifu-app.js` and `shared/platform-runtime.js` to request notification permission **contextually** when the player clicks **Enable device notifications** in Waifu settings (never cold on launch), handle background token rotation, unregister on **Turn off device notifications** / **Remove every notification device**, and clean up tokens on logout (`lobby.js`, `shared/landing-page.js`).
+  - **External Firebase setup remaining:** create a Firebase project (free tier), register `online.turbovice.game`, place `google-services.json` in `mobile/android/app/` (gitignored), and declare `POST_NOTIFICATIONS` in Play Console before uploading a new `.aab`.
+- **Backend changes — Implemented:**
+  - `server/db/migrations/030_waifu_push_fcm.sql`: adds `waifu_push_fcm_devices` (`token`, `player_id`, `platform`, `updated_at`) with `ON DELETE CASCADE`, 5-device-per-player cap, and owner-only conflict updates.
+  - `server/http/waifu-routes.js` & `server/services/waifu-chat.js`: adds `POST /api/waifus/push/fcm-subscribe` and `POST /api/waifus/push/fcm-unsubscribe`, exposes `fcmPushReady` on `GET /api/waifus/status`, blocks impersonation sessions, includes FCM devices in `deviceCount`, and clears FCM tokens on consent withdrawal.
+  - `server/services/waifu-push.js`: adds `waifuFcmConfig()` (`WAIFU_FCM_SERVICE_ACCOUNT_JSON`, `WAIFU_FCM_SERVICE_ACCOUNT_FILE`, or `WAIFU_FCM_PROJECT_ID` / `WAIFU_FCM_CLIENT_EMAIL` / `WAIFU_FCM_PRIVATE_KEY`) and updates `notify()` to dispatch both Web Push and **FCM HTTP v1** (RS256 service account JWT + cached OAuth2 token, `visibility: "PRIVATE"`, generic lockscreen copy), automatically deleting `UNREGISTERED` / `NOT_FOUND` tokens while preserving consent, mute, quiet hours, `active_until`, and `isInGame(player)` suppression.
+  - Mocked deterministic tests added in `server/test/waifu-fcm-push.test.js` and `server/test/mobile-platform.test.js`.
 
 ---
 

@@ -42,6 +42,12 @@ const config: CapacitorConfig = {
     allowMixedContent: !isBundled && isCleartext,
     backgroundColor: '#17142b',
   },
+  plugins: {
+    PushNotifications: {
+      // In-game alerts are suppressed by server active_until/isInGame and handled by the phone UI.
+      presentationOptions: [],
+    },
+  },
 };
 
 export default config;

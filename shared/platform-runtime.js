@@ -122,6 +122,69 @@ export function setNativeGameMode(inGame, view = globalThis.window) {
   }
 }
 
+export const NATIVE_FCM_TOKEN_STORAGE_KEY = "tv-waifu-fcm-token";
+export const WAIFU_TARGET_STORAGE_KEY = "tv-waifu-target";
+
+export function getNativePushPlugin(view = globalThis.window) {
+  if (!isMobileApp(view)) return null;
+  try {
+    return view?.Capacitor?.Plugins?.PushNotifications ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function consumeNativePendingWaifuNpc(view = globalThis.window) {
+  try {
+    const npc = view?.TurboViceNative?.consumePendingWaifuNpc?.();
+    return typeof npc === "string" && npc.length > 0 && npc.length <= 240 ? npc : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readStoredNativeFcmToken(view = globalThis.window) {
+  try {
+    const token = view?.localStorage?.getItem?.(NATIVE_FCM_TOKEN_STORAGE_KEY);
+    return typeof token === "string" && token.length >= 10 && token.length <= 1024 ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredNativeFcmToken(token, view = globalThis.window) {
+  try {
+    if (!view?.localStorage) return;
+    if (token) view.localStorage.setItem(NATIVE_FCM_TOKEN_STORAGE_KEY, token);
+    else view.localStorage.removeItem(NATIVE_FCM_TOKEN_STORAGE_KEY);
+  } catch {}
+}
+
+export async function cleanupNativePushOnLogout(apiBaseUrl, authToken, view = globalThis.window) {
+  const fcmToken = readStoredNativeFcmToken(view);
+  writeStoredNativeFcmToken(null, view);
+  const plugin = getNativePushPlugin(view);
+  const tasks = [];
+  if (fcmToken && authToken && typeof view?.fetch === "function") {
+    const base = String(apiBaseUrl || "").replace(/\/+$/, "");
+    tasks.push(
+      view.fetch(`${base}/api/waifus/push/fcm-unsubscribe`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ token: fcmToken }),
+        signal: typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(3000) : undefined,
+      }).catch(() => {}),
+    );
+  }
+  if (plugin?.unregister) {
+    tasks.push(Promise.resolve(plugin.unregister()).catch(() => {}));
+  }
+  await Promise.all(tasks);
+}
+
 export function openExternalUrl(url, view = globalThis.window) {
   const href = String(url || "").trim();
   if (!href) return false;

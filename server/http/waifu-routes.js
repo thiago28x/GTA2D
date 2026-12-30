@@ -3,7 +3,7 @@ import { createRateLimiter } from "../realtime/rate-limiter.js";
 import { createWaifuChat } from "../services/waifu-chat.js";
 import { openRouterConfig } from "../services/waifu-ai.js";
 import { createWaifuBilling, waifuBillingConfig } from "../services/waifu-billing.js";
-import { createWaifuPush, waifuPushConfig } from "../services/waifu-push.js";
+import { createWaifuPush, waifuFcmConfig, waifuPushConfig } from "../services/waifu-push.js";
 
 const PREFIX="/api/waifus/";
 const STATUS={
@@ -18,7 +18,8 @@ export function createWaifuRoutes({auth,store,env=process.env,overrides={},isInG
   const ai=enabled ? (overrides.ai ?? openRouterConfig(env)) : null;
   const billingConfig=enabled ? (overrides.billing ?? waifuBillingConfig(env)) : null;
   const pushConfig=enabled ? (overrides.push ?? waifuPushConfig(env)) : null;
-  const push=createWaifuPush({sql,config:pushConfig,deliver:overrides.deliver});
+  const fcmConfig=enabled ? (overrides.fcm ?? waifuFcmConfig(env)) : null;
+  const push=createWaifuPush({sql,config:pushConfig,fcmConfig,deliver:overrides.deliver,deliverFcm:overrides.deliverFcm});
   const chat=createWaifuChat({sql,ai,unlocked,notify:(player,npc,locale)=>{
     if (!isInGame(player)) return push.notify(player,npc,locale);
   },generate:overrides.generate});
@@ -56,7 +57,7 @@ export function createWaifuRoutes({auth,store,env=process.env,overrides={},isInG
     const user=await auth.authenticate(bearer(req));
     if (!user || user.isBanned) return fail("UNAUTHORIZED",401);
     const accountOwner=!user.isImpersonation;
-    if (!accountOwner && ["checkout","portal","push/on","push/off"].includes(action))
+    if (!accountOwner && ["checkout","portal","push/on","push/off","push/fcm-subscribe","push/fcm-unsubscribe"].includes(action))
       return fail("IMPERSONATION_FORBIDDEN",403);
     if (!unlocked && billingConfig?.live && user.isTest) return fail("WAIFU_UNAVAILABLE");
     const player=user.id;
@@ -67,6 +68,7 @@ export function createWaifuRoutes({auth,store,env=process.env,overrides={},isInG
         if (action==="status") {
           if (accountOwner && url.searchParams.get("billing")==="1") await billing.refresh(player).catch(()=>{});
           result={enabled:true,billingReady:accountOwner && Boolean(billingConfig),pushKey:accountOwner ? pushConfig?.publicKey??null : null,
+            fcmPushReady:accountOwner && Boolean(fcmConfig),
             ...await chat.inbox(player)};
         } else if (action==="history") result=await chat.history(player,url.searchParams.get("npc"),url.searchParams.get("before"));
         else return fail("NOT_FOUND",404);
@@ -80,6 +82,8 @@ export function createWaifuRoutes({auth,store,env=process.env,overrides={},isInG
         else if (action==="active") result=await chat.heartbeat(player);
         else if (action==="push/on") result=await push.subscribe(player,body);
         else if (action==="push/off") result=await push.unsubscribe(player,body);
+        else if (action==="push/fcm-subscribe") result=await push.subscribeFcm(player,body);
+        else if (action==="push/fcm-unsubscribe") result=await push.unsubscribeFcm(player,body);
         else if (["checkout","portal"].includes(action)) {
           if (action==="checkout" && !ai) return fail("WAIFU_UNAVAILABLE");
           if (!billingLimiter.check(player)) return fail("WAIFU_RATE_LIMIT");

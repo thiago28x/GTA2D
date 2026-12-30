@@ -1,6 +1,6 @@
 import "../landing-i18n.js";
 import { createLandingAutoJoin, createLandingSession } from "./landing-session.js";
-import { isFeatureEnabled } from "./platform-runtime.js";
+import { cleanupNativePushOnLogout, isFeatureEnabled } from "./platform-runtime.js";
 
 (function () {
   if (!isFeatureEnabled("externalStore")) {
@@ -369,7 +369,11 @@ import { isFeatureEnabled } from "./platform-runtime.js";
   }
   document.getElementById('navLogout').addEventListener('click', function () {
     var tk = session.read(); session.clear(); closeAccountMenu(); setUser(null);
-    if (tk) api('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () { });
+    if (tk) {
+      cleanupNativePushOnLogout(API, tk).finally(function () {
+        api('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tk } }).catch(function () { });
+      });
+    }
   });
   document.querySelectorAll('a[href="game.html"],a[href="lobby.html"]').forEach(function (a) {
     a.addEventListener('click', function (e) {

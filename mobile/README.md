@@ -8,6 +8,7 @@ Capacitor Android shell for **Turbo Vice** (`online.turbovice.game`). See [`docs
 - **Local bundled web shell:** `scripts/build-mobile-web.mjs` bundles player-facing pages, minified `game3d/bundle/*`, and runtime assets into `mobile/www/` (~25 MB release AAB), excluding admin/authoring/store pages and streaming `assets/music/` from `https://turbovice.online`.
 - **Platform feature flags (`shared/platform-runtime.js`):** Centralized `web` / `android` / `ios` switchboard (`casinoInterior`, `externalStore`, `webGoogleAuth` disabled on mobile apps for v1).
 - **Native shell polish:** `#17142b` dark splash, hardware Back button handler (`turbovice:back` → history back → double-press exit toast), external links routed to system browser, and WebView debugging automatically enabled only on debug builds (`FLAG_DEBUGGABLE`).
+- **Native push notifications (FCM):** `@capacitor/push-notifications` wired in `game3d/waifu-app.js` and `MainActivity.java` with contextual `POST_NOTIFICATIONS` permission in Waifu settings, `turbovice_waifu` private lockscreen channel, and tap deep-linking to companion threads.
 
 ## Prerequisites
 
@@ -47,3 +48,9 @@ npm run build:release
 1. Install a **debug** APK (`npm run build:debug` or `npm run build:debug:bundled`) with USB debugging enabled.
 2. Open `chrome://inspect/#devices` in desktop Chrome and inspect `online.turbovice.game`.
 *(Release `.aab` builds keep WebView debugging disabled.)*
+
+## Native Push Notifications (FCM Setup)
+
+1. Download `google-services.json` for `online.turbovice.game` from Firebase Console and place it at `mobile/android/app/google-services.json` (gitignored; `app/build.gradle` skips `com.google.gms.google-services` automatically when absent).
+2. Configure the server's Firebase service account using either `WAIFU_FCM_SERVICE_ACCOUNT_JSON` (raw JSON or base64), `WAIFU_FCM_SERVICE_ACCOUNT_FILE`, or `WAIFU_FCM_PROJECT_ID` + `WAIFU_FCM_CLIENT_EMAIL` + `WAIFU_FCM_PRIVATE_KEY` (see `.env.example`).
+3. Ensure Play Console app content/permission declarations include `POST_NOTIFICATIONS` before uploading a new `.aab` with push enabled.

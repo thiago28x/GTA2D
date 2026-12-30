@@ -3,6 +3,7 @@ import { collectingItemName } from "./collecting-ui-copy.js";
 import { loadDocksideProfile } from "./dockside-session.js";
 import { createWaifuApp } from "./waifu-app.js";
 import { waifuText } from "./waifu-copy.js";
+import { consumeNativePendingWaifuNpc } from "../shared/platform-runtime.js";
 import {homeGuestText} from "./home-guest-copy.js";
 import { createRealEstateApp } from "./real-estate-app.js";
 import { gamePage } from "./mobile-orientation.js";
@@ -181,6 +182,10 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
   }
   document.body.append(pill, replay, panel);
   if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,onInviteHome,homeInviteProblem,
+    onOpenNotification(npc) {
+      wantWaifu=true;
+      pendingWaifuNpc=typeof npc==="string" && npc.length<=240 ? npc : null;
+    },
     onStatus(before,after) {
       const unread=Boolean(after.threads?.some(t=>t.unread&&!t.muted));
       mobilePhone?.classList.toggle("waifu-unread",unread);
@@ -805,6 +810,15 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
       pendingWaifuNpc=sessionStorage.getItem("tv-waifu-target");
       sessionStorage.removeItem("tv-waifu-target");
     } catch {}
+    const nativeNpc=consumeNativePendingWaifuNpc();
+    if (nativeNpc) {
+      wantWaifu=true;pendingWaifuNpc=nativeNpc;
+    }
+    window.addEventListener("turbovice:waifu-open",event=>{
+      const npc=event?.detail?.npc;
+      wantWaifu=true;
+      pendingWaifuNpc=typeof npc==="string" && npc.length<=240 ? npc : null;
+    });
     navigator.serviceWorker?.addEventListener("message",event=>{
       if (event.origin===location.origin && event.data?.type==="turbovice-waifu-open") {
         wantWaifu=true;pendingWaifuNpc=event.data.npc;
