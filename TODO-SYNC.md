@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex Task 7 exact road assets and returning closeups. Chrome 36-car interest 19.6→7.4 ms, lifecycle test passed. First HD build and Map 1 street GPU validation pending.
 - [x] Codex added localhost-only phone mission reset. Wake Up Broke step zero, production UI gate, bundle and 7 tests passed. Dockside van clearance fails at BAIT_SHOP.
 - [x] Codex matched Dockside pickup to Travis. Both mission-world tests passed. Server playtest expects “Redban Marina” in concurrently edited offer.
 - [x] Codex set outdoor walking to widest zoom, separate from vehicles. Matched previous zoom-out matrices exactly. 68 tests and bundle passed.
@@ -24,7 +25,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - [ ] **P1 seasonal dresses** — pricing and checkout pending. Existing account unlocks work from home wardrobes. No relationship progress or seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
 - [ ] **P1 load:** v21 live with load bundle (−53% desktop / −57% emulated mobile in matched QA); integrated candidate keeps viewport-first boot and bundling. Real phone test pending. `docs/game-load-performance.md`.
-- [ ] **P1 performance:** Tasks 1-5 on dev (RTX 2050 shoreline GPU -26%, not city-wide FPS); Task 6 indoor CPU submission improved, 27 focused checks passed, frame tails mixed. Tasks 7-10 remain via `ANA-CODEX-TODO.md`. Busy-street benchmarks at fixed settings, shoreline only for water; see `docs/performance-decisions.md`.
+- [ ] **P1 performance:** Tasks 1-5 on dev (RTX 2050 shoreline GPU -26%, not city-wide FPS); Task 6 indoor CPU submission improved, 27 focused checks passed, frame tails mixed. Tasks 8-10 remain via `ANA-CODEX-TODO.md`. Busy-street benchmarks at fixed settings, shoreline only for water; see `docs/performance-decisions.md`.
 - [ ] **P1 Vice Key missions:** live cards now use real linked venue actions, beach rescue and curbside NPC handoffs; Phone Missions supports server-acknowledged resume/restart/retry; preserve mission version/receipts, parking and player control restoration. Manual full drive-through on target devices remains pending. See `docs/vice-key-mission-location-audit.md`.
 - [ ] **P2 email:** SES sender adapter exists; auth/receipt integration not verified. Confirm before wiring or sending.
 

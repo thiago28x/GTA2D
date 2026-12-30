@@ -44,7 +44,7 @@ Original dev baseline: `6592fefe9db25a62cbab6f377e9e6361ca4902c4`. Tasks 1–5 o
 | 4 | Outdoor markers separate from interior renderer imports; lazily load on entry intent concurrently with server response/fade, guard stale transitions/failures. Keep collision/doors eager, refresh/reconnect/garage/Solo. 48 modules, 636,218 raw JS bytes deferred. `door-markers.js`, `interior-world.js`, `interior-transition.js`, `main.js`. | `9717433e` |
 | 5 | Conservative local candidate lists for room floor finish/contact/light/occlusion; Lucky Tide main floor 4,954,752→≤242,432 exact+19,584 tile checks. Compute each referenced indexed vertex once (box 36→24, sphere 192→52); resolution/triangle stream/normals/lamp falloff/seating preserved. No retained room cache. `floor-bake-tiles.js`, `home-interior.js`, `service-interior.js`. | `aa1112a0` |
 | 6 | Hidden exterior matrix and presentation work | Accepted for CPU submission only, see Task 6 below. |
-| 7 | Vehicle cold-block build/upload/closeup hitch: `world-vehicles.js` / `vehicle-closeups.js`. Reuse/budget geometry work without delaying authoritative pose, collision/boarding or adding pop-in/memory growth. | Pending |
+| 7 | Vehicle cold-block build/upload/closeup hitch: `world-vehicles.js` / `vehicle-closeups.js`. Reuse/budget geometry work without delaying authoritative pose, collision/boarding or adding pop-in/memory growth. | Exact road asset and returning closeup reuse below. First HD build pending. |
 | 8 | Pixel-art post pass: share only exactly equivalent adjacent depth reads (border clamps differ); skip normal samples only when contribution is zero. Preserve edges, pixel scale and road shading. | Pending |
 | 9 | Native sign-only rendering list: avoid full scene walk while preserving ancestor visibility, world transforms, occlusion and same-frame cutaways. CPU submission opportunity, not assumed GPU win. | Pending |
 | 10 | Seven static seed-independent prop factories reused finished geometry (245 placements including 151 potted shrubs); independent metadata/transforms; scoped foliage passes, skip hidden legacy driveways, reuse identical gravel/sand source pixels with independent texture tiling/disposal. Seeded and editor generation unchanged. | `8433b28d` (separate) |
@@ -154,3 +154,22 @@ Three pairs at 300 m, 5 s warmup and 9 s recording per view. Baseline first in p
 Stock Max completed three candidate visits and two baseline visits with normal casts, parked car, night reveal and overview checks. Stopped before the aggregate report was available at owner request. No Max timing claim.
 
 **Decision.** Accept the indoor CPU saving. All three stress pairs improved both rooms at identical submissions and geometry counts. Seven measured calls per indoor frame (distance, foliage, night, sky, water) fell to zero, saving 0.1–0.2 ms outside render and avoiding the per-frame lighting Set and siren arrays. Heap bytes unmeasured. Most savings came during render submission. Street median CPU unchanged, 6–7 moving cars and 6–7 nearby NPCs within 60 m. Frame tails were mixed and sometimes worse. In both empty rooms p95 followed run order (second slower in all three pairs). No FPS, GPU or first-street gain claimed. Check physical phone and PC gameplay, saved online reconnect, cinema and garage driving manually before release.
+
+## 2026-12-30 · Task 7, vehicle interest and returning closeups
+
+Keep synchronous construction and batching. In Chrome on Apple M5 (ANGLE Metal), 36 direct uncached builds including materials took 24.6 ms vs 2.2 ms batching on ecb762d5. Reuse immutable shell, door and tire buffers and painted textures for up to 40 live model/color/finish/decal/wing combinations per world. Last release frees the entry. Overflow and special shells use the original factory. Retain up to four detached intact closeups by vehicle identity, dropping them on appearance changes, eviction or clear. This trades bounded retained HD memory for avoiding repeat construction. No visual queue or change to collision, lighting or selection distance.
+
+Matched headless Chrome microbenchmark, 960×540, ambient light, camera (0,26,29) aimed at origin, 55° vertical FOV, far plane 300. Cycle redHatchback, tanCompactSedan, yellowTaxiCab alternating #224488 and #bb3322. Six rows of six at 4 m X and 6 m Z spacing centered at origin, heading zero. Add one row per animation frame, render 60 frames per fresh manager, then add the first closeup, remove and re-enter the first ID and add again. Three managers per browser after direct build profiling.
+
+| Measurement in sequence | ecb762d5 | Candidate |
+|---|---|---|
+| Total interest CPU ms | 19.6 / 15.9 / 14.4 | 7.4 / 7.3 / 5.8 |
+| First six render calls including upload and gl.finish, ms | 167.9 / 16.3 / 18.1 | 21.2 / 16.2 / 13.3 |
+| Next six render calls, ms | 4.7 / 4.2 / 5.1 | 5.4 / 5.8 / 4.1 |
+| Frame work p95 ms | 4.7 / 4.0 / 3.7 | 3.3 / 3.2 / 3.1 |
+| Frame work p99 ms | 163.3 / 12.2 / 13.8 | 18.1 / 15.0 / 11.3 |
+| Frames over 16.67 ms | 1 / 0 / 0 | 1 / 0 / 0 |
+| First HD build ms | 38.2 / 19.9 / 11.6 | 33.3 / 10.4 / 25.3 |
+| Returning HD ms | 12.7 / 11.7 / 9.6 | 0 / 0 / 0.1 |
+
+Three renderer geometries/textures 228/120 → 60/30, zero after clear, 612 draw calls either way. Counts exclude unrendered HD models. Frame work measures interest plus render wall time, excluding animation scheduling and HD swaps. Cold shader/driver cache order can skew first render. Warm timings mixed. No isolated GPU timer, upload-only, material-only, heap byte or city FPS claim. This fixture favors repeated variants. First HD construction remains expensive. Within the three-run limit, one Bun lifecycle case covered doors, collider pose, damage, customization, re-entry and teardown. Full Map 1 300 m and practical street comparisons, live boarding and disconnect remain unverified.

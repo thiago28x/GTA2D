@@ -233,3 +233,52 @@ test("a hidden cruiser keeps predicting motion and shows current sirens on retur
   expect(rig.z).toBe(police.units[0].z);
   police.sync({ units: [], people: [], stars: 0 }, noop);
 });
+
+test("interest shares exact road assets until last release and reclaims only the same car's closeup", async () => {
+  const { WorldVehiclesManager } = await import("../../game3d/world-vehicles.js");
+  const scene = new THREE.Scene();
+  const world = new WorldVehiclesManager(scene);
+  const meta = [1, 2, 3].map(n => ({
+    n, model: "redHatchback", color: "#bb3322", engineLocked: n === 2,
+  }));
+  const snapshot = meta.map(({ n }) => ({ n, x: n * 5, z: 3, s: 0, h: 0 }));
+  world.applyMetaList(meta);
+  world.updateInterest(snapshot);
+  const a = world.get(1), b = world.get(2);
+  const shell = v => v.bodyGroup.children.find(m => Array.isArray(m.material) && m.material[0].map);
+  const body = shell(a), paint = body.material[0];
+  const geometryDisposed = countDisposed(body.geometry), textureDisposed = countDisposed(paint.map);
+  expect(shell(b).geometry).toBe(body.geometry);
+  expect(shell(b).material[0]).not.toBe(paint);
+  expect(shell(b).material[0].map).toBe(paint.map);
+  expect(a.wheels[0].pivot).not.toBe(b.wheels[0].pivot);
+  expect(b.engineLocked).toBe(true);
+  expect(a.getCollider().x).toBe(5);
+  a.setDriverDoorOpen(true);
+  a.updateDoors(.5);
+  expect(a.doors.some(d => d.open > 0)).toBe(true);
+  expect(b.doors.every(d => d.open === 0)).toBe(true);
+  world.closeups.add(a);
+  const hd = a.closeupModel;
+  expect(hd).toBeDefined();
+  world.updateInterest([], [1]);
+  world.applyMetaList(meta);
+  world.updateInterest([{ ...snapshot[0], x: 7 }]);
+  expect(world.get(1)).toBe(a);
+  expect(a.getCollider().x).toBe(7);
+  world.closeups.add(a);
+  expect(a.closeupModel).toBe(hd);
+  world.updateInterest([], [1]);
+  world.applyMetaList([{ ...meta[0], color: "#224488" }]);
+  world.updateInterest([snapshot[0]]);
+  expect(shell(a).material[0].map).not.toBe(paint.map);
+  world.closeups.add(a);
+  expect(a.closeupModel).not.toBe(hd);
+  expect(geometryDisposed()).toBe(0);
+  expect(textureDisposed()).toBe(0);
+  hit(b, scene);
+  world.updateInterest([], [1, 2]);
+  world.clear();
+  expect(geometryDisposed()).toBe(1);
+  expect(textureDisposed()).toBe(1);
+});
