@@ -55,12 +55,8 @@ const MUSIC_TRACKS = {
       id: "casino-1",
       title: "Casino 1",
       src: new URL("../assets/music/interior/casino/casino1.m4a", import.meta.url).href,
-    },
-    {
-      id: "casino-2",
-      title: "Casino 2",
-      src: new URL("../assets/music/interior/casino/casino2.m4a", import.meta.url).href,
-    },
+    }
+ 
   ],
   morning: [{
     id: "morning",

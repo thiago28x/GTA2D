@@ -1,4 +1,5 @@
 import { dispatchActiveRoomAction } from "./realtime/active-room-actions.js";
+import { gameplayProfile } from "../shared/gameplay-profile.js";
 import { validatePropertyPlacements } from "../shared/property-map-validation.js";
 import { createPropertyRoutes, housingPlaytestFlags } from "./http/property-routes.js";
 import { scheduleDailyHeat } from "./db/heat.js";
@@ -598,7 +599,7 @@ export async function createGameServer(overrides = {}) {
 
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
   // Only the direct local launcher exposes this; DEV_MODE alone is not sufficient.
-  const allowLocalPlaytestControls = Boolean(localDev && config.devMode && !config.trustProxy && isLoopbackIp(config.host));
+  const allowLocalPlaytestControls = Boolean(localDev && config.devMode && !config.trustProxy);
   const missionJumps = allowLocalPlaytestControls ? new Map() : null;
   function parseFiniteParam(params, name) {
     const raw = params.get(name);
@@ -606,13 +607,61 @@ export async function createGameServer(overrides = {}) {
     const value = Number(raw);
     return Number.isFinite(value) ? value : null;
   }
-  function parseEditorPlaySpawn(params, user) {
-    if (!allowLocalPlaytestControls || user?.isImpersonation !== true) return null;
+  function parseEditorPlaySpawn(params, user, isLocal = false) {
+    if (!allowLocalPlaytestControls || !isLocal) return null;
+    if (user?.isImpersonation !== true && user?.role !== "admin") return null;
     const x = parseFiniteParam(params, "spawnX");
     const z = parseFiniteParam(params, "spawnZ");
     if (x === null || z === null || Math.abs(x) > 10000 || Math.abs(z) > 10000) return null;
     const heading = parseFiniteParam(params, "spawnHeading");
     return heading === null ? { x, z } : { x, z, heading };
+  }
+  async function resolveEditorPlaySession() {
+    const localAdmin = { id: "localhost", username: "localhost", role: "admin" };
+    let target = null;
+    if (store.sql) {
+      const rows = await store.sql`
+        SELECT p.id FROM players p
+        WHERE NOT p.banned
+          AND (EXISTS (SELECT 1 FROM auth_credentials c WHERE c.player_id = p.id)
+            OR EXISTS (SELECT 1 FROM auth_identities i WHERE i.player_id = p.id))
+        ORDER BY (p.role = 'admin') DESC, p.onboarded DESC, p.created_at ASC, p.id ASC
+        LIMIT 1
+      `;
+      if (rows.length) target = await store.getUserById(rows[0].id);
+    } else {
+      let offset = 0;
+      let fallback = null;
+      while (!target) {
+        const { users, total } = await store.listUsers({ limit: 200, offset, sort: "signup-asc" });
+        if (!users.length) break;
+        for (const u of users) {
+          if (u.banned) continue;
+          if (u.role === "admin") {
+            if (u.onboarded) { target = u; break; }
+            if (!fallback || fallback.role !== "admin") fallback = u;
+          } else if (!fallback) {
+            fallback = u;
+          }
+        }
+        offset += users.length;
+        if (offset >= total) break;
+      }
+      target = target || fallback;
+    }
+    if (!target) {
+      const created = await auth.createTestUser(localAdmin);
+      if (!created.ok) return null;
+      await store.setRole(created.user.id, "admin");
+      target = await store.getUserById(created.user.id);
+    }
+    if (target && !target.onboarded) {
+      await store.completeSetup(target.id, { playerMesh: target.playerMesh });
+      target = await store.getUserById(target.id);
+    }
+    if (!target) return null;
+    const res = await auth.loginAs(localAdmin, target);
+    return res.ok ? { token: res.token, user: res.user } : null;
   }
   function missionRoom(id) {
     const connection = sockets.get(id) ?? pendingJoins.get(id);
@@ -671,7 +720,10 @@ export async function createGameServer(overrides = {}) {
     getRegions: () => roomRegistry.getRegionListForAdmin(),
     setRegionEnabled: (regionId, enabled) => roomRegistry.setRegionEnabled(regionId, enabled),
   });
-  const lobbyRoutes = createLobbyRoutes({ auth, roomRegistry, notifyLobbyPlayer, getArrivalAccess, hasLobbyConnection });
+  // Give gameplay routes the same player identity as the game client.
+  // Account management, payments and audit handlers retain session metadata.
+  const gameAuth = { authenticate: async token => gameplayProfile(await auth.authenticate(token)) };
+  const lobbyRoutes = createLobbyRoutes({ auth: gameAuth, roomRegistry, notifyLobbyPlayer, getArrivalAccess, hasLobbyConnection });
   const leaderboardRoutes = createLeaderboardRoutes({
     leaderboard: createLeaderboardService(store),
   });
@@ -704,7 +756,7 @@ export async function createGameServer(overrides = {}) {
   const waifuRoutes = createWaifuRoutes({auth,store,
     isInGame: id => sockets.get(id)?.ws?.data?.state===SOCKET_STATE.ACTIVE,
   });
-  const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
+  const garageRoutes = createGarageRoutes({ auth: gameAuth, vehicleService, store });
   const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId,property) {
     const roomId=sockets.get(playerId)?.roomId;
     const room=roomId && roomRegistry.getRoom(roomId);
@@ -740,7 +792,7 @@ export async function createGameServer(overrides = {}) {
     return { online: false, inGame: false, roomId: null, regionId: null };
   };
   const friendRoutes = createFriendRoutes({
-    auth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer, hasLobbyConnection,
+    auth: gameAuth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer, hasLobbyConnection,
   });
   const playerRoutes = createPlayerRoutes({ auth, store, getPresence });
   const emailRoutes = createEmailRoutes({ store });
@@ -924,6 +976,21 @@ export async function createGameServer(overrides = {}) {
         return req.method === "HEAD" ? new Response(null, { headers }) : Response.json(reviewMap, { headers });
       }
 
+      if (url.pathname === "/__editor-play") {
+        if (!allowLocalPlaytestControls || docksidePlaytest || reviewMap ||
+            !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+            !isDirectLocalRequest(req, srv)) {
+          return err(403, "forbidden", "Direct local editor only.", cors);
+        }
+        if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
+        const session = await resolveEditorPlaySession();
+        if (!session) return err(500, "editor_play_unavailable", "Could not start local editor play session.", cors);
+        return Response.json(session, {
+          status: 200,
+          headers: { ...cors, "Cache-Control": "private, no-store" },
+        });
+      }
+
       if (url.pathname === MODEL_SCALE_ROUTE) {
         if (!localDev || !config.devMode || config.trustProxy || docksidePlaytest || reviewMap ||
             !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
@@ -1097,6 +1164,12 @@ export async function createGameServer(overrides = {}) {
         // Returning sessions can enter the game without a new login.
         if (!user.isImpersonation) scheduleDailyHeat(store.sql,user.id,sessionHash);
         // Resolve before upgrading; JOIN keeps its synchronous admission path.
+        const isLocalWs = isDirectLocalRequest(req, srv);
+        const editorPlay = Boolean(
+          allowLocalPlaytestControls && isLocalWs &&
+          url.searchParams.get("editorPlay") === "1" &&
+          (user?.isImpersonation === true || user?.role === "admin")
+        );
         const workshopCrossing = storyWorkshop ? await hasWorkshopCrossing(user, req, srv) : false;
         const storyArrivalAccess = await getArrivalAccess(user);
         const upgraded = srv.upgrade(req, {
@@ -1111,7 +1184,8 @@ export async function createGameServer(overrides = {}) {
             ticket: url.searchParams.get("ticket") || "",
             requestedRoomId: url.searchParams.get("roomId") || "",
             requestedRegionId: url.searchParams.get("regionId") || "",
-            editorPlaySpawn: parseEditorPlaySpawn(url.searchParams, user),
+            editorPlay,
+            editorPlaySpawn: parseEditorPlaySpawn(url.searchParams, user, isLocalWs),
             workshopCrossing,
             storyArrivalAccess,
             handshakeTimer: null,
@@ -1290,12 +1364,12 @@ export async function createGameServer(overrides = {}) {
               sendWsErrorAndClose(ws, "UNKNOWN_REGION", `Unknown region '${targetRegionId}'.`, 4003);
               return;
             }
-            if (!roomRegistry.isRegionEnabled(targetRegionId)) {
+            if (!ws.data.editorPlay && !roomRegistry.isRegionEnabled(targetRegionId)) {
               sendWsErrorAndClose(ws, "REGION_DISABLED", `${region.name} is currently disabled.`, 4003);
               return;
             }
             const storyArrival = isWorkshopArrival(targetRegionId) || (liveViceKeyStory && targetRegionId === STORY_ARRIVAL_REGION);
-            if (storyArrival ? !(liveViceKeyStory ? ws.data.storyArrivalAccess : ws.data.workshopCrossing) : !isRegionUnlocked(targetRegionId, user.level)) {
+            if (!ws.data.editorPlay && (storyArrival ? !(liveViceKeyStory ? ws.data.storyArrivalAccess : ws.data.workshopCrossing) : !isRegionUnlocked(targetRegionId, user.level))) {
               sendWsErrorAndClose(ws, "LEVEL_LOCKED",
                 storyArrival ? STORY_CROSSING_GUIDANCE : `${region.name} unlocks at Level ${region.minLevel}.`, 4003);
               return;

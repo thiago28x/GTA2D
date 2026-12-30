@@ -2,7 +2,7 @@ import { expect, mock, test } from "bun:test";
 import * as THREE from "./vendor/three.module.min.js";
 
 mock.module("three", () => THREE);
-const { TurnMarkers } = await import("./turn-markers.js");
+const { TurnMarkers, roadLaneOffsetAt } = await import("./turn-markers.js");
 
 test("turn chevrons lie flat on level and sloping pavement, even around the bend", () => {
   for (const height of [() => 0, (x, z) => 2 + 0.08 * x - 0.12 * z]) {
@@ -36,10 +36,10 @@ test("a bounded straight preview stays anchored through replans and fades at bot
   const centers = markers.centers;
   expect(centers.length).toBeGreaterThan(6);
   expect(centers.length).toBeLessThanOrEqual(10);
-  expect(centers.every(c => c.cx === 0 && c.cz >= -45)).toBe(true);
+  expect(centers.every(c => c.cx === 0 && c.cz >= -54)).toBe(true);
   expect(centers.at(-1).alpha).toBeLessThan(0.4);
   const calls = height.mock.calls.length;
-  markers.update([[0, -3], [0, -100]], 0, -3);
+  markers.update([[0, -4], [0, -100]], 0, -4);
   expect(markers.centers[0].cz).toBeCloseTo(centers[1].cz);
   expect(height.mock.calls.length - calls).toBeLessThanOrEqual(3);
   markers.update([[0, -95], [0, -100]], 0, -95);
@@ -47,4 +47,25 @@ test("a bounded straight preview stays anchored through replans and fades at bot
   expect(markers.mesh.geometry.drawRange.count).toBe(48);
   markers.update(null, 0, 0);
   expect(markers.mesh.visible).toBe(false);
+});
+
+test("turn chevrons shift onto the right-hand driving lane and space 20% further apart", () => {
+  const roads = [
+    { width: 7.0, road: { type: "street" }, samples: [[0, 0], [60, 0]] },
+    { width: 12.2, road: { type: "boulevard" }, samples: [[60, 0], [60, 60]] },
+  ];
+  const markers = new TurnMarkers(new THREE.Scene(), () => 0, {
+    laneOffsetAt: (x, z) => roadLaneOffsetAt(x, z, roads),
+  });
+  markers.update([[0, 0], [60, 0]], 0, 0);
+  expect(markers.centers.length).toBeGreaterThan(3);
+  // Eastbound (+X) right-hand lane is +Z by width * 0.25 (1.75m).
+  for (const c of markers.centers) {
+    expect(c.cx).toBeGreaterThan(0);
+    expect(c.cz).toBeCloseTo(1.75, 4);
+  }
+  expect(markers.centers[1].cx - markers.centers[0].cx).toBeCloseTo(5.4, 4);
+
+  // Off-road approach stays centered (offset 0).
+  expect(roadLaneOffsetAt(200, 200, roads)).toBe(0);
 });

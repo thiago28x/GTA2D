@@ -18,7 +18,7 @@ Palm Bend and Kingfisher have all six fixtures. Watch her lie down on the mattre
 
 Press **E** by the wardrobe in any home you own, then open **Waifus**. A compact home can use bedside drawers. Choose a saved compatible contact with a recorded ride and at least eight trust. She can be away. Select an owned dress and press **Wear outfit**, or select **Original outfit** to switch back. The same dress can be worn by multiple contacts. The ordinary **My outfit** tab remains separate.
 
-Online, migration `024_companion_wardrobe.sql` stores each contact’s choice against the owner’s existing `player_entitlements` record. The server checks the deed, visit, range, contact and ownership. A verified development Play As session can preview only. Solo has no paid unlocks. The showroom still has no dress checkout.
+Online, migration `024_companion_wardrobe.sql` stores each contact’s choice against the owner’s existing `player_entitlements` record. The server checks the deed, visit, range, contact and ownership. Play As uses the same wardrobe, guest and furniture permissions as the selected player. Solo has no paid unlocks. The showroom still has no dress checkout.
 
 ## Authoring
 

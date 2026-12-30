@@ -1,4 +1,4 @@
-import { companionProfile } from "../../shared/companions.js";
+import { COMPANIONS, companionProfile } from "../../shared/companions.js";
 import { WAIFU_RESERVE_MICROS, waifuReply } from "./waifu-ai.js";
 
 const TRIAL = 10;
@@ -33,7 +33,8 @@ async function account(db, player, lock = false) {
   return row;
 }
 
-export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
+export function createWaifuChat({sql,ai,notify,generate=waifuReply,unlocked=false}) {
+  const allowedWaifu = (db, player, npc) => unlocked ? Promise.resolve(validNpc(npc)) : earnedWaifu(db, player, npc);
   async function inbox(player) {
     const state = await account(sql,player);
     const contacts = await sql`SELECT n.npc_id, COALESCE(t.muted,false) muted,
@@ -45,23 +46,56 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
         WHERE m.player_id=t.player_id AND m.npc_id=t.npc_id ORDER BY id DESC LIMIT 1) last_message ON true
       WHERE n.player_id=${player} AND npc_relationship_state_object(n.state)->'flags'->'companionRide' = 'true'::jsonb
       ORDER BY last_message.id DESC NULLS LAST, n.updated_at DESC`;
+    let threads = contacts.flatMap(row=>{
+      const profile=validNpc(row.npc_id);
+      return profile ? [{id:profile.id,name:profile.name,presetId:profile.presetId,
+        muted:row.muted, unread:Boolean(row.unread), lastId:row.id==null?null:String(row.id),
+        lastKind:row.kind,lastAt:row.created_at}] : [];
+    });
+    if (unlocked) {
+      const savedThreads = await sql`SELECT t.npc_id, COALESCE(t.muted,false) muted,
+        last_message.id, last_message.kind, last_message.created_at,
+        (last_message.kind <> 'player' AND last_message.id > COALESCE(t.last_read,0)) AS unread
+        FROM waifu_threads t
+        LEFT JOIN LATERAL (SELECT id,kind,created_at FROM waifu_messages m
+          WHERE m.player_id=t.player_id AND m.npc_id=t.npc_id ORDER BY id DESC LIMIT 1) last_message ON true
+        WHERE t.player_id=${player}
+        ORDER BY last_message.id DESC NULLS LAST`;
+      const byId = new Map(threads.map(t => [t.id, t]));
+      for (const row of savedThreads) {
+        const profile = validNpc(row.npc_id);
+        if (profile && !byId.has(profile.id)) {
+          byId.set(profile.id, {
+            id: profile.id, name: profile.name, presetId: profile.presetId,
+            muted: row.muted, unread: Boolean(row.unread), lastId: row.id == null ? null : String(row.id),
+            lastKind: row.kind, lastAt: row.created_at,
+          });
+        }
+      }
+      for (const profile of Object.values(COMPANIONS)) {
+        if (!byId.has(profile.id)) {
+          byId.set(profile.id, {
+            id: profile.id, name: profile.name, presetId: profile.presetId,
+            muted: false, unread: false, lastId: null, lastKind: null, lastAt: null,
+          });
+        }
+      }
+      threads = [...byId.values()];
+    }
     const [devices] = await sql`SELECT count(*)::int AS count FROM waifu_push_devices WHERE player_id=${player}`;
     return {
-      consent:Boolean(state?.consent_at), paid:waifuPaid(state), billingStatus:state?.billing_status ?? null,
+      consent:unlocked ? true : Boolean(state?.consent_at),
+      paid:unlocked ? true : waifuPaid(state),
+      billingStatus:state?.billing_status ?? null,
       paidUntil:state?.paid_until ?? null, checkoutCustomer:Boolean(state?.stripe_customer),
-      remaining:TRIAL-(state?.trial_used ?? 0), aiReady:Boolean(ai),
+      remaining:unlocked ? 999 : TRIAL-(state?.trial_used ?? 0), aiReady:Boolean(ai),
       proactive:Boolean(state?.proactive), mutedAlerts:Boolean(state?.muted_alerts),
-      deviceCount:devices.count, threads:contacts.flatMap(row=>{
-        const profile=validNpc(row.npc_id);
-        return profile ? [{id:profile.id,name:profile.name,presetId:profile.presetId,
-          muted:row.muted, unread:Boolean(row.unread), lastId:row.id==null?null:String(row.id),
-          lastKind:row.kind,lastAt:row.created_at}] : [];
-      }),
+      deviceCount:devices.count, threads,
     };
   }
 
   async function history(player,npc,before=null) {
-    if (!await earnedWaifu(sql,player,npc)) return failure("WAIFU_CONTACT_LOCKED");
+    if (!await allowedWaifu(sql,player,npc)) return failure("WAIFU_CONTACT_LOCKED");
     if (before !== null && !/^[1-9][0-9]{0,17}$/.test(before)) return failure("WAIFU_BAD_REQUEST");
     const rows = await sql`SELECT id,kind,body,created_at FROM waifu_messages
       WHERE player_id=${player} AND npc_id=${npc} AND (${before}::bigint IS NULL OR id < ${before}::bigint)
@@ -112,7 +146,7 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
   async function threadAction(player,npc,body) {
     if (!["read","mute","delete"].includes(body.op)) return failure("WAIFU_BAD_REQUEST");
     return sql.begin(async tx=>{
-      if (!await earnedWaifu(tx,player,npc)) return failure("WAIFU_CONTACT_LOCKED");
+      if (!await allowedWaifu(tx,player,npc)) return failure("WAIFU_CONTACT_LOCKED");
       await account(tx,player,true);
       if (body.op==="read") {
         if (typeof body.readThrough!=="string" || !/^[1-9][0-9]{0,17}$/.test(body.readThrough))
@@ -147,10 +181,10 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
         return failure(existing.status==="pending" && new Date(existing.expires_at).getTime()>Date.now()
           ? "WAIFU_PENDING" : "WAIFU_RETRY");
       }
-      if (!row.consent_at) return failure("WAIFU_CONSENT_REQUIRED");
-      const profile=await earnedWaifu(tx,player,npc);
+      if (!unlocked && !row.consent_at) return failure("WAIFU_CONSENT_REQUIRED");
+      const profile=await allowedWaifu(tx,player,npc);
       if (!profile) return failure("WAIFU_CONTACT_LOCKED");
-      const paid=waifuPaid(row);
+      const paid=unlocked || waifuPaid(row);
       if (proactive && (!paid || !row.proactive || !canCheckIn(row))) return failure("WAIFU_CHECKIN_DISABLED");
       const [usage]=await tx`SELECT
         count(*) FILTER (WHERE status='pending' AND expires_at>now())::int AS active,
@@ -161,14 +195,16 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
         FROM waifu_requests WHERE player_id=${player} AND created_at>now()-INTERVAL '25 hours'`;
       if (usage.this_thread || usage.active>=2) return failure("WAIFU_PENDING");
       if (!paid && row.trial_used+usage.trial >= TRIAL) return failure("WAIFU_DEMO_USED");
-      if (usage.rate>=8 || (proactive && usage.checkins>=2)) return failure("WAIFU_RATE_LIMIT");
+      if ((!unlocked && usage.rate>=8) || (proactive && usage.checkins>=2)) return failure("WAIFU_RATE_LIMIT");
       if (proactive && !await checkinThread(tx,player,npc)) return failure("WAIFU_CHECKIN_DISABLED");
-      const [budget]=await tx`INSERT INTO waifu_spend_days(day,reserved_micros)
-        VALUES((now() AT TIME ZONE 'UTC')::date,${WAIFU_RESERVE_MICROS})
-        ON CONFLICT(day) DO UPDATE SET reserved_micros=waifu_spend_days.reserved_micros+EXCLUDED.reserved_micros
-        WHERE waifu_spend_days.reserved_micros+EXCLUDED.reserved_micros <= ${ai.budgetMicros}
-        RETURNING day`;
-      if (!budget) return failure("WAIFU_UNAVAILABLE");
+      if (!unlocked) {
+        const [budget]=await tx`INSERT INTO waifu_spend_days(day,reserved_micros)
+          VALUES((now() AT TIME ZONE 'UTC')::date,${WAIFU_RESERVE_MICROS})
+          ON CONFLICT(day) DO UPDATE SET reserved_micros=waifu_spend_days.reserved_micros+EXCLUDED.reserved_micros
+          WHERE waifu_spend_days.reserved_micros+EXCLUDED.reserved_micros <= ${ai.budgetMicros}
+          RETURNING day`;
+        if (!budget) return failure("WAIFU_UNAVAILABLE");
+      }
       // Pending requests from a crashed process expire without using a demo reply.
       // Global allowance counts attempts conservatively, including failures.
       await tx`INSERT INTO waifu_threads(player_id,npc_id) VALUES(${player},${npc}) ON CONFLICT DO NOTHING`;
@@ -187,12 +223,12 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply}) {
       const [eligible]=await tx`SELECT id FROM players WHERE id=${player} AND NOT banned FOR SHARE`;
       if(!eligible)return failure("WAIFU_RETRY");
       const row=await account(tx,player,true);
-      if(!await earnedWaifu(tx,player,npc))return failure("WAIFU_RETRY");
+      if(!await allowedWaifu(tx,player,npc))return failure("WAIFU_RETRY");
       const [job]=await tx`SELECT trial FROM waifu_requests WHERE player_id=${player}
         AND id=${requestId}::uuid AND status='pending' AND expires_at>now()`;
       if (!job) return failure("WAIFU_RETRY");
-      if (!row.consent_at || (!job.trial&&!waifuPaid(row)) ||
-          (proactive && (!row.proactive || !await checkinThread(tx,player,npc)))) return failure("WAIFU_RETRY");
+      if (!unlocked && (!row.consent_at || (!job.trial&&!waifuPaid(row)) ||
+          (proactive && (!row.proactive || !await checkinThread(tx,player,npc))))) return failure("WAIFU_RETRY");
       if (!proactive) await tx`INSERT INTO waifu_messages(player_id,npc_id,kind,body)
         VALUES(${player},${npc},'player',${message})`;
       const [answer]=await tx`INSERT INTO waifu_messages(player_id,npc_id,kind,body)

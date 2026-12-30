@@ -154,6 +154,16 @@ function partitionMesh(w,plan,p,batch,cut=0,plinth=null){
   const floorY=upper?plan.mezzanine.y:interiorFloorHeight(plan.floorProfile,origin.x,origin.z);
   const b=batch.api({...origin,y:floorY+(w.elevation??0)});
   const stall=w.finish==="stall", bath=w.finish==="bath", poker=w.finish==="poker", staff=w.finish==="service";
+  if(plan.aeroWave&&w.finish==="aero"){
+    // Trim the visual endpoints into the mall's single rounded junction
+    // jambs instead of drawing intersecting boxes at identical elevations.
+    // Collision still uses the full original wall endpoints.
+    const span=Math.max(.04,l-.22),dado=.865,rail=.066;
+    b.box(span,dado,.16,0,dado/2,0,p.trim,{sampleVertices:true});
+    b.box(span,rail,.174,0,dado+rail/2,0,"#d2eded");
+    b.box(span,h-dado-rail,.15,0,(h+dado+rail)/2,0,p.wall,{sampleVertices:true});
+    return;
+  }
   if(w.finish==="basalt"){
     b.box(l,h,.16,0,h/2,0,"#28383b",{sampleVertices:true});
     buildAquariumBasaltWall(b,l,h,true);
@@ -356,9 +366,9 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
   if(plan.floorProfile){
     textures.push(groundTexture);
     group.add(auditoriumFloorMesh(plan,new THREE.MeshBasicMaterial({map:groundTexture,toneMapped:false})));
-  }else if(plan.studioFloorOutline){
-    // The Studio concept uses the mall's actual curved floor boundary.
-    const shape=new THREE.Shape(plan.studioFloorOutline.map(p=>new THREE.Vector2(p.x,-p.z)));
+  }else if(plan.floorOutline){
+    // The mall uses its actual curved floor boundary.
+    const shape=new THREE.Shape(plan.floorOutline.map(p=>new THREE.Vector2(p.x,-p.z)));
     const g=new THREE.ShapeGeometry(shape);g.rotateX(-Math.PI/2);
     const pos=g.attributes.position,uv=g.attributes.uv;
     for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i)/plan.width+.5,.5-pos.getZ(i)/plan.depth);

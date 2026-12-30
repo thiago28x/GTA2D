@@ -578,6 +578,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       x: Math.round(pose.x * 100) / 100,
       z: Math.round(pose.z * 100) / 100,
       heading,
+      ownerId: entry.id,
       ...(spot.respawnDelay > 0 ? { respawnDelay: spot.respawnDelay } : {}),
     });
     return picked;

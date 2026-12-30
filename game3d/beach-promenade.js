@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { landHeight, onCustomLand } from "../shared/island-math.js";
-import { WALK_COLORS } from "../shared/island-walks.js";
+import { WALK_COLORS, isWidePromenade } from "../shared/island-walks.js";
 
 export const PROMENADE_LIFT = 0.058;
 
@@ -17,8 +17,9 @@ export function addConcretePromenade(group, map, walk, samples, materials) {
   }
   const mat = materials.get(key);
   const half = walk.width / 2;
-  const topLift = walk.width >= 3 ? PROMENADE_LIFT : .049;
-  const topBands = walk.width < 3 ? [[-1,-.91,"#ded8c6"],[-.91,0,"#efe7d4"],[0,.91,"#efe7d4"],[.91,1,"#ded8c6"]] : [
+  const wide = isWidePromenade(walk);
+  const topLift = wide ? PROMENADE_LIFT : .049;
+  const topBands = !wide ? [[-1,-.91,"#ded8c6"],[-.91,0,"#efe7d4"],[0,.91,"#efe7d4"],[.91,1,"#ded8c6"]] : [
     [-1, -0.943, "#ded8c6"], [-0.943, -0.901, "#ca8f77"],
     [-0.901, -0.869, "#eadfc8"], [-0.869, -0.843, "#6b9a97"],
     [-0.843, 0, "#efe7d4"], [0, 0.843, "#efe7d4"],
@@ -73,7 +74,7 @@ export function addConcretePromenade(group, map, walk, samples, materials) {
   }
   // Rounded walking plazas stop the broad ribbon from looking like it ends
   // at a squared-off construction joint; shorter access paths stay flush.
-  if (walk.width >= 3 && stations.length >= 2) {
+  if (wide && stations.length >= 2) {
     const triangle = (a,b,c,tint) => {
       const color = new THREE.Color(tint);
       const winding = (b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);

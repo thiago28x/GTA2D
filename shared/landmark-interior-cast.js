@@ -2,7 +2,7 @@ import {canPlayerMoveTo} from "./player-physics.js";
 import {LANDMARK_COPY} from "./landmark-copy.js";
 import {homePropSpec} from "./home-prop-catalog.js";
 import {fixtureSeat} from "./furniture-seating.js";
-import {interiorFloorHeight} from "./interior-floor-profile.js";
+import {interiorFloorHeight,pointInsideFloorOutline} from "./interior-floor-profile.js";
 
 const actorColors=[
   "garota_cidade","downtown_exec","barista_girl","postman_al","night_clubber",
@@ -31,6 +31,15 @@ export const LANDMARK_CAST_PLANS=Object.freeze({
       work("Reef","landmark_marine_guide","Guide",["point","watch","serve","read"],6),
       work("Mina","landmark_aquarist","Staff",["serve","queue","clean"],6),
       work("Neri","landmark_shark_guide","Shark Guide",["point","read","viewTank"],14)]},
+  tidalWaveMall:{count:36,looks:["landmark_tank_visitor","landmark_marine_guide","beach_aunt","hiker_sam","sailor_girl","resort_sunhat","heavy_tourist","barista_girl"],
+    preferred:["viewTank","read","walk","queue","sip","point","chat","eat","viewTank","watch","walk"],staff:[
+      work("Marina","landmark_aquarist","Aquarist",["point","viewTank","clean","serve"],6),
+      work("Rio","landmark_marine_guide","Guide",["point","watch","serve","read"],6),
+      work("Juni","barista_girl","Staff",["serve","queue"],6),
+      work("Kai","landmark_shark_guide","Shark Guide",["point","read","viewTank"],14),
+      work("Tess","landmark_aquarist","Staff",["serve","queue"],6),
+      work("Luca","landmark_marea_barista","Staff",["serve","queue"],6),
+      work("Sol","barista_girl","Staff",["serve","queue"],6)]},
   clubMarea:{count:17,looks:["landmark_marea_regular","landmark_marea_dancer","artist_bob","afro_groove","garota_cidade","postman_al","landmark_retro_bowler","beach_aunt"],
     preferred:["domino","sip","dance","domino","chat","sip","watch","walk","domino"],staff:[
       work("Yoli","landmark_marea_barista","Barista",["serve","pour"],8),
@@ -56,6 +65,7 @@ export function landmarkWalkable(room,point,r=stanceMargin){
   const left=w&&point.z>w.z1+r&&point.z<w.z2-r?w.x1:-hw;
   const front=room.cinemaPrivacy?.screenWall??-hd;
   return point.x>left+r&&point.x<hw-r&&point.z>front+r&&point.z<hd-r&&
+    pointInsideFloorOutline(room.floorOutline,point.x,point.z)&&
     canPlayerMoveTo(point.x,point.z,room.colliders,[],r,0,{interior:true,elevY:0});
 }
 

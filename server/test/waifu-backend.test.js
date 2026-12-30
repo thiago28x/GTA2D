@@ -54,7 +54,11 @@ test("Waifu trial, earned contact privacy, restart, subscription and push isolat
     expect((await call("status",B)).threads).toEqual([]);
     expect((await call("history?npc="+encodeURIComponent(kandy),B)).error).toBe("WAIFU_CONTACT_LOCKED");
     expect((await send(kandy,crypto.randomUUID(),B)).error).toBe("WAIFU_CONSENT_REQUIRED");
-    expect((await call("status","as")).status).toBe(401);
+    const as=await call("status","as");
+    expect(as).toMatchObject({status:200,billingReady:false,pushKey:null});
+    expect(as.threads.map(t=>t.id)).toEqual(expect.arrayContaining([kandy,peaches]));
+    for(const action of ["checkout","portal","push/on","push/off"])
+      expect((await call(action,"as",{})).status).toBe(403);
     expect((await call("checkout",A,{})).error).toBe("WAIFU_CONSENT_REQUIRED");
     expect((await call("settings",A,{consent:true})).ok).toBe(true);
     expect((await call("settings",B,{consent:true})).ok).toBe(true);
@@ -64,7 +68,7 @@ test("Waifu trial, earned contact privacy, restart, subscription and push isolat
     // The rate cap is intentional; space out historical request timestamps to
     // model separate minutes without sleeping or touching the wall clock.
     for(let i=0;i<9;i++){
-      expect((await send(i%2?kandy:peaches)).ok).toBe(true);
+      expect((await send(i%2?kandy:peaches,crypto.randomUUID(),i===0?"as":A)).ok).toBe(true);
       await sql`UPDATE waifu_requests SET created_at=now()-INTERVAL '2 minutes' WHERE player_id=${A}`;
     }
     expect((await call("status",A)).remaining).toBe(1);

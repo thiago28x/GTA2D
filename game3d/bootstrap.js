@@ -7,6 +7,7 @@ import { requireAuth } from "./auth.js";
 import { requestRegionMap } from "../shared/region-map-request.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { prepareDevResume } from "./dev-resume.js";
+import { gameplayProfile } from "../shared/gameplay-profile.js";
 
 function fetchMap(regionId) {
   performance.mark("tv:map-request-start");
@@ -68,6 +69,7 @@ export async function startGame() {
   } else {
     window.__AUTH__ = offline ? null : await requireAuth({ retryUntil: resume?.until });
   }
+  if (window.__AUTH__) window.__AUTH__.user = gameplayProfile(window.__AUTH__.user);
   if (resume && (!resume.until || window.__AUTH__?.user?.id !== resume.userId || Date.now() >= resume.until)) {
     page.location.replace("lobby.html");
     return;

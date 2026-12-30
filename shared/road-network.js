@@ -98,7 +98,7 @@ export const ROAD_TYPE_LIST = Object.freeze([
     width: 5.8,
     lanes: 2,
     hasMedian: false,
-    lineStyle: "none",
+    lineStyle: "white-dashed",
     shoulder: false,
     defaultSidewalk: "standard",
     defaultMedian: "double_yellow",

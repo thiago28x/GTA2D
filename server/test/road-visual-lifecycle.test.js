@@ -42,3 +42,32 @@ test("rebuild releases road, pole and lamp resources, preserves shared foliage a
   next.dispose();
   for(const res of [...sharedGeo,mat]) expect(count.get(res)).toBe(0);
 });
+
+test("residential streets render white center dashes while narrow lanes stay unmarked", () => {
+  const res = createRoadPath({ id:"res-fixture", type:"residential", points:[[-30,0],[30,0]] });
+  const lane = createRoadPath({ id:"lane-fixture", type:"lane", points:[[-30,20],[30,20]] });
+  const map = { terrain:{halfLen:124}, roads:{paths:[res,lane]} };
+  const makeMat = () => new THREE.MeshLambertMaterial();
+  const mats = {
+    roadMat:makeMat(), sidewalkMat:makeMat(), grassMat:makeMat(),
+    shoulderMat:makeMat(), whiteLineMat:makeMat(), yellowLineMat:makeMat(),
+    poleMat:makeMat(), armMat:makeMat(), wireMat:makeMat(),
+  };
+  const world = buildRoadAndPoleGroups(map,mats,[],[]);
+  try {
+    const countMat = (roadId, target) => {
+      let total = 0;
+      world.roadGroup.traverse(o => {
+        if (o.isMesh && o.userData.roadId === roadId && o.material === target) total++;
+      });
+      return total;
+    };
+    expect(countMat("res-fixture", mats.whiteLineMat)).toBeGreaterThan(0);
+    expect(countMat("res-fixture", mats.yellowLineMat)).toBe(0);
+    expect(countMat("res-fixture", mats.shoulderMat)).toBe(0);
+    expect(countMat("lane-fixture", mats.whiteLineMat)).toBe(0);
+    expect(countMat("lane-fixture", mats.yellowLineMat)).toBe(0);
+  } finally {
+    world.dispose();
+  }
+});

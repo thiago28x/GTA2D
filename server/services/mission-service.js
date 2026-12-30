@@ -3,6 +3,7 @@ import {
   startMission, stepMission,
 } from "../../shared/missions.js";
 import { encodeMessage, S2C } from "../../shared/protocol.js";
+import { playerAnalytics } from "../../shared/gameplay-profile.js";
 import baseWorkshop from "../../data/missions/story-workshop.json" with { type: "json" };
 import {
   TRAVIS_CAR_MISSION, WAKE_UP_BROKE, WAKE_STEPS, WAKE_VERSION,
@@ -625,7 +626,7 @@ export class MissionService {
             ? { docksideAfter: Date.now() + REDBAN_HANDOFF_DELAY_MS, respraySms: session.runner.run.travis.respraySms } : {}),
           ...(mission.reward.debtCash && session.story ? {
             debtCash: mission.reward.debtCash,
-            ...(!this.live || player.isImpersonation ? {housingIneligible:true} : {}),
+            ...(!this.live ? {housingIneligible:true} : {}),
             homeId: this.docksidePlaytest.workshopAnchors.OWNED_TRAILER.buildingId,
           } : {}),
         },
@@ -644,11 +645,10 @@ export class MissionService {
           eventName: status === "succeeded" ? "mission_completed" : "mission_failed",
           properties: { missionId: mission.id },
           regionId: this.regionId,
-          isTest: player.isTest,
-          isImpersonation: player.isImpersonation,
+          ...playerAnalytics(player),
         });
         if (status === "succeeded") {
-          await this.store.markActivated?.(player.id, {isImpersonation: player.isImpersonation});
+          await this.store.markActivated?.(player.id, playerAnalytics(player));
         }
       })
       .catch(error => console.warn("[analytics] mission event failed:", error.message));
@@ -832,7 +832,7 @@ export class MissionService {
     if (home?.buildingId && home.buildingId === progress?.homeId) {
       // Only a persisted, settled live Pay Redban receipt may mint a deed.
       // A DB failure leaves the load/pending receipt retriable; cash settlement is idempotent.
-      if (missionId === "pay_redban" && this.live && !player.isImpersonation && !progress.housingIneligible) {
+      if (missionId === "pay_redban" && this.live && !progress.housingIneligible) {
         await this.grantStoryHome?.(player.id, home.buildingId);
       }
       player.missions.storyHome = { id: home.buildingId, name: "Your trailer · Oyster Mill", x: home.x, z: home.z };

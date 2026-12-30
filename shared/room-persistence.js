@@ -1,5 +1,6 @@
 import { levelFromPoints } from "./crime-levels.js";
 import { REGIONS } from "./regions.js";
+import { playerAnalytics } from "./gameplay-profile.js";
 
 // Storage boundary for the room's batched and final player state. Keep
 // these separate from simulation and from transport account lifecycle.
@@ -47,8 +48,7 @@ function recordSettledUnlocks(room, player, level) {
         eventName: "island_unlocked",
         properties: { level },
         regionId: region.id,
-        isTest: player.isTest,
-        isImpersonation: player.isImpersonation,
+        ...playerAnalytics(player),
       }))
       .catch(error => console.warn("[analytics] island_unlocked failed:", error?.message));
   }

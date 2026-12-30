@@ -1,5 +1,9 @@
-// World-space profile shared by the mall mesh, lot sizing and collision.
-export const WAVE_MALL = Object.freeze({ width: 56, depth: 45, bays: 24 });
+// Exterior is a compact landmark; the full-size unscaled plan is reused
+// inside the separate playable courtyard. Keep lot, mesh and collisions
+// on the same horizontal transform without shrinking the interior.
+const exteriorScale=.42,exteriorHeightScale=.92;
+export const WAVE_MALL = Object.freeze({ width:56*exteriorScale, depth:45*exteriorScale,
+  exteriorScale,exteriorHeightScale,bays:24 });
 
 // v=0 faces the court; v=1 faces the street. The longer west wing curls
 // farther around the plaza, and both footprints are deliberately elliptical.
@@ -14,6 +18,7 @@ export function waveMallPlan(u, v) {
 // A few overlapping rotated boxes approximate the individual wall bays.
 // Only the building shell is solid: the plaza and overhangs stay open.
 export function waveMallBodyParts(factor) {
+  factor*=WAVE_MALL.exteriorScale;
   const parts = [];
   for (let i = 0; i < WAVE_MALL.bays; i++) {
     const a = i / WAVE_MALL.bays, b = (i + 1) / WAVE_MALL.bays;

@@ -258,6 +258,7 @@ export const BLOOM_EXTRACT_FRAG = /* glsl */ `
   uniform float uTwilight;
   uniform float uNightAmount;
   uniform float uInteriorMode;
+  uniform float uDaylitInterior;
 
   varying vec2 vUv;
 
@@ -293,10 +294,14 @@ export const BLOOM_EXTRACT_FRAG = /* glsl */ `
     float baseThresh = mix(0.95, 0.68, uTwilight);
     baseThresh = mix(baseThresh, 0.52, lowLight);
     float chromaBonus = mix(0.02, 0.22, max(lowLight, uTwilight * 0.6));
+    // A sunlit interior uses a daylight threshold so diffuse white tile and
+    // turquoise glass are not mistaken for emissive surfaces.
+    baseThresh = mix(baseThresh, 0.96, uDaylitInterior);
+    chromaBonus = mix(chromaBonus, 0.025, uDaylitInterior);
     float effectiveThresh = max(0.32, baseThresh - chroma * chromaBonus);
 
     float energy = max(luma, maxC * 0.92);
-    float knee = 0.24;
+    float knee = mix(0.24, 0.075, uDaylitInterior);
     float soft = clamp((energy - effectiveThresh + knee) / (2.0 * knee), 0.0, 1.0);
     soft = soft * soft * knee;
     float contrib = min(max(energy - effectiveThresh, 0.0) + soft, 0.85);
@@ -307,6 +312,7 @@ export const BLOOM_EXTRACT_FRAG = /* glsl */ `
     float skyWeight = mix(0.12, 0.58, uTwilight);
     skyWeight = mix(skyWeight, 0.45, uNightAmount);
     float mask = mix(1.0, skyWeight, skyMask * (1.0 - uInteriorMode));
+    mask *= mix(1.0, 0.08, skyMask * uDaylitInterior);
 
     // Preserve rich hue in the bloom halo instead of washing toward white.
     vec3 saturated = mix(vec3(luma), col, 1.18);

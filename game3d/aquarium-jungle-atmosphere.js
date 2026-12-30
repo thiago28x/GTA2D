@@ -9,7 +9,7 @@ const noise=(x,z)=>{
   return ((v^(v>>>16))>>>0)/4294967296;
 };
 const slot=(x,z)=>x*4096+z;
-export const isJungleAquarium=plan=>plan.exterior?.presetKey==="deepEndAquarium";
+export const isJungleAquarium=plan=>plan.exterior?.presetKey==="deepEndAquarium"||plan.aeroWave;
 
 export function aquariumJungleFloor(plan){
   const cell=1.35,grid=new Map(),offset=(plan.depth-24)*.5;
@@ -166,12 +166,15 @@ export function buildAquariumJungleMotion(parent,plan,props){
   for(const [i,p] of props.entries()){
     if(tanks.has(p.type)){
       const shark=p.type==="aqSharkTank",jelly=p.type==="aqJellyTower",reef=p.type==="aqGreatReefTank";
-      const hue=jelly?"orchid":shark?"blue":reef?"viridian":"cyan";
-      const [x,z]=world(p,0,p.d/2+(shark?.98:.77));
-      haze(x,.016,z,p.w*(shark?.94:.97),shark?2.38:2.14,-Math.PI/2,p.heading??0,hue,shark?.31:.26);
-      if(reef||jelly){
-        const [x2,z2]=world(p,p.w*.40,0);
-        haze(x2,.016,z2,2.10,p.d*1.02,-Math.PI/2,p.heading??0,hue,.19);
+      // The mall has its own wraparound caustics, but shares the motes.
+      if(!plan.aeroWave){
+        const hue=jelly?"orchid":shark?"blue":reef?"viridian":"cyan";
+        const [x,z]=world(p,0,p.d/2+(shark?.98:.77));
+        haze(x,.016,z,p.w*(shark?.94:.97),shark?2.38:2.14,-Math.PI/2,p.heading??0,hue,shark?.31:.26);
+        if(reef||jelly){
+          const [x2,z2]=world(p,p.w*.40,0);
+          haze(x2,.016,z2,2.10,p.d*1.02,-Math.PI/2,p.heading??0,hue,.19);
+        }
       }
       const pCount=shark?100:reef?57:jelly?36:26, emitRate=jelly?3:4;
       for(let j=0;j<pCount;j++){
@@ -199,7 +202,7 @@ export function buildAquariumJungleMotion(parent,plan,props){
   const offset=(plan.depth-24)*.5;
   // Small, softly edged reflections on the genuine perimeter and the
   // approach wall. Leave the passage, artwork and species signs alone.
-  if(!plan.studioWave){
+  if(!plan.aeroWave){
   haze(0,2.02,-11.902+offset,10.6,2.20,0,0,"cyan",.18);
   reflections.push([haze(14.897,1.93,-2.51+offset,6.41,2.37,0,-Math.PI/2,"orchid",.22),1]);
   reflections.push([haze(-14.897,1.48,2.95+offset,5.41,2.51,0,Math.PI/2,"viridian",.19),-1]);

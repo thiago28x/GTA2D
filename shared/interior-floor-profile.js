@@ -1,5 +1,17 @@
 const clamp=(v)=>Math.max(0,Math.min(1,v));
 
+// Optional non-rectangular private-room footprint. Rectangular rooms keep
+// their existing bounds and this extra check only applies to curved layouts.
+export function pointInsideFloorOutline(outline,x,z){
+  if(!outline?.length)return true;
+  let inside=false;
+  for(let i=0,j=outline.length-1;i<outline.length;j=i++){
+    const a=outline[i],b=outline[j];
+    if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside;
+  }
+  return inside;
+}
+
 const cinemaRows=Object.freeze(Array.from({length:7},(_,i)=>-8.55+i*1.79));
 const rowEdges=Object.freeze(cinemaRows.slice(1).map((z,i)=>(z+cinemaRows[i])*.5));
 export {cinemaRows};

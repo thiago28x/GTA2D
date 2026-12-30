@@ -52,9 +52,9 @@ test("Oyster Mill and the purchasable trailer use their own real side steps and 
 test("Pay Redban settlement, legacy backfill, restart and read-only same-address tours use the real deeds",async()=>{
   const pg=await startDisposablePostgres(); let server;
   const boot=()=>createGameServer({databaseUrl:pg.databaseUrl,host:"127.0.0.1",port:0,devMode:true,
-    trustProxy:false,liveViceKeyStory:true,trafficCount:0,cpuSoftCapPct:101,cpuHardCapPct:101});
-  const add=async id=>{
-    const r=await server.room.addPlayer({id,username:id,sendFn:()=>{},closeFn:()=>{}});
+    serverVersion:{release:null},trustProxy:false,liveViceKeyStory:true,trafficCount:0,cpuSoftCapPct:101,cpuHardCapPct:101});
+  const add=async (id,isImpersonation=false)=>{
+    const r=await server.room.addPlayer({id,username:id,profile:{isImpersonation},sendFn:()=>{},closeFn:()=>{}});
     expect(r.ok).toBe(true);
     return server.room.players.get(id);
   };
@@ -66,7 +66,8 @@ test("Pay Redban settlement, legacy backfill, restart and read-only same-address
     }
     await s.saveMissionProgress("legacy","pay_redban","succeeded",receipt);
     await s.saveMissionProgress("preview","pay_redban","succeeded",{...receipt,housingIneligible:true});
-    const old=await add("legacy"), owner=await add("newowner"), visitor=await add("visitor");
+    // Settle through Play As, then verify the same deed and balance on regular login after restart.
+    const old=await add("legacy"), owner=await add("newowner",true), visitor=await add("visitor");
     await add("preview");
     expect(old.missions.storyHome?.id).toBe(storyId);
     expect(await listPlayerDeeds(s.sql,"legacy")).toHaveLength(1);

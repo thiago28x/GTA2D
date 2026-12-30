@@ -128,7 +128,7 @@ import {highFiveFrame} from "./paired-social-pose.js";
 import {HIGH_FIVE_DURATION} from "../shared/paired-social.js";
 import { RouteChevron } from "./route-chevron.js";
 import { createHudDirector, HUD_TIER, TOAST_PRIORITY } from "./hud-director.js";
-import { TurnMarkers } from "./turn-markers.js";
+import { TurnMarkers, roadLaneOffsetAt } from "./turn-markers.js";
 import { WalkingTrail } from "./walking-trail.js";
 import { padHeight } from "./ground-pads.js";
 import { IslandMap } from "./island-map.js";
@@ -1548,7 +1548,9 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
 const missionNav = new MissionNav();
 const routeChevron = new RouteChevron();
 if (touchNoticeDock) touchNoticeDock.append(routeChevron.el);
-const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
+const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap), {
+  laneOffsetAt: (x, z) => roadLaneOffsetAt(x, z, minimapRoads),
+});
 const walkingTrail = new WalkingTrail(renderer.scene, (x, z) =>
   Math.max(surfaceHeight(x, z, regionMap), padHeight(regionMap, x, z)));
 const missionHud = new MissionHUD({
@@ -1922,7 +1924,7 @@ const docksidePhone = createDocksidePhone({
   onCamera:()=>wildlifeView.openCamera(),
   onInviteHome:inviteCompanionHome,homeInviteProblem,
   getPortrait:getPresetPortrait,
-  waifuOptions: authUser && !authUser.isImpersonation && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
+  waifuOptions: authUser && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
     apiUrl:API_URL,getToken:()=>window.__AUTH__?.token || getToken(),
     onAvailability:()=>npcUi.updateContacts(npcUi.contacts),
     canAlert:()=>!missionBlocksSocialMessages() && !wakeIntro?.playing && !missionState?.travisScene &&
@@ -5665,7 +5667,8 @@ function setMapWaypoint(point, { snapToParking = true } = {}) {
     customs: authoredCustoms,
     garageLocation,
     sampledRoads: minimapRoads,
-    fallbackToRoadStall: Boolean(point.isCarTarget || player?.isInVehicle),
+    includeDefault: false,
+    fallbackToRoadStall: false,
   }) : null;
   if (box) {
     mapWaypoint = {
@@ -6577,10 +6580,14 @@ function tick(now) {
 
   // The shown room outlives its visit briefly during the exit fade.
   const roomAtmos = interiorWorld.atmosphere;
+  renderer.setInteriorPostProfile(roomAtmos?.postProfile ?? null);
   const timeState = dayNight.update(dt, roomAtmos?.background);
   if (roomAtmos?.sunIntensity !== undefined) {
     renderer.sunLight.color.setHex(roomAtmos.sunColor);
     renderer.sunLight.intensity = roomAtmos.sunIntensity;
+    if (roomAtmos.sunPosition) renderer.sunLight.position.set(...roomAtmos.sunPosition);
+    if (roomAtmos.hemiColor != null) renderer.hemiLight.color.setHex(roomAtmos.hemiColor);
+    if (roomAtmos.hemiGroundColor != null) renderer.hemiLight.groundColor.setHex(roomAtmos.hemiGroundColor);
     if (renderer.sunLight.shadow && "intensity" in renderer.sunLight.shadow) {
       renderer.sunLight.shadow.intensity = 0.45;
     }

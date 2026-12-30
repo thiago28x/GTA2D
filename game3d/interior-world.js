@@ -3,6 +3,7 @@ import { buildStockroom } from "./grocery-stockroom.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar, buildJukebox } from "./bar-interiors.js";
 import { buildServiceInterior, CASINO_ATMOSPHERE, SERVICE_ATMOSPHERE, landmarkAtmosphere } from "./service-interior.js";
+import {buildAeroAquariumInterior,getAeroAquariumAtmosphere} from "./aquarium-aero-interior.js";
 import { isServiceInterior, isLandmarkInterior } from "../shared/service-interiors.js";
 import { buildPelicanBankInterior, BANK_ATMOSPHERE } from "./pelican-bank-interior.js";
 import { buildGatorGalsInterior } from "./gator-gals-interior.js";
@@ -156,7 +157,17 @@ export class DoorMarkers {
       entry.holder.visible = !(hideUnownedHomes && randomUnownedHome) &&
         matchesInteriorDoorHeight(entry.door,player.elevY) &&
         d < (entry.home ? Math.min(maxDist, 13) : maxDist);
-      if(entry.badge && entry.holder.visible)entry.badge.position.y=1.18+Math.sin(now*.0027)*.055;
+      if (entry.holder.visible) {
+        if (entry.badge) entry.badge.position.y = 1.18 + Math.sin(now * .0027) * .055;
+        if (!entry.home || entry.badge) {
+          const pulse = 1 + Math.sin(now * 0.0032) * 0.045;
+          entry.entryRing.scale.set(pulse, pulse, 1);
+          entry.entryRing.material.opacity = 0.78 + Math.sin(now * 0.0032) * 0.14;
+        } else {
+          entry.entryRing.scale.set(1, 1, 1);
+          entry.entryRing.material.opacity = 0.9;
+        }
+      }
     }
   }
 
@@ -195,6 +206,16 @@ export class InteriorWorld {
   show(type, cast = interiorCast(type), placement = {}) {
     this.type = type;
     this._build(type, placement);
+    // Color/depth transparency stays intact. Only omit the glass/water
+    // overlays from the normal-only pass (game camera enables layer 1).
+    // Otherwise the opaque normal override outlines every transparent pane,
+    // underwater ray and bubble as though it were a solid wall.
+    if(type==="tidalWaveMall"&&!placement.previewBuilder){
+      this.homeRoom?.group?.traverse(node=>{
+        const material=node.material;
+        if(material?.transparent && material.depthWrite===false)node.layers.set(1);
+      });
+    }
     const home = isHomeInterior(type);
     const landmark=isLandmarkInterior(type);
     const emissiveLift = type === "luckyTideCasino" || landmark ? .10 : type === "tikiBar" ? .13 : .38;
@@ -205,7 +226,7 @@ export class InteriorWorld {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = placement.previewAtmosphere ?? (home ? HOME_ATMOSPHERE : landmark ? landmarkAtmosphere(interiorRoom(type)) : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
+    this.atmosphere = placement.previewAtmosphere ?? (type==="tidalWaveMall"?getAeroAquariumAtmosphere():home ? HOME_ATMOSPHERE : landmark ? landmarkAtmosphere(interiorRoom(type)) : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
       ? {
         background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
@@ -270,7 +291,9 @@ export class InteriorWorld {
     this._clear();
     const plan = BAR_LAYOUTS[type];
     if (isServiceInterior(type)) {
-      this.homeRoom = placement.previewBuilder ? placement.previewBuilder(this.group) : buildServiceInterior(interiorRoom(type), this.group);
+      this.homeRoom = placement.previewBuilder ? placement.previewBuilder(this.group) :
+        type==="tidalWaveMall" ? buildAeroAquariumInterior(this.group,()=>true) :
+        buildServiceInterior(interiorRoom(type), this.group);
     } else if (isHomeInterior(type)) {
       this.homeRoom = buildHomeInterior(interiorRoom(type), this.group);
       for (const pv of placement.parkedVehicles ?? []) {

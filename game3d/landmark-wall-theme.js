@@ -11,14 +11,14 @@ const profiles=Object.freeze({
   splitDecisionLanes:{background:"#11222a",sunColor:0xa7e9dd,sunIntensity:.16,hemiIntensity:.43,mesh:.62,floor:.71,finish:"wood"},
   santaPalomaChapel:{background:"#25222c",sunColor:0xffd897,sunIntensity:.18,hemiIntensity:.46,mesh:.70,floor:.77,finish:"tile"},
 });
-export const landmarkTheme=plan=>plan.studioTheme??profiles[plan.exterior?.presetKey]??profiles.velvetHour;
+export const landmarkTheme=plan=>plan.aeroTheme??profiles[plan.exterior?.presetKey]??profiles.velvetHour;
 const localWidths=(l,span)=>
   Array.from({length:Math.max(0,Math.floor(l/span)-1)},(_,i)=>(i+1)*l/Math.floor(l/span)-l/2);
 const line=(b,l,y,t,c,glow=0)=>b.box(l,t,.067,0,y,.112,c,{glow});
 export function landmarkWallTrim(b,l,h,plan,p){
   const type=plan.exterior?.presetKey;
-  if(plan.studioAero){
-    // Studio-only ceramic wainscot, saturated acrylic bands, inset
+  if(plan.aeroWave){
+    // Aqua Paradise ceramic wainscot, saturated acrylic bands, inset
     // illuminated portholes and slender polished structural ribs.
     b.box(l,.65,.056,0,.83,.10,"#76d7dd");
     line(b,l,1.18,.075,"#f0ffff");

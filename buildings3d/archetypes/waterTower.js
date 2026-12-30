@@ -5,7 +5,7 @@ import { createPixelMaterial, shadeHex } from "../textures.js";
 /**
  * Big municipal water tower landmark: 4 splayed steel legs with
  * X-bracing, central riser pipe, huge cylindrical tank with cone
- * roof, catwalk railing, ladder, and painted town name on the tank.
+ * roof, catwalk railing and access ladder.
  */
 export function buildWaterTower(recipe, textures) {
   const root = new THREE.Group();
@@ -14,7 +14,7 @@ export function buildWaterTower(recipe, textures) {
   const legH = cfg.legHeight || 9.5;
   const tankR = cfg.tankRadius || 3.1;
   const tankH = cfg.tankHeight || 3.6;
-  const word = cfg.sign || "KEY LENTO";
+  const supportTop = legH + 1.12; // steel legs terminate inside the catwalk deck
 
   const steel = createPixelMaterial("#7d8794");
   const steelDark = createPixelMaterial("#5d646c");
@@ -36,29 +36,29 @@ export function buildWaterTower(recipe, textures) {
   // 4 splayed legs
   const baseSpread = tankR * 0.92;
   const topSpread = tankR * 0.62;
-  const legPos = [];
+
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const bx = sx * baseSpread, bz = sz * baseSpread;
       const tx = sx * topSpread, tz = sz * topSpread;
-      const len = Math.hypot(legH, bx - tx, bz - tz);
+      const len = Math.hypot(supportTop, bx - tx, bz - tz);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, len, 8), steel);
-      leg.position.set((bx + tx) / 2, legH / 2, (bz + tz) / 2);
+      leg.position.set((bx + tx) / 2, supportTop / 2, (bz + tz) / 2);
       leg.quaternion.setFromUnitVectors(
         new THREE.Vector3(0, 1, 0),
-        new THREE.Vector3(tx - bx, legH, tz - bz).normalize()
+        new THREE.Vector3(tx - bx, supportTop, tz - bz).normalize()
       );
       leg.castShadow = true;
       root.add(leg);
       const foot = createWorldBox(0.85, 0.4, 0.85, createPixelMaterial("#a8a294"));
       foot.position.set(bx, 0.2, bz);
       root.add(foot);
-      legPos.push([bx, bz, tx, tz]);
+
     }
   }
   // X-bracing + horizontal girts between legs, 3 levels
-  const spreadAt = (y) => baseSpread + (topSpread - baseSpread) * (y / legH);
-  const brace = (x1, y1, z1, x2, y2, z2, r = 0.055) => {
+  const spreadAt = (y) => baseSpread + (topSpread - baseSpread) * (y / supportTop);
+  const brace = (x1, y1, z1, x2, y2, z2, r = 0.075) => {
     const a = new THREE.Vector3(x1, y1, z1);
     const b = new THREE.Vector3(x2, y2, z2);
     const len = a.distanceTo(b);
@@ -68,7 +68,7 @@ export function buildWaterTower(recipe, textures) {
     m.castShadow = true;
     root.add(m);
   };
-  const levels = [0.4, legH * 0.36, legH * 0.68, legH - 0.3];
+  const levels = [0.4, supportTop * 0.36, supportTop * 0.68, supportTop - 0.16];
   for (let i = 0; i < levels.length - 1; i++) {
     const y1 = levels[i], y2 = levels[i + 1];
     const s1 = spreadAt(y1), s2 = spreadAt(y2);
@@ -82,7 +82,8 @@ export function buildWaterTower(recipe, textures) {
       const [cx, cz] = p(s2, -1), [dx, dz] = p(s2, 1);
       brace(ax, y1, az, dx, y2, dz);
       brace(bx2, y1, bz2, cx, y2, cz);
-      brace(ax, y1, az, bx2, y1, bz2, 0.07);
+      brace(ax, y1, az, bx2, y1, bz2, 0.09);
+      if (i === levels.length - 2) brace(cx, y2, cz, dx, y2, dz, 0.09);
     }
   }
 
@@ -92,10 +93,11 @@ export function buildWaterTower(recipe, textures) {
   riser.castShadow = true;
   root.add(riser);
 
-  // tank: cone bottom, cylinder body with painted name, cone roof
+  // tank: cone bottom, painted steel cylinder body, cone roof
   const tankY = legH;
-  const coneBottom = new THREE.Mesh(new THREE.CylinderGeometry(tankR, 0.5, 1.15, 20), tankMat);
+  const coneBottom = new THREE.Mesh(new THREE.CylinderGeometry(tankR, 0.5, 1.17, 24), tankMat);
   coneBottom.position.y = tankY + 0.57;
+  coneBottom.rotation.y = Math.PI * 0.78;
   coneBottom.castShadow = true;
   root.add(coneBottom);
 
@@ -114,13 +116,6 @@ export function buildWaterTower(recipe, textures) {
   // panel seams
   ctx.fillStyle = shadeHex(pal.wall, -0.09);
   for (let x = 0; x < 1024; x += 64) ctx.fillRect(x, 0, 3, 256);
-  // town name twice around the tank
-  ctx.fillStyle = pal.signText;
-  ctx.font = "bold 64px Arial, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(word, 256, 132);
-  ctx.fillText(word, 768, 132);
   const tankTex = new THREE.CanvasTexture(c);
   tankTex.colorSpace = THREE.SRGBColorSpace;
   tankTex.magFilter = THREE.NearestFilter;
@@ -166,19 +161,22 @@ export function buildWaterTower(recipe, textures) {
   railRing.position.y = tankY + 1.88;
   root.add(railRing);
 
-  // ladder up one leg face to the catwalk
+  // continuous access ladder from the base to the outer catwalk rim
   const ladderX = 0;
   const ladderZ = baseSpread + 0.35;
+  const ladderTopY = tankY + 1.15;
+  const ladderTopZ = tankR + 0.52;
+  const ladderDz = ladderTopZ - ladderZ;
+  const ladderLength = Math.hypot(ladderTopY, ladderDz);
   for (const side of [-1, 1]) {
-    const rail = createWorldBox(0.06, legH + 1.1, 0.06, steelDark);
-    rail.position.set(ladderX + side * 0.26, (legH + 1.1) / 2, ladderZ - (legH / 2) * ((baseSpread - topSpread) / legH));
-    rail.rotation.x = Math.atan2(baseSpread - topSpread, legH);
+    const rail = createWorldBox(0.075, ladderLength, 0.075, steelDark);
+    rail.position.set(ladderX + side * 0.26, ladderTopY / 2, (ladderZ + ladderTopZ) / 2);
+    rail.rotation.x = Math.atan2(ladderDz, ladderTopY);
     root.add(rail);
   }
-  for (let i = 0; i < Math.floor(legH / 0.42); i++) {
-    const y = 0.5 + i * 0.42;
-    const rung = createWorldBox(0.52, 0.05, 0.05, steel);
-    rung.position.set(ladderX, y, ladderZ - y * ((baseSpread - topSpread) / legH));
+  for (let y = 0.45; y < ladderTopY; y += 0.42) {
+    const rung = createWorldBox(0.57, 0.065, 0.075, steel);
+    rung.position.set(ladderX, y, ladderZ + ladderDz * y / ladderTopY);
     root.add(rung);
   }
 

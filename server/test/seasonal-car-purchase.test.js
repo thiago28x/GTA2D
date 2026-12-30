@@ -112,7 +112,9 @@ test("production-mode showroom buys actual cars atomically using HEAT, collects 
     expect((await owned()).balance).toBe(4000);
     // No way to turn a collectible into another player's car, even via a
     // future direct ownership-transfer operation: the receipt FK is durable.
-    await expect(sql`UPDATE owned_vehicles SET owner_player_id=${other} WHERE id=${pendingVehicle.vehicleId}::uuid`).rejects.toThrow();
+    // Await Bun's lazy SQL query inside a real promise so the update runs.
+    const transfer=async()=>await sql`UPDATE owned_vehicles SET owner_player_id=${other} WHERE id=${pendingVehicle.vehicleId}::uuid`;
+    await expect(transfer()).rejects.toThrow(/foreign key/i);
     // Artificial failure after debit but before owned/receipt commit. The
     // entire wallet transaction must roll back, including stats and ledger.
     await sql.unsafe(`CREATE FUNCTION fail_seasonal_car_test() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
@@ -151,14 +153,14 @@ test("production-mode showroom buys actual cars atomically using HEAT, collects 
   }finally{await srv?.stop();await pg.stop();}
 },30000);
 
-test("dev admin Play-as can exercise only isolated flagged test accounts; all real-account or payment activity is refused",async()=>{
+test("Play As sees the same inventory but seasonal spending requires isolated test funds",async()=>{
   const pg=await startDisposablePostgres();
   let srv;
   const adminEmail="seasonal_admin@test.dev";
   try {
     const boot=devMode=>createGameServer({
       databaseUrl:pg.databaseUrl,host:"127.0.0.1",port:0,trustProxy:false,devMode,
-      adminEmails:[adminEmail],trafficCount:0,seasonalClock:()=>IN_WINDOW,
+      serverVersion:{release:null},adminEmails:[adminEmail],trafficCount:0,seasonalClock:()=>IN_WINDOW,
     });
     srv=await boot(true);
     const call=async(path,token,body)=>{
@@ -193,18 +195,28 @@ test("dev admin Play-as can exercise only isolated flagged test accounts; all re
     expect((await call("/api/shop/buy",testToken,{itemId:"vinyl:itasha-ember"})).value.error).toBe("IMPERSONATION_FORBIDDEN");
     expect((await call("/api/shop/checkout",testToken,{heat:500,idempotencyKey:"playas-checkout"})).value.error).toBe("IMPERSONATION_FORBIDDEN");
     expect((await buy(wagon,realToken,"playas-real-refused")).value.error).toBe("IMPERSONATION_FORBIDDEN");
-    expect((await call("/api/shop/wallet",realToken)).value.error).toBe("IMPERSONATION_FORBIDDEN");
-    // A pending unknown-mode checkout is enough to freeze only Play-as.
+    const regular=(await call("/api/shop/wallet",real.token)).value;
+    expect((await call("/api/shop/wallet",realToken)).value).toMatchObject({
+      balance:regular.balance,cash:regular.cash,owned:regular.owned,checkoutEnabled:false,dailyReward:null,
+    });
+    expect((await call("/api/shop/seasonal/owned",realToken)).value).toEqual((await call("/api/shop/seasonal/owned",real.token)).value);
+    // Pending payments freeze test spending without hiding owned items.
     await sql`INSERT INTO payment_orders(player_id,client_key,heat,cents)
       VALUES (${tester.user.id},'pending-unknown',500,499)`;
-    expect((await call("/api/shop/wallet",testToken)).value.error).toBe("IMPERSONATION_FORBIDDEN");
-    expect((await call("/api/shop/seasonal/owned",testToken)).status).toBe(403);
+    expect((await call("/api/shop/wallet",testToken)).value.balance).toBe(800);
+    const inventory=(await call("/api/shop/seasonal/owned",testToken)).value;
+    expect(inventory.owned).toHaveLength(1);
+    const car=inventory.owned[0],garageId=car.garageId??inventory.garages.find(g=>g.free>0).id;
+    const claim={sku:car.id,garageId};
+    expect((await call("/api/shop/seasonal/claim",realToken,claim)).value.error).toBe("VEHICLE_NOT_FOUND");
+    expect((await call("/api/shop/seasonal/claim",testToken,claim)).value.owned).toMatchObject({vehicleId:car.vehicleId,garageId});
     expect((await buy(lowrider,testToken,"playas-lowrider")).value.error).toBe("IMPERSONATION_FORBIDDEN");
     await sql`UPDATE payment_orders SET live_mode=true,paid_at=now() WHERE player_id=${tester.user.id} AND client_key='pending-unknown'`;
     expect((await buy(lowrider,testToken,"playas-lowrider")).status).toBe(403);
-    // Production deploy never recognizes even a clean admin test impersonation.
+    // Production allows inventory access but never test spending.
     await srv.stop();srv=await boot(false);
-    expect((await call("/api/shop/seasonal/owned",cleanToken)).value.error).toBe("IMPERSONATION_FORBIDDEN");
-    expect((await call("/api/shop/wallet",cleanToken)).value.error).toBe("IMPERSONATION_FORBIDDEN");
+    expect((await call("/api/shop/seasonal/owned",cleanToken)).status).toBe(200);
+    expect((await call("/api/shop/wallet",cleanToken)).value).toMatchObject({checkoutEnabled:false,dailyReward:null});
+    expect((await buy(wagon,cleanToken,"no-live-spend")).value.error).toBe("IMPERSONATION_FORBIDDEN");
   }finally{await srv?.stop();await pg.stop();}
 },30000);

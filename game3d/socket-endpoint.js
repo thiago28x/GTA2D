@@ -4,7 +4,7 @@ export function buildJoinUrl(wsUrl, resumeRegionId) {
   if (!resumeRegionId) return wsUrl;
   const url = new URL(wsUrl);
   // Lobby tickets are single-use. Resume by region through normal admission.
-  for (const key of ["ticket", "roomId", "spawnX", "spawnZ", "spawnHeading"]) url.searchParams.delete(key);
+  for (const key of ["ticket", "roomId", "spawnX", "spawnZ", "spawnHeading", "editorPlay"]) url.searchParams.delete(key);
   url.searchParams.set("regionId", resumeRegionId);
   return url.toString();
 }
@@ -49,7 +49,7 @@ export function resolveDefaultWsUrl(view = globalThis.window) {
     const host = location.port === "5173" ? `${location.hostname || "localhost"}:3001` : location.host;
     url = new URL(`${protocol}//${host}/ws`);
   }
-  for (const key of ["ticket", "roomId", "regionId", "spawnX", "spawnZ", "spawnHeading"]) {
+  for (const key of ["ticket", "roomId", "regionId", "spawnX", "spawnZ", "spawnHeading", "editorPlay"]) {
     const value = params.get(key);
     if (value && !url.searchParams.has(key)) url.searchParams.set(key, value);
   }

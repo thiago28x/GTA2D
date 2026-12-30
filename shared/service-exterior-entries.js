@@ -2,6 +2,7 @@ import {COLLECTION_MUSEUM} from "./collection-museum.js";
 import {DEFINITELY_YOURS} from "./definitely-yours.js";
 import {LUCKY_TIDE_CASINO} from "./lucky-tide-casino.js";
 import {VICE_LANDMARKS} from "./vice-landmarks.js";
+import {WAVE_MALL} from "./wave-mall.js";
 
 const landmarkFront=p=>p.z+p.d/2;
 // The offsets follow the actual glass/wood door planes in viceLandmarks.js.
@@ -28,6 +29,7 @@ export const SERVICE_EXTERIOR_LINKS = Object.freeze({
   outfitters:Object.freeze({presetKey:"viceLaurelBoutique",allPlacements:true}),
   fishMarket:Object.freeze({presetKey:"viceNetMarket",allPlacements:true}),
   luckyTideCasino:Object.freeze({presetKey:"luckyTideCasino",allPlacements:true}),
+  tidalWaveMall:Object.freeze({presetKey:"tidal_wave_mall",allPlacements:true}),
   ...Object.fromEntries(Object.keys(landmarkDoor).map(id=>[id,Object.freeze({presetKey:id,allPlacements:true})])),
 });
 
@@ -51,6 +53,12 @@ export function serviceDoorLocal(type, anchor, pad=1.15) {
     // Approx size includes the preset's studio modelScale as well as the lot.
     const factor=anchor.bodyHalfW>0?2*anchor.bodyHalfW/spec.main.w:scale;
     return {x:door.x*factor,z:door.z*factor+pad,yaw:0};
+  }
+  if(type==="tidalWaveMall"){
+    // The open mall plaza is approached from local +Z. Use the actual
+    // scaled forecourt, not the middle of the curved solid retail shell.
+    const factor=anchor.radiusX>0?2*anchor.radiusX/WAVE_MALL.width:scale;
+    return {x:0,z:12.85*WAVE_MALL.exteriorScale*factor+Math.min(pad,.84*factor),yaw:0};
   }
   if(type==="luckyTideCasino"){
     const spec=LUCKY_TIDE_CASINO;

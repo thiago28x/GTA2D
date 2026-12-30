@@ -1,6 +1,7 @@
 import { joinTasks,cancelledJoin,invalidFriendJoin,discardPreparedPlayer } from "./room-join.js";
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
 import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, queueLevelRewards, checkpointRoom, checkpointDepartedPlayer, trackPlayerWork } from "./room-persistence.js";
+import { bindPlayerAnalytics } from "./gameplay-profile.js";
 import { createVisit, moveInside, interactInside, restoreInteriorPosition } from "./interior-service.js";
 import {COMPANION_WARDROBE_ACTION,loadCompanionOutfits} from "./companion-wardrobe.js";
 import { createRoomCompanions } from "./room-companions.js";
@@ -386,8 +387,7 @@ export class GameRoom {
       };
       if (!isPlayerInWater(near.x, near.z, 0.7, this.map)) start = near;
     }
-    if (spawnOverride && Number.isFinite(spawnOverride.x) && Number.isFinite(spawnOverride.z) &&
-        !isPlayerInWater(spawnOverride.x, spawnOverride.z, 0.7, this.map)) {
+    if (spawnOverride && Number.isFinite(spawnOverride.x) && Number.isFinite(spawnOverride.z)) {
       start = {
         x: spawnOverride.x,
         z: spawnOverride.z,
@@ -413,7 +413,6 @@ export class GameRoom {
       avatar: saved.avatar ?? profile.avatar ?? null,
       playerMesh: normalizePlayerMesh(saved.playerMesh ?? profile.playerMesh ?? null),
       isTest: !!profile.isTest,
-      isImpersonation: !!profile.isImpersonation,
       mode: PLAYER_MODE.ON_FOOT,
       vehicleId: null,
       interior: null,
@@ -444,6 +443,7 @@ export class GameRoom {
       closeFn: closeFn || (() => {}),
     };
 
+    bindPlayerAnalytics(player, profile);
     if (this.missions && !this.missions.onComplete) {
       this.missions.onComplete = (p, mission) => {
         if (mission.id === TRAVIS_CAR_MISSION && this.docksidePlaytest?.wakeUpBroke) {
@@ -519,6 +519,11 @@ export class GameRoom {
     const playtestMissionStarted = playtestMissionId ? this.jumpMissionForPlaytest(player, playtestMissionId, false).ok : false;
     // Mission setup can move the player or restore a vehicle over the save.
     recoverPlayer(this, player);
+    if (spawnOverride && isPlayerInWater(player.x, player.z, 0.7, this.map)) {
+      player.x = fallbackSpawn.x;
+      player.z = fallbackSpawn.z;
+      player.heading = fallbackSpawn.heading ?? player.heading;
+    }
     // Playtest previews may teleport the camera to mission vehicles during
     // entry. Keep their legacy full welcome and leave older clients unchanged.
     const vehicleWelcome = nearbyVehicleWelcome && !this.docksidePlaytest?.workshop

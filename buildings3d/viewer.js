@@ -3,8 +3,7 @@ import { soloEconomy } from "../game3d/solo-economy.js";
 import { InteriorMenu, interiorFeedback } from "../game3d/interior-menu.js";
 import { playerLoadout } from "../shared/weapons.js";
 import { createVisit, interactInside } from "../shared/interior-service.js";
-import { interactionAt,residentColliders } from "../shared/interior-life.js";
-import {landmarkGuestCast} from "../shared/landmark-interior-cast.js";
+import { interactionAt } from "../shared/interior-life.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
@@ -39,7 +38,7 @@ import { createBoatHull } from "./archetypes/redbanMarina.js";
 import * as THREE from "three";
 import {currentLanguage} from "../shared/ui-locale.js";
 import {createFurnitureStudio} from "./furniture-studio.js";
-import {AERO_AQUARIUM_ID,AERO_AQUARIUM_LABEL,aeroAquariumPlan,aeroAquariumAtmosphere,buildAeroAquariumPreview} from "./aquarium-aero-preview.js";
+import {AERO_AQUARIUM_ID,aeroAquariumPlan,getAeroAquariumAtmosphere,buildAeroAquariumInterior} from "./aquarium-aero-preview.js";
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelBuildingRenderer(canvas);
@@ -928,6 +927,8 @@ const furniture = createFurnitureStudio({renderer, drawer: els.buildingMenu, pan
 const exteriorBackground = renderer.scene.background;
 const exteriorLightState = {
   hemiIntensity: renderer.hemiLight.intensity,
+  hemiColor: renderer.hemiLight.color.clone(),
+  hemiGroundColor: renderer.hemiLight.groundColor.clone(),
   sunIntensity: renderer.sunLight.intensity,
   sunColor: renderer.sunLight.color.clone(),
 };
@@ -982,8 +983,7 @@ const preview = { id:"preview", money:6000, law:{hp:40}, armor:0, loadout:player
 const visitPrompt = document.getElementById("visitPrompt");
 const playInteriorButton=document.getElementById("playInterior");
 playInteriorButton.onclick = () => {
-  if(location.hash.slice(1)===AERO_AQUARIUM_ID)return;
-  const url = new URL("../game.html",location.href);
+   const url = new URL("../game.html",location.href);
   url.search = new URLSearchParams({offline:"1",interior:room.type});
   window.open(url,"_blank","noopener");
 };
@@ -1043,9 +1043,8 @@ function previewHint(now) {
 
 function spawnPlayer() {
   held.clear();
-  const aero=location.hash.slice(1)===AERO_AQUARIUM_ID;
-  const { exit, spawn } = aero?aeroAquariumPlan:interiorRoom(room.type);
-  const start = aero||isHomeInterior(room.type) ? spawn : exit;
+  const { exit, spawn } = interiorRoom(room.type);
+  const start = room.type==="tidalWaveMall"||isHomeInterior(room.type) ? spawn : exit;
   player.setPosition(start.x, start.z, spawn.heading);
 }
 
@@ -1131,7 +1130,7 @@ document.getElementById("resetPlayer").onclick = () => {
 
 function frameInterior() {
   setFollow(false);
-  const plan = location.hash.slice(1)===AERO_AQUARIUM_ID?aeroAquariumPlan:interiorRoom(room.type);
+  const plan = interiorRoom(room.type);
   renderer.azimuth = plan.previewAzimuth ?? 0;
   renderer.elevation = plan.previewElevation ?? (plan.outline ? .82 : Math.PI / 3);
   fitRoom();
@@ -1144,8 +1143,8 @@ for (const btn of [els.openBuildingMenu, els.closeBuildingMenu]) btn.addEventLis
 window.addEventListener("resize", () => furniture.fit());
 
 function fitRoom() {
-  const plan = location.hash.slice(1)===AERO_AQUARIUM_ID?aeroAquariumPlan:interiorRoom(room.type);
-  const wallHeight=plan.studioAero?6.8:plan.wallHeight;
+  const plan = interiorRoom(room.type);
+  const wallHeight=plan.aeroWave?6.8:plan.wallHeight;
   const { width, depth, centerX = 0, centerZ = 0 } = plan.viewBounds ?? plan;
   const sin = Math.abs(Math.sin(renderer.azimuth));
   const cos = Math.abs(Math.cos(renderer.azimuth));
@@ -1177,14 +1176,26 @@ function fitRoom() {
 }
 
 let catalogMode = "buildings";
+let beforeAeroRender = null;
+function setAeroPreviewStyle(active) {
+  if (active === Boolean(beforeAeroRender)) return;
+  if (active) beforeAeroRender = [renderer.pixelScale, renderer.outlineStrength];
+  const [scale, ink] = active ? [1, 0] : beforeAeroRender;
+  if (!active) beforeAeroRender = null;
+  els.rngPixel.value = els.valPixel.textContent = String(scale);
+  els.rngOutline.value = els.valOutline.textContent = String(Math.round(ink * 100));
+  renderer.setPixelScale(scale);
+  renderer.setOutlineStrength(ink);
+}
 function selectCatalog() {
   const type = location.hash.slice(1);
   const aero = type===AERO_AQUARIUM_ID;
   const inside = aero || Object.hasOwn(INTERIOR_TYPES, type);
-  const actualType = aero ? "deepEndAquarium" : type;
+  const actualType = aero ? "tidalWaveMall" : type;
   const furnishing = type === "furniture" || type.startsWith("furniture:");
   const nextMode = inside ? "interiors" : furnishing ? "furniture" : "buildings";
   if (nextMode === "buildings" && catalogMode === nextMode) return;
+  setAeroPreviewStyle(inside && actualType === "tidalWaveMall");
   recipeUpdates.flush();
   menu.close();
   visitPrompt.hidden = true;
@@ -1230,30 +1241,33 @@ function selectCatalog() {
     if (!room.group.visible) setBuildingMenuOpen(false);
     lastInterior = type;
     preview.interior = createVisit(actualType, "preview");
-    if(aero){
-      const cast=landmarkGuestCast(actualType,aeroAquariumPlan);
-      Object.assign(preview.interior,{cast,position:{...aeroAquariumPlan.spawn},
-        obstacles:[...aeroAquariumPlan.colliders,...residentColliders(cast)]});
-    }
-    playInteriorButton.hidden=aero;
-    playInteriorButton.disabled=aero;
-    room.show(actualType, preview.interior.cast, aero ? {previewPlan:aeroAquariumPlan,previewAtmosphere:aeroAquariumAtmosphere,previewBuilder:parent=>buildAeroAquariumPreview(parent,()=>following)} : actualType === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
+    playInteriorButton.hidden=false;
+    playInteriorButton.disabled=false;
+    room.show(actualType, preview.interior.cast, actualType==="tidalWaveMall" ?
+      {previewPlan:aeroAquariumPlan,previewAtmosphere:getAeroAquariumAtmosphere(),previewBuilder:parent=>buildAeroAquariumInterior(parent,()=>following)} :
+      actualType === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
     const atmos = room.atmosphere;
     renderer.scene.background = atmos?.background ?? roomBackground;
     // A backdrop-only atmosphere should not replace the preview lights.
     renderer.hemiLight.intensity = atmos?.hemiIntensity ?? exteriorLightState.hemiIntensity;
+    if (atmos?.hemiColor != null) renderer.hemiLight.color.setHex(atmos.hemiColor);
+    else renderer.hemiLight.color.copy(exteriorLightState.hemiColor);
+    if (atmos?.hemiGroundColor != null) renderer.hemiLight.groundColor.setHex(atmos.hemiGroundColor);
+    else renderer.hemiLight.groundColor.copy(exteriorLightState.hemiGroundColor);
     renderer.sunLight.intensity = atmos?.sunIntensity ?? exteriorLightState.sunIntensity;
     if (atmos?.sunColor != null) renderer.sunLight.color.setHex(atmos.sunColor);
     else renderer.sunLight.color.copy(exteriorLightState.sunColor);
     startWalk();
     player.group.visible = true;
-    heading.textContent = els.title.textContent = aero ? AERO_AQUARIUM_LABEL+" · Studio Only" : INTERIOR_TYPES[type].label + " Interior";
+    heading.textContent = els.title.textContent = INTERIOR_TYPES[actualType].label + " Interior";
     for (const button of interiorList.querySelectorAll("[data-interior]")) {
-      button.setAttribute("aria-current", String(button.dataset.interior === type));
+      button.setAttribute("aria-current", String(button.dataset.interior === actualType));
     }
     frameInterior();
   } else {
     renderer.hemiLight.intensity = exteriorLightState.hemiIntensity;
+    renderer.hemiLight.color.copy(exteriorLightState.hemiColor);
+    renderer.hemiLight.groundColor.copy(exteriorLightState.hemiGroundColor);
     renderer.sunLight.intensity = exteriorLightState.sunIntensity;
     renderer.sunLight.color.copy(exteriorLightState.sunColor);
     if (furnishing) {
@@ -1301,11 +1315,6 @@ for (const [type, { label, storyHome, premiumHome }] of Object.entries(INTERIOR_
   };
   (storyHome ? storyHomeButtons : premiumHome ? premiumHomeButtons : isHomeInterior(type) ? homeButtons : isServiceInterior(type) && type !== "luckyTideCasino" && !isLandmarkInterior(type) ? missionButtons : venueButtons).append(button);
 }
-const aeroButton=document.createElement("button");
-aeroButton.type="button";aeroButton.dataset.interior=AERO_AQUARIUM_ID;
-aeroButton.textContent=AERO_AQUARIUM_LABEL+" · Preview only";
-aeroButton.onclick=()=>location.hash===("#"+AERO_AQUARIUM_ID)?frameInterior():location.hash=AERO_AQUARIUM_ID;
-venueButtons.append(aeroButton);
 const showHomeInterior = document.getElementById("showHomeInterior");
 function selectedHome() {
   const key = selection.parkingKey;

@@ -32,6 +32,7 @@ export function rememberDevRegion(userId, regionId, until = Date.now() + RESUME_
     url.searchParams.delete("spawnX");
     url.searchParams.delete("spawnZ");
     url.searchParams.delete("spawnHeading");
+    url.searchParams.delete("editorPlay");
     url.searchParams.set("regionId", regionId);
     url.searchParams.set("devResume", "1");
     if (url.href !== page.location.href) page.history.replaceState(page.history.state, "", url);

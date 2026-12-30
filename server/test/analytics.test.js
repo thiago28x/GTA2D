@@ -4,6 +4,7 @@ import { cleanAttribution } from "../db/analytics-store.js";
 import { MissionService } from "../services/mission-service.js";
 import { createMissionRunner } from "../../shared/missions.js";
 import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
+import { gameplayProfile } from "../../shared/gameplay-profile.js";
 
 const ADMIN = "analytics-boss@test.dev";
 const post = (srv, path, body, token, headers = {}) =>
@@ -49,7 +50,7 @@ describe("lean ads funnel analytics", () => {
   });
 
   test("signup attribution -> setup -> first play -> admin funnel, test/admin excluded", async () => {
-    const srv = await createGameServer({ port: 0, adminEmails: [ADMIN] });
+    const srv = await createGameServer({ port: 0, databaseUrl: "", adminEmails: [ADMIN] });
     try {
       const admin = await (await post(srv, "/auth/signup",
         { email: ADMIN, password: "password123" })).json();
@@ -111,7 +112,7 @@ describe("lean ads funnel analytics", () => {
   });
 
   test("login-as play does not count as the player's first play or session", async () => {
-    const srv = await createGameServer({ port: 0, adminEmails: [ADMIN] });
+    const srv = await createGameServer({ port: 0, databaseUrl: "", adminEmails: [ADMIN] });
     try {
       const admin = await (await post(srv, "/auth/signup",
         { email: ADMIN, password: "password123" })).json();
@@ -120,13 +121,24 @@ describe("lean ads funnel analytics", () => {
       const as = await (await post(srv,
         `/admin/users/${target.user.id}/login-as`, {}, admin.token)).json();
       expect(as.user.isImpersonation).toBe(true);
+      const profile=async token=>gameplayProfile((await (await get(srv,"/me",token)).json()).user);
+      expect(await profile(as.token)).toEqual(await profile(target.token));
 
       const { ws } = await joinWorld(srv, as.token);
+      const actor=srv.room.players.get(target.user.id);
+      expect(actor.id).toBe(target.user.id);
+      expect(actor).not.toHaveProperty("isImpersonation");
+      srv.room.missions.recordOutcome(actor,{id:"dockside_drop"},"succeeded");
+      await actor.analyticsPending;
+      expect(srv.store.analyticsEvents.find(e=>e.eventName==="mission_completed")).toMatchObject({
+        playerId:target.user.id,isImpersonation:true,
+      });
       await sleep(50);
       ws.close();
       await sleep(150);
 
       const me = await (await get(srv, "/me", target.token)).json();
+      expect(me.user.activatedAt).toBeNull();
       expect(me.user.firstPlayAt).toBeNull();
       expect(me.user.sessionCount).toBe(0);
       const summary = await (await get(srv, "/admin/analytics?days=30", admin.token)).json();
@@ -137,7 +149,7 @@ describe("lean ads funnel analytics", () => {
   });
 
   test("mission completion activates once; failure is recorded", async () => {
-    const srv = await createGameServer({ port: 0, adminEmails: [ADMIN] });
+    const srv = await createGameServer({ port: 0, databaseUrl: "", adminEmails: [ADMIN] });
     try {
       const { token, user } = await (await post(srv, "/auth/signup",
         { email: "driver@test.dev", password: "password123" })).json();

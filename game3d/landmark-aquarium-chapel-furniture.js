@@ -396,8 +396,9 @@ export function buildAquariumChapelFurniture(type,b,p){
 // Animated wildlife is local scenery, completely separate from outdoor
 // collecting/fishing. A transparent pane and every living mesh belong to the
 // visit and are disposed when the player leaves (or Studio switches rooms).
-function aquariumMotion(parent,props){
+function aquariumMotion(parent,props,aeroWave){
   const group=new THREE.Group();group.name="Deep End aquarium wildlife";parent.add(group);
+  if(aeroWave)group.userData.aeroWildlife=true;
   const geometry=new Set(),materials=new Set(),swimmers=[],jellies=[],ripples=[];
   const mat=(color,extra={})=>{
     const m=new THREE.MeshBasicMaterial({color,toneMapped:false,...extra});materials.add(m);return m;
@@ -575,9 +576,11 @@ function aquariumMotion(parent,props){
     tube.position.y=.39+h/2;tube.renderOrder=4;housing.add(tube);
   }
   function poolWater(housing,p){
-    const pShape=new THREE.Shape(plan(p.w-.45,p.d-.45,.41).map(([x,z])=>new THREE.Vector2(x,-z)));
-    const g=geo(new THREE.ShapeGeometry(pShape));g.rotateX(-PI/2);
-    const top=new THREE.Mesh(g,water);top.position.y=p.h-.125;top.renderOrder=4;housing.add(top);
+    if(!aeroWave){
+      const pShape=new THREE.Shape(plan(p.w-.45,p.d-.45,.41).map(([x,z])=>new THREE.Vector2(x,-z)));
+      const g=geo(new THREE.ShapeGeometry(pShape));g.rotateX(-PI/2);
+      const top=new THREE.Mesh(g,water);top.position.y=p.h-.125;top.renderOrder=4;housing.add(top);
+    }
     for(let i=0;i<3;i++){
       const rgeo=geo(new THREE.RingGeometry(.74,.79,16)),rmat=mat("#cbefe2",{side:THREE.DoubleSide,transparent:true,opacity:.17,depthWrite:false});
       const ring=new THREE.Mesh(rgeo,rmat);ring.rotation.x=-PI/2;ring.position.set((i-1)*p.w*.18,p.h-.108,.12*(i%2));
@@ -589,7 +592,7 @@ function aquariumMotion(parent,props){
     if(!["aqGreatReefTank","aqDeepRayTank","aqTropicalTank","aqJellyTower","aqTouchPool","aqSharkTank"].includes(type))continue;
     const housing=new THREE.Group();group.add(housing);housing.position.set(p.x,p.y??0,p.z);housing.rotation.y=p.heading??0;
     if(type==="aqJellyTower"){
-      jellyTube(housing,p);
+      if(!aeroWave)jellyTube(housing,p);
       for(let i=0;i<12;i++)jelly(housing,p,i,index);
       continue;
     }
@@ -602,7 +605,8 @@ function aquariumMotion(parent,props){
       }
       continue;
     }
-    glassBox(housing,p);
+    // Tidal Wave builds a continuous curved shell in aquarium-aero-water.
+    if(!aeroWave)glassBox(housing,p);
     if(type==="aqSharkTank"){
       for(let i=0;i<3;i++)shark(housing,p,i);
       school(housing,p,0);school(housing,p,1);
@@ -669,5 +673,5 @@ function aquariumMotion(parent,props){
   return {update,dispose(){group.removeFromParent();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
 }
 export function buildAquariumChapelMotion(parent,plan,props){
-  return plan.exterior?.presetKey==="deepEndAquarium"?aquariumMotion(parent,props):null;
+  return (plan.exterior?.presetKey==="deepEndAquarium"||plan.aeroWave)?aquariumMotion(parent,props,plan.aeroWave):null;
 }

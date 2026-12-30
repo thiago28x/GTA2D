@@ -13,7 +13,7 @@ import { interiorCast, guestLines, canTalk, residentColliders } from "./interior
 import { playerLoadout, grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
 import { residentialGarageCarCollider } from "./residential-garage-vehicles.js";
 import { stepPlayerOnFoot, canPlayerMoveTo, DEFAULT_PLAYER_SPEC } from "./player-physics.js";
-import { interiorFloorHeight } from "./interior-floor-profile.js";
+import { interiorFloorHeight,pointInsideFloorOutline } from "./interior-floor-profile.js";
 import { NET_DEFAULTS } from "./protocol.js";
 
 export const MAKE_IT_RAIN_ACTION = "make_it_rain";
@@ -66,7 +66,8 @@ export function restoreInteriorPosition(visit, saved) {
     x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ);
   const { radius, boundsMargin } = DEFAULT_PLAYER_SPEC;
   const legal = (x,z) => {
-    if (!inFloor(x,z) || !canPlayerMoveTo(x,z,visit.obstacles,[], radius,boundsMargin,
+    if (!inFloor(x,z) || !pointInsideFloorOutline(room.floorOutline,x,z) ||
+          !canPlayerMoveTo(x,z,visit.obstacles,[], radius,boundsMargin,
           {interior:true,elevY:saved.elevY})) return null;
     const pose = {...visit.position,x,z,heading:saved.heading,elevY:saved.elevY,vx:0,vz:0};
     stepPlayerOnFoot(pose,{},1/60,{interior:true,colliders:visit.obstacles,floorProfile:room.floorProfile});

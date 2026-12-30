@@ -912,12 +912,11 @@ export const PRESETS = {
     category: "landmarks",
     label: "Key Lento Water Tower",
     seed: 801,
-    palette: PALETTES.colonyDeco,
+    palette: { ...PALETTES.colonyDeco, wall: "#ffdf20", roof: "#f8ce18", roofTrim: "#f8ce18" },
     tower: {
       legHeight: 9.5,
       tankRadius: 3.1,
       tankHeight: 3.6,
-      sign: "KEY LENTO",
     },
     roofStyle: "flat",
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
