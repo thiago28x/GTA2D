@@ -2015,6 +2015,7 @@ const docksidePhone = createDocksidePhone({
   },
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
   missionAction: (action, missionId, options) => net.sendMissionAction(action, missionId, options),
+  missionResetLabel: isLocalhost && gameConfig.devMode && gameConfig.localDev && gameConfig.missionResetLabel,
   onMissionNavigate: state => {
     // A selected mission takes priority over a stale manually chosen map pin.
     setMapWaypoint(null);
@@ -2411,7 +2412,7 @@ function applyMissionState(state, notify = false) {
       hideCapture();
     }
     if (npcUi.storyOpen) npcUi.hideDialogue();
-    docksidePhone?.resetPlaytest();
+    if (state.phoneResult?.action !== "phone_reset") docksidePhone?.resetPlaytest();
     missionMarker.update(null);
     docksideLoader?.update(null);
   }

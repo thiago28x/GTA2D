@@ -601,6 +601,8 @@ export async function createGameServer(overrides = {}) {
   const online = { has: (id) => sockets.has(id), count: () => sockets.size };
   // Only the direct local launcher exposes this; DEV_MODE alone is not sufficient.
   const allowLocalPlaytestControls = Boolean(localDev && config.devMode && !config.trustProxy);
+  const allowMissionReset = (req, srv, url) => allowLocalPlaytestControls &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && isDirectLocalRequest(req, srv);
   const missionJumps = allowLocalPlaytestControls ? new Map() : null;
   function parseFiniteParam(params, name) {
     const raw = params.get(name);
@@ -823,7 +825,7 @@ export async function createGameServer(overrides = {}) {
     root: ROOT, config, activeVersion, productionRelease, gameAssetRoot, localDev,
     storyWorkshop, reviewMap, liveViceKeyStory, docksidePlaytest, wakeUpBroke,
     getStoryError: () => editorStoryError, storyArrivalRegion: STORY_ARRIVAL_REGION,
-    isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles, missionStudio, allowLocalPlaytestControls,
+    isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles, missionStudio, allowLocalPlaytestControls, allowMissionReset,
     translationSnapshot: translations?.snapshot,
   }) : null;
 
@@ -1194,6 +1196,7 @@ export async function createGameServer(overrides = {}) {
             requestedRoomId: url.searchParams.get("roomId") || "",
             requestedRegionId: url.searchParams.get("regionId") || "",
             editorPlay,
+            allowMissionReset: allowMissionReset(req, srv, url),
             editorPlaySpawn: parseEditorPlaySpawn(url.searchParams, user, isLocalWs),
             workshopCrossing,
             storyArrivalAccess,
@@ -1516,6 +1519,10 @@ export async function createGameServer(overrides = {}) {
         const targetRoom = roomRegistry.getRoom(ws.data.roomId);
         if (sockets.get(playerId)?.ws !== ws || !targetRoom?.players.has(playerId)) return;
 
+        if (msg.type === C2S.MISSION_ACTION && msg.action === "phone_reset") {
+          if (ws.data.allowMissionReset) targetRoom.resetMissionForPlaytest(playerId, msg);
+          return;
+        }
         if (dispatchActiveRoomAction(targetRoom, playerId, msg, config.devMode)) return;
         if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));

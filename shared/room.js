@@ -1296,6 +1296,12 @@ export class GameRoom {
     return result;
   }
 
+  resetMissionForPlaytest(playerId, message) {
+    const player = this.players.get(playerId);
+    if (!player || player.departing || !player.missions) return;
+    this.missions.phoneAction(player, message, () => this.jumpMissionForPlaytest(player, message.missionId, false));
+  }
+
   handleMissionAction(playerId, message) {
     const player = this.players.get(playerId);
     if (!player || player.departing ||

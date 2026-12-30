@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex added localhost-only phone mission reset. Wake Up Broke step zero, production UI gate, bundle and 7 tests passed. Dockside van clearance fails at BAIT_SHOP.
 - [x] Codex matched Dockside pickup to Travis. Both mission-world tests passed. Server playtest expects “Redban Marina” in concurrently edited offer.
 - [x] Codex set outdoor walking to widest zoom, separate from vehicles. Matched previous zoom-out matrices exactly. 68 tests and bundle passed.
 - [x] Codex enabled desktop and touch walking auto-follow in all directions. Held input stays straight. 57 tests and client bundle passed.

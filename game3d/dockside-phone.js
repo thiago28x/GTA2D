@@ -66,7 +66,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, photoStore, hudDirector = null, noticeDock = null }) {
+export function createDocksidePhone({ action, missionAction, missionResetLabel, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, photoStore, hudDirector = null, noticeDock = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -569,6 +569,16 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         play.onclick = () => requestMission("phone_start",entry);
         addActions(play, back);
       } else addActions(back);
+      if (missionResetLabel && tab === "missions" && entry && !entry.story && !entry.blocked && !entry.rewardPending) {
+        const reset = button("is-mission-action", missionResetLabel);
+        reset.disabled = !!phonePending;
+        reset.onclick = () => {
+          if (run?.status === "active" &&
+              !window.confirm("Replace your current run with a playtest of " + entry.title + " from the beginning? Progress won't be saved.")) return;
+          requestMission("phone_reset", entry);
+        };
+        addActions(reset);
+      }
       return;
     }
     if (homesOpen) {
@@ -908,7 +918,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
           onMissionNavigate?.(state);
           close();
         }else{
-          lastError=result.code==="ANOTHER_MISSION"?ui("Finish or abandon the current mission first."):ui("Mission unavailable.");
+          lastError=result.code==="EXIT_BUILDING"?"Exit the building first.":result.code==="ANOTHER_MISSION"?ui("Finish or abandon the current mission first."):ui("Mission unavailable.");
           key="";
         }
       }
