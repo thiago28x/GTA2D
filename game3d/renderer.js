@@ -3,7 +3,7 @@ import { coastalHazeBand } from "./culling.js";
 import { normalizePixelScale } from "./graphics-quality.js";
 import { SceneRenderTargets } from "./scene-render-targets.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
-import { computeWalkCameraAutoFollowDelta } from "./camera-follow.js";
+import { WalkCameraInput } from "./camera-follow.js";
 import {
   BLOOM_BLUR_FRAG,
   BLOOM_EXTRACT_FRAG,
@@ -365,6 +365,7 @@ export class PixelGameRenderer {
     this._currentSpeedFactor = 0;
     this.distance = 140;
     this.isOrbiting = false;
+    this.walkCameraInput = new WalkCameraInput();
     this._lastManualOrbitAt = 0;
     this.mobileAutoFollow = true;
     this.interiorCamera = false;
@@ -560,6 +561,8 @@ export class PixelGameRenderer {
     });
 
     const end = () => {
+      if (!dragging) return;
+      this.noteManualOrbit();
       dragging = false;
       this.isOrbiting = false;
     };
@@ -917,9 +920,6 @@ export class PixelGameRenderer {
       this.camera = this.perspectiveCamera;
       this.desiredTarget.set(carX, (targetY || 0) + (isWalking ? 1.1 : 1.2), carZ);
 
-      // Keep the desktop walking camera's orbit stable: foot movement is camera-relative,
-      // so unconditional auto-rotation would create a spin feedback loop. Touch devices
-      // opt into damped auto-follow that pauses on backward movement, aiming, and manual orbit.
       if (!isWalking && (!this.isOrbiting || actorFocus>0)) {
         let followAzimuth = this.isOrbiting
           ? (Number.isFinite(walkOptions?.actorBaseAzimuth)?walkOptions.actorBaseAzimuth:this.azimuth)
@@ -935,10 +935,10 @@ export class PixelGameRenderer {
         // Slightly snappier alignment when moving so turns feel responsive
         const speedBoost = 1 + Math.min(1, Math.abs(speed) / 14) * 0.75;
         this.azimuth += angleDelta * (1 - Math.exp(-this.cameraSettings.followSpeed * speedBoost * dt));
-      } else if (isWalking && walkOptions?.autoFollowWalk && !cinematic) {
-        this.azimuth += computeWalkCameraAutoFollowDelta({
+      } else if (isWalking && Number.isFinite(walkOptions?.moveHeading) && !cinematic) {
+        this.azimuth += this.walkCameraInput.follow({
           azimuth: this.azimuth,
-          heading,
+          heading: walkOptions.moveHeading,
           speed: walkOptions.moveSpeed ?? speed,
           dt,
           followSpeed: this.cameraSettings.followSpeed,

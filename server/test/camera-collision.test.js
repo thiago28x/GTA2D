@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import { WalkCameraInput } from "../../game3d/camera-follow.js";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
 
 mock.module("three", () => THREE);
@@ -110,9 +111,9 @@ test("crossing the clearance margin never sends the camera through a wall or tra
   }
 });
 
-test("walking and driving use the arm while overview, interiors and cinematics reset it", () => {
+function chaseCamera() {
   // Exercise the real chase camera without creating a WebGL context.
-  const renderer = Object.assign(Object.create(PixelGameRenderer.prototype), {
+  return Object.assign(Object.create(PixelGameRenderer.prototype), {
     canvas: { clientWidth: 1280, clientHeight: 720 },
     cameraCollision: camera(block(0, 3, 4, 10, 6, 1)),
     perspectiveCamera: new THREE.PerspectiveCamera(54, 16 / 9, 0.5, 500),
@@ -127,10 +128,28 @@ test("walking and driving use the arm while overview, interiors and cinematics r
       uSunScreenPosition: { value: new THREE.Vector2() }, uSunVisibility: {}, uAspect: {},
     },
   });
+}
+
+test("walking toward the camera turns the view behind the same held direction", () => {
+  const renderer = chaseCamera();
+  renderer.isOrbiting = false;
+  renderer.cameraSettings.walkingTilt = 21;
+  renderer.walkCameraInput = new WalkCameraInput();
+  for (let i = 0; i < 300; i++) {
+    const walk = renderer.walkCameraInput.resolve({ down: true }, renderer.azimuth);
+    expect(walk.azimuth).toBeCloseTo(0, 6);
+    renderer.updateCamera(0, 0, 1 / 60, 0, true, 0, 0, false, {
+      moveHeading: walk.heading, moveSpeed: 5.6,
+    });
+  }
+  expect(renderer.camera.position.z).toBeLessThan(0);
+  expect(Math.cos(renderer.azimuth)).toBeCloseTo(-1, 3);
+});
+
+test("walking and driving use the arm while overview, interiors and cinematics reset it", () => {
   for (const walking of [true, false]) {
     for (const mode of ["overview", "interior", "cinematic"]) {
-      renderer.mode = "thirdPerson";
-      renderer.interiorCamera = false;
+      const renderer = chaseCamera();
       renderer.updateCamera(0, 0, 0.1, 0, walking, 20);
       expect(renderer.camera.position.z).toBeLessThan(3.1);
       expect(renderer.cameraCollision.fraction).toBeLessThan(1);
@@ -138,7 +157,15 @@ test("walking and driving use the arm while overview, interiors and cinematics r
       renderer.interiorCamera = mode === "interior";
       renderer.updateCamera(0, 0, 0.1, 0, walking, 20, 0, mode === "cinematic");
       expect(renderer.cameraCollision.fraction).toBe(1);
-      expect(renderer.camera.position.z).toBeGreaterThan(5);
+      // Interiors have their own shorter framing. Compare each mode with
+      // its unobstructed view instead of assuming a common minimum distance.
+      const clear = chaseCamera();
+      clear.cameraCollision = null;
+      clear.updateCamera(0, 0, 0.1, 0, walking, 20);
+      clear.mode = renderer.mode;
+      clear.interiorCamera = renderer.interiorCamera;
+      clear.updateCamera(0, 0, 0.1, 0, walking, 20, 0, mode === "cinematic");
+      expect(renderer.camera.position.z).toBeCloseTo(clear.camera.position.z, 6);
       expect(renderer.azimuth).toBe(0);
       expect(renderer.elevation).toBe(0.3);
     }

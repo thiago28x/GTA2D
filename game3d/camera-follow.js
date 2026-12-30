@@ -1,18 +1,40 @@
+import { getCameraRelativeMoveDir } from "../shared/player-physics.js";
+
 export const MANUAL_ORBIT_COOLDOWN_MS = 1500;
 
 const MIN_WALK_SPEED = 0.6;
 const FULL_WALK_SPEED = 5.6;
-const BACKWARD_FULL_RAD = (80 * Math.PI) / 180;
-const BACKWARD_ZERO_RAD = (115 * Math.PI) / 180;
 const MAX_TURN_RAD_PER_SEC = 1.8;
 
-/**
- * Computes the azimuth delta (in radians) to gently rotate a third-person
- * walking camera behind the player's movement heading on touch devices.
- *
- * Returns 0 when idle, aiming, orbiting, within the post-orbit grace period,
- * or walking backward toward the camera (preventing a 180-degree spin loop).
- */
+// A held direction must survive the camera moving behind the walker.
+// Subtract only automatic turns so manual orbit still steers normally.
+export class WalkCameraInput {
+  offset = 0;
+  anchor = null;
+
+  resolve(input, azimuth) {
+    const dir = getCameraRelativeMoveDir(input, 0);
+    // Allow small stick corrections. A new push or key combination is
+    // relative to the view the player sees when they choose it.
+    if (!dir.moving || !this.anchor ||
+        dir.x * this.anchor.x + dir.z * this.anchor.z < Math.cos(Math.PI / 6)) {
+      this.offset = 0;
+      this.anchor = dir.moving ? dir : null;
+    }
+    const basis = azimuth - this.offset;
+    return {
+      azimuth: basis,
+      heading: dir.moving ? basis + Math.atan2(dir.x, dir.z) : null,
+    };
+  }
+
+  follow(options) {
+    const delta = computeWalkCameraAutoFollowDelta(options);
+    this.offset += delta;
+    return delta;
+  }
+}
+
 export function computeWalkCameraAutoFollowDelta({
   azimuth,
   heading,
@@ -34,14 +56,10 @@ export function computeWalkCameraAutoFollowDelta({
     Math.sin(followAzimuth - azimuth),
     Math.cos(followAzimuth - azimuth),
   );
-  const absDelta = Math.abs(angleDelta);
-  if (absDelta < 1e-4 || absDelta >= BACKWARD_ZERO_RAD) return 0;
+  if (Math.abs(angleDelta) < 1e-4) return 0;
 
-  const weight = absDelta <= BACKWARD_FULL_RAD
-    ? 1
-    : 1 - (absDelta - BACKWARD_FULL_RAD) / (BACKWARD_ZERO_RAD - BACKWARD_FULL_RAD);
   const speedScale = Math.min(1, speed / FULL_WALK_SPEED);
-  const rate = Math.max(0.2, followSpeed) * 0.65 * weight * speedScale;
+  const rate = Math.max(0.2, followSpeed) * 0.65 * speedScale;
   const rawDelta = angleDelta * (1 - Math.exp(-rate * dt));
   const maxStep = MAX_TURN_RAD_PER_SEC * dt;
   return Math.max(-maxStep, Math.min(maxStep, rawDelta));

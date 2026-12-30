@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex enabled desktop and touch walking auto-follow in all directions. Held input stays straight. 57 tests and client bundle passed.
 - [x] Codex added chat blocks, reports, moderation and friends only. 17 tests, Chromium UI and PGlite passed. Review Admin > Users > Chat reports regularly.
 - [x] Codex disabled residential bloom in both graphics modes. 20 tests passed, Chrome home comparison and aquarium profile switch verified.
 - [x] Codex separated Play As audit data from gameplay. Profile, mission deed/restart, messages, inventory, admin and daily HEAT checks passed (20 tests). Keep session checks out of gameplay.

@@ -5273,7 +5273,7 @@ if (isTouchDevice) {
   bindMobileHold(mobileFireButton, () => {
     if (characterMenu.open || characterMenu.waitingForTap) return;
     if (interiorState || (player.isInVehicle && !player.canDriveBy() && player.vehicle?.carId !== "tank")) return;
-    const move = getCameraRelativeMoveDir(touchWalkInput(input, touchMode === "foot" ? touchStick : null), renderer.azimuth);
+    const move = getCameraRelativeMoveDir(touchWalkInput(input, touchMode === "foot" ? touchStick : null), renderer.azimuth - renderer.walkCameraInput.offset);
     if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
     else if (aimAssist.lastTurn !== player.heading) aimAssist.steering = player.heading;
     pointerAim.fireHeld = true;
@@ -6037,7 +6037,11 @@ function tick(now) {
     ? { ...baseInput, turret: activeVehicle.targetTurretHeading }
     : baseInput;
 
-  if (!guideRoad && !interiorState && !crossingDoor) net.recordInput(activeInput, renderer.azimuth, movementDt);
+  const walk = renderer.walkCameraInput.resolve(
+    activeVehicle || crossingDoor || !renderer.mobileAutoFollow || renderer.mode === "overview"
+      ? null : activeInput, renderer.azimuth,
+  );
+  if (!guideRoad && !interiorState && !crossingDoor) net.recordInput(activeInput, walk.azimuth, movementDt);
 
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
@@ -6187,10 +6191,10 @@ function tick(now) {
     jumping:player.isJumping,interrupted:missionBlocksSocialMessages(),position:player,
   });
   if (interiorState?.cast && !crossingDoor) {
-    net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
+    net.recordInteriorInput(footInput,walk.azimuth,movementDt,player.speed > 0);
   }
   const playerState = crossingDoor ? null : player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
-    azimuth: renderer.azimuth,
+    azimuth: walk.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
     floorProfile:interiorState?.floorProfile,
     vehicles: interiorState ? [] : worldVehicles.list,
@@ -6507,7 +6511,7 @@ function tick(now) {
   // Keep touch movement direction separate from the last assisted turn,
   // so snapping the gun cannot recursively widen the target cone.
   if (isTouchDevice) {
-    const move = getCameraRelativeMoveDir(footInput, renderer.azimuth);
+    const move = getCameraRelativeMoveDir(footInput, walk.azimuth);
     if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
     else if (aimAssist.lastTurn !== player.heading || player.isInVehicle) aimAssist.steering = player.heading;
   }
@@ -6642,7 +6646,7 @@ function tick(now) {
   const cinematic = storyCinematic || handoffScene;
   renderer.updateCamera(player.x+(handoffFocus.x-player.x)*blend,player.z+(handoffFocus.z-player.z)*blend,
     dt,player.heading,!player.isInVehicle,vehicleSpeed,targetY+(handoffFocus.y-targetY)*blend,storyCinematic,{
-      autoFollowWalk:isTouchDevice && !handoffScene,
+      moveHeading:walk.heading,
       isAiming:Boolean(pointerAim.fireHeld),
       moveSpeed:player.speed||0,
       actorFocus:blend,actorAzimuth:handoffShotAzimuth,
