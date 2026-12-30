@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
 
-**Current status (Dec 30, 12:52 BRT):** Tasks 1-5 integrated into dev at 339c6e93; Windows hardware results below are historical measurement, not a city-wide guarantee. Task 10 remains withheld after mixed measurements, and tasks 6-9 are pending. See [ANA-CODEX-TODO.md](../ANA-CODEX-TODO.md) for all five remaining investigations. Later recovery/archive descriptions below are retained as historical evidence, not current integration status.
+**Current status (Dec 30)** — Tasks 1–5 integrated at `339c6e93`. Tasks 6–7 have scoped CPU improvements. Task 8 retained the original shader. Task 9 is pending and Task 10 remains withheld after mixed measurements. See [ANA-CODEX-TODO.md](../ANA-CODEX-TODO.md). Historical Windows results apply to the measured scenes only.
 
 ## Protect the gains
 
@@ -45,7 +45,7 @@ Original dev baseline: `6592fefe9db25a62cbab6f377e9e6361ca4902c4`. Tasks 1–5 o
 | 5 | Conservative local candidate lists for room floor finish/contact/light/occlusion; Lucky Tide main floor 4,954,752→≤242,432 exact+19,584 tile checks. Compute each referenced indexed vertex once (box 36→24, sphere 192→52); resolution/triangle stream/normals/lamp falloff/seating preserved. No retained room cache. `floor-bake-tiles.js`, `home-interior.js`, `service-interior.js`. | `aa1112a0` |
 | 6 | Hidden exterior matrix and presentation work | Accepted for CPU submission only, see Task 6 below. |
 | 7 | Vehicle cold-block build/upload/closeup hitch: `world-vehicles.js` / `vehicle-closeups.js`. Reuse/budget geometry work without delaying authoritative pose, collision/boarding or adding pop-in/memory growth. | Exact road asset and returning closeup reuse below. First HD build pending. |
-| 8 | Pixel-art post pass: share only exactly equivalent adjacent depth reads (border clamps differ); skip normal samples only when contribution is zero. Preserve edges, pixel scale and road shading. | Pending |
+| 8 | Pixel-art post pass: share only exactly equivalent adjacent depth reads (border clamps differ); skip normal samples only when contribution is zero. Preserve edges, pixel scale and road shading. | Keep original. See Task 8 below. |
 | 9 | Native sign-only rendering list: avoid full scene walk while preserving ancestor visibility, world transforms, occlusion and same-frame cutaways. CPU submission opportunity, not assumed GPU win. | Pending |
 | 10 | Seven static seed-independent prop factories reused finished geometry (245 placements including 151 potted shrubs); independent metadata/transforms; scoped foliage passes, skip hidden legacy driveways, reuse identical gravel/sand source pixels with independent texture tiling/disposal. Seeded and editor generation unchanged. | `8433b28d` (separate) |
 
@@ -173,3 +173,21 @@ Matched headless Chrome microbenchmark, 960×540, ambient light, camera (0,26,29
 | Returning HD ms | 12.7 / 11.7 / 9.6 | 0 / 0 / 0.1 |
 
 Three renderer geometries/textures 228/120 → 60/30, zero after clear, 612 draw calls either way. Counts exclude unrendered HD models. Frame work measures interest plus render wall time, excluding animation scheduling and HD swaps. Cold shader/driver cache order can skew first render. Warm timings mixed. No isolated GPU timer, upload-only, material-only, heap byte or city FPS claim. This fixture favors repeated variants. First HD construction remains expensive. Within the three-run limit, one Bun lifecycle case covered doors, collider pose, damage, customization, re-entry and teardown. Full Map 1 300 m and practical street comparisons, live boarding and disconnect remain unverified.
+
+## 2026-12-30 · Task 8, pixel-art post pass
+
+**Keep the original shader at `c25d677d`.** The candidate matched the sampled output but showed no consistent post GPU advantage. Full-frame p95 rose in all three cohorts. No runtime variant, extra target or setting change retained.
+
+The center depth already serves both AO and outlines. The candidate reused four highp normalized depths before multiplication by camera far, only after AO sampled them and both `uv ± uTexelSize` endpoints lay inside the AO clamp on both axes. Otherwise outlines read their original raw cardinal UVs, including the two-pixel border. The eight variable-radius AO taps and Classic bloom's two-texel color offsets are separate. Zero far outline fade bypassed outlines, and zero normal fade skipped the center/right/up normal reads. The 82 m fade, orthographic behavior, glass, water mask, bloom gates and sign depth remained unchanged.
+
+Two local Solo runs based on `scripts/city-render-benchmark.mjs`, Chrome 159.0.8154.113 headless on Apple M5 ANGLE Metal, battery. Vice Key street (172.6, 65.94), yaw π/4, seed 7261, clear 11:00, High (balanced), Sun, Enhanced, both autos off, DPR 1, 960×540 viewport. Stock Max shows 265 m with a 270 m building cutoff (135 × 2). Changing only the preset distance and haze left that cutoff unchanged, so those preliminary stress samples are excluded. The second run set the actual building threshold, static window reach and haze for 300 m in the fixture.
+
+Original → candidate in ms. Each variant had two 91-frame blocks with a single post draw per frame, ABBA at 2 px and BAAB at 1 px. Pooled 182 valid non-disjoint post queries and 180 frame intervals per variant per row. Live traffic varied between blocks.
+
+| Distance / scale | Post GPU median / p95 | CPU submit median | Frame p95 / p99 | Median draws / triangles |
+|---|---|---|---|---|
+| Max / 2 px | 1.004 / 1.445 → 0.964 / 1.497 | 15.2 → 15.5 | 21.5 / 29.5 → 21.8 / 22.0 | 4659 / 989559 → 4811 / 998621 |
+| 300 m / 2 px | 0.993 / 1.453 → 1.005 / 1.636 | 16.7 → 16.5 | 23.6 / 27.7 → 26.4 / 27.4 | 4844 / 1016109 → 4743 / 1009247 |
+| 300 m / 1 px | 2.032 / 3.347 → 1.994 / 2.645 | 16.6 → 16.7 | 24.0 / 27.2 → 26.3 / 28.3 | 4923 / 1026985 → 4843 / 1020199 |
+
+Separately, alternating the draw order on identical same-frame attachments gave 31, 31 and 32 faster candidate post queries out of 64 pairs respectively. Outside timing, RGBA8 readbacks matched every pixel including borders at both scales, on Low with both styles, at the shore and inside Palm Bend with bloom off in both styles. The fixture bypassed the online guard for entry. Both shaders used the same color-pass depth texture. No separate atrium, sign overlay, PC or phone verification. Short live blocks cannot isolate the cause of frame-tail changes.
