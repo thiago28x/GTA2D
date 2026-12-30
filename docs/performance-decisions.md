@@ -217,3 +217,18 @@ A local prototype indexed the current signs at each comparison. The second run c
 The preliminary 76-frame blocks also showed higher median GPU (4.502 → 4.658 and 4.590 → 4.989 ms) and lower frame p95 (20.8 → 17.4 and 21.5 → 17.6 ms). Short windows and differing frame cadence limit attribution.
 
 Full RGBA readbacks and ordered sign draw IDs matched on same-tick paired renders at both distances, 1 px, panel addition/hide/removal, Lucky Tide and Matinee Vice entry, camera reversal and exit. Room entry bypassed the online guard locally. One Bun case passed for hierarchy changes, cutaways, skipped lettering and state restoration after a thrown draw. The plain Scene fallback and skipped-pass cleanup were added after browser measurement. Actual editor regeneration, continuous doorway occlusion, sustained flicker, heap usage, PC and phone remain unverified. Local-only patch, test, harness and JSON are in `tmp/task9-439067bd/` on the measurement machine.
+
+## 2026-12-30 · Task 10, Map 1 road overlap diagnostics
+
+**Abandoned after mixed cold starts.** Baseline `2639272b` on Apple M5, Chrome 159.0.8154.113 headless, ANGLE Metal, loopback Solo, 960×540 DPR 1. The archived prop cache stayed out. One native CPU profile at default settings measured 239 ms terrain, 729 ms city and 1,933 ms to the first post-spawn frame. Time-weighted samples attributed about 280 ms to ground resolution, including 97 ms in overlap area checks and 88 ms in site clipping. Asset factories accounted for about 235 ms, including 181 ms in procedural houses. Sample estimates overlap their parents.
+
+The local candidate screened building footprints against the road reserve in `shared/ground-resolver.js`. It counted ray crossings per polygon, including holes, and kept full clipping for containment or any edge bounds touching the footprint box. Only the building-over-road warning calculation changed. The renderer still needs override suppression diagnostics. No new cache, requests or deferred work.
+
+Bundled comparison using the release builder and local load fixture, fresh Chrome profiles with one cached reload each, AB/BA/AB. High (balanced), Max (265 m haze, 270 m building cutoff), 2 px, Sun, Enhanced, both autos off. Medians in ms from the game marks, baseline → candidate.
+
+| Startup | Terrain | City | Terrain + city | First post-spawn frame | Ready |
+|---|---|---|---|---|---|
+| Cold | 227.5 → 223.6 | 688.1 → 636.9 | 915.9 → 868.0 | 1667.7 → 1629.9 | 1668.8 → 1631.0 |
+| Warm | 204.2 → 200.3 | 618.7 → 577.5 | 818.2 → 779.8 | 1492.4 → 1453.3 | 1493.0 → 1453.8 |
+
+City and combined construction improved in all six pairs. Cold first frames were 1667.7 → 1598.9, 1679.3 → 1629.9 and **1621.0 → 1678.2**. All warm first frames improved. Terrain and city created 17 and 548 HTML canvases respectively on each load. Requests matched at 43 cold and 42 warm. Seeding Math.random (7261) did not fix the first visible workload. In the slow pair, first-frame WebGL bufferData volume was 13.8 → 34.1 MB and textures created were 53 → 234. Post-ready JS heap medians were 99 → 84 MB cold and 262 → 269 MB warm, sensitive to GC and reload timing. No causal upload or memory claim. A future comparison should pin the actual Solo spawn and camera. No GPU timers, 300 m street, chunk or room entry, editor or diagnostic parity validation after rejection.
