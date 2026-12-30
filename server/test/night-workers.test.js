@@ -427,7 +427,7 @@ describe("night workers", () => {
     expect(events.some((e) => e.kind === "reject" && e.reason === "roofless")).toBe(true);
   });
 
-  test("parked cars get a brief reaction before pedestrians resume their routines", () => {
+  test("pedestrians react once while a car stays nearby, even as its speed changes", () => {
     const map = {
       terrain: { polygon: [[-100, -100], [100, -100], [100, 100], [-100, 100]] },
       roads: { paths: [] },
@@ -451,7 +451,16 @@ describe("night workers", () => {
     expect(worker.pose).not.toBe("reject");
     expect(civilian.pose).not.toBe("reject");
     expect(civilian.x).toBeGreaterThan(30);
+    players[0].speed = players[1].speed = 8;
+    manager.update(0.1, { players });
+    players[0].speed = players[1].speed = 0;
     players[1].honking = true;
+    manager.update(0.1, { players });
+    expect(worker.pose).not.toBe("reject");
+    expect(civilian.pose).not.toBe("reject");
+    players[1].x = 90;
+    manager.update(0.1, { players });
+    players[1].x = civilian.x + 3;
     manager.update(0.1, { players });
     expect(civilian.pose).toBe("reject");
   });

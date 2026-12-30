@@ -62,7 +62,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
-- Codex — parked-car social reactions end after one encounter; pedestrians resume routines. Night-worker and NPC manager tests: 28 pass. Pull blocked by concurrent unstaged edits; uncommitted on dev.
+- Codex — car social reactions end after one encounter, including speed changes; pedestrians resume routines. Night-worker and NPC manager tests: 28 pass. Pull blocked by concurrent unstaged edits; uncommitted on dev.
 - Codex — hid exterior car/race markers, mission props, police cars and vehicle effects in interiors; 39 focused checks pass.
 - Codex — setup gender filter defaults to male; saved looks remain selected in wardrobe. Setup preview tests: 3 pass.
 - Codex — sevenEleven konbini uses grocery gameplay. Chrome Map 1 door and models.html#sevenEleven offline entry verified. 71 pass, same 10 failures as e1d97101.

@@ -157,15 +157,20 @@ function stepCivilianApproach(npc, dt, ctx) {
   if (prev) prev.cooldown = Math.max(0, prev.cooldown - dt);
   if (!trigger) {
     if (prev) {
-      prev.active = false;
-      prev.ignored = false;
+      const observer = ctx.observers.find((obs) => obs?.id === prev.target && obs.vehicle && !obs.interior && !obs.pendingRespawn && !obs.companionQuiet);
+      if (!observer || dist2D(observer.x, observer.z, npc.x, npc.z) > NIGHT_WORKER_RADII.release) {
+        prev.active = false;
+        prev.ignored = false;
+      } else if (!prev.ignored) {
+        prev.hold = 0;
+      }
     }
     return false;
   }
   const { obs, approach } = trigger;
   const { verdict, reason } = approach;
   const sameEncounter = prev?.active && prev.target === obs.id && prev.reason === reason;
-  const freshHonk = Boolean(obs.honking) && !prev?.honking;
+  const freshHonk = Boolean(obs.honking) && !prev?.honking && prev?.ignored;
   if (sameEncounter && !freshHonk) {
     prev.honking = Boolean(obs.honking);
     if (prev.ignored || prev.hold <= 0) return false;
@@ -706,11 +711,13 @@ registerRoutine({
     }
 
     let trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
-    if (!trigger) st.completedApproach = null;
+    if (st.completedApproach) {
+      const observer = observers.find((obs) => obs?.id === st.completedApproach.id && !obs.interior && !obs.pendingRespawn && !obs.companionQuiet);
+      if (!observer || dist2D(observer.x, observer.z, npc.x, npc.z) > NIGHT_WORKER_RADII.release) st.completedApproach = null;
+    }
     if (trigger && st.completedApproach) {
       const approach = trigger.approach ?? companionVehicleApproach(trigger.obs, ctx.map);
-      if (st.completedApproach.id === trigger.obs.id && st.completedApproach.reason === approach.reason &&
-          !(trigger.isHonk && !st.completedApproach.honking)) trigger = null;
+      if (st.completedApproach.id === trigger.obs.id && st.completedApproach.reason === approach.reason) trigger = null;
       else st.completedApproach = null;
       if (st.completedApproach) st.completedApproach.honking = Boolean(honkMatch);
     }
@@ -767,6 +774,9 @@ registerRoutine({
         npc.pose = st.phase;
         npc.animPhase += dt * (st.phase === "beckon" ? 2.2 : 2.4);
         return;
+      }
+      if (trackedObs && trackedObs.d <= NIGHT_WORKER_RADII.release) {
+        st.completedApproach = { id: st.reactionTargetId, reason: st.reactionReason, honking: false };
       }
       st.phase = "idle";
       st.phaseTimer = 1.4 + ctx.rng() * 1.4;
