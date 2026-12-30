@@ -66,7 +66,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
-- Codex — local admin can delete users without confirmation; direct local development only, remote and non-dev denied. Account, mobile and remote-admin tests: 8 pass; no production deployment.
+- Codex — local admin user deletion handles PostgreSQL owned records and preserves ledger entries; direct local development only. Disposable PostgreSQL, account, mobile and remote-admin tests: 9 pass; no production deployment.
 - Codex ? tree brushes allow overlapping crowns with 2 m trunk clearance; drag dabs retry open ground. Editor foliage and coastal tests: 16 pass; browser check pending.
 - Codex — car social reactions end after one encounter, including speed changes; pedestrians resume routines. Night-worker and NPC manager tests: 28 pass. Pull blocked by concurrent unstaged edits; uncommitted on dev.
 - Codex — hid exterior car/race markers, mission props, police cars and vehicle effects in interiors; 39 focused checks pass.

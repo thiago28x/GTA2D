@@ -276,6 +276,10 @@ export const memoryAccountMethods = {
     return true;
   },
 
+  async deleteLocalUser(playerId) {
+    return this.deleteAccount(playerId);
+  },
+
   async listUsers({ q = "", limit = 50, offset = 0, sort } = {}) {
     const needle = lc(q);
     const all = [];
@@ -669,6 +673,28 @@ export const pgAccountMethods = {
       throw e;
     }
     return { ok: true, user: await this.getUserById(id) };
+  },
+
+  async deleteLocalUser(id) {
+    return this.sql.begin(async (tx) => {
+      const player = await tx`SELECT id FROM players WHERE id = ${id} FOR UPDATE`;
+      if (!player.length) return false;
+      // Preserve balanced ledger entries without retaining an account owner.
+      await tx`UPDATE economy_accounts SET owner_type = 'system', owner_player_id = NULL,
+        account_key = 'deleted-player-' || id::text WHERE owner_player_id = ${id}`;
+      await tx`DELETE FROM seasonal_car_request_keys WHERE player_id = ${id}`;
+      await tx`DELETE FROM seasonal_car_receipts WHERE player_id = ${id}`;
+      await tx`DELETE FROM housing_purchase_receipts WHERE player_id = ${id}`;
+      await tx`DELETE FROM heat_payment_events WHERE order_id IN (SELECT id FROM payment_orders WHERE player_id = ${id})`;
+      await tx`DELETE FROM payment_orders WHERE player_id = ${id}`;
+      await tx`DELETE FROM player_entitlements WHERE player_id = ${id}`;
+      await tx`DELETE FROM discord_links WHERE player_id = ${id}`;
+      await tx`DELETE FROM item_instances WHERE owner_player_id = ${id}`;
+      await tx`DELETE FROM owned_vehicles WHERE owner_player_id = ${id}`;
+      await tx`DELETE FROM owned_properties WHERE owner_player_id = ${id}`;
+      await tx`DELETE FROM players WHERE id = ${id}`;
+      return true;
+    });
   },
 
   async deleteAccount(id) {
