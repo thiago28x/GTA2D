@@ -4635,19 +4635,23 @@ function paintFoliageAt(point, force = false) {
   const chosenPalm = $("selPalmBrushStyle").value;
   const palette = foliageBrushKind === "palm"
     ? (chosenPalm ? [chosenPalm] : palmBrushTypes) : mixedTreeBrushTypes;
-  const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
-  if (!onCustomLand(x, z, 0, currentTerrain)) return;
-  const onBeach = isBeachPoint(x, z);
-  const created = createAssetObject(onBeach && !isPalmAsset(type)
-    ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
-  if (!created) return;
-  const { obj } = created;
-  obj.position.x = x;
-  obj.position.z = z;
-  obj.rotation.y = rotY;
-  if (!foliageStroke.tryPlace(obj)) return;
-  insertAssetObject(created, seed);
-  brushObjectsChanged = foliageStroke.changed = true;
+  // Clicks place at the cursor; drag dabs can retry within the brush area.
+  for (let attempt = 0; attempt < (force ? 1 : 6); attempt++) {
+    const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
+    if (!onCustomLand(x, z, 0, currentTerrain)) continue;
+    const onBeach = isBeachPoint(x, z);
+    const created = createAssetObject(onBeach && !isPalmAsset(type)
+      ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
+    if (!created) continue;
+    const { obj } = created;
+    obj.position.x = x;
+    obj.position.z = z;
+    obj.rotation.y = rotY;
+    if (!foliageStroke.tryPlace(obj)) continue;
+    insertAssetObject(created, seed);
+    brushObjectsChanged = foliageStroke.changed = true;
+    break;
+  }
 }
 
 function isBeachPoint(x, z) { return editorBeachPoint(x, z, currentTerrain); }

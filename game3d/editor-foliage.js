@@ -124,8 +124,8 @@ export function createFoliageClearance(roads, records, bounds, isFoliage, {index
   function include(obj, building = false) {
     const box = bounds(obj);
     if (box.empty) return;
-    reserve(footprint(obj, box));
-    if (!building && box.size.y * obj.scale.y >= 2) trunks.push(obj.position);
+    if (building) reserve(footprint(obj, box));
+    else if (box.size.y * obj.scale.y >= 2) trunks.push(obj.position);
   }
   for (const rec of records) {
     if (rec.deleted) continue;
@@ -153,8 +153,7 @@ export function createFoliageClearance(roads, records, bounds, isFoliage, {index
       const road = roadCandidates(candidate).find(p => overlaps(candidate, p));
       const neighbors=obstacleIndex?.candidates(candidate)??obstacles;
       if (!road && !neighbors.some(p => overlaps(candidate, p))) {
-        // Reserve immediately, including earlier dabs of this stroke.
-        reserve(candidate);
+        // Reserve the trunk immediately, including earlier dabs of this stroke.
         trunks.push(obj.position);
         return true;
       }

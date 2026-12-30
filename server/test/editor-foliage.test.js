@@ -43,13 +43,13 @@ test("small brush dabs avoid existing, same-stroke and automatically planted tre
   const roads = new EditorRoadFootprints();
   roads.trees.push(at(createLeafyTree(), -10, 0));
   const place = stroke(roads, [{ category: "foliage", obj: at(createLeafyTree(), 10, 0) }]);
-  expect(place(at(createLeafyTree(), -8, 0))).toBe(false);
-  expect(place(at(createLeafyTree(), 8, 0))).toBe(false);
+  expect(place(at(createLeafyTree(), -8.1, 0))).toBe(false);
+  expect(place(at(createLeafyTree(), 8.1, 0))).toBe(false);
   expect(place(at(createLeafyTree(), 0, 0))).toBe(true);
   expect(place(at(createLeafyTree(), 0, 0))).toBe(false);
   expect(place(at(createLeafyTree(), 1.4, 0))).toBe(false);
-  expect(place(at(createLeafyTree(), 3, 0))).toBe(false);
-  expect(place(at(createLeafyTree(), 4, 0))).toBe(true);
+  expect(place(at(createLeafyTree(), 3, 0))).toBe(true);
+  expect(place(at(createLeafyTree(), 4, 0))).toBe(false);
   const palm = x => at(createPalmMesh(THREE, "windward-low-lean"), x, 10, x < 0 ? Math.PI : 0);
   expect(place(palm(-0.7))).toBe(true);
   expect(place(palm(0.7))).toBe(false);
