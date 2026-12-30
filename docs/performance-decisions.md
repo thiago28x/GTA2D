@@ -6,7 +6,7 @@ Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), espec
 
 The mission adds a temporary rear-door presentation only during a crate handoff. It does not alter shared vehicle buffers, ordinary traffic models, simulation or quality settings; its small geometries and materials are disposed when closed or when the selected van changes. The existing solid shell remains behind a dark opening panel, so this is a shallow visual treatment rather than a modeled cargo interior. Focused mission animation checks cover opening, reset and disposal. Hardware render timings and manual in-game visual review are unmeasured; no performance improvement is claimed.
 
-**Current status (Dec 30)** — Tasks 1–5 integrated at `339c6e93`. Tasks 6–7 have scoped CPU improvements. Task 8 retained the original shader. Tasks 9 and 10 remain outside defaults after mixed measurements. See [ANA-CODEX-TODO.md](../ANA-CODEX-TODO.md). Historical Windows results apply to the measured scenes only.
+**Current status (Dec 30)** — Tasks 1–5 integrated at `339c6e93`. Tasks 6–7 have scoped CPU improvements. Task 8 retained the original shader. Tasks 9 and 10 remain outside defaults after mixed measurements. The [ten new investigation ideas](../ANA-CODEX-TODO.md) are unmeasured. Historical Windows results apply to the measured scenes only.
 
 ## Protect the gains
 

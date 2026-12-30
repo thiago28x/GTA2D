@@ -1,6 +1,76 @@
-# ANA / Codex — remaining Map 1 performance work
+# Map 1 performance investigations 11–20
 
-**Assignment:** Finish the remaining five investigations (tasks 6–10) on the existing `dev` branch, sequentially. Implement the safe, worthwhile optimizations fully, measure each one before committing, and document the outcome. Do not just deliver a list of suggestions. Main goals: better real GPU/frame performance and loading times on medium hardware, especially Vice Key (`vice-key-1`). Look at game-specific implementation details beyond basic draw distance/culling.
+**Research backlog · 2026-12-30 · dev `806b82df`**
+
+These ten hypotheses come from reading the current code alongside older game captures. None has been benchmarked or approved for implementation. The captures suggest situations to reproduce. Ignore their old shadows. For outcomes of tasks 1–10, use the [decision log](docs/performance-decisions.md).
+
+Start with **11** for everyday city CPU, **12** for night driving and **13** for possible first-shot stutter. Each has an existing point in the frame where we can count the suspected work before changing anything. Use the [measurement protocol](#beforeafter-measurement-protocol-mandatory-for-every-material-task) for any later comparison. Pin the actual spawn, camera and actor sequence as well as the seed. Task 10 showed how different first frames can hide or imitate a gain.
+
+### 11. Count pedestrians animated before the camera rejects them
+
+The [seaplane view](assets/landing/20-12-26/flying-gta.jpg) puts a long stretch of sidewalk and the pier in one shot. In `game3d/main.js`, `syncNamedNpcs` combines ambient pedestrians, police, named characters and waterfront activity. `game3d/npc-renderer.js` applies poses before `game3d/culling.js` checks distance. Mission cinematics can hide another subset just before drawing.
+
+**First check** — On a crowded street, count poses and attached props updated for actors later hidden by each gate. Repeat during a curbside handoff. If costly, investigate skipping only cosmetic pose work for guaranteed exclusions. Check the first visible pose, seated riders, passenger doors, falls, speech anchors and companion effects. Keep simulation live.
+
+### 12. Separate camera turns from streetlamp uploads
+
+In the [Grid Runner night shot](assets/showroom/customs/neon-grid-runner.webp), every halo faces the same camera. `game3d/night-lights.js` rewrites each visible halo matrix when the camera quaternion changes. Separately, `_syncStreetLamps` repacks several instance buffers when pole visibility changes in `game3d/culling.js`.
+
+**First check** — Compare a parked camera, a stationary pan and a drive across a culling boundary. Trace matrix writes, actual WebGL upload bytes, CPU and GPU time. Investigate carrying the shared billboard rotation once per draw if pans dominate. If boundary crossings dominate, inspect changed instance ranges instead. Preserve flicker, lamp order, bounds and the first frame after overview.
+
+### 13. Look for shader compilation when gunfire lights a painted car
+
+The [metallic cherry hood](assets/showroom/customs/paint-metallic-cherry.webp) shows a different highlight from the [classic muscle car](assets/showroom/photos/classicMuscle.webp). `cars3d/paint-finish.js` supplies finish-specific shader hooks. `game3d/shooting-fx.js` adds and removes point lights for muzzle flashes, rockets and explosions on top of the light sets in `game3d/night-lights.js`. A brief flash could require new programs across many visible materials.
+
+**First check** — Replay the same first shot and repeated burst beside stock and metallic cars, then repeat with sirens. Correlate light counts, program creation, link waits and frame p99. Investigate reuse only if stalls follow program changes. Keep every flash, avoid permanent inactive light slots and charge any preparation to startup.
+
+### 14. Check whether Pay ’n Spray draws two full scenes
+
+At the [Pay ’n Spray entrance](assets/landing/20-12-26/linguini-paynspray.jpg), follow the transition into the paint picker. `game3d/pay-n-spray.js` mounts a full-screen overlay and `game3d/respray-stage.js` creates its own WebGL renderer. The regular `renderGameScene` call in `game3d/main.js` has a separate draw gate. A failed preview can leave the world visible behind the menu.
+
+**First check** — Label draws by WebGL context during entry, idle selection, drag and exit. If the world still renders behind a fully opaque stage, investigate suppressing only covered draws. Measure the first uncovered frame too. Preserve gameplay, quote expiry, purchase confirmation, context failure fallback and automatic graphics settings.
+
+### 15. Find the cost of changing only a paint swatch
+
+Compare the [vinyl car](assets/showroom/customs/vinyl-itasha-ember.webp) with the cherry finish. `game3d/respray-stage.js` already coalesces input by animation frame, but `replaceCar` rebuilds a model, disposes its predecessor and measures bounds. `auto-shop/garage.js` can also finish loading vinyl art during selection.
+
+**First check** — Scrub colors on the same stock, HD and vinyl-equipped car. Separate model construction, bounds traversal, canvas rasterization, shader compile and upload. Identify which buffers actually change when only tint changes. Investigate retaining unchanged preview parts within one visit. Check late artwork, paint masks, door alignment, final shade and memory after close. Never mutate the driven car.
+
+### 16. Follow a waypoint from the route graph to each road arrow
+
+The minimap in the [flight capture](assets/landing/20-12-26/flying-gta.jpg) suggests a useful driving case. Pin a destination across the island and follow a divided road through a junction. `game3d/mission-nav.js` already caches routes and `game3d/mission-road-route.js` indexes segments. On route replacement, `TurnMarkers.place` in `game3d/turn-markers.js` calls `roadLaneOffsetAt` for each arrow, scanning sampled roads before reusing an old road plane.
+
+**First check** — Separate route search, lane lookup and minimap drawing on replan frames. Count segment tests. Could a conservative local query return the same nearest original road? Compare arrow positions and headings at width changes, ties, bridges and reroutes. Graph edges may differ from painted centerlines.
+
+### 17. Measure collision-list construction during aiming and rocket fire
+
+`game3d/main.js` builds combat targets for aim preview, actual shots and projectile effects. `game3d/shooting-fx.js` requests targets inside the rocket loop. The movement index in `shared/static-collider-index.js` supports small radii, so it cannot directly answer a long weapon sweep.
+
+**First check** — Compare aiming without firing, automatic fire and overlapping rockets on a dense block. Count full collider scans, temporary objects and GC pauses. Investigate ordered static candidates for the exact weapon range or swept segment. Keep moving targets fresh after each detonation, preserve blocker order and thin-pole exceptions, and always recheck actual shots.
+
+### 18. Trace one beach refill from the room to hidden meshes
+
+Behind the [diner parking lot](assets/showroom/customs/paint-metallic-cherry.webp) the beach occupies only a sliver of the view. When a registry changes, `shared/beach-collectibles.js` combines all registries and `shared/room.js` broadcasts a snapshot. `game3d/beach-collectibles-view.js` reuses matching IDs but constructs new multipart rigs before its distance check.
+
+**First check** — Record a refill with one player beside the water and another inland. Compare changed IDs, bytes, decode time, new mesh nodes and how many ever draw. If hidden rigs dominate, investigate separating pickup state from visual allocation. Measure the next fast approach for hitches. Preserve room time, protected visible finds, pending claims, reconnect and unknown catalog IDs.
+
+### 19. Check mobile speech bubbles for forced layout
+
+The [garage HUD](assets/landing/20-12-26/linguini-paynspray.jpg) shows how many screen regions can compete with an interaction prompt. On touch, `game3d/world-speech.js` requests obstacle bounds while speech is active. `touchSpeechObstacles` in `game3d/mobile-hud.js` queries multiple elements and reads their rectangles. `game3d/main.js` also changes prompts and reads their dimensions.
+
+**First check** — Capture a phone browser trace with silence, ambient speech and a moving conversation beside a vehicle. Attribute layout flushes to specific reads after writes. Investigate grouping reads or reusing unchanged bounds only if layout time spikes. Verify animated notices, translated text, dialogue, rotation, safe areas and touch targets.
+
+### 20. Count audio automation after leaving a vehicle
+
+Use the [seaplane](assets/landing/20-12-26/flying-gta.jpg), a sampled road car and a walk along the diner frontage. Once audio is running, `updateSfx` in `game3d/main.js` calls `fadeDrivingLoops` repeatedly on foot. It schedules zero targets for engine, road, propeller, rotor and other channels alongside the sampled audio lifecycle in `cars3d/studio-engine.js`.
+
+**First check** — Count repeated Web Audio events per second and measure main-thread and audio-thread work after the fade settles. Investigate scheduling unchanged fades only on transitions if the browser still spends time on them. Listen for clicks or stale loops across rapid reboarding, failed sample loads, mute, focus changes and Pay ’n Spray.
+
+---
+
+## Historical brief for tasks 6–10
+
+**Original assignment (closed):** Finish the remaining five investigations (tasks 6–10) on the existing `dev` branch, sequentially. Implement the safe, worthwhile optimizations fully, measure each one before committing, and document the outcome. Do not just deliver a list of suggestions. Main goals: better real GPU/frame performance and loading times on medium hardware, especially Vice Key (`vice-key-1`). Look at game-specific implementation details beyond basic draw distance/culling.
 
 ## Start here
 
