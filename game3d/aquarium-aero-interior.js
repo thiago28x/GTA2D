@@ -7,6 +7,7 @@ import { homePropSpec } from "../shared/home-prop-catalog.js";
 import { createSignLettering } from "../buildings3d/world-sign.js";
 import { landmarkText, buildServiceInterior, buildServicePropMesh } from "./service-interior.js";
 import { Batch } from "./home-interior.js";
+import { noonSkyAtmosphere } from "./day-night.js";
 import { addAeroWater } from "./aquarium-aero-water.js";
 
 export const AERO_AQUARIUM_ID = "deepEndAquariumAero";
@@ -15,34 +16,9 @@ const PI = Math.PI, TAU = PI*2;
 const aqua="#09c3e2", mint="#65e2cc", pearl="#f2fffd", chrome="#bde7ed", lime="#a9da46", blue="#176cbe";
 const lightTheme=AERO_WAVE_LIGHT;
 export const aeroAquariumPlan=tidalWaveAeroPlan;
-// Procedural Dreamcast-like summer sky for the open glass canopy.
-function summerSky(){
-  const w=512,h=256,data=new Uint8Array(w*h*4);
-  const clouds=[[.10,.42,.060,.080],[.19,.39,.054,.085],[.25,.43,.060,.060],
-    [.46,.24,.045,.075],[.51,.20,.052,.085],[.57,.25,.064,.055],
-    [.75,.44,.077,.082],[.83,.39,.057,.083],[.89,.45,.058,.058],
-    [.04,.74,.065,.061],[.12,.70,.070,.079],[.91,.70,.063,.070]];
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const u=x/(w-1),v=y/(h-1),wi=(y*w+x)*4;
-    let r=34+v*148,g=156+v*75,b=235+v*17;
-    const day=Math.max(0,1-Math.hypot((u-.19)*1.6,(v-.19)*1.25)*1.7);
-    r+=day*35;g+=day*22;b+=day*8;
-    let puff=0;
-    for(const [cx,cy,rx,ry] of clouds){
-      const q=((u-cx)/rx)**2+((v-cy)/ry)**2;
-      const soft=Math.min(1,Math.max(0,(1.06-q)*3.3));
-      puff=Math.max(puff,soft*soft*(3-2*soft));
-    }
-    const cloud=puff*.91;
-    data[wi]=Math.min(255,r+(255-r)*cloud);data[wi+1]=Math.min(255,g+(255-g)*cloud);data[wi+2]=Math.min(255,b+(255-b)*cloud);data[wi+3]=255;
-  }
-  const tex=new THREE.DataTexture(data,w,h,THREE.RGBAFormat);
-  tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=true;tex.minFilter=THREE.LinearFilter;
-  tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
-}
 let skyAtmosphere;
 export function getAeroAquariumAtmosphere(){
-  return skyAtmosphere??=Object.freeze({...lightTheme,background:summerSky(),postProfile:"daylit",
+  return skyAtmosphere??=Object.freeze({...lightTheme,background:new THREE.Color(lightTheme.background),worldSky:noonSkyAtmosphere(),postProfile:"daylit",
     sunPosition:Object.freeze([-32,56,26]),hemiColor:0xd7f4ff,hemiGroundColor:0xa7c9ce});
 }
 

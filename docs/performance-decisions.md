@@ -262,3 +262,7 @@ Keep the single-storey shell on the existing landmark with opaque color batches 
 Aqua Paradise follow-up. The saved Vice Key seed substituted Sunny Canary colors at placement. Preserve the authored palette during placement and preview generation. Verified generated mesh colors on the saved seed. No geometry or frame loop changes.
 
 Aqua Paradise interior exit marker uses one static vertex-colored arch and one two-sided lettering mesh in the existing decor disposal scope. No new lights, textures or per-frame work. Checked both sides in the Chrome room preview. Hardware timings unmeasured.
+
+## Aqua Paradise daylight sky, 2026-12-30
+
+Replace the static 512×256 painted backdrop with the existing sky dome and cloud field for this room. The visible sky now costs cloud motion and sky draws during perspective visits. Cull clouds against the room camera frustum and hide the sky in overview. Reparent only the sky at the fade, preserving the hidden exterior parent, other rooms' clock-only path and the outdoor field's geometry, shader and drift. Reuse noon palette samples across visits. Chrome room preview at outdoor midnight and focused transition tests verified daylight and palette restoration. Frame and hardware GPU costs unmeasured.

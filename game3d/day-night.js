@@ -262,6 +262,18 @@ function colorAt(keys, time, target) {
   return target.set(keys[0][1]);
 }
 
+// Sample the same clear midday palette without changing the simulation clock.
+export function noonSkyAtmosphere() {
+  const noon = keys => colorAt(keys, .5, new THREE.Color());
+  return {
+    zenithColor: noon(SKY_ZENITH_KEYS), midColor: noon(SKY_KEYS),
+    horizonColor: noon(SKY_HORIZON_KEYS), sunColor: noon(SUN_KEYS),
+    sunDir: new THREE.Vector3(0, 1, 0), sunIntensity: .9,
+    cloudTopColor: noon(CLOUD_TOP_KEYS), cloudMidColor: noon(CLOUD_MID_KEYS),
+    cloudShadowColor: noon(CLOUD_SHADOW_KEYS),
+  };
+}
+
 function getPhase(time) {
   if (time >= 0.20 && time <= 0.30) return "dawn";
   if (time >= 0.70 && time <= 0.80) return "sunset";

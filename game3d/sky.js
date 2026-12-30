@@ -387,6 +387,17 @@ export class SkyWeatherSystem {
     }
   }
 
+  // Only the sky leaves the hidden exterior during open-air room visits.
+  // The outdoor clock supplies fresh uniforms on the first frame back.
+  setRoomSky(scene, atmosphere) {
+    const active = Boolean(atmosphere);
+    const parent = active ? scene : this.scene;
+    if (!active && this.group.parent === parent) return;
+    if (this.group.parent !== parent) parent.add(this.group);
+    if (active) this.setAtmosphere(atmosphere);
+    for (const { mesh } of this.clouds) mesh.frustumCulled = active;
+  }
+
   /** Apply time-of-day sky gradient & cloud palette colors. */
   setAtmosphere({
     zenithColor,

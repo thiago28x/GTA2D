@@ -1331,7 +1331,7 @@ function setOutdoorVisible(visible) {
   waypointMarker.group.visible = street && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
   ownedBayMarkers?.setVisible(street);
   if (nightLights?.group) nightLights.group.visible = visible;
-  if (skyWeather?.group) skyWeather.group.visible = visible;
+  skyWeather.setRoomSky(renderer.scene, visible ? null : interiorWorld?.atmosphere?.worldSky);
   ambientPlane?.setVisible(visible);
 }
 function enterInteriorLocal(msg) {
@@ -6768,7 +6768,8 @@ function tick(now) {
     // Water motion uses the previous frame's vehicle visibility and wave time.
     drawDistance.updateVehicles(renderer.target.x, renderer.target.z, worldVehicles.list, activeVehicle);
     island.water.advanceTime(dt);
-    skyWeather.advanceTime(dt);
+    if (roomAtmos?.worldSky) skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
+    else skyWeather.advanceTime(dt);
     nightLights.advanceTime(dt, timeState.worldTime);
   }
   ambientPlane.update(dt, { isOverview: renderer.mode === "overview" });

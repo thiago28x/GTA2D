@@ -135,3 +135,40 @@ test("hidden vehicle range checks keep boat motion eligible without culling scen
   expect(scenery.visible).toBe(false);
   expect(boats.map(b => b.group.visible)).toEqual([false, true, true]);
 });
+
+test("Aqua Paradise borrows the world clouds at noon and returns them to the outdoor clock", async () => {
+  const { SkyWeatherSystem } = await import("../../game3d/sky.js");
+  const { DayNightController } = await import("../../game3d/day-night.js");
+  const { getAeroAquariumAtmosphere } = await import("../../game3d/aquarium-aero-interior.js");
+  const scene = new THREE.Scene(), exterior = new OutdoorScene(scene);
+  const sky = new SkyWeatherSystem(exterior.group);
+  const clock = new DayNightController({ scene, skyWeather: sky });
+  const camera = new THREE.PerspectiveCamera();
+  const cloud = sky.clouds[0].mesh;
+  clock.setManualOverride(.5);
+  clock.update(0);
+  const noon = sky.cloudUniforms.uTopColor.value.clone();
+  clock.setManualOverride(0);
+  clock.update(0);
+  const night = sky.cloudUniforms.uTopColor.value.clone();
+  expect(night.equals(noon)).toBe(false);
+
+  const room = getAeroAquariumAtmosphere();
+  exterior.setVisible(false);
+  sky.setRoomSky(scene, room.worldSky);
+  clock.update(1, room.background, false);
+  sky.update(1, camera);
+  expect(isDrawn(scene, cloud)).toBe(true);
+  expect(sky.cloudUniforms.uTopColor.value).toEqual(noon);
+  expect(sky.skyUniforms.uNightAmount.value).toBe(0);
+  expect(clock.worldTime).toBe(0);
+  sky.update(0, camera, { isOverview: true });
+  expect(isDrawn(scene, cloud)).toBe(false);
+  sky.update(0, camera);
+  sky.setRoomSky(scene, null);
+  expect(isDrawn(scene, cloud)).toBe(false);
+  exterior.setVisible(true);
+  clock.update(0);
+  expect(isDrawn(scene, cloud)).toBe(true);
+  expect(sky.cloudUniforms.uTopColor.value).toEqual(night);
+});
