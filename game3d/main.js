@@ -119,7 +119,7 @@ import {
   deriveDoors,
   interiorColliders,
 } from "../shared/interiors.js";
-import { isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
+import { hasReachedNavigationDestination, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { createMinimapHud, isMinimapVisible } from "./minimap-hud.js";
 import { createMusicController, isWaterVehicleAfloat } from "./music-controller.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
@@ -6773,6 +6773,7 @@ function tick(now) {
     nightLights.advanceTime(dt, timeState.worldTime);
   }
   ambientPlane.update(dt, { isOverview: renderer.mode === "overview" });
+  if (!interiorState && mapWaypoint && hasReachedNavigationDestination(player, mapWaypoint)) setMapWaypoint(null);
   // Visible but unfocused window: keep sim/network at full rate, draw at
   // ~10 FPS so a backgrounded game doesn't burn GPU. Hidden tabs already
   // get no rAF at all from the browser.

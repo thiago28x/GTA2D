@@ -7,6 +7,14 @@ import { buildMissionRoadGraph, findMissionRoadRoute } from "./mission-road-rout
 import { TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT } from "../shared/wake-up-broke.js";
 
 export const WAYPOINT_COLOR = "#8b5cf6";
+export const NAV_ARRIVAL_RADIUS = 8;
+
+export function hasReachedNavigationDestination(player, destination) {
+  if (!player || !destination || !Number.isFinite(player.x) || !Number.isFinite(player.z) ||
+      !Number.isFinite(destination.x) || !Number.isFinite(destination.z)) return false;
+  const radius = Math.max(NAV_ARRIVAL_RADIUS, Number.isFinite(destination.radius) ? destination.radius : 0);
+  return Math.hypot(player.x - destination.x, player.z - destination.z) <= radius;
+}
 
 export function isDrivingTravisCar({ isInVehicle, vehicle, storyVehicleId, storyPaint }) {
   if (!isInVehicle || !vehicle) return false;
@@ -128,7 +136,7 @@ export class MissionNav {
   }
 
   route(player, objective, { connectDestination = false } = {}) {
-    if (!objective || !player || !this.sampledRoads) {
+    if (!objective || !player || !this.sampledRoads || hasReachedNavigationDestination(player, objective)) {
       this.cached = null;
       return null;
     }

@@ -319,3 +319,8 @@ Current `server/services/waifu-push.js` uses `web-push` (VAPID endpoints in `wai
 3. **Google Play Developer account type:** Personal vs. Organization (affects closed-testing requirements before production).
 4. **Play Store feature gating:** Ship companion chat/subscription & casino mini-games enabled on day one in Play Store, or gate specific features for initial review?
 5. **Local asset budget:** Exact split between assets bundled inside the AAB vs. streamed from CDN.
+
+
+
+
+
