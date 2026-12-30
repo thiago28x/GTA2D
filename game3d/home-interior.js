@@ -10,6 +10,7 @@ import { buildHomeUtilityProp } from "./home-utility-props.js";
 import { homePropSpec,mountHomeFixture } from "../shared/home-prop-catalog.js";
 import {activityFixtureKey,buildHingedFridge,buildHomeActivityProp,createHomeFurnitureMotion} from "./home-furniture-motion.js";
 import { azulejoInk, buildAzulejoArch, buildAzulejoDado } from "./azulejo-interior-details.js";
+import { FLOOR_RASTER_TILE, floorRasterBuckets } from "./floor-raster-buckets.js";
 
 export const HOME_ATMOSPHERE = Object.freeze({
   postProfile: "home",
@@ -22,6 +23,7 @@ const mix = (a, b, f) => a + (b - a) * f;
 const mod = (n, d) => ((n % d) + d) % d;
 const noise = (x, y) => ((Math.imul(x + 271, 1610612741) ^ Math.imul(y + 37, 805306457)) >>> 0) / 4294967295;
 const cLinear = new Map();
+const MAX_BATCH_MEMO_VERTICES = 4096;
 const tColor = new THREE.Color();
 function linear(color) {
   if (!cLinear.has(color)) cLinear.set(color, tColor.set(color ?? 0xffffff).toArray());
@@ -91,28 +93,53 @@ function cylinderShape(top,bottom,height) {
   return [cylinders.get(key),r,height,r];
 }
 export class Batch {
-  constructor(lights,walls,ambient=1){this.pos=[];this.colors=[];this.lights=lights;this.walls=walls;this.ambient=ambient;}
+  constructor(lights,walls,ambient=1){
+    this.pos=[];this.colors=[];this.lights=lights;this.walls=walls;this.ambient=ambient;
+    this._stamp=0;
+  }
   push(geometry,w,h,d,x,y,z,color,o={}){
     if(!geometry||w<=0||h<=0||d<=0)return;
     const base=linear(color),p=geometry.attributes.position,n=geometry.attributes.normal;
     const matrix=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.rotX??0,o.rotY??0,o.rotZ??0));
     const local=new THREE.Vector3(),normal=new THREE.Vector3(),scale=new THREE.Vector3(w,h,d),index=geometry.index;
     const sample=[0,0,0];
-    const lightAt=(px,pz,py)=>bounce(this.lights,this.walls,px,pz,sample,py);
-    lightAt(x,z,y);
+    const perVertexLight=o.sampleVertices||w>1.45||d>1.45;
+    if(!perVertexLight)bounce(this.lights,this.walls,x,z,sample,y);
+    const e=clamp(o.glow??0,0,1);
+    // A part's transform and light at a vertex depend on its position and
+    // normal, never the triangle using the index. Reuse within this push
+    // but keep the expanded triangle sequence and Float32 output unchanged.
+    const reuse=index&&p.count<=MAX_BATCH_MEMO_VERTICES;
+    if(reuse&&(!this._vertexMarks||this._vertexMarks.length<p.count)){
+      this._vertexMarks=new Uint32Array(p.count);
+      this._vertexValues=new Float64Array(p.count*6);
+    }
+    if(reuse&&this._stamp===0xffffffff){this._vertexMarks.fill(0);this._stamp=0;}
+    const stamp=reuse?++this._stamp:0,marks=this._vertexMarks,values=this._vertexValues;
     for(let i=0;i<(index?.count??p.count);i++){
-      const j=index?index.getX(i):i;
+      const j=index?index.getX(i):i,k=j*6;
+      if(reuse&&marks[j]===stamp){
+        this.pos.push(values[k],values[k+1],values[k+2]);
+        this.colors.push(values[k+3],values[k+4],values[k+5]);
+        continue;
+      }
       local.fromBufferAttribute(p,j).multiply(scale).applyMatrix4(matrix);
       const px=local.x+x,py=local.y+y,pz=local.z+z;
       normal.fromBufferAttribute(n,j).transformDirection(matrix);
       const f=(.43+.49*Math.max(0,normal.y)+.12*Math.max(0,-normal.x)+.16*Math.max(0,normal.z))*this.ambient;
-      if(o.sampleVertices||w>1.45||d>1.45)lightAt(o.sampleVertices?px:px*.88+x*.12,o.sampleVertices?pz:pz*.88+z*.12,py);
-      const e=clamp(o.glow??0,0,1);
+      if(perVertexLight)bounce(this.lights,this.walls,o.sampleVertices?px:px*.88+x*.12,
+        o.sampleVertices?pz:pz*.88+z*.12,sample,py);
       const depthTint=normal.y>.6?0:.031;
+      const red=base[0]*(mix(f,1,e)+sample[0]*.42)+sample[0]*.037,
+        green=base[1]*(mix(f,1,e)+sample[1]*.38)+sample[1]*.026,
+        blue=base[2]*(mix(f+depthTint,1,e)+sample[2]*.40)+sample[2]*.022;
+      if(reuse){
+        marks[j]=stamp;
+        values[k]=px;values[k+1]=py;values[k+2]=pz;
+        values[k+3]=red;values[k+4]=green;values[k+5]=blue;
+      }
       this.pos.push(px,py,pz);
-      this.colors.push(base[0]*(mix(f,1,e)+sample[0]*.42)+sample[0]*.037,
-                       base[1]*(mix(f,1,e)+sample[1]*.38)+sample[1]*.026,
-                       base[2]*(mix(f+depthTint,1,e)+sample[2]*.40)+sample[2]*.022);
+      this.colors.push(red,green,blue);
     }
   }
   api(origin, lights=this.lights) {
@@ -152,6 +179,7 @@ export class Batch {
     };
   }
   addTo(group,name){
+    this._vertexMarks=this._vertexValues=null;
     if(!this.pos.length)return null;
     const g=new THREE.BufferGeometry();
     g.setAttribute("position",new THREE.Float32BufferAttribute(this.pos,3));
@@ -233,15 +261,30 @@ function buildFloor(group,polys,palette,lights,walls,obstacles){
   const data=new Uint8Array(nx*nz*4);
   const floorSources=polys.map(f=>({...f,bounds:[Math.min(...f.poly.map(p=>p[0])),Math.max(...f.poly.map(p=>p[0])),Math.min(...f.poly.map(p=>p[1])),Math.max(...f.poly.map(p=>p[1]))],tint:floorSwatch(f,palette)}));
   const near=(w,x,z,r)=>x>w.loX-r&&x<w.hiX+r&&z>w.loZ-r&&z<w.hiZ+r;
+  const xsByPixel=Array.from({length:nx},(_,i)=>left+(i+.5)*w/nx);
+  const zsByPixel=Array.from({length:nz},(_,j)=>back+(j+.5)*d/nz);
+  const bucket=(entries,bounds)=>floorRasterBuckets(xsByPixel,zsByPixel,entries,bounds);
+  const finishTiles=bucket(floorSources,f=>[f.bounds[0],f.bounds[2],f.bounds[1],f.bounds[3]]);
+  const shadeTiles=bucket(walls,w=>[w.loX-.17,w.loZ-.17,w.hiX+.17,w.hiZ+.17]);
+  const obstacleTiles=bucket(obstacles,o=>[o.x-o.halfW-.035,o.z-o.halfD-.035,o.x+o.halfW+.035,o.z+o.halfD+.035]);
+  const lightTiles=bucket(lights,l=>{
+    const r=Math.abs(l.radius);
+    return [l.x-r,l.z-r,l.x+r,l.z+r];
+  });
   const ceramic=polys.some(f=>f.finish==="azulejo")?[palette.floorCeramic??"#edddba",palette.ceramicInk??"#263f69",palette.ceramicBlue??"#346394","#b0824e"].map(srgb):null;
   const sample=[0,0,0],shadow=[0,.018,.034],glow=[.17,.15,.13];
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
-    const x=left+(i+.5)*w/nx,z=back+(j+.5)*d/nz;
-    const f=floorSources.find(({poly,bounds:[l,r,b,t]})=>x>=l&&x<=r&&z>=b&&z<=t&&contains(poly,x,z));
+    const x=xsByPixel[i],z=zsByPixel[j],ti=(i/FLOOR_RASTER_TILE)|0,tj=(j/FLOOR_RASTER_TILE)|0;
+    let f;
+    for(const candidate of finishTiles[tj][ti]){
+      const [l,r,b,t]=candidate.bounds;
+      if(x>=l&&x<=r&&z>=b&&z<=t&&contains(candidate.poly,x,z)){f=candidate;break;}
+    }
     if(!f)continue;
-    const lit=bounce(lights,walls,x,z,sample);
-    const wallShade=walls.some(a=>near(a,x,z,.17)&&distanceToSegment(x,z,a)<.12)? .79:1;
-    const under=obstacles.some(o=>Math.abs(x-o.x)<o.halfW+.035 && Math.abs(z-o.z)<o.halfD+.035)? .83 : 1;
+    const lit=bounce(lightTiles[tj][ti],walls,x,z,sample);
+    let wallShade=1,under=1;
+    for(const a of shadeTiles[tj][ti])if(near(a,x,z,.17)&&distanceToSegment(x,z,a)<.12){wallShade=.79;break;}
+    for(const o of obstacleTiles[tj][ti])if(Math.abs(x-o.x)<o.halfW+.035&&Math.abs(z-o.z)<o.halfD+.035){under=.83;break;}
     const fvalue=floorSample(f,x,z)*wallShade*under*(.725+lit*.22);
     const k=((nz-j-1)*nx+i)*4;
     // Neutral falloff plus the actual catalog shade (incandescent orange,

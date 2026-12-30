@@ -23,6 +23,7 @@ import {auditoriumBank,interiorFloorHeight} from "../shared/interior-floor-profi
 import {auditoriumFloorMesh,buildAuditoriumSkirting} from "./auditorium-floor.js";
 import {makeRoomFocus,roomFocusLayer} from "./interior-room-focus.js";
 import {closestFocusWall,roomFocusCeilings} from "./interior-focus-mesh.js";
+import {FLOOR_RASTER_TILE,floorRasterBuckets} from "./floor-raster-buckets.js";
 
 const landmarkDefaults=makeUiTranslator(LANDMARK_COPY);
 const landmarkText=(source,locale=currentLanguage())=>{
@@ -62,15 +63,25 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
   const zones=[{x:cx,z:cz,w:plan.width,d:plan.depth,finish:baseFinish,color:p.floor},...plan.zones]
     .map(z=>({...z,rgb:channels(z.color??p.floor)}));
   const obstacles=props.filter(p=>p.solid).map(p=>({...p,c:Math.cos(p.heading||0),s:Math.sin(p.heading||0)}));
+  const xs=Array.from({length:px},(_,i)=>cx+(i+.5)*plan.width/px-hw);
+  const zs=Array.from({length:pz},(_,j)=>cz+(pz-j-.5)*plan.depth/pz-hd);
+  const bounds=(x,z,w,d)=>[x-w,z-d,x+w,z+d];
+  const zoneTiles=floorRasterBuckets(xs,zs,zones.slice(1),q=>bounds(q.x,q.z,q.w/2,q.d/2));
+  const obstacleTiles=floorRasterBuckets(xs,zs,obstacles,o=>{
+    const c=Math.abs(o.c),s=Math.abs(o.s),w=o.w/2+.11,d=o.d/2+.11;
+    return bounds(o.x,o.z,c*w+s*d,s*w+c*d);
+  });
   const casino=plan.style==="casino", landmark=plan.style==="landmark", usePools=casino||landmark;
   const lampColors=usePools?[]:lamps.map(l=>({...l,colors:channels(l.tintCss)}));
   const jungle=isJungleAquarium(plan)?aquariumJungleFloor(plan):null;
+  const themeFloor=landmark?landmarkTheme(plan).floor:1;
+  const mod=(v,m)=>((v%m)+m)%m;
   for(let j=0;j<pz;j++)for(let i=0;i<px;i++){
-    const x=cx+(i+.5)*plan.width/px-hw,z=cz+(pz-j-.5)*plan.depth/pz-hd;
-    let zone=zones[0];for(let k=1;k<zones.length;k++)if(inside(x,z,zones[k]))zone=zones[k];
+    const x=xs[i],z=zs[j],ti=(i/FLOOR_RASTER_TILE)|0,tj=(j/FLOOR_RASTER_TILE)|0;
+    let zone=zones[0];
+    for(const candidate of zoneTiles[tj][ti])if(inside(x,z,candidate))zone=candidate;
     const natural=jungle&&(zone.finish==="rainstone"||zone.finish==="grotto"||zone.finish==="sharkbed");
     const n=noise(i,j), grain=noise(Math.floor(i/4),Math.floor(j/6)),fx=x-cx+hw,fz=z-cz+hd;
-    const mod=(v,m)=>((v%m)+m)%m;
     let shade=.91+(n-.5)*.095+grain*.06;
     if(natural)shade=.99;
     else if(zone.finish==="tile"){
@@ -112,12 +123,12 @@ function floorTexture(plan,p,props,lamps,{x:cx=0,z:cz=0,walls=[],baseFinish="con
     }
     const edge=Math.min(hw-Math.abs(x-cx),hd-Math.abs(z-cz));
     if(edge<.12)shade*=.75;
-    for(const o of obstacles){
+    for(const o of obstacleTiles[tj][ti]){
       const dx=x-o.x,dz=z-o.z,u=o.c*dx-o.s*dz,v=o.s*dx+o.c*dz;
       if(Math.abs(u)<o.w/2+.11&&Math.abs(v)<o.d/2+.11){shade*=.75;break;}
     }
     if(casino)shade*=.28;
-    else if(landmark)shade*=landmarkTheme(plan).floor;
+    else if(landmark)shade*=themeFloor;
     const paint=natural?jungle(x,z,i,j,zone.finish,zone.rgb):null;
     const r0=paint==null?zone.rgb[0]:(paint>>16)&255;
     const g0=paint==null?zone.rgb[1]:(paint>>8)&255;
@@ -361,7 +372,8 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
     mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);group.add(mesh);return mesh;
   };
-  const groundTexture=floorTexture(plan,p,props.filter(o=>o.level!=="mezzanine"),groundLights,
+  const groundProps=props.filter(o=>o.level!=="mezzanine");
+  const groundTexture=floorTexture(plan,p,groundProps,groundLights,
     {walls:groundWalls,baseFinish:landmark?landmarkTheme(plan).finish:"concrete"});
   if(plan.floorProfile){
     textures.push(groundTexture);
@@ -380,7 +392,7 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
     const wx=(f.minX+f.maxX)*.5,wz=(f.minZ+f.maxZ)*.5;
     const patch={...plan,width:f.maxX-f.minX,depth:f.maxZ-f.minZ};
     texturedFloor(patch.width,patch.depth,wx,.003,wz,
-      floorTexture(patch,p,props.filter(o=>o.level!=="mezzanine"),groundLights,{x:wx,z:wz,walls:groundWalls,baseFinish:f.baseFinish}));
+      floorTexture(patch,p,groundProps,groundLights,{x:wx,z:wz,walls:groundWalls,baseFinish:f.baseFinish}));
   }
   const wing=plan.cinemaPrivacy?.wing;
   if(wing){
