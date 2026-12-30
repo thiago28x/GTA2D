@@ -43,14 +43,14 @@ function validatePatch(b) {
 
 // Shared dashboard operations are available with either existing direct
 // local authorization or the independent, verified remote admin session.
-const DASHBOARD_READS = new Set(["/admin/users", "/admin/economy", "/admin/analytics", "/admin/devices", "/admin/regions", "/admin/settings"]);
+const DASHBOARD_READS = new Set(["/admin/chat-reports", "/admin/users", "/admin/economy", "/admin/analytics", "/admin/devices", "/admin/regions", "/admin/settings"]);
 const DASHBOARD_USER = /^\/admin\/users\/[^/]+$/;
 const DASHBOARD_ISLAND = /^\/admin\/regions\/[a-z0-9-]+$/;
 const DASHBOARD_USER_ACTION = /^\/admin\/users\/[^/]+\/(ban|unban|kick|logout|login-as)$/;
 function sharedDashboardOperation(method, pathname) {
   if (method === "GET") return DASHBOARD_READS.has(pathname) || DASHBOARD_USER.test(pathname);
   if (method === "PATCH") return pathname === "/admin/settings" || DASHBOARD_ISLAND.test(pathname) || DASHBOARD_USER.test(pathname);
-  if (method === "POST") return pathname === "/admin/users/test-user" || DASHBOARD_USER_ACTION.test(pathname);
+  if (method === "POST") return pathname === "/admin/chat-reports" || pathname === "/admin/users/test-user" || DASHBOARD_USER_ACTION.test(pathname);
   return false;
 }
 
@@ -60,6 +60,7 @@ export function createAdminRoutes({
   store,
   online,
   kickPlayer,
+  removeChatMessage,
   getSettings,
   updateSettings,
   getRegions,
@@ -82,6 +83,16 @@ export function createAdminRoutes({
       : { id: "localhost", username: "localhost", role: "admin" };
 
     const parts = url.pathname.split("/").filter(Boolean); // admin, users/settings, :id, action?
+    if (url.pathname === "/admin/chat-reports") {
+      if (req.method === "GET") return json({ reports: await store.listChatReports() }, 200, cors);
+      if (req.method !== "POST") return err(405, "method_not_allowed", "Method not allowed.", cors);
+      const { value } = await readJson(req);
+      if (typeof value?.id !== "string" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value.id)
+          || typeof value.remove !== "boolean") return err(400, "invalid", "Invalid report.", cors);
+      const resolved = await store.resolveChatReport(value.id, value.remove);
+      if (resolved && value.remove) removeChatMessage(value.id);
+      return json({ ok: true }, 200, cors);
+    }
     if (url.pathname === "/admin/economy") {
       if (req.method !== "GET") return err(405, "method_not_allowed", "Read-only dashboard.", cors);
       const prices=buildEconomyDashboard(getEconomyInputs());

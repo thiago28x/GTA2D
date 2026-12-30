@@ -532,6 +532,11 @@
     <button class="tab" id="changelog-tab" role="tab" aria-controls="changelog-panel" aria-selected="false">Changelog</button>
   </nav>
   <section class="panel" id="users-panel" role="tabpanel" aria-labelledby="users-tab">
+    <details id="chat-review">
+      <summary>Chat reports</summary>
+      <button id="refresh-reports" type="button">Refresh reports</button>
+      <div id="chat-reports"></div>
+    </details>
     <div class="users-tools">
       <input id="q" type="search" placeholder="Search username or email…" aria-label="Search users" autocomplete="off">
       <button id="refresh">Refresh</button>

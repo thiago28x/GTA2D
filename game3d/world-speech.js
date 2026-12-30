@@ -259,7 +259,12 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     clearPrimary();
   }
 
-  return {npc,companion,player,update,clear,clearNpc,talk,advance,dismiss,
+  function clearPlayers() {
+    for (const [key,line] of lines) if (line.kind === "player") remove(key,line);
+    if (primary?.kind === "player") clearPrimary();
+  }
+
+  return {npc,companion,player,update,clear,clearNpc,clearPlayers,talk,advance,dismiss,
     get talking() { return Boolean(focused); },
     get companionTalking(){return focused?.kind==="companion";},
     get hasNext() { return Boolean(focused?.remaining.length); },
