@@ -34,6 +34,7 @@ const POST_FRAG = /* glsl */ `
   uniform sampler2D tDepth;
   uniform sampler2D tNormal;
   uniform sampler2D tBloom;
+  uniform bool uBloomEnabled;
   uniform vec2 uTexelSize;
   uniform vec2 uProjScale;
   uniform float uVisualPolish;
@@ -211,22 +212,24 @@ const POST_FRAG = /* glsl */ `
       worldGraded = mix(worldGraded, sCurve, mix(mix(0.15, 0.12, uNightAmount), 0.055, uDaylitInterior));
       base = mix(worldGraded, base, skyMask * (1.0 - uInteriorMode));
 
-      // Wide multi-pass selective bloom with soft highlight rolloff so neon/lamps keep rich color.
-      vec3 wideBloom = texture2D(tBloom, vUv).rgb;
-      float bloomGain = mix(0.24, 0.52, uTwilight);
-      bloomGain = mix(bloomGain, 0.72, uNightAmount);
-      bloomGain = mix(bloomGain, 0.84, uInteriorMode);
-      // The mall is a daylit white-tile space; only its true highlights glow.
-      bloomGain = mix(bloomGain, 0.15, uDaylitInterior);
-      vec3 softBloom = (wideBloom * bloomGain) / (1.0 + wideBloom * 0.36);
-      base += softBloom;
+      if (uBloomEnabled) {
+        // Wide multi-pass selective bloom with soft highlight rolloff so neon/lamps keep rich color.
+        vec3 wideBloom = texture2D(tBloom, vUv).rgb;
+        float bloomGain = mix(0.24, 0.52, uTwilight);
+        bloomGain = mix(bloomGain, 0.72, uNightAmount);
+        bloomGain = mix(bloomGain, 0.84, uInteriorMode);
+        // The mall is a daylit white-tile space; only its true highlights glow.
+        bloomGain = mix(bloomGain, 0.15, uDaylitInterior);
+        vec3 softBloom = (wideBloom * bloomGain) / (1.0 + wideBloom * 0.36);
+        base += softBloom;
+      }
 
       // Soft highlight shoulder + very light viewport framing vignette.
       base = base / (1.0 + max(base - vec3(0.88), vec3(0.0)) * 0.30);
       vec2 vCentered = vUv * 2.0 - 1.0;
       float vig = 1.0 - dot(vCentered, vCentered) * mix(0.055, 0.095, max(uNightAmount, uInteriorMode));
       base *= clamp(vig, 0.82, 1.0);
-    } else {
+    } else if (uBloomEnabled) {
       vec2 blurStep = uTexelSize * 2.0;
       vec3 bloom = vec3(0.0);
       float bloomThresh = mix(mix(0.78, 0.68, uInteriorMode), 0.96, uDaylitInterior);
@@ -429,6 +432,7 @@ export class PixelGameRenderer {
       tDepth: { value: null },
       tNormal: { value: null },
       tBloom: { value: null },
+      uBloomEnabled: { value: true },
       uTexelSize: { value: new THREE.Vector2(1 / 320, 1 / 180) },
       uProjScale: { value: new THREE.Vector2(0.85, 0.5) },
       uVisualPolish: { value: 1.0 },
@@ -640,6 +644,8 @@ export class PixelGameRenderer {
   }
 
   setInteriorPostProfile(profile) {
+    // Homes already bake lamp bounce into surfaces. Keep their normal resolution and outlines.
+    this.postUniforms.uBloomEnabled.value = profile !== "home";
     const daylit = profile === "daylit";
     if (this.daylitInterior === daylit) return;
     this.daylitInterior = daylit;
@@ -1122,7 +1128,7 @@ export class PixelGameRenderer {
 
     const enhanced = this.visualPolish === "enhanced";
     if (this.postUniforms.uVisualPolish) this.postUniforms.uVisualPolish.value = enhanced ? 1.0 : 0.0;
-    if (enhanced && this.targets.bloomA && this.targets.bloomB) {
+    if (enhanced && this.postUniforms.uBloomEnabled.value && this.targets.bloomA && this.targets.bloomB) {
       const { bloomA, bloomB } = this.targets;
       const bx = this._bloomTexelSize.x;
       const by = this._bloomTexelSize.y;
