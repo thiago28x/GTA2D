@@ -36,8 +36,7 @@ export async function loadCompanionOutfits(store,player){
 
 export async function interactCompanionWardrobe(store,player,visit,message){
   const {op,contactId,outfitId,revision,txId}=message;
-  if(visit.propertyAccess!=="owner" || visit.property?.access!=="owner" || !visit.property.id ||
-     (player.isImpersonation && (op!=="list" || !store.housingPlaytest)))return fail("PROPERTY_TOUR_READ_ONLY");
+  if(visit.propertyAccess!=="owner" || visit.property?.access!=="owner" || !visit.property.id)return fail("PROPERTY_TOUR_READ_ONLY");
   if(!wardrobeAt(visit.type,visit.position))return fail("TOO_FAR");
   if(visit.busy || player.departing || player.vehicleId!=null || player.pendingRespawn || player.storyFreeze ||
      !player.npcs?.ready)return fail("RATE_LIMITED");
@@ -70,7 +69,7 @@ export async function interactCompanionWardrobe(store,player,visit,message){
       if(selected)player.companionOutfits.set(id,selected);
       contacts.push({id,name:profile.name,presetId:profile.presetId,outfitId:selected,revision:row?.revision??0});
     }
-    return {ok:true,owned,contacts,readOnly:Boolean(player.isImpersonation),idempotentReplay:!!result.idempotentReplay};
+    return {ok:true,owned,contacts,readOnly:false,idempotentReplay:!!result.idempotentReplay};
   }catch(error){
     console.warn("[wardrobe] Companion wardrobe unavailable",error?.code);
     return fail("TX_FAILED");

@@ -39,8 +39,6 @@ test("owned-home seating uses current fixture reach; leaves the authoritative pl
   Object.assign(interior,{propertyAccess:"owner",property:{id:"deed",access:"owner"}});
   expect((await action("sit","stale")).code).toBe("STALE_VISIT");
   player.isImpersonation=true;
-  expect((await action()).code).toBe("HOME_SEAT_OWNERS_ONLY");
-  player.isImpersonation=false;
   Object.assign(interior.position,{x:99,z:99});
   expect((await action()).code).toBe("HOME_SEAT_UNAVAILABLE");
   Object.assign(interior.position,first.approach[0]);
@@ -52,6 +50,7 @@ test("owned-home seating uses current fixture reach; leaves the authoritative pl
   player.storyFreeze=false;
   const initial={...interior.position};
   const seated=await action();
+  player.isImpersonation=false;
   expect(seated).toMatchObject({ok:true,seat:{x:first.x,z:first.z,seat:first.seat}});
   expect(interior.position).toEqual(initial);
   expect(interior.hostSeat.id).toBe(first.id);

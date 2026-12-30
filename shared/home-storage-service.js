@@ -13,7 +13,7 @@ function waitForGuestSpace(visit,fixtureId,now) {
 }
 
 export async function interactHomeFridge(store,player,visit,message,now=Date.now()) {
-  if(player.isImpersonation || visit.propertyAccess!=="owner" || visit.property?.access!=="owner" || !visit.property.id)
+  if(visit.propertyAccess!=="owner" || visit.property?.access!=="owner" || !visit.property.id)
     return deny("FRIDGE_OWNERS_ONLY");
   if(player.vehicleId!=null || player.pendingRespawn || player.storyFreeze)return deny("FRIDGE_UNAVAILABLE");
   const fixture=fridgeAt(visit.type,visit.position);

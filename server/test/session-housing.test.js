@@ -3,6 +3,7 @@ import { createGameServer } from "../index.js";
 import { loadRegionMap } from "../world/map-loader.js";
 import { soloEconomy } from "../../game3d/solo-economy.js";
 import { soloPropertyClient } from "../../shared/session-housing.js";
+import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
 
 test("solo Homes uses the actual game wallet and stacks session deeds without an account",async()=>{
   const store=soloEconomy(30000), room={store,syncPlayerMoney(_id,money){this.money=money;}};
@@ -32,7 +33,7 @@ test("solo Homes uses the actual game wallet and stacks session deeds without an
 
 test("normal memory dev guest can buy a deed and use its garage without SQL or a regular login",async()=>{
   const server=await createGameServer({host:"127.0.0.1",port:0,databaseUrl:"",devMode:true,trustProxy:false,
-    localDev:{docksidePlaytest:true},liveViceKeyStory:false,trafficCount:0,cpuSoftCapPct:101,cpuHardCapPct:101});
+    serverVersion:{release:null},localDev:{docksidePlaytest:true},liveViceKeyStory:false,trafficCount:0,cpuSoftCapPct:101,cpuHardCapPct:101});
   try {
     const guest=await (await fetch(server.url+"/__dockside-playtest",{method:"POST"})).json();
     expect(guest.token).toBeTruthy();
@@ -46,8 +47,28 @@ test("normal memory dev guest can buy a deed and use its garage without SQL or a
     expect(catalog.purchaseEnabled).toBe(true);
     const p=catalog.properties.find(p=>p.cashPrice===7000);
     const request={regionId:p.regionId,propertyId:p.id,quoteVersion:p.quoteVersion,idempotencyKey:"guest-purchase-1"};
+    const socket=new WebSocket(server.wsUrl+"?token="+encodeURIComponent(guest.token));
+    const inbox=[];
+    socket.onmessage=e=>inbox.push(JSON.parse(e.data));
+    socket.onopen=()=>socket.send(JSON.stringify({type:C2S.JOIN,protocol:PROTOCOL_VERSION,regionId:p.regionId}));
+    const waitFor=async read=>{
+      for(let i=0;i<250 && !read();i++)await Bun.sleep(20);
+      expect(read()).toBe(true);
+    };
+    await waitFor(()=>inbox.some(m=>m.type===S2C.WELCOME));
+    const room=server.room,player=room.players.get(playerId);
+    const property=[...room.propertiesByDoor.values()].find(d=>d.id===p.id);
+    const door=room.doorsById.get(property.doorId);
+    Object.assign(player,{x:door.x,z:door.z,elevY:door.elevY??0});
+    socket.send(JSON.stringify({type:C2S.INTERIOR_ENTER,doorId:door.doorId}));
+    const access=()=>inbox.findLast(m=>m.type===S2C.INTERIOR_STATE);
+    await waitFor(()=>access()?.property?.access==="tour");
+    const visitId=access().visitId;
     const receipt=await api("/api/properties/buy",request);
     expect(receipt.status).toBe(200);
+    await waitFor(()=>access()?.property?.access==="owner");
+    expect(access()).toMatchObject({visitId,propertyAccess:"owner",property:{id:p.id}});
+    socket.close();
     expect(receipt.value.money).toBe(catalog.money-7000);
     expect((await api("/api/properties/buy",request)).value.idempotentReplay).toBe(true);
     expect((await api("/api/garages/home-access")).value.propertyIds).toContain(p.id);

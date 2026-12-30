@@ -72,6 +72,11 @@ export function soloPropertyClient({map,regionId,getRoom,onPurchase,onWaypoint})
       const result=room.store.sessionHousing.buy("solo",definition,{quoteVersion:p.quoteVersion,idempotencyKey:key});
       if(!result.ok)throw Error(result.error);
       room.syncPlayerMoney("solo",result.money);
+      const player=room.players?.get("solo"), visit=player?.interior;
+      if(visit?.doorId===definition.doorId && visit.propertyAccess!=="owner"){
+        room.configurePropertyVisit(player,definition,visit);
+        room._sendInteriorState(player);
+      }
       return result;
     }
   };

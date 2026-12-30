@@ -71,8 +71,6 @@ test("solo fridge moves the same items as pickups; range, owner, reservation and
   Object.assign(interior.position,site.approach[0]);
   expect((await move("put","banana","stale")).code).toBe("STALE_VISIT");
   player.isImpersonation=true;
-  expect((await move("put","banana")).code).toBe("FRIDGE_OWNERS_ONLY");
-  player.isImpersonation=false;
   player.vehicleId=3;
   expect((await move("put","banana")).code).toBe("FRIDGE_UNAVAILABLE");
   player.vehicleId=null;player.pendingRespawn=true;
@@ -82,6 +80,7 @@ test("solo fridge moves the same items as pickups; range, owner, reservation and
   expect((await move("put","banana")).code).toBe("FRIDGE_IN_USE");
   interior.homeGuestFixture=null;
   expect((await move("put","banana")).stored).toEqual([row("banana",1)]);
+  player.isImpersonation=false;
   expect(await store.getInventory()).toEqual([]);
   expect((await move("take","banana")).bag).toEqual([row("banana",1)]);
   expect(interior.homeStorageFixture).toBe(null);

@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex aligned Play As home access and invites with regular login, refreshed tours on purchase. Home/housing tests 36 pass, 3 layout failures reproduced on e1d97101. Pull blocked by concurrent edits.
 - [x] Codex made lightweight decor passable across interiors and tightened chair footprints. Narrow aisle and casino simulations checked. 85 passed, same 16 failures as 37b4786d.
 - [x] Codex bounded stale controls and ordered boarding/exit acknowledgements. Touch Chrome 2px delayed snapshots and real WS passed. 102 pass, 3 baseline failures (solo diner, wall escape, garage SERVER_BUSY). Verify on A25 with updated room and client.
 - [x] Codex editor performance on dev. Chrome road click 7 ms, keyboard undo/redo 80–92 ms. Terrain, poles, road drawing and transforms batch detail work. Mixed edits matched history after idle.

@@ -705,7 +705,7 @@ export async function createGameServer(overrides = {}) {
     isInGame: id => sockets.get(id)?.ws?.data?.state===SOCKET_STATE.ACTIVE,
   });
   const garageRoutes = createGarageRoutes({ auth, vehicleService, store });
-  const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId) {
+  const propertyRoutes = createPropertyRoutes({ auth, store, readMap, async syncMoney(playerId,property) {
     const roomId=sockets.get(playerId)?.roomId;
     const room=roomId && roomRegistry.getRoom(roomId);
     const player=room?.players.get(playerId);
@@ -716,12 +716,14 @@ export async function createGameServer(overrides = {}) {
     if(!store.sql) {
       const current=store.sessionHousing?.read(playerId).money;
       if(Number.isFinite(current))room.syncPlayerMoney(playerId,current);
-      return;
-    }
-    await store.sql.begin(async tx => {
+    } else await store.sql.begin(async tx => {
       const [now]=await tx`SELECT money FROM players WHERE id=${playerId} FOR SHARE`;
       if (now && room.players.get(playerId)===player) room.syncPlayerMoney(playerId,Number(now.money));
     });
+    const visit=player.interior;
+    if(room.players.get(playerId)===player && visit?.doorId===property.doorId && visit.propertyAccess!=="owner"){
+      await room.configurePropertyVisit(player,property,visit);
+    }
   } });
   const getPresence = (playerId) => {
     const entry = sockets.get(playerId);

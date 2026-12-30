@@ -42,7 +42,7 @@ export function homeTelevisionAt(type,position){
 // Atmosphere, not a save or an economy mutation. Repeating an explicit set
 // is harmless if the client misses the original acknowledgement.
 export function setHomeTelevision(player,visit,{enabled,fixtureId,txId}){
-  if(player.isImpersonation || visit.propertyAccess!=="owner" || visit.property?.access!=="owner")
+  if(visit.propertyAccess!=="owner" || visit.property?.access!=="owner")
     return deny("HOME_TV_OWNERS_ONLY");
   const mission=player.missions?.runner?.run?.status;
   if(visit.busy || player.vehicleId!=null || player.pendingRespawn || player.storyFreeze ||

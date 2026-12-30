@@ -1,6 +1,8 @@
 import {expect,test} from "bun:test";
 import {readFileSync} from "node:fs";
 import {connectSolo} from "../../game3d/solo.js";
+import {GameRoom} from "../world/room.js";
+import {interactCompanionWardrobe} from "../../shared/companion-wardrobe.js";
 import {C2S,VEHICLE_STATE} from "../../shared/protocol.js";
 import {extractGaragesFromMap} from "../../shared/vehicle-ownership.js";
 import {unpackPedestrian} from "../../shared/police-wire.js";
@@ -8,6 +10,7 @@ import {createSnapshotFrame} from "../../shared/room-snapshot-frame.js";
 import {createVisit} from "../../shared/interior-service.js";
 import {interiorRoom} from "../../shared/interiors.js";
 import {listProperties} from "../../shared/property-catalog.js";
+import {soloPropertyClient} from "../../shared/session-housing.js";
 import {companionProfile} from "../../shared/companions.js";
 import {homeCanStand,homeFurnitureSites,homeRoute,homeTrustsVisitor} from "../../shared/home-routines.js";
 import {createHomeGuest,homeGuestLeave,homeGuestPause,stepHomeGuest} from "../../shared/home-guest.js";
@@ -164,6 +167,34 @@ test("a directed home action asks for room if blocked before or during the appro
   expect(after.actor.homeRoutine).toBeNull();
 });
 
+test("existing deeds allow the same home visit through Play As and regular login with sales closed",async()=>{
+  const property=listProperties(map).find(p=>!p.storyOnly);
+  const store={housingPlaytest:false,sql:async (_query,id,home)=>id==="owner" && home===property.id?[{}]:[]};
+  const room=new GameRoom({map,store,trafficCount:0});
+  for(const isImpersonation of [false,true]){
+    for(const id of ["owner","visitor"]){
+      const visit=createVisit(property.modelId,property.doorId);
+      const player={id,isImpersonation,interior:visit};
+      room.players.set(id,player);
+      await room.configurePropertyVisit(player,property,visit,{publish:false});
+      if(id==="owner")expect(visit).toMatchObject({propertyAccess:"owner",property:{id:property.id,access:"owner"}});
+      else expect(visit.propertyAccess).not.toBe("owner");
+    }
+  }
+});
+
+test("Play As can open the owner's companion wardrobe with the same entitlements",async()=>{
+  const home=listProperties(map).find(p=>homeFurnitureSites(p.modelId).some(s=>s.action.id==="wardrobe"));
+  const visit=createVisit(home.modelId,home.doorId);
+  visit.position=homeFurnitureSites(home.modelId).find(s=>s.action.id==="wardrobe").approach[0];
+  const player={id:"owner",isImpersonation:true,npcs:{ready:true,durableContacts:new Set()}};
+  const store={transactCompanionWardrobe:async()=>({ok:true,owned:[],preferences:[]})};
+  const request={op:"list",txId:"wardrobe-list"};
+  expect((await interactCompanionWardrobe(store,player,visit,request)).code).toBe("PROPERTY_TOUR_READ_ONLY");
+  Object.assign(visit,{propertyAccess:"owner",property:{id:home.id,access:"owner"}});
+  expect(await interactCompanionWardrobe(store,player,visit,request)).toMatchObject({ok:true,readOnly:false,owned:[]});
+});
+
 test("actual Solo ingress: visitor cannot invite from tour or stale visit; trusted invitation follows outside, rides, returns and ends on request",async()=>{
   const descriptor=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
   const saved=new Map();
@@ -193,19 +224,23 @@ test("actual Solo ingress: visitor cannot invite from tour or stale visit; trust
     await Promise.all(player.npcs.companionWrites.values());
     expect(entering().ok).toBe(true);
     invite();expect(last(net,"home_invitation").problem).toBe("home_not_owner");
-    expect(leave().ok).toBe(true);
-    room.store.sessionHousing.grant(player.id,property,"fixture");
-    expect(entering().ok).toBe(true);
+    const visitId=player.interior.visitId;
+    const homes=soloPropertyClient({map,regionId:map.regionId,getRoom:()=>room});
+    room.store.players.get(player.id).money=property.cashPrice;
+    const listing=(await homes.load()).properties.find(p=>p.id===property.id);
+    let update;
+    net.onInteriorState=msg=>{update=msg;};
+    await homes.buy(listing,"purchase-on-tour");
+    expect(update).toMatchObject({visitId,propertyAccess:"owner",property:{id:property.id,access:"owner"}});
     invite();expect(last(net,"home_invitation").problem).toBe("home_trust");
     room.npcs.recordCompanion(player,profile,"fixture-date","diner_date",3,4);
     await Promise.all(player.npcs.companionWrites.values());
     invite("stale");expect(last(net,"home_invitation").problem).toBe("home_not_owner");
     room.store.housingPlaytest=false;
-    invite();expect(last(net,"home_invitation").problem).toBe("home_not_owner");
-    room.store.housingPlaytest=true;
     // Genuine doorway blockage didn't consume a visit. After clearing it
     // the host can try again without the full repeat-invitation delay.
     invite();expect(last(net,"home_invitation").problem).toBe(null);
+    room.store.housingPlaytest=true;
     player.isImpersonation=false;
     const spawn=interiorRoom(player.interior.type).spawn;
     player.interior.cast=[

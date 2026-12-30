@@ -158,7 +158,7 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
     },
   };
   net.soloRoom = room;
-  window.addEventListener("pagehide", () => {
+  globalThis.window?.addEventListener("pagehide", () => {
     net.flushInteriorInput();
     const actor = room.players.get(id);
     if(actor) savePosition(id,checkpointPose(actor));

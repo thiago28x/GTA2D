@@ -73,7 +73,7 @@ export function createPropertyRoutes({ auth, store, readMap, syncMoney }) {
     if (store.sql && def.heatPrice && !user.isImpersonation && !await dailyHeat(store.sql,user.id,{tokenHash:await hashToken(bearer(req))})) return fail("UNAUTHORIZED",401);
     const result=store.sql ? await buyProperty(store.sql,user.id,def,body) : store.sessionHousing.buy(user.id,def,body);
     if (!result.ok) return fail(result.error,statuses[result.error] ?? 400);
-    await syncMoney?.(user.id); // reloads committed SQL balance, including on retry
+    await syncMoney?.(user.id,def); // reloads committed SQL balance, including on retry
     return json(result,200,headers);
   };
 }

@@ -3,7 +3,7 @@ import {homeRoute} from "./home-routines.js";
 
 const fail=code=>({ok:false,code});
 export function interactHomeSeat(player,visit,message) {
-  if(player.isImpersonation || visit.propertyAccess!=="owner" || visit.property?.access!=="owner")
+  if(visit.propertyAccess!=="owner" || visit.property?.access!=="owner")
     return fail("HOME_SEAT_OWNERS_ONLY");
   const {op,txId}=message;
   if((op!=="sit" && op!=="stand") || typeof txId!=="string" || !/^[\w-]{8,64}$/.test(txId))

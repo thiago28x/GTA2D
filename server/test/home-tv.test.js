@@ -43,11 +43,13 @@ test("the switch requires a live owner within reach and stays in that private vi
   a.propertyAccess="tour";
   expect((await set(player,tv,true)).code).toBe("PROPERTY_TOUR_READ_ONLY");
   a.propertyAccess="owner";player.isImpersonation=true;
-  expect((await set(player,tv,true)).code).toBe("HOME_TV_OWNERS_ONLY");
-  player.isImpersonation=false;player.missions={runner:{run:{status:"reward_pending"}}};
+  player.missions={runner:{run:{status:"reward_pending"}}};
   expect((await set(player,tv,true)).code).toBe("HOME_TV_UNAVAILABLE");
   player.missions=null;
-  for(let i=0;i<2;i++)expect(await set(player,tv,true)).toEqual({ok:true,fixtureId:tv.fixtureId,enabled:true});
+  for(const isImpersonation of [true,false]){
+    player.isImpersonation=isImpersonation;
+    expect(await set(player,tv,true)).toEqual({ok:true,fixtureId:tv.fixtureId,enabled:true});
+  }
   expect(b.homeTvSettings).toBeUndefined();
   expect(homeTvPrompt(a,a.position,a.homeTvSettings,null)).toMatchObject({enabled:false,text:"E · Turn off TV"});
   expect(homeTvPrompt(a,a.position,a.homeTvSettings,null,{touch:true})).toMatchObject({enabled:false,text:"Turn off TV"});
