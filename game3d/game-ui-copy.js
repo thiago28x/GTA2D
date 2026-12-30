@@ -126,6 +126,7 @@ export const GAME_UI_COPY = [
   ["Calibrate gyro","Calibrar giroscópio","Calibrar giroscopio","Calibra il giroscopio"],
   ["Camera follow speed","Velocidade de acompanhamento da câmera","Velocidad de seguimiento de la cámara","Velocità di inseguimento camera"],
   ["Driving camera distance","Distância da câmera ao dirigir","Distancia de cámara al conducir","Distanza camera alla guida"],
+  ["Bicycle camera distance","Distância da câmera na bicicleta","Distancia de cámara en bicicleta","Distanza camera in bicicletta"],
   ["Driving camera tilt","Inclinação da câmera ao dirigir","Inclinación de cámara al conducir","Inclinazione camera alla guida"],
   ["Walking camera distance","Distância da câmera a pé","Distancia de cámara a pie","Distanza camera a piedi"],
   ["On-foot camera tilt","Inclinação da câmera a pé","Inclinación de cámara a pie","Inclinazione camera a piedi"],

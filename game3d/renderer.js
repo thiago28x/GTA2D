@@ -3,7 +3,7 @@ import { coastalHazeBand } from "./culling.js";
 import { normalizePixelScale } from "./graphics-quality.js";
 import { SceneRenderTargets } from "./scene-render-targets.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
-import { DEFAULT_CAMERA_SETTINGS, normalizeCameraSettings } from "./render-settings.js";
+import { DEFAULT_CAMERA_SETTINGS, cameraDistanceLimits, normalizeCameraSettings } from "./render-settings.js";
 import { WalkCameraInput } from "./camera-follow.js";
 import {
   BLOOM_BLUR_FRAG,
@@ -17,7 +17,7 @@ import {
 const NORMAL_FADE_END = 82;
 const WORLD_OUTLINE_STRENGTH = 0.22;
 const DAYLIT_OUTLINE_STRENGTH = 0.045;
-const STREET_ZOOM_MIN = 0.6, STREET_ZOOM_MAX = 1.8;
+const STREET_CAMERA_LIMITS = cameraDistanceLimits();
 const INTERIOR_FOLLOW_MAX = 4.60, INTERIOR_FOLLOW_MIN = 2.75;
 const INTERIOR_ZOOM_MAX = INTERIOR_FOLLOW_MAX / INTERIOR_FOLLOW_MIN;
 
@@ -582,10 +582,11 @@ export class PixelGameRenderer {
           } else if (this.mode === "overview") {
             this.zoom = THREE.MathUtils.clamp(this.zoom * factor, this.overviewOutline ? 1 : 0.35, 6);
             this.clampOverviewPan();
-          } else if (this._walkingOutside) {
-            this._walkZoom = THREE.MathUtils.clamp(this._walkZoom * factor, STREET_ZOOM_MIN, STREET_ZOOM_MAX);
-          } else {
-            this.zoom = THREE.MathUtils.clamp(this.zoom * factor, STREET_ZOOM_MIN, STREET_ZOOM_MAX);
+          } else if (this._streetDistanceKey) {
+            const key = this._streetDistanceKey, previous = this.cameraSettings[key];
+            this.setCameraSettings({ [key]: previous / factor });
+            const distance = this.cameraSettings[key];
+            if (distance !== previous) this.onCameraDistanceChange?.({ [key]: distance });
           }
         }
       },
@@ -664,14 +665,9 @@ export class PixelGameRenderer {
   setInteriorCamera(active) {
     if (this.interiorCamera === active) return;
     if (active) {
-      this._outdoorZoom = this.zoom;
-      const current = Math.max(INTERIOR_FOLLOW_MIN, this.cameraSettings.walkingViewHeight / this.zoom);
+      const current = Math.max(INTERIOR_FOLLOW_MIN, this.cameraSettings.walkingViewHeight);
       this._interiorZoom = THREE.MathUtils.clamp(INTERIOR_FOLLOW_MAX / current, 1, INTERIOR_ZOOM_MAX);
       this._interiorDistanceCap = INTERIOR_FOLLOW_MAX;
-    } else if (this.mode === "overview") {
-      this._resumeOutdoorZoom = this._outdoorZoom;
-    } else {
-      this.zoom = this._outdoorZoom ?? this.zoom;
     }
     this.interiorCamera = active;
     if (!active) this.setInteriorPostProfile(null);
@@ -691,8 +687,7 @@ export class PixelGameRenderer {
     } else {
       this.camera = this.perspectiveCamera;
       this.elevation = THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
-      this.zoom = this._resumeOutdoorZoom ?? 1.0;
-      this._resumeOutdoorZoom = null;
+      this.zoom = 1.0;
       this.postUniforms.uIsPerspective.value = 1.0;
       this.postUniforms.uCameraNear.value = this.perspectiveCamera.near;
       this.postUniforms.uCameraFar.value = this.perspectiveCamera.far;
@@ -916,10 +911,10 @@ export class PixelGameRenderer {
     } else {
       this.camera = this.perspectiveCamera;
       const onFoot = isWalking && !this.interiorCamera && !cinematic;
-      // Start at the widest walking view and keep wheel changes separate from vehicles.
-      this._walkingOutside = onFoot;
-      this._walkZoom ??= STREET_ZOOM_MIN;
       const cycling = !isWalking && !this.interiorCamera && walkOptions?.isBicycle && !cinematic;
+      // Outdoor camera distance is a saved preference, not a second zoom multiplier.
+      this._streetDistanceKey = this.interiorCamera || cinematic || actorFocus >= .08 ? null
+        : onFoot ? "walkingViewHeight" : cycling ? "bicycleViewHeight" : "drivingViewHeight";
       const pivotHeight = onFoot ? 0.74 : isWalking ? 1.1 : 1.2;
       this.desiredTarget.set(carX, (targetY || 0) + pivotHeight, carZ);
 
@@ -967,10 +962,9 @@ export class PixelGameRenderer {
 
       // The street avatar is about 1.2 m tall. Frame the full stride at
       // default distance and restore peripheral vision when zooming out.
-      const baseDist = isWalking || this.interiorCamera
+      const distance = isWalking || this.interiorCamera
         ? this.cameraSettings.walkingViewHeight
-        : cycling ? 5 : this.cameraSettings.drivingViewHeight;
-      const distance = baseDist / (onFoot ? this._walkZoom : this.zoom);
+        : cycling ? this.cameraSettings.bicycleViewHeight : this.cameraSettings.drivingViewHeight;
       const walkFov = 34 + 18 * THREE.MathUtils.smoothstep(distance, 3.2, 6.2);
       const targetFov = onFoot ? walkFov : isWalking ? 52 : (cycling ? 48 : 54) + this._currentSpeedFactor * 6;
       this._currentFov += (targetFov - this._currentFov) * (1 - Math.exp(-4 * dt));
@@ -988,7 +982,8 @@ export class PixelGameRenderer {
       this.target.lerp(this.desiredTarget, posLerp);
 
       const speedPullback = isWalking ? 0 : this._currentSpeedFactor * (cycling ? 0.8 : 1.4);
-      const ordinaryDist = Math.max(onFoot ? 2.4 : cycling ? 3.5 : 4, distance + speedPullback);
+      const ordinaryDist = Math.min(STREET_CAMERA_LIMITS[this._streetDistanceKey] ?? Infinity,
+        Math.max(onFoot ? 2.4 : cycling ? 3.5 : 4, distance + speedPullback));
       let camDist = ordinaryDist+(Math.max(9.2,ordinaryDist)-ordinaryDist)*actorFocus;
       if (this.interiorCamera) {
         // Keep the close follow framing in every gameplay interior. Tiny

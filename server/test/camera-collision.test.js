@@ -185,29 +185,54 @@ function streetCamera({ walking = false, bicycle = false, speed = 0 } = {}) {
   return renderer;
 }
 
-test("outdoor walking starts fully zoomed out and keeps wheel zoom separate from cars", () => {
+test("outdoor walking starts with close street framing and keeps wheel zoom separate from cars", () => {
   const renderer = streetCamera({ walking: true });
   let wheel;
   renderer.canvas.addEventListener = (name, handler) => {
     if (name === "wheel") wheel = handler;
   };
   renderer._setupPointerControls();
-  function settle(walking) {
-    for (let i = 0; i < 120; i++) renderer.updateCamera(0, 0, 1 / 60, Math.PI, walking);
+  const wheelChanges = [];
+  renderer.onCameraDistanceChange = change => wheelChanges.push(change);
+  function settle(walking, bicycle = false, speed = 0) {
+    for (let i = 0; i < 120; i++) renderer.updateCamera(0, 0, 1 / 60, Math.PI, walking, speed, 0, false, { isBicycle: bicycle });
     renderer.camera.updateMatrixWorld();
     return renderer.camera;
   }
   const start = renderer.camera.position.clone();
-  const fov = renderer.camera.fov;
+  const head = point(0, 1.2, 0).project(renderer.camera).y;
+  const feet = point(0, 0, 0).project(renderer.camera).y;
+  expect(head).toBeLessThan(1);
+  expect(feet).toBeGreaterThan(-1);
+  expect((head - feet) / 2).toBeWithin(0.55, 0.65);
   wheel({ deltaY: 1, preventDefault() {} });
-  const widest = settle(true);
-  expect(widest.position.distanceTo(start)).toBeLessThan(0.001);
-  expect(widest.fov).toBeCloseTo(fov, 1);
+  expect(settle(true).position.z).toBeGreaterThan(start.z);
+  wheel({ deltaY: -1, preventDefault() {} });
   wheel({ deltaY: -1, preventDefault() {} });
   const closer = settle(true).position.clone();
   expect(closer.z).toBeLessThan(start.z);
   expect(settle(false).position.z).toBeCloseTo(streetCamera().camera.position.z, 2);
   expect(settle(true).position.z).toBeCloseTo(closer.z, 2);
+  const walkDistance = renderer.cameraSettings.walkingViewHeight;
+  expect(wheelChanges.at(-1)).toEqual({ walkingViewHeight: walkDistance });
+  settle(false);
+  wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.drivingViewHeight).toBeGreaterThan(7.5);
+  expect(renderer.cameraSettings.walkingViewHeight).toBe(walkDistance);
+  const carDistance = renderer.cameraSettings.drivingViewHeight;
+  settle(false, true);
+  wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.bicycleViewHeight).toBeGreaterThan(5);
+  expect(renderer.cameraSettings.drivingViewHeight).toBe(carDistance);
+  for (let i = 0; i < 90; i++) wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.bicycleViewHeight).toBe(14);
+  settle(false);
+  for (let i = 0; i < 90; i++) wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.drivingViewHeight).toBe(14);
+  expect(settle(false, false, 26).position.z).toBeLessThanOrEqual(14);
+  settle(true);
+  for (let i = 0; i < 90; i++) wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.walkingViewHeight).toBe(8);
 });
 
 test("pedal bikes sit closer and lower than cars and the chase camera eases back at speed", () => {
@@ -235,7 +260,7 @@ test("walking toward or away from the camera keeps the walker visible during mot
       const feet = point(0, 0, z).project(renderer.camera).y;
       expect(feet).toBeGreaterThan(-1);
       expect(head).toBeLessThan(1);
-      expect((head - feet) / 2).toBeWithin(0.20, 0.32);
+      expect((head - feet) / 2).toBeWithin(0.55, 0.65);
     }
   }
 });

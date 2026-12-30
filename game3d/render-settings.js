@@ -9,14 +9,22 @@ const CAMERA_KEY = "viceKeyCameraSettingsV3";
 const DRAW_DISTANCE_KEY = "viceKeyDrawDistanceV1";
 const AUTO_DISTANCE_KEY = "viceKeyAutoDrawDistanceV1";
 export const DEFAULT_CAMERA_SETTINGS = Object.freeze({
-  followSpeed: 2.2, drivingViewHeight: 7.5, walkingViewHeight: 3.2,
+  followSpeed: 2.2, drivingViewHeight: 7.5, walkingViewHeight: 3.2, bicycleViewHeight: 5,
   drivingTilt: 13, walkingTilt: 10, mobileAutoFollow: true,
 });
+// Wider ranges are for loopback testing only, never enabled by admin or a query parameter.
+const PRODUCTION_DISTANCE_LIMITS = Object.freeze({ walkingViewHeight: 8, drivingViewHeight: 14, bicycleViewHeight: 14 });
+const LOCAL_DISTANCE_LIMITS = Object.freeze({ walkingViewHeight: 30, drivingViewHeight: 50, bicycleViewHeight: 50 });
+const LOOPBACK_CAMERA_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+export function cameraDistanceLimits(hostname = globalThis.location?.hostname ?? "") {
+  return LOOPBACK_CAMERA_HOSTS.has(hostname) ? LOCAL_DISTANCE_LIMITS : PRODUCTION_DISTANCE_LIMITS;
+}
 const CAMERA_CONTROLS = [
   ["followSpeed", "cameraSpeed", 0.2, 5, 1, "x"],
-  ["drivingViewHeight", "drivingCameraPosition", 1, 30, 1, " m"],
+  ["drivingViewHeight", "drivingCameraPosition", 4, 14, 1, " m"],
+  ["bicycleViewHeight", "bicycleCameraPosition", 3.5, 14, 1, " m"],
   ["drivingTilt", "drivingCameraTilt", 8, 45, 0, "°"],
-  ["walkingViewHeight", "walkingCameraPosition", 2.5, 16, 1, " m"],
+  ["walkingViewHeight", "walkingCameraPosition", 2.5, 8, 1, " m"],
   ["walkingTilt", "walkingCameraTilt", 8, 45, 0, "°"],
 ];
 
@@ -24,10 +32,18 @@ function browserStorage() {
   try { return globalThis.localStorage; } catch { return null; }
 }
 
-export function normalizeCameraSettings(raw) {
+export function normalizeCameraSettings(raw, hostname) {
   const settings = { ...DEFAULT_CAMERA_SETTINGS };
+  const limits = cameraDistanceLimits(hostname);
   for (const [key, , min, max] of CAMERA_CONTROLS) {
-    if (Number.isFinite(raw?.[key])) settings[key] = Math.max(min, Math.min(max, raw[key]));
+    if (!Number.isFinite(raw?.[key])) continue;
+    let value = raw[key];
+    // Match the real slider increments, so scrolling and the menu display the same distance.
+    if (Object.hasOwn(limits, key)) {
+      const unit = key === "walkingViewHeight" ? 10 : 2;
+      value = Math.round(value * unit) / unit;
+    }
+    settings[key] = Math.max(min, Math.min(limits[key] ?? max, value));
   }
   if (typeof raw?.mobileAutoFollow === "boolean") settings.mobileAutoFollow = raw.mobileAutoFollow;
   return settings;
@@ -36,7 +52,7 @@ export function normalizeCameraSettings(raw) {
 /** Persisted renderer preferences plus the game settings controls. The live
  * frame loop reads profiles and updates visibility through this controller. */
 export function createRenderSettings({
-  document, isTouchDevice, deviceMemory, storage = browserStorage(), translate = text => text, missionStudio = false,
+  document, isTouchDevice, deviceMemory, storage = browserStorage(), translate = text => text, missionStudio = false, hostname = globalThis.location?.hostname ?? "",
 }) {
   const byId = id => document.getElementById(id);
   const read = key => { try { return storage?.getItem(key) ?? null; } catch { return null; } };
@@ -67,6 +83,8 @@ export function createRenderSettings({
     const mobileAutoFollow = byId("mobileAutoFollow");
 
     let cameraSettings;
+    const cameraReadouts = [];
+    const distanceLimits = cameraDistanceLimits(hostname);
     try {
       const saved = read(CAMERA_KEY);
       const raw = JSON.parse(saved ?? read("viceKeyCameraSettingsV2") ?? "{}");
@@ -77,31 +95,34 @@ export function createRenderSettings({
           if (raw[key] === value) delete raw[key];
         }
       }
-      cameraSettings = normalizeCameraSettings(raw);
+      cameraSettings = normalizeCameraSettings(raw, hostname);
     }
-    catch { cameraSettings = normalizeCameraSettings(null); }
+    catch { cameraSettings = normalizeCameraSettings(null, hostname); }
     function updateCamera(changes = null) {
-      if (changes) cameraSettings = normalizeCameraSettings({ ...cameraSettings, ...changes });
+      if (changes) cameraSettings = normalizeCameraSettings({ ...cameraSettings, ...changes }, hostname);
       renderer.setCameraSettings(cameraSettings);
+      for (const show of cameraReadouts) show();
       if (changes) write(CAMERA_KEY, JSON.stringify(cameraSettings));
     }
+    // Wheel input, menu sliders and storage all use the same setting.
+    renderer.onCameraDistanceChange = updateCamera;
     updateCamera();
     if (mobileAutoFollow) {
       mobileAutoFollow.checked = cameraSettings.mobileAutoFollow;
       mobileAutoFollow.addEventListener("change", () => updateCamera({ mobileAutoFollow: mobileAutoFollow.checked }));
     }
-    for (const [key, id, , , precision, unit] of CAMERA_CONTROLS) {
+    for (const [key, id, min, max, precision, unit] of CAMERA_CONTROLS) {
       const control = byId(id), output = byId(id + "Value");
       if (!control) continue;
+      control.min = String(min);
+      control.max = String(distanceLimits[key] ?? max);
       const show = () => {
         control.value = String(cameraSettings[key]);
         if (output) output.value = cameraSettings[key].toFixed(precision) + unit;
       };
+      cameraReadouts.push(show);
       show();
-      control.addEventListener("input", () => {
-        updateCamera({ [key]: Number(control.value) });
-        show();
-      });
+      control.addEventListener("input", () => updateCamera({ [key]: Number(control.value) }));
     }
 
     drawDistanceInput.value = String(drawDistance.limit.id);
@@ -246,7 +267,7 @@ export function createRenderSettings({
         if (hidden) contacts.hide();
         else contacts.update(...args);
       },
-      dispose() { contacts?.dispose(); contacts = null; },
+      dispose() { contacts?.dispose(); contacts = null; if (renderer.onCameraDistanceChange === updateCamera) renderer.onCameraDistanceChange = null; },
     };
   }
 

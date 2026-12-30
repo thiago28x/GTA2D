@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createRenderSettings, normalizeCameraSettings } from "../../game3d/render-settings.js";
 import { GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, SHADOW_MODE_SETTINGS_KEY } from "../../game3d/graphics-quality.js";
 
-function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMemory = 16, missionStudio = false } = {}) {
+function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMemory = 16, missionStudio = false, hostname = "turbovice.online" } = {}) {
   const controls = new Map(), values = new Map(Object.entries(saved)), calls = [];
   const storage = {
     getItem(key) { if (blocked) throw Error("blocked"); return values.get(key); },
@@ -31,7 +31,7 @@ function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMem
   };
   let locale = "EN";
   const settings = createRenderSettings({ document: { getElementById: at },
-    storage, isTouchDevice, deviceMemory, missionStudio, translate: text => locale + ":" + text });
+    storage, isTouchDevice, deviceMemory, missionStudio, hostname, translate: text => locale + ":" + text });
   const bound = settings.bindRenderer(renderer, {
     setAnimatedPools: active => calls.push(["pool", active]),
     makeContactShadows: scene => {
@@ -44,13 +44,13 @@ function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMem
     setHdCarsEnabled: checked => calls.push(["hd", checked]),
   });
   const change = (id, property, value, event = "change") => { const el = at(id); el[property] = value; el.fire(event); };
-  return { at, values, calls, settings, bound, change, locale: value => { locale = value; } };
+  return { at, values, calls, settings, bound, change, renderer, locale: value => { locale = value; } };
 }
 
 test("saved camera values and controls agree with the real renderer bounds", () => {
   expect(normalizeCameraSettings({ followSpeed: Infinity, drivingTilt: -8, walkingViewHeight: 200,
     mobileAutoFollow: false, extra: "ignore" })).toEqual({
-    followSpeed: 2.2, drivingViewHeight: 7.5, walkingViewHeight: 16,
+    followSpeed: 2.2, drivingViewHeight: 7.5, walkingViewHeight: 8, bicycleViewHeight: 5,
     drivingTilt: 8, walkingTilt: 10, mobileAutoFollow: false,
   });
   const f = fixture({ saved: { viceKeyCameraSettingsV2: '{"followSpeed":4.1,"walkingTilt":"9","mobileAutoFollow":false}' } });
@@ -61,6 +61,40 @@ test("saved camera values and controls agree with the real renderer bounds", () 
   f.change("mobileAutoFollow", "checked", true);
   expect(JSON.parse(f.values.get("viceKeyCameraSettingsV3"))).toMatchObject({ walkingTilt: 16, mobileAutoFollow: true });
   expect(f.at("walkingCameraTiltValue").value).toBe("16°");
+});
+
+test("saved camera distances, sliders and renderer wheel callbacks share production and localhost limits", () => {
+  const saved = { viceKeyCameraSettingsV3: JSON.stringify({
+    walkingViewHeight: 15, drivingViewHeight: 35, bicycleViewHeight: 28,
+  }) };
+  const prod = fixture({ saved });
+  expect(prod.at("walkingCameraPosition").max).toBe("8");
+  expect(prod.at("drivingCameraPosition").max).toBe("14");
+  expect(prod.at("bicycleCameraPosition").max).toBe("14");
+  expect(prod.at("walkingCameraPositionValue").value).toBe("8.0 m");
+  expect(prod.at("drivingCameraPositionValue").value).toBe("14.0 m");
+  prod.renderer.onCameraDistanceChange({ walkingViewHeight: 5.6 });
+  expect(prod.at("walkingCameraPosition").value).toBe("5.6");
+  expect(prod.at("walkingCameraPositionValue").value).toBe("5.6 m");
+  expect(JSON.parse(prod.values.get("viceKeyCameraSettingsV3"))).toMatchObject({
+    walkingViewHeight: 5.6, drivingViewHeight: 14, bicycleViewHeight: 14,
+  });
+  prod.change("drivingCameraPosition", "value", "9.5", "input");
+  expect(prod.calls.at(-1)).toMatchObject(["camera", { walkingViewHeight: 5.6, drivingViewHeight: 9.5 }]);
+  prod.renderer.onCameraDistanceChange({ drivingViewHeight: 45 });
+  expect(prod.at("drivingCameraPositionValue").value).toBe("14.0 m");
+  const local = fixture({ saved, hostname: "localhost" });
+  expect(local.at("walkingCameraPosition").max).toBe("30");
+  expect(local.at("drivingCameraPosition").max).toBe("50");
+  expect(local.at("walkingCameraPositionValue").value).toBe("15.0 m");
+  expect(local.at("drivingCameraPositionValue").value).toBe("35.0 m");
+  local.renderer.onCameraDistanceChange({ walkingViewHeight: 55 });
+  expect(local.at("walkingCameraPosition").value).toBe("30");
+  local.change("drivingCameraPosition", "value", "44.5", "input");
+  expect(JSON.parse(local.values.get("viceKeyCameraSettingsV3"))).toMatchObject({
+    walkingViewHeight: 30, drivingViewHeight: 44.5, bicycleViewHeight: 28,
+  });
+  expect(normalizeCameraSettings({ walkingViewHeight: 99 }, "localhost.example.com").walkingViewHeight).toBe(8);
 });
 
 test("storage blocked does not stop local camera, pixel, graphics or culling controls", () => {

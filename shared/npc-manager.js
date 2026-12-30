@@ -164,6 +164,13 @@ function stepCivilianApproach(npc, dt, ctx) {
   }
   const { obs, approach } = trigger;
   const { verdict, reason } = approach;
+  const sameEncounter = prev?.active && prev.target === obs.id && prev.reason === reason;
+  const freshHonk = Boolean(obs.honking) && !prev?.honking;
+  if (sameEncounter && !freshHonk) {
+    prev.honking = Boolean(obs.honking);
+    if (prev.ignored || prev.hold <= 0) return false;
+    prev.hold = Math.max(0, prev.hold - dt);
+  }
   if (verdict === "reject" && !obs.honking) {
     const sameApproach = prev?.active && prev.target === obs.id && prev.reason === reason;
     if (sameApproach && prev.ignored) return false;
@@ -190,15 +197,17 @@ function stepCivilianApproach(npc, dt, ctx) {
     const cooldown = verdict === "reject"
       ? NIGHT_WORKER_TIMERS.rejectReactionLineCooldown
       : NIGHT_WORKER_TIMERS.reactionLineCooldown;
-    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown, lastLine: text };
+    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown, lastLine: text, hold: verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold, honking: Boolean(obs.honking) };
     ctx.onNightWorkerLine?.({ npc, kind: pose, reason, text });
   } else if (prev) {
     prev.active = true;
     prev.ignored = false;
     prev.target = obs.id;
     prev.reason = reason;
+    if (!sameEncounter || freshHonk) prev.hold = verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold;
+    prev.honking = Boolean(obs.honking);
   } else {
-    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown: 0, lastLine: null };
+    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown: 0, lastLine: null, hold: verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold, honking: Boolean(obs.honking) };
   }
   return true;
 }
@@ -696,7 +705,15 @@ registerRoutine({
       }
     }
 
-    const trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
+    let trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
+    if (!trigger) st.completedApproach = null;
+    if (trigger && st.completedApproach) {
+      const approach = trigger.approach ?? companionVehicleApproach(trigger.obs, ctx.map);
+      if (st.completedApproach.id === trigger.obs.id && st.completedApproach.reason === approach.reason &&
+          !(trigger.isHonk && !st.completedApproach.honking)) trigger = null;
+      else st.completedApproach = null;
+      if (st.completedApproach) st.completedApproach.honking = Boolean(honkMatch);
+    }
     if (trigger) {
       const { obs, isHonk } = trigger;
       const { verdict, reason } = trigger.approach ?? companionVehicleApproach(obs, ctx.map);
@@ -707,10 +724,17 @@ registerRoutine({
       const enteringReaction = prevPhase !== "beckon" && prevPhase !== "reject";
 
       st.phase = desiredPhase;
-      st.phaseTimer = verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold;
+      if (enteringReaction || targetChanged || reasonChanged) st.phaseTimer = verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold;
+      st.phaseTimer -= dt;
       st.reactionTargetId = obs.id;
       st.reactionVerdict = verdict;
       st.reactionReason = reason;
+
+      if (st.phaseTimer <= 0) {
+        st.completedApproach = { id: obs.id, reason, honking: Boolean(isHonk) };
+        st.phase = "idle";
+        st.phaseTimer = 0;
+      } else {
 
       const faceAngle = Math.atan2(obs.x - npc.x, obs.z - npc.z);
       npc.heading = lerpAngle(npc.heading, faceAngle, Math.min(1, dt * 8));
@@ -731,6 +755,7 @@ registerRoutine({
         ctx.onNightWorkerLine?.({ npc, kind: desiredPhase, reason, text });
       }
       return;
+      }
     }
 
     // 3) Hold current beckon / reject pose briefly after trigger ends, until player leaves.
