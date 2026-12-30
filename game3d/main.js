@@ -543,6 +543,8 @@ setLoadProgress(42, "Building ${name}...", { name: activeRegion.name });
 await nextFrame();
 performance.mark("tv:terrain-start");
 const island = buildIslandTerrain(regionMap, null, {
+  indexShoreline: activeRegionId === DEFAULT_REGION_ID && !(isLocalhost &&
+    urlParams.get("debug") === "1" && urlParams.get("shorelineFullScan") === "1"),
   gameplayTerrainChunks: isLocalhost && urlParams.get("debug") === "1" &&
     urlParams.get("offline") === "1" && urlParams.get("terrainChunks") === "1",
 });
