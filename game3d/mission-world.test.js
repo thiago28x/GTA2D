@@ -145,3 +145,32 @@ test("DocksideLoader animates crate loading at Citrus Fish Packing and unloading
   loader.tick(2.1, delVan);
   expect(loader.deliveredCrate.visible).toBe(true);
 });
+
+test("Dockside cargo doors open for the handoff and close on reset and completion", () => {
+  const fixture = installNpcPixelCanvas(THREE);
+  onTestFinished(() => fixture.restore());
+  const now = 1_800_000_000_000;
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  const loader = new DocksideLoader(new THREE.Scene(), () => 0);
+  const loc = docksideLocations(viceKeyMap);
+  const van = { carId: "cargoVan", colorHex: 0x38adbc, bodyGroup: new THREE.Group(), x: loc.MARINA_LOAD.x, z: loc.MARINA_LOAD.z, heading: 0 };
+  const state = (stage, phase, elapsed) => ({ status: "active", objective: {
+    ...(stage === "load" ? loc.MARINA_LOAD : loc.BAIT_SHOP),
+    dockside: { stage, phase, phaseStartedAt: now - elapsed },
+  } });
+  loader.update(state("load", "loading", LOAD_WALK_MS));
+  loader.tick(0.5, van);
+  expect(loader.vanDoors.open).toBe(1);
+  expect(loader.vanDoors.parts.leaves.map(({ hinge }) => Math.sign(hinge.rotation.y))).toEqual([-1, 1]);
+  loader.update(state("load", "waiting", 0));
+  loader.tick(0.5, van);
+  expect(loader.vanDoors.parts).toBeNull();
+  loader.update(state("delivery", "unloading", UNLOAD_MS * 0.8));
+  loader.tick(0.5, van);
+  expect(loader.vanDoors.open).toBe(1);
+  loader.update({ status: "succeeded" });
+  loader.tick(0.5, van);
+  expect(loader.vanDoors.parts).toBeNull();
+  expect(van.bodyGroup.children).toHaveLength(0);
+});

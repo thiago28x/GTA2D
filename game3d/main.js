@@ -6521,9 +6521,9 @@ function tick(now) {
   });
   missionHud.setVehicleRequirement(actionRun,player);
   if (docksideLoader) {
-    const van = player.isInVehicle ? player.vehicle
+    const van = player.isInVehicle && player.vehicle?.carId === DOCKSIDE_CAR_ID ? player.vehicle
       : worldVehicles.list.find((v) => v.carId === DOCKSIDE_CAR_ID && v.colorHex === DOCKSIDE_CAR_COLOR);
-    docksideLoader.tick(dt, van ? { x: van.x, z: van.z, heading: van.heading } : null);
+    docksideLoader.tick(dt, van ?? null);
   }
   if (missionChoiceUI) {
     const run = settingsOverlay.hidden && !wakeIntro?.playing && !crossingDoor && !islandMap.open &&

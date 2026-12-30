@@ -4,6 +4,7 @@ import { getNpc } from "../shared/npc-registry.js";
 import { createNameTag } from "./nametag.js";
 import { LOAD_PAUSE_MS, LOAD_WALK_MS, UNLOAD_MS } from "../shared/dockside-mission.js";
 import { DEFAULT_CAR_PARKING_SIZE, isCarParkingObjective } from "../shared/building-parking.js";
+import { DocksideVanDoors } from "./dockside-van-doors.js";
 
 import { AVAILABLE_ACTION_COLOR, AVAILABLE_ACTION_HEX } from "./interaction-colors.js";
 
@@ -582,6 +583,7 @@ export class DocksideLoader {
     this.animTime = 0;
     this.workerPos = null;
     this.postDelivery = null; // { door, start, mid, elapsed }
+    this.vanDoors = new DocksideVanDoors();
   }
 
   _placeProps(objective, stage) {
@@ -731,6 +733,14 @@ export class DocksideLoader {
   }
 
   tick(dt, van) {
+    this.vanDoors.setVehicle(van);
+    const dockside = this.objective?.dockside;
+    const elapsed = dockside ? Date.now() - dockside.phaseStartedAt : 0;
+    const loadingDoors = this.stage === "load" && dockside?.phase === "loading"
+      && elapsed >= LOAD_WALK_MS - 650 && elapsed < LOAD_WALK_MS + LOAD_PAUSE_MS + 350;
+    const unloadingDoors = this.stage === "delivery" && dockside?.phase === "unloading"
+      && elapsed >= UNLOAD_MS * 0.25;
+    this.vanDoors.tick(dt, loadingDoors || unloadingDoors ? 1 : 0);
     if (this.postDelivery) {
       this.animTime += dt;
       this.postDelivery.elapsed += dt;
