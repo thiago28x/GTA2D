@@ -25,6 +25,7 @@ export const PUBLIC_ROOT_FILES = new Set([
   "game.html",
   "landing.html",
   "robots.txt",
+  "llms.txt",
   "sitemap.xml",
   "6f8746e4f80f454e82530c64ec452f2a.txt", // IndexNow key (Bing/Yandex)
   "lobby.html",
