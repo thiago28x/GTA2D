@@ -1301,6 +1301,8 @@ function enterInteriorLocal(msg) {
     pendingGarageEnterVehicleId = null;
     interiorWorld.show(msg.interiorType, msg.cast, {
       id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
+      presetKey: msg.doorId === "playtest:sevenEleven" ? "sevenEleven"
+        : door?.type === "grocery" ? buildingAnchors.find(a => a.id === door.buildingId)?.presetKey : undefined,
       parkedVehicles,
     });
     collectionStorageView.sync(msg.collectionDrops??[]);
@@ -6797,9 +6799,10 @@ if (urlParams.get("offline") === "1") {
   soloRoom = await connectSolo(net, regionMap, activeRegionId, staticLayout);
   // The building viewer can start an isolated playtest even on a map that
   // lacks this business. Leaving the room returns to the normal solo spawn.
-  const type = urlParams.get("interior");
+  const preview = urlParams.get("interior");
+  const type = preview === "sevenEleven" ? "grocery" : preview;
   if (Object.hasOwn(INTERIOR_TYPES,type)) {
-    const doorId = "playtest:" + type;
+    const doorId = "playtest:" + preview;
     soloRoom.doorsById.set(doorId,{doorId,type,x:player.x,z:player.z,exitHeading:player.heading});
     net.sendInteriorEnter(doorId);
     soloRoom.doorsById.delete(doorId);

@@ -933,6 +933,7 @@ const exteriorLightState = {
   sunColor: renderer.sunLight.color.clone(),
 };
 const roomBackground = new THREE.Color("#242333");
+const konbiniLabel = "セブンイレブン";
 let lastInterior = "bar";
 let exteriorView;
 
@@ -983,8 +984,9 @@ const preview = { id:"preview", money:6000, law:{hp:40}, armor:0, loadout:player
 const visitPrompt = document.getElementById("visitPrompt");
 const playInteriorButton=document.getElementById("playInterior");
 playInteriorButton.onclick = () => {
-   const url = new URL("../game.html",location.href);
-  url.search = new URLSearchParams({offline:"1",interior:room.type});
+  if(location.hash.slice(1)===AERO_AQUARIUM_ID)return;
+  const url = new URL("../game.html",location.href);
+  url.search = new URLSearchParams({offline:"1",interior:lastInterior});
   window.open(url,"_blank","noopener");
 };
 const menu = new InteriorMenu(sendPreviewAction);
@@ -1190,8 +1192,9 @@ function setAeroPreviewStyle(active) {
 function selectCatalog() {
   const type = location.hash.slice(1);
   const aero = type===AERO_AQUARIUM_ID;
-  const inside = aero || Object.hasOwn(INTERIOR_TYPES, type);
-  const actualType = aero ? "tidalWaveMall" : type;
+  const konbini = type === "sevenEleven";
+  const inside = konbini || aero || Object.hasOwn(INTERIOR_TYPES, type);
+  const actualType = konbini ? "grocery" : aero ? "deepEndAquarium" : type;
   const furnishing = type === "furniture" || type.startsWith("furniture:");
   const nextMode = inside ? "interiors" : furnishing ? "furniture" : "buildings";
   if (nextMode === "buildings" && catalogMode === nextMode) return;
@@ -1241,11 +1244,22 @@ function selectCatalog() {
     if (!room.group.visible) setBuildingMenuOpen(false);
     lastInterior = type;
     preview.interior = createVisit(actualType, "preview");
-    playInteriorButton.hidden=false;
-    playInteriorButton.disabled=false;
-    room.show(actualType, preview.interior.cast, actualType==="tidalWaveMall" ?
-      {previewPlan:aeroAquariumPlan,previewAtmosphere:getAeroAquariumAtmosphere(),previewBuilder:parent=>buildAeroAquariumInterior(parent,()=>following)} :
-      actualType === "grocery" ? {previewTileColor: groceryPreviewColor()} : undefined);
+    if(aero){
+      const cast=landmarkGuestCast(actualType,aeroAquariumPlan);
+      Object.assign(preview.interior,{cast,position:{...aeroAquariumPlan.spawn},
+        obstacles:[...aeroAquariumPlan.colliders,...residentColliders(cast)]});
+    }
+    playInteriorButton.hidden=aero;
+    playInteriorButton.disabled=aero;
+    let placement;
+    if (konbini) placement = {presetKey:type};
+    else if (actualType === "grocery") placement = {previewTileColor:groceryPreviewColor()};
+    else if (aero) placement = {
+      previewPlan:aeroAquariumPlan,
+      previewAtmosphere:aeroAquariumAtmosphere,
+      previewBuilder:parent=>buildAeroAquariumPreview(parent,()=>following),
+    };
+    room.show(actualType, preview.interior.cast, placement);
     const atmos = room.atmosphere;
     renderer.scene.background = atmos?.background ?? roomBackground;
     // A backdrop-only atmosphere should not replace the preview lights.
@@ -1259,7 +1273,8 @@ function selectCatalog() {
     else renderer.sunLight.color.copy(exteriorLightState.sunColor);
     startWalk();
     player.group.visible = true;
-    heading.textContent = els.title.textContent = INTERIOR_TYPES[actualType].label + " Interior";
+    heading.textContent = els.title.textContent = konbini ? konbiniLabel
+      : aero ? AERO_AQUARIUM_LABEL+" · Studio Only" : INTERIOR_TYPES[type].label + " Interior";
     for (const button of interiorList.querySelectorAll("[data-interior]")) {
       button.setAttribute("aria-current", String(button.dataset.interior === actualType));
     }
@@ -1304,7 +1319,7 @@ const missionButtons = interiorSection("Mission locations");
 const homeButtons = interiorSection("Middle-class homes");
 const premiumHomeButtons = interiorSection("Upscale homes");
 const storyHomeButtons = interiorSection("Story homes");
-for (const [type, { label, storyHome, premiumHome }] of Object.entries(INTERIOR_TYPES)) {
+for (const [type, { label, storyHome, premiumHome }] of Object.entries({...INTERIOR_TYPES, sevenEleven: {label:konbiniLabel}})) {
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.interior = type;
@@ -1318,13 +1333,14 @@ for (const [type, { label, storyHome, premiumHome }] of Object.entries(INTERIOR_
 const showHomeInterior = document.getElementById("showHomeInterior");
 function selectedHome() {
   const key = selection.parkingKey;
-  if(key&&isHomeInterior(key))return key;
+  if (key === "sevenEleven" || isHomeInterior(key)) return key;
   return Object.keys(SERVICE_INTERIORS).find(type=>{const ext=SERVICE_INTERIORS[type].exterior;return key&&(ext?.presetKey??ext?.preset)===key;})??null;
 }
 function syncHomeLink() {
   const type=selectedHome();
   showHomeInterior.hidden = !type;
-  showHomeInterior.textContent=type==="luckyTideCasino"?"View Casino Interior":isLandmarkInterior(type)?"View Landmark Interior":isServiceInterior(type)?"View Mission Interior":"View Ground-Floor Interior";
+  showHomeInterior.textContent = type === "sevenEleven" ? "店内を見る"
+    : type==="luckyTideCasino"?"View Casino Interior":isLandmarkInterior(type)?"View Landmark Interior":isServiceInterior(type)?"View Mission Interior":"View Ground-Floor Interior";
 }
 showHomeInterior.onclick = () => {
   const key = selectedHome();

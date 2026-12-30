@@ -23,6 +23,11 @@ describe("SEO crawlability", () => {
       expect(robots.headers.get("content-type")).toContain("text/plain");
       expect(await robots.text()).toContain("Sitemap: https://turbovice.online/sitemap.xml");
 
+      const llms = await fetch(`${srv.url}/llms.txt`);
+      expect(llms.status).toBe(200);
+      expect(llms.headers.get("content-type")).toContain("text/plain");
+      expect(await llms.text()).toContain("# Turbo Vice");
+
       const sitemap = await fetch(`${srv.url}/sitemap.xml`);
       expect(sitemap.status).toBe(200);
       expect(sitemap.headers.get("content-type")).toContain("xml");
