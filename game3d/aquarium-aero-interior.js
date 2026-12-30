@@ -4,7 +4,8 @@ import * as THREE from "three";
 import {tidalWaveAeroPlan,WAVE_BAYS,wavePoint,waveHeading,AERO_WAVE_LIGHT} from "../shared/aero-wave-layout.js";
 import { WAVE_MALL } from "../shared/wave-mall.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
-import { buildServiceInterior, buildServicePropMesh } from "./service-interior.js";
+import { createSignLettering } from "../buildings3d/world-sign.js";
+import { landmarkText, buildServiceInterior, buildServicePropMesh } from "./service-interior.js";
 import { Batch } from "./home-interior.js";
 import { addAeroWater } from "./aquarium-aero-water.js";
 
@@ -378,6 +379,35 @@ function moonJellyGallery({parent,group,plan,g,m,mesh,timeUniform}){
   mesh(room,panels,finish(1));
 }
 
+// Echo the exterior portal just beyond the exit ring. Keep both approaches
+// legible, including the overview camera looking in from outside the room.
+function exitPortalGeometry(){
+  const positions=[],colors=[];
+  const navy=new THREE.Color("#115481"),cap=new THREE.Color(aqua),rim=new THREE.Color("#aafff8");
+  const quad=(color,a,b,c,d)=>{
+    positions.push(...a,...b,...c,...a,...c,...d);
+    for(let i=0;i<6;i++)colors.push(color.r,color.g,color.b);
+  };
+  const profile=(t,width,height,z)=>[width*Math.sin(t),height*Math.cos(t)**.65,z];
+  const inner=(t,z)=>profile(t,2.22,2.52,z);
+  const outer=(t,z)=>profile(t,3.04,3.78,z);
+  for(let i=0;i<24;i++){
+    const a=PI*(i/24-.5),b=PI*((i+1)/24-.5);
+    for(const z of [-.28,.28]){
+      const l=profile(a,2.35,2.64,z),r=profile(b,2.35,2.64,z);
+      const face=(color,...points)=>quad(color,...(z<0?points.reverse():points));
+      face(rim,inner(a,z),inner(b,z),r,l);
+      face(navy,l,r,outer(b,z),outer(a,z));
+    }
+    quad(cap,outer(a,-.28),outer(a,.28),outer(b,.28),outer(b,-.28));
+    quad(rim,inner(a,.28),inner(a,-.28),inner(b,-.28),inner(b,.28));
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  return geo;
+}
+
 function studioDetails(parent,plan,isFollowing){
   const group=new THREE.Group();group.name="Aqua Paradise / skylight, hydroglass and kinetic sculpture";parent.add(group);
   const materials=new Set(),geometry=new Set(),arcs=[],timeUniform={value:0};
@@ -386,6 +416,13 @@ function studioDetails(parent,plan,isFollowing){
   const mesh=(parent,geo,mat,x=0,y=0,z=0)=>{
     const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);return o;
   };
+  const exit=mesh(group,g(exitPortalGeometry()),m(new THREE.MeshBasicMaterial({vertexColors:true})),
+    plan.exit.x,0,plan.exit.z+.42);
+  const label=createSignLettering(landmarkText("EXIT"),2.42,.62,{color:pearl,depth:.30,twoSided:true});
+  label.position.y=3.12;
+  g(label.geometry);
+  m(label.material);
+  exit.add(label);
   const porcelain=m(new THREE.MeshPhongMaterial({color:pearl,emissive:"#67b8c8",emissiveIntensity:.16,specular:"#ffffff",shininess:95}));
   const metallic=m(new THREE.MeshPhongMaterial({color:"#9cd7eb",emissive:"#2e98c6",emissiveIntensity:.22,specular:"#ffffff",shininess:140}));
   const neon=m(new THREE.MeshBasicMaterial({color:"#9ffcff",toneMapped:false}));

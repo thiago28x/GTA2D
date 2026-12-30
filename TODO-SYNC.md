@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex added a localized interior exit arch at Aqua Paradise. Chrome both sides and 5 focused tests pass.
 - [x] Codex fixed Tidal Wave seeded palette in game and preview. Map 1 mesh colors, options and links pass (9 tests). Original mall in buildings3d/backups.
 - [x] Codex Dockside van rear doors: timed mission-only hinged presentation, reset/cleanup covered; 3 mission-world tests pass. Existing BAIT_SHOP clearance assertion still fails; visual playtest pending.
 - [x] Codex Task 7 exact road assets and returning closeups. Chrome 36-car interest 19.6→7.4 ms, lifecycle test passed. First HD build and Map 1 street GPU validation pending.

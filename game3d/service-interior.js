@@ -26,7 +26,7 @@ import {closestFocusWall,roomFocusCeilings} from "./interior-focus-mesh.js";
 import {FLOOR_RASTER_TILE,floorRasterBuckets} from "./floor-raster-buckets.js";
 
 const landmarkDefaults=makeUiTranslator(LANDMARK_COPY);
-const landmarkText=(source,locale=currentLanguage())=>{
+export const landmarkText=(source,locale=currentLanguage())=>{
   const base=landmarkDefaults(source,locale);
   return source==="EXIT"?base:translationText("game",source,locale,base);
 };
