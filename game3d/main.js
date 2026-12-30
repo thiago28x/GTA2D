@@ -83,7 +83,8 @@ import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import { missionInteractionLabel, visibleMissionInteraction, missionHandoffPhase } from "./mission-interaction.js";
 import { MissionInteractionVisual, CurbsideMissionVisual } from "./mission-interaction-visual.js";
 import {
-  DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
+  DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR,
+  docksideLocations, marinaPlacementColliders,
 } from "../shared/dockside-playtest.js";
 import { NpcUI, findMeshPortraitBuilt } from "./npc-ui.js";
 import { namedNpcs } from "../shared/npc-registry.js";
@@ -106,7 +107,7 @@ import { MakeItRainHUD } from "./make-it-rain-hud.js";
 import { PickupWorld } from "./pickup-world.js";
 import { derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
 
-import { buildIslandStaticLayout } from "../shared/island-layout.js";
+import { buildIslandClientLayout, buildIslandStaticLayout } from "../shared/island-layout.js";
 import { projectResidentialGarageVehicles,residentialGarageCarCollider } from "../shared/residential-garage-vehicles.js";
 import {
   INTERIOR_ENTER_RADIUS,
@@ -524,7 +525,6 @@ async function refreshHomeGarageAccess() {
   } catch { /* Reconnect, tab focus, or the next purchase retries the same read. */ }
 }
 const authoredDealerships = extractDealershipsFromMap(regionMap);
-const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
 delete window.__GAME_MAP_LOADING__;
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
 if (isRustHarbor) {
@@ -1035,10 +1035,25 @@ const docksideLoader = activeRegionId === DOCKSIDE_REGION
   ? new DocksideLoader(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap)) : null;
 const crimeUi = new CrimeUI({ onLevelUp: isTouchDevice ? showPickupToast : null });
 
-// Interiors + pickups derive from the same anchors the server uses, so
-// editor move/delete updates doors/spawns identically on both peers.
-const staticLayout = buildIslandStaticLayout({ map: regionMap });
-const buildingAnchors = staticLayout.buildingAnchors || [];
+// Solo hosts its own room. Online vehicles arrive with the welcome and
+// snapshots, and ordinary client movement already uses world.colliders.
+const soloLayout = urlParams.get("offline") === "1" ? buildIslandStaticLayout({ map: regionMap }) : null;
+function resolveStartupSites() {
+  let layout = soloLayout;
+  let marinaColliders;
+  // Unpinned story positions require the server's exact obstacle list.
+  // Share that same pass with doors and pickups, even for multiple NPCs.
+  function getMarinaColliders() {
+    layout ??= buildIslandClientLayout(regionMap, { includeColliders: true });
+    return marinaColliders ??= marinaPlacementColliders(regionMap, layout);
+  }
+  const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap, { getMarinaColliders }) : null;
+  const redbanMeet = inDocksidePlaytest && !wakeLayout
+    ? docksideLocations(regionMap, { getMarinaColliders }).meet : null;
+  layout ??= buildIslandClientLayout(regionMap);
+  return { buildingAnchors: layout.buildingAnchors, wakeLayout, redbanMeet };
+}
+const { buildingAnchors, wakeLayout, redbanMeet } = resolveStartupSites();
 const interiorDoors = deriveDoors(buildingAnchors).filter((door) => isInteriorEnterable(door.type));
 doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
 const saleSignSites=propertySaleSignSites(regionMap,world.colliders,regionProperties);
@@ -1979,7 +1994,7 @@ const docksidePhone = createDocksidePhone({
 const namedNpcBodies = namedNpcs()
   .map((card) => {
     const pos = wakeLayout ? wakeLayout.positions[card.id]
-      : inDocksidePlaytest && card.id === DOCKSIDE_NPC ? docksideLocations(regionMap).meet : null;
+      : card.id === DOCKSIDE_NPC ? redbanMeet : null;
     return pos && {
       id: `named_${card.id}`, npcId: card.id, name: card.name, tier: card.tier,
       presetId: card.bodyPreset, x: pos.x, z: pos.z,
@@ -6810,11 +6825,11 @@ function tick(now) {
   }
 }
 
-setLoadProgress(88, urlParams.get("offline") === "1" ? "Starting solo..." : "Connecting to the server...");
+setLoadProgress(88, soloLayout ? "Starting solo..." : "Connecting to the server...");
 let soloRoom = null;
-if (urlParams.get("offline") === "1") {
+if (soloLayout) {
   const { connectSolo } = await import("./solo.js");
-  soloRoom = await connectSolo(net, regionMap, activeRegionId, staticLayout);
+  soloRoom = await connectSolo(net, regionMap, activeRegionId, soloLayout);
   // The building viewer can start an isolated playtest even on a map that
   // lacks this business. Leaving the room returns to the normal solo spawn.
   const preview = urlParams.get("interior");
