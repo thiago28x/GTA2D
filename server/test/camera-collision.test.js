@@ -171,3 +171,63 @@ test("walking and driving use the arm while overview, interiors and cinematics r
     }
   }
 });
+
+function streetCamera({ walking = false, bicycle = false, speed = 0, zoom = 1 } = {}) {
+  const renderer = chaseCamera();
+  renderer.cameraCollision = null;
+  renderer.cameraSettings = {};
+  renderer.setCameraSettings();
+  renderer.isOrbiting = false;
+  renderer.zoom = zoom;
+  for (let frame = 0; frame < 120; frame++) {
+    renderer.updateCamera(0, 0, 1 / 60, Math.PI, walking, speed, 0, false, { isBicycle: bicycle });
+  }
+  renderer.camera.updateMatrixWorld();
+  return renderer;
+}
+
+test("street framing keeps a full walker in view and zoom still changes subject size", () => {
+  function coverage(zoom) {
+    const { camera } = streetCamera({ walking: true, zoom });
+    const head = point(0, 1.2, 0).project(camera).y;
+    const feet = point(0, 0, 0).project(camera).y;
+    expect(head).toBeLessThan(1);
+    expect(feet).toBeGreaterThan(-1);
+    return (head - feet) / 2;
+  }
+  const normal = coverage(1);
+  expect(normal).toBeGreaterThan(0.55);
+  expect(normal).toBeLessThan(0.65);
+  expect(coverage(0.7)).toBeLessThan(normal);
+  expect(coverage(1.2)).toBeGreaterThan(normal);
+});
+
+test("pedal bikes sit closer and lower than cars and the chase camera eases back at speed", () => {
+  const bike = streetCamera({ bicycle: true });
+  const car = streetCamera();
+  expect(bike.camera.position.z).toBeLessThan(car.camera.position.z);
+  expect(bike.camera.position.y).toBeLessThan(car.camera.position.y);
+  for (const [renderer, rear] of [[bike, 1], [car, 2.2]]) {
+    expect(point(0, 0, rear).project(renderer.camera).y).toBeGreaterThan(-1);
+  }
+  const parked = car.camera.position.z;
+  car.updateCamera(0, 0, 1 / 60, Math.PI, false, 26);
+  expect(car.camera.position.z).toBeGreaterThan(parked);
+  expect(car.camera.position.z).toBeLessThan(streetCamera({ speed: 26 }).camera.position.z);
+});
+
+test("walking toward or away from the camera keeps the walker visible during motion", () => {
+  for (const velocity of [-5.6, 5.6]) {
+    const renderer = streetCamera({ walking: true });
+    for (let frame = 1; frame <= 60; frame++) {
+      const z = velocity * frame / 60;
+      renderer.updateCamera(0, z, 1 / 60, 0, true);
+      renderer.camera.updateMatrixWorld();
+      const head = point(0, 1.2, z).project(renderer.camera).y;
+      const feet = point(0, 0, z).project(renderer.camera).y;
+      expect(feet).toBeGreaterThan(-1);
+      expect(head).toBeLessThan(1);
+      expect((head - feet) / 2).toBeWithin(0.55, 0.65);
+    }
+  }
+});

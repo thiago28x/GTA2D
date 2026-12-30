@@ -645,9 +645,8 @@ function applyServerLook(value) {
   currentLookValue = value;
   player._setAppearance(resolveLookConfig(value, NPC_PRESETS_BY_ID) || value);
 }
-if (authUser?.username) {
-  player.group.add(createNameTag(authUser.username, { y: 1.75 }));
-}
+const localNameTag = authUser?.username ? createNameTag(authUser.username, { y: 1.75 }) : null;
+if (localNameTag) player.group.add(localNameTag);
 renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
@@ -6646,6 +6645,7 @@ function tick(now) {
   const cinematic = storyCinematic || handoffScene;
   renderer.updateCamera(player.x+(handoffFocus.x-player.x)*blend,player.z+(handoffFocus.z-player.z)*blend,
     dt,player.heading,!player.isInVehicle,vehicleSpeed,targetY+(handoffFocus.y-targetY)*blend,storyCinematic,{
+      isBicycle:player.vehicle?.category === "bicycle",
       moveHeading:walk.heading,
       isAiming:Boolean(pointerAim.fireHeld),
       moveSpeed:player.speed||0,
@@ -6776,6 +6776,7 @@ function tick(now) {
     tryResolveGameReady();
   }
   if (!skipDraw) {
+    if (localNameTag) localNameTag.position.y = player.isInVehicle || interiorState ? 1.75 : 1.49;
     updateNameTags(renderer.camera, player);
     if (characterMenu.open && companionUi.partyMenuOpen) characterMenu.close(false);
     characterMenu.update(now);

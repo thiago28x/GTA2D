@@ -3,6 +3,7 @@ import { coastalHazeBand } from "./culling.js";
 import { normalizePixelScale } from "./graphics-quality.js";
 import { SceneRenderTargets } from "./scene-render-targets.js";
 import { setWorldSignDepth, WORLD_SIGN_LAYER } from "../buildings3d/world-sign.js";
+import { DEFAULT_CAMERA_SETTINGS, normalizeCameraSettings } from "./render-settings.js";
 import { WalkCameraInput } from "./camera-follow.js";
 import {
   BLOOM_BLUR_FRAG,
@@ -356,7 +357,7 @@ export class PixelGameRenderer {
     this.overviewOutline = null;
     this.overviewPan = { x: 0, z: 0 }; // map pan offset from island center
     this.azimuth = Math.PI * 0.25;
-    this.elevation = THREE.MathUtils.degToRad(18);
+    this.elevation = THREE.MathUtils.degToRad(DEFAULT_CAMERA_SETTINGS.drivingTilt);
     this.zoom = 1.0;
     this.target = new THREE.Vector3(0, 1.2, 0);
     this.desiredTarget = new THREE.Vector3(0, 1.2, 0);
@@ -369,7 +370,7 @@ export class PixelGameRenderer {
     this._lastManualOrbitAt = 0;
     this.mobileAutoFollow = true;
     this.interiorCamera = false;
-    this.cameraSettings = { followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21, mobileAutoFollow: true };
+    this.cameraSettings = { ...DEFAULT_CAMERA_SETTINGS };
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -661,7 +662,7 @@ export class PixelGameRenderer {
     if (this.interiorCamera === active) return;
     if (active) {
       this._outdoorZoom = this.zoom;
-      const current = Math.max(4, this.cameraSettings.walkingViewHeight / this.zoom);
+      const current = Math.max(INTERIOR_FOLLOW_MIN, this.cameraSettings.walkingViewHeight / this.zoom);
       this._interiorZoom = THREE.MathUtils.clamp(INTERIOR_FOLLOW_MAX / current, 1, INTERIOR_ZOOM_MAX);
       this._interiorDistanceCap = INTERIOR_FOLLOW_MAX;
     } else if (this.mode === "overview") {
@@ -773,15 +774,8 @@ export class PixelGameRenderer {
   }
 
   setCameraSettings(settings = {}) {
-    if (Number.isFinite(settings.followSpeed)) this.cameraSettings.followSpeed = THREE.MathUtils.clamp(settings.followSpeed, 0.2, 5);
-    if (Number.isFinite(settings.drivingViewHeight)) this.cameraSettings.drivingViewHeight = THREE.MathUtils.clamp(settings.drivingViewHeight, 1, 30);
-    if (Number.isFinite(settings.walkingViewHeight)) this.cameraSettings.walkingViewHeight = THREE.MathUtils.clamp(settings.walkingViewHeight, 3.5, 16);
-    if (Number.isFinite(settings.drivingTilt)) this.cameraSettings.drivingTilt = THREE.MathUtils.clamp(settings.drivingTilt, 8, 45);
-    if (Number.isFinite(settings.walkingTilt)) this.cameraSettings.walkingTilt = THREE.MathUtils.clamp(settings.walkingTilt, 8, 45);
-    if (typeof settings.mobileAutoFollow === "boolean") {
-      this.cameraSettings.mobileAutoFollow = settings.mobileAutoFollow;
-      this.mobileAutoFollow = settings.mobileAutoFollow;
-    }
+    this.cameraSettings = normalizeCameraSettings({ ...this.cameraSettings, ...settings });
+    this.mobileAutoFollow = this.cameraSettings.mobileAutoFollow;
   }
 
   setHorizonColor(color) {
@@ -918,7 +912,10 @@ export class PixelGameRenderer {
       this.orthoCamera.lookAt(this.target);
     } else {
       this.camera = this.perspectiveCamera;
-      this.desiredTarget.set(carX, (targetY || 0) + (isWalking ? 1.1 : 1.2), carZ);
+      const onFoot = isWalking && !this.interiorCamera && !cinematic;
+      const cycling = !isWalking && !this.interiorCamera && walkOptions?.isBicycle && !cinematic;
+      const pivotHeight = onFoot ? 0.74 : isWalking ? 1.1 : 1.2;
+      this.desiredTarget.set(carX, (targetY || 0) + pivotHeight, carZ);
 
       if (!isWalking && (!this.isOrbiting || actorFocus>0)) {
         let followAzimuth = this.isOrbiting
@@ -954,7 +951,7 @@ export class PixelGameRenderer {
         const ordinaryElevation = this.isOrbiting && Number.isFinite(walkOptions?.actorBaseElevation)
           ? walkOptions.actorBaseElevation : isWalking || this.interiorCamera
           ? THREE.MathUtils.degToRad(this.cameraSettings.walkingTilt)
-          : THREE.MathUtils.degToRad(this.cameraSettings.drivingTilt);
+          : THREE.MathUtils.degToRad(cycling ? 11 : this.cameraSettings.drivingTilt);
         const targetElevation = ordinaryElevation+(Math.PI*.285-ordinaryElevation)*actorFocus;
         this.elevation += (targetElevation - this.elevation) * (1 - Math.exp(-4 * dt));
       }
@@ -962,7 +959,14 @@ export class PixelGameRenderer {
       const targetSpeedFactor = isWalking ? 0 : Math.min(1, Math.abs(speed) / 26);
       this._currentSpeedFactor += (targetSpeedFactor - this._currentSpeedFactor) * (1 - Math.exp(-4 * dt));
 
-      const targetFov = isWalking ? 52 : 54 + this._currentSpeedFactor * 6;
+      // The street avatar is about 1.2 m tall. Frame the full stride at
+      // default distance and restore peripheral vision when zooming out.
+      const baseDist = isWalking || this.interiorCamera
+        ? this.cameraSettings.walkingViewHeight
+        : cycling ? 5 : this.cameraSettings.drivingViewHeight;
+      const distance = baseDist / this.zoom;
+      const walkFov = 34 + 18 * THREE.MathUtils.smoothstep(distance, 3.2, 6.2);
+      const targetFov = onFoot ? walkFov : isWalking ? 52 : (cycling ? 48 : 54) + this._currentSpeedFactor * 6;
       this._currentFov += (targetFov - this._currentFov) * (1 - Math.exp(-4 * dt));
       if (
         Math.abs(this.perspectiveCamera.fov - this._currentFov) > 0.02 ||
@@ -974,14 +978,11 @@ export class PixelGameRenderer {
       }
 
       // Smoothly track the car/player anchor
-      const posLerp = 1 - Math.exp(-(isWalking ? 12 : 16) * dt);
+      const posLerp = 1 - Math.exp(-(onFoot ? 40 : isWalking ? 12 : 16) * dt);
       this.target.lerp(this.desiredTarget, posLerp);
 
-      const baseDist = isWalking || this.interiorCamera
-        ? this.cameraSettings.walkingViewHeight
-        : this.cameraSettings.drivingViewHeight;
-      const speedPullback = isWalking ? 0 : this._currentSpeedFactor * 1.4;
-      const ordinaryDist = Math.max(4.0, baseDist / this.zoom + speedPullback);
+      const speedPullback = isWalking ? 0 : this._currentSpeedFactor * (cycling ? 0.8 : 1.4);
+      const ordinaryDist = Math.max(onFoot ? 2.4 : cycling ? 3.5 : 4, distance + speedPullback);
       let camDist = ordinaryDist+(Math.max(9.2,ordinaryDist)-ordinaryDist)*actorFocus;
       if (this.interiorCamera) {
         // Keep the close follow framing in every gameplay interior. Tiny
@@ -1014,9 +1015,13 @@ export class PixelGameRenderer {
       // lower third of the frame and the player has a full sightline to the horizon.
       // When elevation goes negative and camY clamps at ground level, pitch the look
       // target upward so the player can orbit up to see signs, rooftops, and sky.
-      const defaultLookAhead = this.interiorCamera ? 0.42 : isWalking ? 1.6 : 5.0 + this._currentSpeedFactor * 2.5;
+      const defaultLookAhead = this.interiorCamera ? 0.42 : onFoot ? 0.6 : isWalking ? 1.6
+        : cycling ? 1.5 : 3 + this._currentSpeedFactor * 2.5;
       const lookAhead = defaultLookAhead * (1-actorFocus);
-      const baseLookY = this.target.y + (isWalking ? 0.1 : 1.05)*(1-actorFocus);
+      // Lower the aim slightly at close zoom so shoes stay in frame.
+      const lookLift = onFoot ? Math.min(0, (camDist - 3.2) * 0.22)
+        : isWalking ? 0.1 : cycling ? -0.15 : 0;
+      const baseLookY = this.target.y + lookLift * (1 - actorFocus);
       const clampRise = camY - desiredCamY;
       const lookY = baseLookY + clampRise;
       this.lookTarget.set(

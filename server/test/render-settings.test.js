@@ -50,16 +50,16 @@ function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMem
 test("saved camera values and controls agree with the real renderer bounds", () => {
   expect(normalizeCameraSettings({ followSpeed: Infinity, drivingTilt: -8, walkingViewHeight: 200,
     mobileAutoFollow: false, extra: "ignore" })).toEqual({
-    followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 16,
-    drivingTilt: 8, walkingTilt: 21, mobileAutoFollow: false,
+    followSpeed: 2.2, drivingViewHeight: 7.5, walkingViewHeight: 16,
+    drivingTilt: 8, walkingTilt: 10, mobileAutoFollow: false,
   });
   const f = fixture({ saved: { viceKeyCameraSettingsV2: '{"followSpeed":4.1,"walkingTilt":"9","mobileAutoFollow":false}' } });
-  expect(f.calls[0]).toMatchObject(["camera", { followSpeed: 4.1, walkingTilt: 21, mobileAutoFollow: false }]);
+  expect(f.calls[0]).toMatchObject(["camera", { followSpeed: 4.1, walkingTilt: 10, mobileAutoFollow: false }]);
   expect(f.at("cameraSpeedValue").value).toBe("4.1x");
   expect(f.at("mobileAutoFollow").checked).toBe(false);
   f.change("walkingCameraTilt", "value", "16", "input");
   f.change("mobileAutoFollow", "checked", true);
-  expect(JSON.parse(f.values.get("viceKeyCameraSettingsV2"))).toMatchObject({ walkingTilt: 16, mobileAutoFollow: true });
+  expect(JSON.parse(f.values.get("viceKeyCameraSettingsV3"))).toMatchObject({ walkingTilt: 16, mobileAutoFollow: true });
   expect(f.at("walkingCameraTiltValue").value).toBe("16°");
 });
 
@@ -140,4 +140,17 @@ test("Mission Studio Fast and Full never persist or change the real game's graph
   expect(f.at("pixelScaleValue").value).toBe("3 px");
   f.change("pixelScale","value","2","input");
   expect(Object.fromEntries(f.values)).toEqual(saved);
+});
+
+test("old camera defaults upgrade without overriding customized fields or new saves", () => {
+  const saved = { viceKeyCameraSettingsV2: JSON.stringify({
+    walkingViewHeight: 6.2, walkingTilt: 21, drivingViewHeight: 12, drivingTilt: 18, mobileAutoFollow: false,
+  }) };
+  const f = fixture({ saved });
+  expect(f.calls[0][1]).toMatchObject({
+    walkingViewHeight: 3.2, walkingTilt: 10, drivingViewHeight: 12, drivingTilt: 13, mobileAutoFollow: false,
+  });
+  f.change("walkingCameraPosition", "value", "6.2", "input");
+  const reload = fixture({ saved: Object.fromEntries(f.values) });
+  expect(reload.calls[0][1].walkingViewHeight).toBe(6.2);
 });

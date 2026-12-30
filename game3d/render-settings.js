@@ -5,18 +5,18 @@ import {
   loadGraphicsSettings, loadPixelScale, normalizePixelScale, normalizeShadowMode, recommendedGraphics, resolveShadowMode,
 } from "./graphics-quality.js";
 
-const CAMERA_KEY = "viceKeyCameraSettingsV2";
+const CAMERA_KEY = "viceKeyCameraSettingsV3";
 const DRAW_DISTANCE_KEY = "viceKeyDrawDistanceV1";
 const AUTO_DISTANCE_KEY = "viceKeyAutoDrawDistanceV1";
 export const DEFAULT_CAMERA_SETTINGS = Object.freeze({
-  followSpeed: 2.2, drivingViewHeight: 10.5, walkingViewHeight: 6.2,
-  drivingTilt: 18, walkingTilt: 21, mobileAutoFollow: true,
+  followSpeed: 2.2, drivingViewHeight: 7.5, walkingViewHeight: 3.2,
+  drivingTilt: 13, walkingTilt: 10, mobileAutoFollow: true,
 });
 const CAMERA_CONTROLS = [
   ["followSpeed", "cameraSpeed", 0.2, 5, 1, "x"],
   ["drivingViewHeight", "drivingCameraPosition", 1, 30, 1, " m"],
   ["drivingTilt", "drivingCameraTilt", 8, 45, 0, "°"],
-  ["walkingViewHeight", "walkingCameraPosition", 3.5, 16, 1, " m"],
+  ["walkingViewHeight", "walkingCameraPosition", 2.5, 16, 1, " m"],
   ["walkingTilt", "walkingCameraTilt", 8, 45, 0, "°"],
 ];
 
@@ -67,7 +67,18 @@ export function createRenderSettings({
     const mobileAutoFollow = byId("mobileAutoFollow");
 
     let cameraSettings;
-    try { cameraSettings = normalizeCameraSettings(JSON.parse(read(CAMERA_KEY) || "{}")); }
+    try {
+      const saved = read(CAMERA_KEY);
+      const raw = JSON.parse(saved ?? read("viceKeyCameraSettingsV2") ?? "{}");
+      // V2 saved every field even if only the follow toggle changed.
+      if (saved == null && raw) {
+        const oldDefaults = { drivingViewHeight: 10.5, walkingViewHeight: 6.2, drivingTilt: 18, walkingTilt: 21 };
+        for (const [key, value] of Object.entries(oldDefaults)) {
+          if (raw[key] === value) delete raw[key];
+        }
+      }
+      cameraSettings = normalizeCameraSettings(raw);
+    }
     catch { cameraSettings = normalizeCameraSettings(null); }
     function updateCamera(changes = null) {
       if (changes) cameraSettings = normalizeCameraSettings({ ...cameraSettings, ...changes });
