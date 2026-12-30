@@ -14,6 +14,7 @@ import {
   isSeaplaneParkingModel,
   localOffsetToWorldSpot,
   pickVehicleForParkingSpot,
+  PIER_BOAT_SPAWN_CHANCE,
 } from "./parking-spots.js";
 import { addAuthoredPierParking } from "./pier-parking.js";
 import { faceBerthOffshore, pierSeawardSign } from "./pier-shore.js";
@@ -297,15 +298,20 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     typeof seedOrOptions === "object" && seedOrOptions !== null
       ? seedOrOptions
       : { seed: seedOrOptions };
-  const seed = opts.seed ?? 7777;
-  const map = opts.map ?? null;
+  return buildLayout(opts, { includeColliders: true, includeParking: true });
+}
 
-  const rng = makeRng(seed);
-  const ground = map?.objects?.length ? resolveMapGround(map) : null;
+// Online doors and pickups need the same ordered anchors as the room.
+// Only the marina story placement also needs the canonical colliders.
+// Keep the partial result out of the server/solo layout API.
+export function buildIslandClientLayout(map, { includeColliders = false } = {}) {
+  return buildLayout({ map }, { includeColliders, includeParking: false });
+}
+
+function buildLayout(opts, { includeColliders, includeParking }) {
+  const map = opts.map ?? null;
+  const ground = includeParking && map?.objects?.length ? resolveMapGround(map) : null;
   const lots = getViceKeyLots(map);
-  const sampledRoads = getRoadLayout(map).sampledRoads;
-  let parkingRoadQuery;
-  const clearOfRoads = (...args) => (parkingRoadQuery ??= createParkingRoadQuery(sampledRoads))(...args);
   const lotById = new Map(lots.map((l) => [l.id, l]));
   const overridesById = new Map();
   const addedObjects = [];
@@ -324,7 +330,7 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     }
   }
 
-  const colliders = [];
+  const colliders = includeColliders ? [] : null;
   const buildingAnchors = [];
   const parkingLotSpots = [];
   const drivewaySpots = [];
@@ -354,16 +360,18 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
     const rotY = ov?.rotY !== undefined ? Number(ov.rotY) : (lot.rotY ?? 0);
     const scale = ov?.scale !== undefined ? Number(ov.scale) : (lot.scale ?? 1.0);
 
-    const { lotKind = "residential", parkCar = false } = lot;
     const recipe = ov?.randomBuildingSeed ? generateRecipeFromSeed(ov.randomBuildingSeed) : lot.recipe;
-    const arch = recipe.archetype || "bungalow";
     const sz = getApproxBuildingSize(recipe, scale);
+    buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz, interior: ov?.interior }));
+    if (!includeColliders) continue;
     const rotExt = getBuildingColliderExtents(sz, rotY);
     colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
       ownerId: lot.id,
       drivingFootprint: buildingDrivingFootprint(map, lot.id, sz) });
-    buildingAnchors.push(buildingAnchor({ id: lot.id, recipe, x, z, rotY, scale, sz, interior: ov?.interior }));
+    if (!includeParking) continue;
 
+    const { lotKind = "residential", parkCar = false } = lot;
+    const arch = recipe.archetype || "bungalow";
     if (Array.isArray(ov?.parkingSpots)) {
       queueAuthoredSpots({ pos: [x, 0, z], rotY, scale, id: lot.id }, ov.parkingSpots);
       continue;
@@ -423,33 +431,35 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
   }
 
   for (const entry of addedObjects) {
-    const mailbox = manateeMailboxCollider(entry);
-    if (mailbox) colliders.push(mailbox);
-    colliders.push(...beachShowerColliders(entry));
-    colliders.push(...fenderBenderColliders(entry));
-    const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry) ?? beehivePropCollider(entry);
-    if (propObstacle) colliders.push(propObstacle);
+    if (includeColliders) {
+      const mailbox = manateeMailboxCollider(entry);
+      if (mailbox) colliders.push(mailbox);
+      colliders.push(...beachShowerColliders(entry));
+      colliders.push(...fenderBenderColliders(entry));
+      const propObstacle = roadClosureCollider(entry) ?? poolPropCollider(entry) ?? fishingCampCollider(entry) ?? beehivePropCollider(entry);
+      if (propObstacle) colliders.push(propObstacle);
+    }
     if (entry.assetType?.startsWith("house:")) {
-      const x = Number(entry.pos?.[0]) || 0;
-      const z = Number(entry.pos?.[2]) || 0;
-      const rotY = Number(entry.rotY) || 0;
-      const scale = Number(entry.scale) || 1;
+      const sz = getAssetApproxSize(entry.assetType, entry.seed, Number(entry.scale) || 1, entry.shopMassing);
+      const anchor = authoredBuildingAnchor(entry, sz);
+      if (anchor) buildingAnchors.push(anchor);
+      if (!includeColliders) continue;
+
+      // Flat sites can still own obstacles and parking, even without a door.
       colliders.push(...(entry.assetType === "house:taxiDepot" ? taxiDepotColliders(entry) : impoundColliders(entry)).map((c) => ({ ...c, ownerId: entry.id })));
-      const sz = getAssetApproxSize(entry.assetType, entry.seed, scale, entry.shopMassing);
-      const hasAuthoredSpots = Array.isArray(entry.parkingSpots);
-      const queuedSpots = queueAuthoredSpots(entry);
-      if (sz.isFlat) continue;
+      const queuedSpots = includeParking && queueAuthoredSpots(entry);
+      if (!anchor) continue;
+      const { x, z, rotY } = anchor;
       const rotExt = getBuildingColliderExtents(sz, rotY);
       const walls = getBuildingPartColliders(sz, x, z, rotY);
       if (walls) colliders.push(...walls.map((w) => ({ ...w, ownerId: entry.id })));
       else colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
       ownerId: entry.id,
       drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });
-      buildingAnchors.push(authoredBuildingAnchor(entry,sz));
 
       // Buildings with authored (or explicitly cleared) parkingSpots suppress
       // legacy auto-generated driveway spots so cars never double-spawn.
-      if (hasAuthoredSpots || queuedSpots) continue;
+      if (!includeParking || Array.isArray(entry.parkingSpots) || queuedSpots) continue;
 
       // Editor road-generated lots have authored parking (explicit car objects
       // parented to the lot). Curated district frontage stays car-free unless
@@ -504,13 +514,13 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       const scale = Number(entry.scale) || 1;
       const recipe = entry.randomBuildingSeed ? generateRecipeFromSeed(entry.randomBuildingSeed) : srcLot.recipe;
       const sz = getApproxBuildingSize(recipe, scale);
+      buildingAnchors.push(buildingAnchor({ id: entry.id, recipe, x, z, rotY, scale, sz, interior: entry.interior }));
+      if (!includeColliders) continue;
       const rotExt = getBuildingColliderExtents(sz, rotY);
       colliders.push({ x, z, ...rotExt, rotY, body: sz.body, platform: sz.platform, radiusX: sz.radiusX, radiusZ: sz.radiusZ,
       ownerId: entry.id,
       drivingFootprint: buildingDrivingFootprint(map, entry.id, sz) });
-      buildingAnchors.push(
-        buildingAnchor({ id: entry.id, recipe, x, z, rotY, scale, sz, interior: entry.interior })
-      );
+      if (!includeParking) continue;
       if (Array.isArray(entry.parkingSpots)) {
         queueAuthoredSpots(entry, entry.parkingSpots);
       } else if (HOUSE_ARCHETYPES.has(recipe.archetype)) {
@@ -518,6 +528,14 @@ export function buildIslandStaticLayout(seedOrOptions = 7777) {
       }
     }
   }
+
+  if (!includeParking) return { buildingAnchors, colliders };
+
+  const seed = opts.seed ?? 7777;
+  const rng = makeRng(seed);
+  const sampledRoads = getRoadLayout(map).sampledRoads;
+  let parkingRoadQuery;
+  const clearOfRoads = (...args) => (parkingRoadQuery ??= createParkingRoadQuery(sampledRoads))(...args);
 
   function shuffleInPlace(arr) {
     for (let i = arr.length - 1; i > 0; i--) {
@@ -765,7 +783,8 @@ function addMooredPierBoats(vehicles, map, rng, authoredPierIds) {
   const moorings = vehicles.filter(({ modelId }) =>
     isSeaplaneParkingModel(getVehicleSpec(modelId)) || getVehicleSpec(modelId).category === "watercraft");
   for (const pier of getPierDefs(map)) {
-    if (rng() >= 0.5) continue;
+    if (authoredPierIds.has(pier.id)) continue;
+    if (rng() >= PIER_BOAT_SPAWN_CHANCE) continue;
     const { modelId, colorHex, spec } = pickWeightedVehicle(rng, { pool: "water", category: "watercraft" });
     if (spec.category !== "watercraft") continue;
 
@@ -773,7 +792,6 @@ function addMooredPierBoats(vehicles, map, rng, authoredPierIds) {
     const c = Math.cos(pier.rotY), s = Math.sin(pier.rotY);
     const side = rng() < 0.5 ? -1 : 1;
     const jitter = (rng() - 0.5) * 0.14;
-    if (authoredPierIds.has(pier.id)) continue;
     const out = pierSeawardSign(pier, map);
     const yaw = pier.rotY + (out < 0 ? Math.PI : 0) + jitter;
     // Put the berth toward the open-water end, parallel to the pier.

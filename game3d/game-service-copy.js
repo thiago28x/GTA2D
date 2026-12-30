@@ -50,6 +50,8 @@ export const GAME_SERVICE_COPY = [
   ["This driveway is included with its home deed. It cannot be purchased separately.","Esta vaga faz parte da escritura da casa. Não pode ser comprada separadamente.","Esta plaza viene con la escritura de la vivienda. No se vende por separado.","Questo posto auto è incluso con la casa. Non si vende separatamente."],
   ["Retrieve it at its home garage, then drive it here to move its space.","Retire o carro na garagem dele e dirija até aqui para transferir a vaga.","Recógelo en su garaje y tráelo aquí para trasladar su plaza.","Ritira l’auto nel suo garage e guidala qui per trasferire il posto."],
   ["Draw distance limit","Limite da distância de renderização","Límite de distancia de dibujo","Limite distanza di rendering"],
+  ["Maximum draw distance","Distância máxima de renderização","Distancia máxima de dibujo","Distanza visiva massima"],
+  ["Current draw distance","Distância de renderização atual","Distancia de dibujo actual","Distanza visiva attuale"],
   ["Graphics quality limit","Limite da qualidade gráfica","Límite de calidad gráfica","Limite qualità grafica"],
   ["(now ${n} m)","(agora ${n} m)","(ahora ${n} m)","(ora ${n} m)"],
   ["In vehicle","No veículo","En vehículo","In veicolo"],

@@ -1,6 +1,6 @@
 import { VEHICLE_IDS, VEHICLE_SPECS, isPremiumVehicle } from "../shared/vehicle-catalog.js";
 import { GENERIC_PARKING_SPAWN_CHANCE, isPierParkingModel, isPierParkingTarget,
-  isSeaplaneParkingModel } from "../shared/parking-spots.js";
+  isSeaplaneParkingModel, PIER_BOAT_SPAWN_CHANCE } from "../shared/parking-spots.js";
 
 const byName = (a, b) => VEHICLE_SPECS[a].name.localeCompare(VEHICLE_SPECS[b].name);
 const pierChoices = VEHICLE_IDS.filter(isPierParkingModel).sort(byName);
@@ -19,7 +19,7 @@ export function quickParkingModelChoice(owner, spot, id) {
     spot.allowedModels?.some(id => isSeaplaneParkingModel(VEHICLE_SPECS[id])));
   return { ...spot, allowedModels: [],
     allowedCategories: [water ? (plane ? "seaplane" : "watercraft") : "commercial"],
-    spawnChance: water ? 0.5 : GENERIC_PARKING_SPAWN_CHANCE };
+    spawnChance: water ? (plane ? 0.5 : PIER_BOAT_SPAWN_CHANCE) : GENERIC_PARKING_SPAWN_CHANCE };
 }
 
 export function createQuickParkingPicker({ root, findOwner, findSpot, chooseModel, removeSpot, openManager, focusCanvas }) {

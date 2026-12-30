@@ -34,6 +34,8 @@ describe("quick parking model picker", () => {
     expect(unset.allowedCategories).toEqual(["seaplane"]);
     expect(unset.allowedModels).toEqual([]);
     expect(unset.spawnChance).toBe(0.5);
-    expect(quickParkingModelChoice(pier, quickParkingModelChoice(pier, spot, "sailboat"), null).allowedCategories).toEqual(["watercraft"]);
+    const boat = quickParkingModelChoice(pier, quickParkingModelChoice(pier, spot, "sailboat"), null);
+    expect(boat.allowedCategories).toEqual(["watercraft"]);
+    expect(boat.spawnChance).toBe(0.9);
   });
 });

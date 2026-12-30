@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createObjectBrowserFilter,createEditorObjectBrowser } from "./editor-object-browser.js";
+import { assetSearchTags } from "../shared/asset-search-tags.js";
 import { createEditorAssetBrowser } from "./editor-asset-browser.js";
 
 test("object browser filters all authored records by mode, category, source, name and ID with live renamed record cache",()=>{
@@ -18,6 +19,32 @@ test("object browser filters all authored records by mode, category, source, nam
   prop.name="Green bench";assert.deepEqual(match("objects","","blue"),[]);
   assert.deepEqual(match("objects","","green"),[prop]);
   assert.notEqual(filter(records,{mode:"objects",category:"",query:"green"}).key,filter(records,{mode:"foliage",category:"",query:"green"}).key);
+});
+
+test("object browser search matches catalog tags and generic label behind unique names, and refreshes on assetType change",()=>{
+  const catalog=new Map([
+    ["house:barberShop",{label:"Barber Shop",tags:assetSearchTags("house:barberShop")}],
+    ["house:afterhoursCustoms",{label:"Afterhours Customs",tags:assetSearchTags("house:afterhoursCustoms")}],
+  ]);
+  const searchForRecord=r=>{
+    const def=catalog.get(r.assetType);
+    return `${r.assetType??""} ${def?.label??""} ${(def?.tags??[]).join(" ")}`;
+  };
+  const barber={id:"vk-lot-34",name:"Citrus Clippers",category:"building",assetType:"house:barberShop"};
+  const customs={id:"vk-afterhours-1",name:"Afterhours Customs",category:"building",assetType:"house:afterhoursCustoms"};
+  const filter=createObjectBrowserFilter({isFoliageEditable:()=>false,searchForRecord});
+  const match=query=>filter([barber,customs],{mode:"objects",query}).matching;
+  assert.deepEqual(match("hair stylist"),[barber]);
+  assert.deepEqual(match("salon"),[barber]);
+  assert.deepEqual(match("mod shop"),[customs]);
+  assert.deepEqual(match("tuning"),[customs]);
+  assert.deepEqual(match("citrus barber"),[barber]);
+  assert.deepEqual(match("citrus clippers"),[barber]);
+  assert.deepEqual(match("house:barbershop"),[barber]);
+  // Live assetType edits invalidate the cached search text.
+  barber.assetType="house:afterhoursCustoms";
+  assert.deepEqual(match("barber"),[]);
+  assert.deepEqual(match("mod shop"),[barber,customs]);
 });
 
 function fakeDocument(){

@@ -111,9 +111,12 @@ export function createRenderSettings({
       renderer.setDrawDistance(preset);
       const { limit } = drawDistance;
       const auto = autoDrawDistance.checked;
-      byId("drawDistanceLabel").textContent = translate(auto ? "Draw distance limit" : "Draw distance");
-      drawDistanceOutput.value = `${translate(limit.label)} (${limit.buildingDist} m)`;
-      byId("autoDistanceStatus").textContent = translate(auto ? `(now ${preset.buildingDist} m)` : "");
+      byId("drawDistanceLabel").textContent = translate(auto ? "Maximum draw distance" : "Draw distance");
+      drawDistanceOutput.value = `${limit.buildingDist} m`;
+      drawDistanceInput.setAttribute("aria-valuetext", drawDistanceOutput.value);
+      byId("autoDistanceStatus").hidden = !auto;
+      byId("currentDrawDistanceLabel").textContent = translate("Current draw distance");
+      byId("currentDrawDistanceValue").value = `${preset.buildingDist} m`;
     }
     function saveDrawDistance() {
       applyDrawDistance(drawDistance.setLevel(drawDistanceInput.value, { transition: true }));

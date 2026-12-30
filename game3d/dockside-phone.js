@@ -44,8 +44,8 @@ const phoneLabels = {
   "Failed": ["Falhou", "Fallida", "Fallita"], "Dropped": ["Abandonada", "Abandonada", "Abbandonata"], "On a job": ["Ocupado", "En otra misión", "In un lavoro"],
   "Available": ["Disponível", "Disponible", "Disponibile"], "Incoming": ["Nova mensagem", "Mensaje entrante", "Nuovo messaggio"],
   "NEW MESSAGE": ["NOVA MENSAGEM", "NUEVO MENSAJE", "NUOVO MESSAGGIO"], "Text message": ["Mensagem de texto", "Mensaje de texto", "Messaggio di testo"],
-  "Read / Accept": ["Ler / Aceitar", "Leer / Aceptar", "Leggi / Accetta"], "Ignore": ["Ignorar", "Ignorar", "Ignora"],
-  "Read / Accept · E": ["Ler / Aceitar · E", "Leer / Aceptar · E", "Leggi / Accetta · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc", "Ignora · Esc"],
+  "Accept": ["Aceitar", "Aceptar", "Accetta"], "Ignore": ["Ignorar", "Ignorar", "Ignora"],
+  "Accept · E": ["Aceitar · E", "Aceptar · E", "Accetta · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc", "Ignora · Esc"],
   "Starting mission…": ["Iniciando missão…", "Iniciando misión…", "Avvio missione…"], "Start mission": ["Iniciar missão", "Iniciar misión", "Inizia missione"],
   "Resume mission": ["Retomar missão", "Continuar misión", "Riprendi missione"], "Restart from beginning": ["Reiniciar do começo", "Reiniciar desde el principio", "Ricomincia da capo"],
   "Mission unavailable.": ["Missão indisponível.", "Misión no disponible.", "Missione non disponibile."],
@@ -526,7 +526,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         : message?.text || entry?.blocked || entry?.briefing || ""));
       body.append(copy);
       if (stage === "incoming") {
-        const read = button("is-primary", ui(noticeDock ? "Read / Accept" : "Read / Accept · E"));
+        const read = button("is-primary", ui(noticeDock ? "Accept" : "Accept · E"));
         read.onclick = readIncoming;
         const ignore = button("", ui(noticeDock ? "Ignore" : "Ignore · Esc"));
         ignore.onclick = close;

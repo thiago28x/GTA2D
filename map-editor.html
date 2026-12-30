@@ -572,7 +572,7 @@
     <details id="editorObjectBrowser" class="editor-fold" data-tone="objects" open>
       <summary data-icon="list-bullets">Find Object <span class="editor-count" id="objectCount"></span></summary>
     <div id="listTools">
-      <input type="search" id="inSearch" placeholder="Name or ID…" aria-label="Search objects" />
+      <input type="search" id="inSearch" placeholder="Name, ID or use…" aria-label="Search objects" />
       <select id="selCategory" aria-label="Filter objects by type">
         <option value="">All types</option><option value="building">Buildings</option>
         <option value="pier">Piers</option>
@@ -1178,7 +1178,7 @@ import {
   normalizePad, usesOriginalPadLayout, normalizeIslandMap,
 } from "./shared/island-map-schema.js";
 
-import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
+import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, PIER_BOAT_SPAWN_CHANCE, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
 import { facingPierBerth, isPierParkingClear, parkingFootprintsOverlap, pierParkingPose, pierParkingSize } from "./shared/pier-parking.js";
 import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
 import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
@@ -3595,7 +3595,16 @@ function refreshInspectorValues(force = false, moving = false) {
 var objectBrowser=createEditorObjectBrowser({
   list:$("objectList"),count:$("objectCount"),search:$("inSearch"),category:$("selCategory"),
   readRecords:()=>records.values(),readMode:()=>editorMode,readScope:()=>activeMapId,isFoliageEditable:rec=>isFoliageEditable(rec),
-  recordLabel:rec=>rec.name,recordCategory:rec=>CATEGORY_LABEL[rec.category]||rec.category,
+  searchForRecord:rec=>{
+    const def=assetByType.get(rec.assetType);
+    return `${rec.assetType??""} ${def?.label??""} ${(def?.tags??[]).join(" ")}`;
+  },
+  recordLabel:rec=>rec.name,
+  recordCategory:rec=>{
+    const cat=CATEGORY_LABEL[rec.category]||rec.category;
+    const label=assetByType.get(rec.assetType)?.label;
+    return label&&label!==rec.name&&label.length<=28?`${cat} · ${label}`:cat;
+  },
   selected:rec=>selection.has(rec.id)||selectedGroundPad?.record?.id===rec.id,
   onSelect:(rec,additive)=>selectRecord(rec,{additive,lot:false}),
   onFocus:rec=>{selectRecord(rec,{lot:false});focusSelection();}
@@ -8246,7 +8255,7 @@ function addQuickParkingAt(e) {
   const headingOffset = water ? 0 : nearest?.headingOffset ?? 0;
   let spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
     allowedCategories: [water ? "watercraft" : "commercial"], allowedModels: [],
-    spawnChance: water ? 0.5 : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
+    spawnChance: water ? PIER_BOAT_SPAWN_CHANCE : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
   const map = serializeState();
   if (water) spot = facingPierBerth(t, spot, map);
   if (offset.some(n => !Number.isFinite(n) || Math.abs(n) > 80) || !quickParkingClear(rec, spot, map)) {

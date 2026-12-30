@@ -37,7 +37,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Bob's Garage is full-size (8.2 x 7 m) at its existing `vk-lot-90` pose; preserve the site-bound door, drive/foot approaches and mission/parts-counter links. Bank and neighbors are unchanged. 16 focused mission/collection/interior checks pass.
 
-- Ambient watercraft choose random navigable piers, reroute around blockers and preserve player boats. See `docs/pier-boat-traffic.md`.
+- Ambient watercraft choose random navigable piers, reroute around blockers and preserve player boats. `4266591a` raised the random pier watercraft / new Boat Berth spawn chance to 90% (`PIER_BOAT_SPAWN_CHANCE`), leaving explicit authored berth chances and seaplane berths unchanged; 41 focused tests pass, 47 client bundles built. See `docs/pier-boat-traffic.md`.
 
 - Grounded collection v2 replaces the rejected menu-XP branch: real museum/pawn/clothing/fish/garage/grocery recipients, rare deliveries XP, physical stockroom CATs, fruit juice, 18 photo birds and 15 fish. No conversion or street clothes. Unknown catalog IDs from mixed-version welcome packets must not abort world sync; crabs sell at fish markets without XP. Fishing now has held rod, bite meter/ripples, overhead catch pose and themed Bag/Compendium/venue UI. See `docs/collection-venues.md`; keep the old feature branch unmerged.
 
@@ -84,3 +84,5 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Seaplane descent braking (OpenCode): `shared/seaplane-physics.js` airborne braking now uses full `brakeDecel` in takeoff/cruise/landing, Space brake works airborne, landing coast-down and braking sink rate strengthened; takeoff/landing thresholds and 8 m/s touchdown floor unchanged. 36 focused plane tests pass (seaplane/small-planes/mangrove-sawgrass/offshore-limit/ambient/helicopter).
 
 - Android APK / Play Store v1 (Gemini): zero-IAP Play Store release ready on `dev`. Hid all Showroom/Payments/Stripe UI on Android (`isCapacitorAndroid()` + blocked in `MainActivity`), generated Turbo Vice adaptive icons + `mobile/play-store-icon-512.png`, added `privacy.html` + `POST /auth/delete-account` (Memory + PG) + Lobby delete-account flow, configured release signing (`keystore.properties` gitignored) and built signed `mobile/android/app/build/outputs/bundle/release/app-release.aab` (24.78 MB, R8 + lintVital passed). 10/10 mobile/account-deletion tests pass. Deploy `dev` -> `main` before Play Console upload so live server has `https://localhost` CORS, `privacy.html`, and `/auth/delete-account`.
+
+- Editor semantic search (OpenCode): `3a2f0b0d` added a small curated `assetType`-keyed tag table in `shared/asset-search-tags.js` for 12 uniquely named venues (e.g. barber/hair/salon, mod shop/tuning); wired into both asset palette and Find Object with tokenized matching + generic-label row meta, no map renames. 35 editor tests pass, 0 fail. Committed on local `dev` (not pushed).

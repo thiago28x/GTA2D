@@ -91,7 +91,8 @@ test("shadow resources and live copy follow manual profile, visibility, locale a
   f.bound.applyDrawDistance(f.settings.drawDistance.preset);
   f.bound.applyGraphicsQuality();
   expect(f.at("graphicsQualityLabel").textContent).toBe("PT:Graphics quality limit");
-  expect(f.at("drawDistanceLabel").textContent).toBe("PT:Draw distance limit");
+  expect(f.at("drawDistanceLabel").textContent).toBe("PT:Maximum draw distance");
+  expect(f.at("currentDrawDistanceLabel").textContent).toBe("PT:Current draw distance");
   expect(f.calls.filter(c => c[0] === "contact")).toEqual([["contact", "camera", "player"]]);
   expect(f.calls).toContainEqual(["hide-contact"]);
   expect(f.values.get(SHADOW_MODE_SETTINGS_KEY)).toBe("sun");
@@ -112,9 +113,15 @@ test("automatic rendering never persists a degraded limit or trains from menu fr
     f.settings.drawDistance.advanceHaze(.5);
   }
   expect(f.settings.drawDistance.preset.id).toBeLessThan(4);
+  f.bound.applyDrawDistance(f.settings.drawDistance.preset);
+  expect(f.at("drawDistanceValue").value).toBe("265 m");
+  expect(f.at("autoDistanceStatus").hidden).toBe(false);
+  expect(f.at("currentDrawDistanceValue").value).toBe(`${f.settings.drawDistance.preset.buildingDist} m`);
   expect(f.values.get("viceKeyDrawDistanceV1")).toBe("4");
   expect(JSON.parse(f.values.get(GRAPHICS_SETTINGS_KEY)).limit).toBe("balanced");
   f.change("autoDrawDistance", "checked", false);
+  expect(f.at("autoDistanceStatus").hidden).toBe(true);
+  expect(f.at("drawDistanceLabel").textContent).toBe("Draw distance");
   f.change("autoGraphicsQuality", "checked", false);
   expect(f.at("graphicsFrameTarget").disabled).toBe(true);
   expect(f.settings.drawDistance.preset.id).toBe(4);

@@ -9,7 +9,7 @@ import { createStore } from "../db/store.js";
 import { GameRoom } from "../world/room.js";
 
 describe("Water vehicles: pier spawning & driving physics", () => {
-  it("spawns random watercraft next to about half of piers in water", () => {
+  it("spawns random watercraft next to about 90% of piers in water", () => {
     const watercraftIds = new Set(["jetSki", "speedboat", "sailboat"]);
     let totalWatercraft = 0;
     const seeds = [101, 202, 303, 404, 505];
@@ -23,9 +23,9 @@ describe("Water vehicles: pier spawning & driving physics", () => {
       }
     }
 
-    // 22 piers * 5 seeds = 110 pier rolls; 50% ~= 55 (allow wide statistical margin)
-    expect(totalWatercraft).toBeGreaterThan(30);
-    expect(totalWatercraft).toBeLessThan(85);
+    // 22 piers * 5 seeds = 110 pier rolls; 90% ~= 99 (allow clearance failures and statistical margin)
+    expect(totalWatercraft).toBeGreaterThan(70);
+    expect(totalWatercraft).toBeLessThanOrEqual(110);
   });
 
   it("keeps road parking disabled while rolling for rotated, authored pier boats", () => {
@@ -52,8 +52,9 @@ describe("Water vehicles: pier spawning & driving physics", () => {
         expect(isOnLandOrBridge(boat.x, boat.z, 0, map)).toBe(false);
       }
     }
-    expect(placed).toBeGreaterThan(25);
-    expect(placed).toBeLessThan(55);
+    // 80 pier rolls at 90% ~= 72 (allow statistical margin)
+    expect(placed).toBeGreaterThan(60);
+    expect(placed).toBeLessThan(85);
     expect(models.size).toBeGreaterThan(1);
   });
 

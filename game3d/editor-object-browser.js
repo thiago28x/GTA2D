@@ -1,24 +1,27 @@
 import { createEditorWindowedList } from "./editor-windowed-list.js";
+import { assetSearchTerms } from "./editor-lazy-palette.js";
 
-// Browser filtering uses authored record metadata only. It has no knowledge
-// of Three, placement/history, editable scene layers, or map save state.
-export function createObjectBrowserFilter({isFoliageEditable}){
+// Browser filtering uses authored record metadata plus optional catalog
+// keywords supplied by the host. It has no knowledge of Three, placement/
+// history, editable scene layers, or map save state.
+export function createObjectBrowserFilter({isFoliageEditable,searchForRecord}){
   const searchText=new WeakMap();
   return (records,{mode,category="",query=""})=>{
-    const q=query.trim().toLowerCase(),cat=mode==="foliage"?"":category;
+    const q=query.trim().toLowerCase(),cat=mode==="foliage"?"":category,terms=assetSearchTerms(q);
     const matching=[];
     for(const rec of records){
       if(rec.deleted)continue;
       if(mode==="foliage"&&!isFoliageEditable(rec))continue;
       if(cat==="added"&&rec.source==="default")continue;
       if(cat&&cat!=="added"&&rec.category!==cat)continue;
-      if(q){
+      if(terms.length){
         let cached=searchText.get(rec);
-        if(cached?.name!==rec.name||cached?.id!==rec.id){
-          cached={name:rec.name,id:rec.id,text:`${rec.name} ${rec.id}`.toLowerCase()};
+        if(cached?.name!==rec.name||cached?.id!==rec.id||cached?.assetType!==rec.assetType){
+          cached={name:rec.name,id:rec.id,assetType:rec.assetType,
+            text:`${rec.name} ${rec.id} ${searchForRecord?.(rec)??""}`.toLowerCase()};
           searchText.set(rec,cached);
         }
-        if(!cached.text.includes(q))continue;
+        if(!terms.every(term=>cached.text.includes(term)))continue;
       }
       matching.push(rec);
     }
@@ -27,8 +30,8 @@ export function createObjectBrowserFilter({isFoliageEditable}){
 }
 
 export function createEditorObjectBrowser({list,count,search,category,readRecords,readMode,readScope=()=>null,isFoliageEditable,
-  recordLabel,recordCategory,selected,onSelect,onFocus}){
-  const filter=createObjectBrowserFilter({isFoliageEditable});
+  searchForRecord,recordLabel,recordCategory,selected,onSelect,onFocus}){
+  const filter=createObjectBrowserFilter({isFoliageEditable,searchForRecord});
   let view,previousKey="";
   function refresh(){
     view??=createEditorWindowedList(list,{
