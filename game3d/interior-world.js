@@ -1,5 +1,6 @@
 import { groceryTileColor } from "../buildings3d/variations.js";
 import { buildStockroom } from "./grocery-stockroom.js";
+import { buildKonbini } from "./konbini-interior.js";
 import { stockGrocery } from "./grocery-interior.js";
 import { buildBar, buildJukebox } from "./bar-interiors.js";
 import { buildServiceInterior, CASINO_ATMOSPHERE, SERVICE_ATMOSPHERE, landmarkAtmosphere } from "./service-interior.js";
@@ -336,12 +337,14 @@ export class InteriorWorld {
       bar: { floor: 0x6b4a34, wall: 0x4a3a30, trim: 0xffb02a },
     }[type] || { floor: 0xd8cfb8, wall: 0xf2e8ce, trim: 0x3f7a4e };
 
-    if (type === "grocery") skin.tileColor = placement.previewTileColor ?? groceryTileColor(placement.id, placement.seed);
+    const konbini = type === "grocery" && placement.presetKey === "sevenEleven";
+    if (konbini) Object.assign(skin, {wall:0xfff8e5, trim:0x008359, tileColor:0x008359});
+    else if (type === "grocery") skin.tileColor = placement.previewTileColor ?? groceryTileColor(placement.id, placement.seed);
     this.finish = new InteriorFinishes(type, skin);
     const floor = box(width + 0.6, 0.12, depth + 0.6, skin.floor, 0, -0.06, centerZ);
     floor.castShadow = false;
     this.group.add(floor);
-    this.floorMap = interiorFloor(type, width, depth);
+    this.floorMap = interiorFloor(konbini ? "sevenEleven" : type, width, depth);
     const surface = new THREE.Mesh(
       new THREE.PlaneGeometry(width, depth),
       new THREE.MeshLambertMaterial({ map: this.floorMap, emissiveMap: this.floorMap }),
@@ -373,25 +376,29 @@ export class InteriorWorld {
     if (type === "grocery") {
       this.partition = rear;
       this.group.add(rear);
-      buildStockroom(this.group, rear, this.finish, box);
+      buildStockroom(this.group, rear, this.finish, box, {awning: !konbini});
     }
-    const wallAccent = skin.tileColor ?? skin.trim;
-    rear.add(box(width, 0.32, 0.06, wallAccent, 0, wallHeight - 0.35, minZ + 0.04));
-    const sign = box(4.6, 0.85, 0.08, wallAccent, 0, wallHeight - 0.95, minZ + 0.06);
-    rear.add(sign);
-    const tag = createNameTag(INTERIOR_TYPES[type]?.label || "Shop", { y: 0, color: "#ffffff" });
-    tag.position.set(0, wallHeight - 0.73, minZ + 0.25);
-    rear.add(tag);
-    this.signTag = tag;
+    if (konbini) {
+      buildKonbini(this.group, rear, this.finish, box);
+    } else {
+      const wallAccent = skin.tileColor ?? skin.trim;
+      rear.add(box(width, 0.32, 0.06, wallAccent, 0, wallHeight - 0.35, minZ + 0.04));
+      const sign = box(4.6, 0.85, 0.08, wallAccent, 0, wallHeight - 0.95, minZ + 0.06);
+      rear.add(sign);
+      const tag = createNameTag(INTERIOR_TYPES[type]?.label || "Shop", { y: 0, color: "#ffffff" });
+      tag.position.set(0, wallHeight - 0.73, minZ + 0.25);
+      rear.add(tag);
+      this.signTag = tag;
 
-    if (type === "grocery") this._buildGrocery(skin);
-    else if (type === "diner") this._buildDiner(skin);
-    else if (type === "donut") this._buildDonut(skin);
-    else if (type === "barber") this._buildBarber(skin);
-    else if (type === "surf") this._buildSurf(skin);
-    else if (type === "ammuNation") this._buildAmmu(skin);
-    else if (type === "bar") this._buildBar(skin);
-    else this._buildCounter(skin);
+      if (type === "grocery") this._buildGrocery(skin);
+      else if (type === "diner") this._buildDiner(skin);
+      else if (type === "donut") this._buildDonut(skin);
+      else if (type === "barber") this._buildBarber(skin);
+      else if (type === "surf") this._buildSurf(skin);
+      else if (type === "ammuNation") this._buildAmmu(skin);
+      else if (type === "bar") this._buildBar(skin);
+      else this._buildCounter(skin);
+    }
 
     shadeInteriorFloor(this.floorMap, this.group.children, centerZ);
     this.finish.decorate(this.group, room);

@@ -3,7 +3,7 @@ import { STOCKROOM, INTERIOR_ROOM } from "../shared/interiors.js";
 import { buildPalletCartons } from "./service-furniture.js";
 import { InteriorFinishes } from "./interior-finishes.js";
 
-export function buildStockroom(group, rear, finish, box) {
+export function buildStockroom(group, rear, finish, box, {awning = true} = {}) {
   const {partitionZ,backZ,doorX,opening,partition,walls,pallets} = STOCKROOM;
   const {width,wallHeight} = INTERIOR_ROOM;
   const part = finish.part.bind(finish);
@@ -19,7 +19,7 @@ export function buildStockroom(group, rear, finish, box) {
     rear.add(finish.wall(box(halfW*2,wallHeight,.3,finish.skin.wall,x,wallHeight/2,z)));
     trim.part(halfW*2,.07,.34,ink,x,wallHeight,z);
   }
-  for (let i=-7; i<=7; i++) {
+  if (awning) for (let i=-7; i<=7; i++) {
     const color = i%2 ? 0xffebb8 : 0x14685f;
     trim.part(.34,.12,.56,color,i*.34,2.54,-4.18);
     trim.part(.34,.19,.07,color,i*.34,2.41,-3.93);

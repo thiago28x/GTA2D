@@ -53,6 +53,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — sevenEleven konbini uses grocery gameplay. Chrome Map 1 door and models.html#sevenEleven offline entry verified. 71 pass, same 10 failures as e1d97101.
 - Codex — sevenEleven storefront, lit Japanese drink machines and rooftop detail. Chrome day/night mesh previews and 20 building/lighting tests passed on dev.
 
 - Codex phone navigation: compact Apps/back/title/close header; three-column launcher replaces persistent tabs; gallery storage details expand on demand. Chrome portrait/landscape + Spanish navigation/gallery checks and 5 mission/property tests pass; dev only.

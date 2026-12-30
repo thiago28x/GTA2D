@@ -40,13 +40,7 @@ export function stockGrocery(group, finish, box) {
     for (const dx of [-.1,.1]) part(.05,.44,.08,0xe3f3fa,x+dx,1,-2.73);
   }
 
-  // Coarse fruit clusters with stepped highlights and a little green leaf.
-  function fruit(x,y,z,color) {
-    part(.23,.17,.23,color,x,y+.09,z);
-    part(.17,.055,.17,color,x,y+.2,z);
-    part(.065,.02,.055,cream,x-.04,y+.234,z+.04);
-    part(.1,.045,.06,0x307539,x+.05,y+.25,z-.035);
-  }
+  const fruit = groceryFruit(part, cream);
 
   // Low six-bin produce island with a raised divider and price tickets.
   floorPiece(1.08,.45,rackDepth,teal,-2.2,.225,rackZ);
@@ -124,6 +118,23 @@ export function stockGrocery(group, finish, box) {
     }));
   }
 
+  groceryServiceFixtures(group, finish, box);
+  // Low entrance bins keep the view of the register clear.
+  for (const x of bins) {
+    floorPiece(1.1,.48,.9,wood,x,.24,3.3);
+    for (const y of [.14,.38]) part(1.12,.065,.92,edge,x,y,3.3);
+    part(.38,.17,.035,cream,x,.31,3.78);
+    for (const dx of [-.33,0,.33]) {
+      for (const dz of [-.18,.18]) fruit(x+dx,.48,3.3+dz,x<0 ? 0xff8028 : 0x8ac83f);
+    }
+  }
+}
+
+export function groceryServiceFixtures(group, finish, box) {
+  const floorPiece = (...args) => group.add(box(...args));
+  const part = finish.part.bind(finish);
+  const cream = 0xffebb8;
+  const fruit = groceryFruit(part, cream);
   // A compact fresh-juice machine on the entrance wall. Its shared fixture
   // dimensions are also used by the authoritative collision/interaction.
   const juice=GROCERY_JUICE_MACHINE,jx=juice.x,jz=juice.z;
@@ -145,13 +156,14 @@ export function stockGrocery(group, finish, box) {
   part(.52,.06,.06,0xf3e5b1,ix,.51,iz-intake.d/2-.052);
   part(.44,.09,.33,0x9d7544,ix,.88,iz+.02);
   fruit(ix-.12,.92,iz,0xf4a533);fruit(ix+.12,.92,iz,0x85b65b);
-  // Low entrance bins keep the view of the register clear.
-  for (const x of bins) {
-    floorPiece(1.1,.48,.9,wood,x,.24,3.3);
-    for (const y of [.14,.38]) part(1.12,.065,.92,edge,x,y,3.3);
-    part(.38,.17,.035,cream,x,.31,3.78);
-    for (const dx of [-.33,0,.33]) {
-      for (const dz of [-.18,.18]) fruit(x+dx,.48,3.3+dz,x<0 ? 0xff8028 : 0x8ac83f);
-    }
-  }
+}
+
+function groceryFruit(part, cream) {
+  // Coarse fruit clusters with stepped highlights and a little green leaf.
+  return function fruit(x,y,z,color) {
+    part(.23,.17,.23,color,x,y+.09,z);
+    part(.17,.055,.17,color,x,y+.2,z);
+    part(.065,.02,.055,cream,x-.04,y+.234,z+.04);
+    part(.1,.045,.06,0x307539,x+.05,y+.25,z-.035);
+  };
 }
