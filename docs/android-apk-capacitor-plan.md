@@ -1,11 +1,40 @@
 # Android APK Plan (Capacitor)
 
-Status: **Phases 0–3 core implemented on `dev` — next: deploy `dev` CORS to test bundled APK live, then Phase 4 (Google Play Billing) & Phase 5 (FCM Push)**  
-Scope: **Android APK / Play Store only** (iOS is intentionally deferred).  
+Status: **Play Store v1 (zero-IAP) uploaded to Testing — `versionCode 2` (`1.0.1`, `online.turbovice.game`)**  
+Scope: **Android APK / Play Store first** (platform feature-flag switchboard already supports `web` | `android` | `ios` for future iOS).  
 Stack: Bun + Express/HTTP + WebSockets + Vanilla ES Modules + Three.js backend/client (`vice-key-mmo` / Turbo Vice).  
-Billing policy: **Stripe stays on Web**, **Google Play Billing** is used inside the Android store APK.
+Billing policy: **v1 Play Store release ships with zero IAPs** (Showroom/Payments/Stripe hidden on mobile); later **Stripe stays on Web**, **Google Play Billing** is added inside the Android store APK.
 
-> **Core rule:** Build and test a **minimal spike APK on a real Android phone first (Phase 0)**. Do not invest in billing, push notifications, OTA updates, or Play Store setup until real-device Android System WebView performance passes.
+## Current Implementation Status (2026-12-30)
+
+- **Phase 0 (Real-Phone Spike):** ✅ **PASSED on Samsung Galaxy A25.**
+- **Phase 1 (Production Shell, CORS, Orientation, Platform Flags):** ✅ **DONE**
+  - `server/config.js`: allows Capacitor's `https://localhost` origin in `corsOrigins` by default (`ALLOW_CAPACITOR_ORIGIN=false` opt-out).
+  - `shared/platform-runtime.js`: `getPlatform()` (`web` | `android` | `ios`), `PLATFORM_FEATURES` switchboard (`casinoInterior`, `externalStore`, `webGoogleAuth` — all `true` on web, `false` on `android`/`ios`, overridable via `window.__GAME_CONFIG__.features`), `isInteriorEnterable()`.
+  - `game3d/mobile-orientation.js` & `server/game-bundle.js`: skip CSS-rotated `#landscapeGame` iframe and fullscreen button on mobile apps; keep modulepreload enabled.
+  - `mobile/android/.../AndroidManifest.xml` & `MainActivity.java`: portrait default + `windowSoftInputMode="adjustResize"` + `alwaysRetainTaskState="true"` for signup/lobby/menus; automatic switch to `sensorLandscape` + immersive fullscreen + `FLAG_KEEP_SCREEN_ON` when entering `game.html`.
+  - `game3d/main.js`: Casino (`luckyTideCasino`) door marker and entry disabled on `android` and `ios` (`isInteriorEnterable`), while exterior stays visible and web is unchanged.
+- **Phase 2 (Local Bundle & Daily Updates):** 🟡 **Bundling DONE / OTA PENDING**
+  - ✅ `scripts/build-mobile-web.mjs`: builds player-facing pages + minified `game3d/bundle/*` into `mobile/www/` (excludes admin/authoring/`showroom.html`/`payments.html` and excludes 69.67 MB `assets/music/`, which streams from `https://turbovice.online` via `game3d/music-controller.js`).
+  - ✅ `mobile/capacitor.config.ts` supports `CAPACITOR_MODE=bundled` (local `https://localhost`) and `CAPACITOR_MODE=remote` (live URL).
+  - ⬜ **Next thread:** Self-hosted OTA live-update manifest & updater so daily JS/CSS updates don't require a Play Store upload.
+- **Phase 3 (Auth & Native Polish):** 🟡 **Shell Polish DONE / Native Google Auth & Offline Banner PENDING**
+  - ✅ Dark `#17142b` launch splash (`colors.xml`, `styles.xml`), hardware Back button handler (`turbovice:back` → `goBack()` → double-back exit toast), external links routed to system browser (blocking `showroom.html`/`payments.html`/Stripe URLs), `turbovice:app-state` pause/resume events.
+  - ✅ Web Google Sign-In (`#googleAuthSection`) hidden on Android v1 (`webGoogleAuth: false`) to prevent broken WebView popup rejections.
+  - ⬜ **Next thread:** Wire Android Credential Manager (`androidx.credentials` + `googleid`) in `MainActivity.java` + `shared/landing-page.js` behind a feature flag (activate after Play App Signing SHA-1 is added to Google Cloud Console) + offline/reconnect banner.
+- **Phase 4 (Google Play Billing):** 🟡 **v1 Store Gating DONE / Backend & BillingClient PENDING**
+  - ✅ All Showroom, Payments, and Stripe links/CTAs hidden on `android`/`ios` via `externalStore: false` (`shared/landing-page.js`, `lobby.js`, `game3d/collector-garage-ui.js`, `game3d/dockside-phone.js`, `game3d/waifu-app.js`).
+  - ⬜ **Next thread:** Postgres migrations + `POST /api/shop/google-play/verify`, `POST /api/waifus/google-play/verify`, `POST /api/billing/google-play/rtdn` + mocked unit tests. *(Hold adding `com.android.vending.BILLING` permission to `AndroidManifest.xml` until ready to declare IAPs in Play Console.)*
+- **Phase 5 (Android FCM Push):** ⬜ **Next thread:** `waifu_push_fcm_devices` migration, `fcm-subscribe`/`fcm-unsubscribe` routes, FCM HTTP v1 dispatch in `server/services/waifu-push.js` + mocked tests. *(Hold `POST_NOTIFICATIONS` permission & `google-services.json` until Firebase project is ready.)*
+- **Phase 6 (Hardening):** ⬜ **Next thread:** WebGL context-lost/restored recovery on app switch, Phone Gallery IndexedDB quota error handling, and `platform`/`appVersion` analytics metadata.
+- **Phase 7 (Release & Play Store Compliance):** ✅ **v1 DONE (in Play Console Testing)**
+  - ✅ Branded Turbo Vice adaptive icons + `mobile/play-store-icon-512.png`.
+  - ✅ Public `privacy.html` (`https://turbovice.online/privacy.html`) + in-app & web account deletion (`POST /auth/delete-account`, Memory + PG, Lobby Delete account button).
+  - ✅ Release upload keystore (`mobile/scripts/generate-upload-keystore.ps1`, gitignored `upload-keystore.jks` & `keystore.properties`), `mobile/scripts/build-release-aab.ps1` (`npm run build:release`), signed `app-release.aab` (`versionCode 2`, `1.0.1`, `24.93 MB`, WebView debugging disabled in release).
+  - ✅ Reviewer demo account created & onboarded on live `https://turbovice.online` (`GoogleTest` / `googletest@turbovice.online`).
+  - ✅ Tests: `bun test server/test/mobile-platform.test.js server/test/mobile-orientation.test.js` (11 pass, 0 fail).
+
+> **Note on Closed Testing updates:** Uploading new `.aab` builds during the 14-day / 12-tester Closed Testing window does **not** reset the 14-day clock. Just keep `BILLING` and `POST_NOTIFICATIONS` permissions out of `AndroidManifest.xml` until Play Console declarations are updated for them.
 
 ---
 
