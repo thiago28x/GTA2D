@@ -31,9 +31,9 @@ Historical Apple M5 results are documented in [Map 1 visual-first handoff](city-
 
 ## 2026-12-30 deep performance queue
 
-Original dev baseline: `6592fefe9db25a62cbab6f377e9e6361ca4902c4`. Tasks 1–5 originally implemented sequentially by Codex GPT-6.3 Astra High; task 10 by Dot GPT-6.2 Sol High. **Recovery note:** the cloud checkout unexpectedly reset on Dec 30 at ~10:04 BRT. Original local SHAs below record prior work and evidence, are not remote commits, and must be recovered/recreated and revalidated before they are claimed present in any new branch. Production unchanged. Do not infer an implemented feature from this document alone. Tasks 6–9 remain pending.
+Original dev baseline: `6592fefe9db25a62cbab6f377e9e6361ca4902c4`. Tasks 1–5 originally implemented sequentially by Codex GPT-6.3 Astra High; task 10 by Dot GPT-6.2 Sol High. The original local checkout reset on Dec 30 at ~10:04 BRT. A private active candidate contains Tasks 1–5, with the measured Task 5 scope narrowed to the casino. Task 10 is preserved separately for hardware comparison, not active. No recovery branch has been pushed, deployed or integrated with concurrent dev changes. Tasks 6–9 remain pending. Historical timings from the original revisions and fresh CPU-only measurements are reported separately.
 
-| # | Decision / acceptance criteria | Original local revision |
+| # | Original decision / acceptance criteria | Original local revision |
 |---|---|---|
 | 1 | Water fragment exact shoreline candidate index, preserve nearest distances and ray parity/holes/islets, surf/shallow tint/boats. 1,003 checks per eligible cell → 50 median /145 p95/256 max; texture 16→1,200 KiB, 2 MiB cap and full scan fallback. `water.js`, `water-shore-bounds.js`, `island.js`. | `72544daf` |
 | 2 | Daylight dormant light pools excluded from Three shader list; ordinary day 11 points+1 spot→0, police day→3 points, dusk/night unchanged. Preserve lamps, headlights/police, shadows, stable states; first-use shader recompilation risk. `night-lights.js`. | `f7d4788a` |
@@ -45,6 +45,34 @@ Original dev baseline: `6592fefe9db25a62cbab6f377e9e6361ca4902c4`. Tasks 1–5 o
 | 8 | Pixel-art post pass: share only exactly equivalent adjacent depth reads (border clamps differ); skip normal samples only when contribution is zero. Preserve edges, pixel scale and road shading. | Pending |
 | 9 | Native sign-only rendering list: avoid full scene walk while preserving ancestor visibility, world transforms, occlusion and same-frame cutaways. CPU submission opportunity, not assumed GPU win. | Pending |
 | 10 | Seven static seed-independent prop factories reused finished geometry (245 placements including 151 potted shrubs); independent metadata/transforms; scoped foliage passes, skip hidden legacy driveways, reuse identical gravel/sand source pixels with independent texture tiling/disposal. Seeded and editor generation unchanged. | `8433b28d` (separate) |
+
+## Active and archived recovery revisions
+
+| Task | Recovered commit | Recovery evidence and remaining checks |
+|---|---|---|
+| 1 | `727ece6` | Independently reconstructed nearest-edge and even/odd ray index, including holes and detached islets. Full scan remains for unsupported cases, editor and non-target regions. Current Map 1 source has 1,003 full-scan edges versus 24 median / 110 p95 / 234 max tile candidates, with a 400 KiB allocation (1 MiB cap). Two focused deterministic tests passed and five water-only SwiftShader comparisons against full scan were pixel-identical. Neither is a 300 m hardware timing. |
+| 2 | `ca713fb` | Restored the exact lighting code blob from the original change. No new integrated runtime validation; verify day/night and first activation before release. |
+| 3 | `a062d89` | Restored the original main/placement patches; reconstructed the dockside and Wake Up Broke lazy collider callers. The equivalence intent is unchanged; the original 139-anchor equality and timings do not verify the reconstructed callers. Verify live login, mission locations and Solo. |
+| 4 | `57b4f0a` | Independently reconstructed shared room-load promise and fade/visit guards with unchanged synchronous preview. Matched native static graph: 698→650 modules and 8,116,749→7,479,700 raw JS bytes. Focused transition readiness/supersession/failure and existing exit checks passed before integration. In-game first entry, saved-position refresh, reconnect and garage remain to verify. |
+| 5 | `9c4f018` + guard `d6d3edd` | Active only for casino floor rasterization. Home source (including shared furniture batches) restored byte-for-byte to pre-Task 5. Tile candidates preserve authored precedence, exact per-pixel predicates, texture resolution, mesh topology and cutaways; non-casino rooms do not allocate that index. The prior broader candidate was slower in 4 of 7 counterbalanced Palm Bend bakes. |
+| 10 | `ae21243` (archive only) | Exact recovered code; excluded from the active branch. Fewer generated textures but mixed CPU startup in both original and recovery comparisons. Do not promote without matched 300 m hardware and cold-start evidence. |
+
+The branch stays based on the original commit for comparison. Before introducing it to newer dev, retain the later outdoor scene visibility fix (`5266751`) and compare its scope against Task 6. Preserve all concurrent changes.
+
+## Fresh recovery measurements and decisions
+
+Windows was unavailable and the cloud lacked a hardware GPU. These observations are CPU-only construction timings or static work counts, **not** a 300 m game-render result. The whole terrain and scene are always built before draw-distance culling, so an effective draw distance does not apply to these CPU stages. AMD EPYC cloud host, Bun 1.3.13, Three.js vendors from each archived revision, native CPU Canvas 0.1.80 for generated maps/signs. Detached rooms use the real `InteriorWorld.show(type, [])` with no actor roster, fade, display, or GPU work. Three counterbalanced process pairs per comparison; medians are pooled except where noted.
+
+| Task | Recovered or guarded result | Boundary / decision |
+|---|---|---|
+| 1 | Actual packed Map 1 coastline: 1,003 full-scan edges; tile candidates 24 median / 110 p95 / 234 max. 400 KiB texture; first index construction 39.45 ms median across 3 fresh processes. | Extra CPU startup/memory work; GPU speed still unmeasured. |
+| 2 | Ordinary daylight source configuration removes 11 zero-output point slots and 1 spot; retains siren slots when active. | Source count only, not GPU timing. |
+| 3 | Adjacent pre/post warm CPU: online anchors 48.31→4.41 ms; Wake map sites + layout 51.09→9.48 ms; anchors + colliders 48.22→7.35 ms (30 samples each). | Same 139 anchors, 402 collider inputs and Wake positions by digest; leaves 63 server-only vehicles out of routine online work. Not total login latency. |
+| 4 | Adjacent source graph 698→650 modules (−637,049 raw JS bytes). | Native static graph inventory, not production transfer size or first visit time. |
+| 5 | Final guard `d6d3edd` vs `57b4f0a`: Lucky Tide warm 940.52→532.70 ms, first bake 1,557.29→816.65 ms; all pair medians improve. Same 576×506, 161×283 and 506×270 floor texture sizes. | Keeps casino-only benefit. Palm Bend broader candidate 458.40→504.57 ms direct CPU medians with identical observed floor/mesh bytes; prior home path restored. |
+| 10 | Archived adjacent comparison: city 5,316.89→5,558.97 ms; terrain + city 10,381.18→10,461.23 ms, mixed pairs. 8 fewer generated CPU canvases; same matched building, collider, cullable and pre-cull visible mesh counts. | Held for real hardware. The archived all-tasks series also had mixed terrain+city timings, 8,970.01→9,120.04 ms; not a measurement of the active no-Task-10 branch or total load. |
+
+Keep the active candidate private pending integration and matched real GPU checks at 300 m. Measure cold/warm startup, fixed shore/streets and first entry separately, with the same rendering settings and no user saves. Do not combine CPU-stage percentages, native module counts and historical software frame results into an FPS claim.
 
 ## Benchmark evidence from original local commits
 
