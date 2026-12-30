@@ -146,3 +146,32 @@ test("lamp heads, pools and halos follow culled poles and return in overview", (
     else globalThis.document = previous;
   }
 });
+
+test("venue highlights follow placement, reuse their batch and disappear when inactive", async () => {
+  const { venueReflections, updateReflections } = await import("../../game3d/venue-reflections.js");
+  const venue = { assetType: "house:clubMarea", pos: [10, 0, 20], scale: 1.5, rotY: Math.PI / 2 };
+  const scene = new THREE.Group(), spots = [];
+  const batches = venueReflections({ ...map, objects: [venue, { ...venue, deleted: true }] }, scene, null, spots);
+  expect(batches).toHaveLength(1);
+  const [{ root }] = batches;
+  const player = { x: 10, z: 20 };
+  updateReflections(batches, player, 0);
+  expect(root.children).toHaveLength(0);
+  updateReflections(batches, { x: 500, z: 500 }, 1);
+  expect(root.children).toHaveLength(0);
+  updateReflections(batches, player, 1);
+  expect(root.visible).toBeTrue();
+  const [mesh] = root.children;
+  expect(mesh.isInstancedMesh).toBeTrue();
+  expect(mesh.material.depthWrite).toBeFalse();
+  const opacity = mesh.material.opacity;
+  updateReflections(batches, player, 0);
+  expect(root.visible).toBeFalse();
+  updateReflections(batches, player, .5);
+  expect(root.children[0]).toBe(mesh);
+  expect(mesh.material.opacity).toBeCloseTo(opacity / 2);
+  const moved = [];
+  venueReflections({ ...map, objects: [{ ...venue, pos: [30, 0, 20] }] }, scene, null, moved);
+  expect(spots.length).toBeGreaterThan(0);
+  for (const [i, spot] of spots.entries()) expect(moved[i].x - spot.x).toBeCloseTo(20);
+});

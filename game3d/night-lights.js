@@ -1,3 +1,4 @@
+import { venueReflections, updateReflections } from "./venue-reflections.js";
 import { landHeight } from "../shared/island-math.js";
 import * as THREE from "three";
 import { addElCaminoLamps } from "../cars3d/el-camino.js";
@@ -409,6 +410,8 @@ export class NightLighting {
     // Keep the number of real point lights bounded regardless of how many
     // sites are authored. Baked emissive signs still read from a distance.
     this.landmarkSpots = viceKeyLandmarkLights(map).concat(getPierLampSpots(map));
+    this.reflectionLevel = 0;
+    this.reflections = venueReflections(map, this.group, this.glowTex, this.landmarkSpots);
     this.landmarkLights = Array.from({ length: Math.min(2, this.landmarkSpots.length) }, () => {
       const light = new THREE.PointLight("#ffd297", 0, 8, 2);
       this.nightSources.add(light);
@@ -821,6 +824,11 @@ export class NightLighting {
     this.hiddenSeconds += dt;
   }
 
+  setReflectionLevel(level) {
+    this.reflectionLevel = level;
+    this.landmarkRefresh = 0;
+  }
+
   refreshAssignments() {
     this.lightReassignTimer = this.landmarkRefresh = 0;
   }
@@ -882,12 +890,13 @@ export class NightLighting {
       light.intensity = i < this.activeLampCount ? lampFactor * 38 : 0;
     }
 
+    updateReflections(this.reflections, player, lampFactor * this.reflectionLevel);
     this.landmarkRefresh -= dt;
     if (player && lampFactor > 0.01 && this.landmarkRefresh <= 0) {
       this.landmarkRefresh = .4;
       this.nearLandmarks = this.landmarkSpots
         .map(spot => ({ spot, distance: Math.hypot(spot.x - player.x, spot.z - player.z) }))
-        .filter(({ distance }) => distance < 45)
+        .filter(({ spot, distance }) => distance < 45 && (!spot.reflection || this.reflectionLevel > 0))
         .sort((a, b) => a.distance - b.distance);
       this.landmarkLights.forEach((light, index) => {
         const spot = this.nearLandmarks[index]?.spot;
@@ -898,7 +907,8 @@ export class NightLighting {
       });
     }
     this.landmarkLights.forEach((light, index) => {
-      light.intensity = player ? lampFactor * (this.nearLandmarks[index]?.spot.intensity ?? 0) : 0;
+      const spot = this.nearLandmarks[index]?.spot;
+      light.intensity = player && spot ? lampFactor * spot.intensity * (spot.reflection ? this.reflectionLevel : 1) : 0;
     });
 
     // Subtle interior window lights (30% of windows, 50/50 warm vs white LED).

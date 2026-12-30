@@ -112,6 +112,7 @@ export const GAME_UI_COPY = [
   ["Shadows","Sombras","Sombras","Ombre"],
   ["Follow graphics quality","Seguir a qualidade gráfica","Seguir la calidad gráfica","Segui la qualità grafica"],
   ["Sun shadows","Sombras do sol","Sombras del sol","Ombre del sole"],
+  ["Night reflections","Reflexos noturnos","Reflejos nocturnos","Riflessi notturni"],
   ["Contact shadows (lighter)","Sombras de contato (mais leves)","Sombras de contacto (más ligeras)","Ombre di contatto (più leggere)"],
   ["Off","Desligado","Desactivado","Disattivate"],
   ["Contact shadows keep cars and people grounded outdoors without the cost of long sun shadows.","Sombras de contato dão apoio visual a carros e pessoas sem o custo das sombras longas do sol.","Las sombras de contacto ayudan a asentar autos y personas sin el coste de las sombras largas del sol.","Le ombre di contatto ancorano auto e persone all'aperto senza il costo delle lunghe ombre del sole."],

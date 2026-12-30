@@ -992,6 +992,7 @@ npcRenderer.sync(npcManager.npcs);
 
 // Warm sodium street lamps + car headlights / brake lights at night.
 const nightLights = new NightLighting(renderer.scene, regionMap, island.cullables);
+renderSettings.bindReflections(level => nightLights.setReflectionLevel(level));
 world.colliders.push(...nightLights.colliders);
 
 let initialWelcomeDone = false;

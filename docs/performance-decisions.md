@@ -266,3 +266,16 @@ Aqua Paradise interior exit marker uses one static vertex-colored arch and one t
 ## Aqua Paradise daylight sky, 2026-12-30
 
 Replace the static 512×256 painted backdrop with the existing sky dome and cloud field for this room. The visible sky now costs cloud motion and sky draws during perspective visits. Cull clouds against the room camera frustum and hide the sky in overview. Reparent only the sky at the fade, preserving the hidden exterior parent, other rooms' clock-only path and the outdoor field's geometry, shader and drift. Reuse noon palette samples across visits. Chrome room preview at outdoor midnight and focused transition tests verified daylight and palette restoration. Frame and hardware GPU costs unmeasured.
+
+## Venue night reflections, 2026-12-30
+
+Club Marea and Midnight Bar reuse the existing two landmark slots and lamp falloff. The nearest fixtures take priority. Each facade lazily retains one instanced plane batch for broken pavement reflections and glass highlights, hidden by day, at zero strength and beyond 40 m. No extra texture, reflection camera, shadow light or car material. Keep strength adjustable, default 65% desktop and off on touch or devices reporting at most 4 GB. Intermediate settings change brightness. Zero removes the batch from rendering and excludes the new bounce fixtures.
+
+Chrome 159, Windows RTX 2050 ANGLE D3D11, local Solo Vice Key at midnight, camera facing Club Marea, parked AE86, live actors, 1080x600 at 2 px (540x300), automatic distance and quality off. Local city benchmark fixture with fixed camera, 30 settling frames then 120 measured per block, 0/100/100/0%, 238 available non-disjoint timer queries per setting. Times in ms, off to full.
+
+| Profile | GPU median | CPU render median | Frame p95 | Frame p99 |
+| --- | --- | --- | --- | --- |
+| Balanced 300 m fixture | 15.42 to 15.51 | 20.10 to 19.90 | 36.40 to 34.70 | 44.70 to 44.40 |
+| High Max 265 m | 21.37 to 15.82 | 27.90 to 20.80 | 77.40 to 47.50 | 103.40 to 53.00 |
+
+The High session drifted substantially over time. No speedup claim. Before edits on 8fe22593 with concurrent local changes, the initial closer camera without the added car measured 21.03 ms High and 22.03 ms Balanced GPU medians. An early candidate run had a 789 ms frame p99 during settling. Use the within-session comparison above for steady-state cost. First-use stalls, mobile performance, memory and cold/warm startup deltas remain unisolated. Reviewed both venues and settings in Solo.

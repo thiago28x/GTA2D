@@ -273,6 +273,23 @@ export function createRenderSettings({
 
   return {
     drawDistance, graphicsQuality, pixelScale, bindRenderer,
+    bindReflections(apply) {
+      const key = "viceKeyNightReflectionsV1";
+      const slider = byId("nightReflections");
+      const output = byId("nightReflectionsValue");
+      const fallback = conservative || missionStudio ? 0 : 65;
+      const update = value => {
+        const percent = Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : fallback;
+        if (slider) slider.value = String(percent);
+        if (output) output.textContent = percent + "%";
+        apply(percent / 100);
+        return percent;
+      };
+      update(missionStudio ? 0 : Number(read(key) ?? fallback));
+      if (!slider) return;
+      if (missionStudio) slider.disabled = true;
+      else slider.addEventListener("input", () => write(key, String(update(Number(slider.value)))));
+    },
     initialProfile: { ...graphicsQuality.profile, shadows: resolveShadowMode(shadowMode, graphicsQuality.profile) === "sun" },
   };
 }

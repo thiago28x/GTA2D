@@ -1,6 +1,9 @@
-import { expect, test } from "bun:test";
-import { createRenderSettings, normalizeCameraSettings } from "../../game3d/render-settings.js";
+import { expect, mock, test } from "bun:test";
+import * as THREE from "../../game3d/vendor/three.module.min.js";
 import { GRAPHICS_SETTINGS_KEY, PIXEL_SCALE_SETTINGS_KEY, SHADOW_MODE_SETTINGS_KEY } from "../../game3d/graphics-quality.js";
+
+mock.module("three", () => THREE);
+const { createRenderSettings, normalizeCameraSettings } = await import("../../game3d/render-settings.js");
 
 function fixture({ saved = {}, blocked = false, isTouchDevice = false, deviceMemory = 16, missionStudio = false, hostname = "turbovice.online" } = {}) {
   const controls = new Map(), values = new Map(Object.entries(saved)), calls = [];
@@ -155,7 +158,7 @@ test("automatic rendering never persists a degraded limit or trains from menu fr
   expect(JSON.parse(f.values.get(GRAPHICS_SETTINGS_KEY)).limit).toBe("balanced");
   f.change("autoDrawDistance", "checked", false);
   expect(f.at("autoDistanceStatus").hidden).toBe(true);
-  expect(f.at("drawDistanceLabel").textContent).toBe("Draw distance");
+  expect(f.at("drawDistanceLabel").textContent).toBe("EN:Draw distance");
   f.change("autoGraphicsQuality", "checked", false);
   expect(f.at("graphicsFrameTarget").disabled).toBe(true);
   expect(f.settings.drawDistance.preset.id).toBe(4);
@@ -194,4 +197,20 @@ test("old camera defaults upgrade without overriding customized fields or new sa
   f.change("walkingCameraPosition", "value", "6.2", "input");
   const reload = fixture({ saved: Object.fromEntries(f.values) });
   expect(reload.calls[0][1].walkingViewHeight).toBe(6.2);
+});
+
+test("night reflections apply live, persist off and respect conservative defaults", () => {
+  const bind = f => {
+    const levels = [];
+    f.settings.bindReflections(level => levels.push(level));
+    return levels;
+  };
+  const desktop = fixture();
+  const levels = bind(desktop);
+  desktop.change("nightReflections", "value", "42", "input");
+  expect(levels.at(-1)).toBe(.42);
+  expect(desktop.at("nightReflectionsValue").textContent).toBe("42%");
+  desktop.change("nightReflections", "value", "0", "input");
+  expect(bind(fixture({ saved: Object.fromEntries(desktop.values) }))).toEqual([0]);
+  expect(bind(fixture({ isTouchDevice: true, blocked: true }))).toEqual([0]);
 });
