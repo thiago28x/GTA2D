@@ -3,7 +3,7 @@
 // on the same horizontal transform without shrinking the interior.
 const exteriorScale=.42,exteriorHeightScale=.92;
 export const WAVE_MALL = Object.freeze({ width:56*exteriorScale, depth:45*exteriorScale,
-  exteriorScale,exteriorHeightScale,bays:24 });
+  exteriorScale,exteriorHeightScale,bays:24,entranceZ:12.85 });
 
 // v=0 faces the court; v=1 faces the street. The longer west wing curls
 // farther around the plaza, and both footprints are deliberately elliptical.

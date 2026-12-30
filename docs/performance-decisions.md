@@ -254,3 +254,7 @@ One ambient prop updated per frame and survived both gates. No separate board, r
 **Third check.** Replayed frame 46 from each scene in a detached NPC renderer with only ordinary walking and idle actors, excluding riders, named actors, companions, falls, ejections, boarding, dancers, weapons and props. Alternated 12 pairs of 120 syncs after warmup, skipping only the known rejected pose in the second variant. Median CPU per sync was 0.0150 → 0.0150 ms for 15 street actors and 0.0133 → 0.0129 ms for 14 curbside actors. Skipping won 4/12 and 6/12 pairs respectively, even without computing visibility. Local harness and data in `tmp/task11-af5f4a03/`.
 
 The camera target changes after sync. A previous-frame check could miss a reveal. Preserve current roots for speech, passenger door timing, fall state, ambient prop lifecycle and companion effects. These paths were reviewed in code only. No online or lower-distance validation. Revisit if a different population or shorter range produces substantially more exclusions.
+
+## 2026-12-30 · Tidal Wave exterior
+
+Keep the single-storey shell on the existing landmark with opaque color batches and one native lettering block. The archived model and recipe are outside the import graph. Isolated Chrome r170 mesh inspection at native scale against e9d60367 showed 23 → 12 meshes, 2,704 → 2,732 triangles and peak height 8.68 → 5.45 m. No new textures, lights, frame callbacks or indoor imports. These are asset counts only. City frame times, GPU, memory and startup were not measured for this local art edit.

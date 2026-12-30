@@ -85,3 +85,29 @@ test("authored mission venues use their actual pedestrian doors and a clear appr
     expect(moved.z).toBeCloseTo(door.z);
   }
 });
+
+test("Aqua Paradise links the authored forecourt to a walkable visit and return", async () => {
+  const { interiorRoom } = await import("../../shared/interiors.js");
+  const { createVisit } = await import("../../shared/interior-service.js");
+  const { isOnLandOrBridge } = await import("../../shared/island-math.js");
+  const type = "tidalWaveMall", room = interiorRoom(type);
+  const { buildingAnchors, colliders } = buildIslandStaticLayout({map});
+  const entrances = buildingAnchors.filter(a => a.presetKey === room.exterior.presetKey);
+  expect(entrances.length).toBeGreaterThan(0);
+  for (const anchor of entrances) {
+    const door = deriveDoors([anchor]).find(d => d.type === type);
+    expect(door).toBeDefined();
+    const object = map.objects.find(o => o.id === anchor.id);
+    expect(deriveDoors([authoredBuildingAnchor(object)])).toContainEqual(door);
+    for (let distance = -1; distance <= 1; distance += .25) {
+      const x = door.x + Math.sin(door.exitHeading)*distance;
+      const z = door.z + Math.cos(door.exitHeading)*distance;
+      expect(isOnLandOrBridge(x,z,0,map)).toBe(true);
+      expect(canPlayerMoveTo(x,z,colliders,[],undefined,undefined,{map,elevY:door.elevY})).toBe(true);
+    }
+  }
+  const visit = createVisit(type,"preview");
+  for (const {x,z} of [room.spawn,room.exit]) {
+    expect(canPlayerMoveTo(x,z,visit.obstacles,[],undefined,undefined,{interior:true})).toBe(true);
+  }
+});

@@ -1228,10 +1228,10 @@ export const PRESETS = {
   tidal_wave_mall: {
     archetype: "waveMall",
     category: "landmarks",
-    label: "Tidal Wave Mall",
+    label: "Tidal Wave · Aqua Paradise",
     signText: "TIDAL WAVE",
     seed: 912,
-    palette: { ...PALETTES.colonyDeco, wall: "#f4dec0", roof: "#76d1c9", door: "#ee796c" },
+    palette: { ...PALETTES.colonyDeco, wall: "#e0f7ff", roof: "#6ed7dc", door: "#267eae" },
     roofStyle: "flat",
     features: { yardBase: false },
   },
