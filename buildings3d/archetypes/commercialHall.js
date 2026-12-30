@@ -1,3 +1,4 @@
+import { dressSevenEleven } from "./sevenEleven.js";
 import { buildBobMechanic } from "./bobMechanic.js";
 import { BOB_PERSONNEL_DOOR } from "../../shared/service-exterior-entries.js";
 import * as THREE from "three";
@@ -62,10 +63,7 @@ export function buildCommercialHall(recipe, textures) {
   if (isSevenEleven) {
     const wallMat = createPixelMaterial(pal.wall || "#e8edf0");
     const roofMat = createPixelMaterial(pal.roof || "#8f98a2");
-    const trimMat = createPixelMaterial(pal.roofTrim || "#5b6470");
     const slabMat = createPixelMaterial(pal.foundation || "#b8bdc2");
-    const frameMat = createPixelMaterial("#9aa3ad");
-    const glassMat = createGlowMaterial("#d8e6f0", { emissive: "#ffe4b5", intensity: 0.95 });
 
     // Base plinth + main convenience store shell
     const slab = createWorldBox(w + 0.3, slabH, d + 0.3, slabMat);
@@ -82,86 +80,7 @@ export function buildCommercialHall(recipe, textures) {
     roofCap.position.y = slabH + wallH + 0.11;
     root.add(roofCap);
 
-    // Rooftop HVAC units
-    for (const hx of [-w * 0.28, w * 0.28]) {
-      const hvac = createWorldBox(1.1, 0.55, 0.95, createPixelMaterial("#cfd6dc"));
-      hvac.position.set(hx, slabH + wallH + 0.49, -d * 0.16);
-      root.add(hvac);
-    }
-
-    // Overhanging modern canopy fascia with signature horizontal tri-stripes
-    const canopyD = 1.45;
-    const canopyY = slabH + wallH - 0.1;
-    const canopyZ = d * 0.5 + canopyD * 0.5 - 0.08;
-    const canopy = createWorldBox(w + 0.6, 0.96, canopyD, trimMat);
-    canopy.position.set(0, canopyY, canopyZ);
-    root.add(canopy);
-
-    const fasciaZ = d * 0.5 + canopyD - 0.06;
-    const stripeW = w + 0.56;
-    const stripes = [
-      { dy: 0.34, h: 0.14, color: "#1c5da6" }, // top blue border
-      { dy: 0.14, h: 0.22, color: "#0b8a47" }, // signature green
-      { dy: -0.07, h: 0.18, color: "#f5f7f9" }, // crisp white separator
-      { dy: -0.22, h: 0.16, color: "#ec6d18" }, // signature orange
-      { dy: -0.37, h: 0.12, color: "#cf2d24" }, // bottom red
-    ];
-    for (const s of stripes) {
-      const band = createWorldBox(stripeW, s.h, 0.06, createPixelMaterial(s.color));
-      band.position.set(0, canopyY + s.dy, fasciaZ);
-      root.add(band);
-    }
-    // Vertical silver panel dividers along the fascia
-    for (const dx of [-w * 0.36, -w * 0.18, w * 0.18, w * 0.36]) {
-      const rib = createWorldBox(0.06, 0.98, 0.08, frameMat);
-      rib.position.set(dx, canopyY, fasciaZ + 0.01);
-      root.add(rib);
-    }
-
-    // Glowing centered white lightbox sign reading "7 ELEVEN"
-    const lightbox = createWorldBox(2.9, 1.38, 0.36, trimMat);
-    lightbox.position.set(0, canopyY + 0.38, fasciaZ - 0.08);
-    root.add(lightbox);
-    const sign = createRooftopSign({
-      text: "7 ELEVEN",
-      width: 2.6,
-      height: 1.05,
-      bgColor: "#f7f9fb",
-      textColor: "#0b7a3f",
-      borderColor: "#c8d0d8",
-      neonColor: "#3ee88b",
-      mounted: true,
-    });
-    sign.group.position.set(0, canopyY + 0.38, fasciaZ + 0.12);
-    root.add(sign.group);
-
-    // Wide warm-lit glass storefront with double aluminum sliding doors
-    const winH = wallH * 0.72;
-    const winY = slabH + winH * 0.5 + 0.04;
-    const glass = createWorldBox(w - 0.9, winH, 0.08, glassMat);
-    glass.position.set(0, winY, d * 0.5 + 0.03);
-    root.add(glass);
-
-    // Vertical aluminum mullions + center double sliding doors
-    for (const mx of [-w * 0.46, -w * 0.16, 0, w * 0.16, w * 0.46]) {
-      const mullion = createWorldBox(0.08, winH + 0.06, 0.12, frameMat);
-      mullion.position.set(mx, winY, d * 0.5 + 0.05);
-      root.add(mullion);
-    }
-    const header = createWorldBox(w - 0.8, 0.12, 0.12, frameMat);
-    header.position.set(0, slabH + winH + 0.05, d * 0.5 + 0.05);
-    root.add(header);
-
-    // Sidewalk strip under the canopy + vending machines / display racks flanking entry
-    const vendingColors = ["#e07a2e", "#d94f3d", "#2c6ea8"];
-    for (let i = 0; i < 2; i++) {
-      const vm = createWorldBox(0.68, 1.32, 0.52, createPixelMaterial(vendingColors[i]));
-      vm.position.set(w * 0.3 + i * 0.76, slabH + 0.66, d * 0.5 + 0.45);
-      root.add(vm);
-    }
-    const rack = createWorldBox(0.75, 0.95, 0.45, createPixelMaterial("#e29c3a"));
-    rack.position.set(-w * 0.35, slabH + 0.48, d * 0.5 + 0.42);
-    root.add(rack);
+    dressSevenEleven(root, textures, pal, w, d, wallH, slabH);
 
     if (cfg.parking) {
       const lotDepth = cfg.parking.depth || 10.4;
