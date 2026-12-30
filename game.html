@@ -1007,13 +1007,16 @@
       margin-top: 20px;
     }
 
-    .settings-control label {
+    .settings-control label,
+    .settings-distance-status {
       display: flex;
       justify-content: space-between;
       gap: 12px;
       color: #eef2f6;
       font-size: 12px;
     }
+
+    .settings-distance-status[hidden] { display: none; }
 
     .settings-control output {
       color: #f6c667;
@@ -2648,9 +2651,13 @@
           <div class="settings-control">
             <label for="drawDistance"><span id="drawDistanceLabel">Draw distance</span> <output id="drawDistanceValue"></output></label>
             <input id="drawDistance" type="range" min="0" max="4" step="1" value="2" />
+            <div class="settings-distance-status" id="autoDistanceStatus" hidden>
+              <span id="currentDrawDistanceLabel">Current draw distance</span>
+              <output id="currentDrawDistanceValue" aria-live="polite"></output>
+            </div>
           </div>
           <label class="settings-toggle" for="autoDrawDistance">
-            <span>Auto-adjust draw distance <span id="autoDistanceStatus"></span></span>
+            <span>Auto-adjust draw distance</span>
             <input id="autoDrawDistance" type="checkbox" />
           </label>
           <div class="settings-control">

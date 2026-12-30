@@ -976,7 +976,9 @@ body.th-game #settingsPanel .hud-top-left {
   color: var(--th-ink);
   font-weight: 600;
 }
-body.th-game .settings-control label { color: var(--th-ink); font-weight: 700; }
+body.th-game .settings-control label,
+body.th-game .settings-distance-status { color: var(--th-ink); font-weight: 700; }
+body.th-game .settings-control .settings-distance-status output { color: var(--th-ink); }
 body.th-game .settings-control output { color: var(--th-pink); font-weight: 900; }
 body.th-game .settings-control input { accent-color: var(--th-pink); }
 body.th-game .settings-toggle { color: var(--th-ink); font-weight: 700; }
