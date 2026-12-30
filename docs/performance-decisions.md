@@ -6,7 +6,7 @@ Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), espec
 
 The mission adds a temporary rear-door presentation only during a crate handoff. It does not alter shared vehicle buffers, ordinary traffic models, simulation or quality settings; its small geometries and materials are disposed when closed or when the selected van changes. The existing solid shell remains behind a dark opening panel, so this is a shallow visual treatment rather than a modeled cargo interior. Focused mission animation checks cover opening, reset and disposal. Hardware render timings and manual in-game visual review are unmeasured; no performance improvement is claimed.
 
-**Current status (Dec 30)** — Tasks 1–5 integrated at `339c6e93`. Tasks 6–7 have scoped CPU improvements. Task 8 retained the original shader. Tasks 9 and 10 remain outside defaults after mixed measurements. The [ten new investigation ideas](../ANA-CODEX-TODO.md) are unmeasured. Historical Windows results apply to the measured scenes only.
+**Current status (Dec 30)** — Tasks 1–5 integrated at `339c6e93`. Tasks 6–7 have scoped CPU improvements. Task 8 retained the original shader. Tasks 9 and 10 remain outside defaults after mixed measurements. Task 11 found little discardable pose work. [Tasks 12–20](../ANA-CODEX-TODO.md) remain unmeasured. Historical Windows results apply to the measured scenes only.
 
 ## Protect the gains
 
@@ -236,3 +236,21 @@ Bundled comparison using the release builder and local load fixture, fresh Chrom
 | Warm | 204.2 → 200.3 | 618.7 → 577.5 | 818.2 → 779.8 | 1492.4 → 1453.3 | 1493.0 → 1453.8 |
 
 City and combined construction improved in all six pairs. Cold first frames were 1667.7 → 1598.9, 1679.3 → 1629.9 and **1621.0 → 1678.2**. All warm first frames improved. Terrain and city created 17 and 548 HTML canvases respectively on each load. Requests matched at 43 cold and 42 warm. Seeding Math.random (7261) did not fix the first visible workload. In the slow pair, first-frame WebGL bufferData volume was 13.8 → 34.1 MB and textures created were 53 → 234. Post-ready JS heap medians were 99 → 84 MB cold and 262 → 269 MB warm, sensitive to GC and reload timing. No causal upload or memory claim. A future comparison should pin the actual Solo spawn and camera. No GPU timers, 300 m street, chunk or room entry, editor or diagnostic parity validation after rejection.
+
+
+## 2026-12-30 · Task 11, NPC poses before visibility checks
+
+**Keep the current renderer.** On `af5f4a03`, only one ordinary idle pose per frame was eligible to skip in both samples. A detached replay with advance knowledge of the discarded actor showed no consistent saving. No runtime changes.
+
+Local Solo Chrome 159.0.8154.113, Apple M5 ANGLE Metal, Map 1 at (172.6, 65.94), initial yaw π/4, seed 7261, live population and traffic. High (balanced), Sun, Enhanced, clear 11:00, autos off, 960×540 DPR 1 → 480×270. Fixture set building cutoff, static reach and haze for 300 m, retaining Max NPC/rider ranges of 152/192 m. Adapted the city runner on loopback. Counted actual `setPose` calls in NPC sync, then checked group visibility after sync, after distance and immediately before drawing. Columns count calls over 100 frames each, with each rejection counted once. Surviving these gates does not imply an on-screen draw.
+
+| Scene | Poses | Distance | Further cinema hides | Hidden prop updates | Sync CPU median / p95 ms | Frame interval p95 / p99 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Street, 28 posed actors within 60 m | 3,402 | 100 | 0 | 0 | 0.1 / 0.2 | 19.0 / 19.9 |
+| Staged curbside approach | 3,310 | 100 | 200 | 0 | 0.1 / 0.2 | 21.1 / 24.6 |
+
+One ambient prop updated per frame and survived both gates. No separate board, rod or sidearm attachments were observed. The Solo player entered a spawned hatchback. A local approaching phase drove the handoff lock, worker, camera and mask in place of an online mission. Both additional hidden actors were outside the simple walk/idle subset. Both received a pose on the first frame back. Seated riders were present. These are instrumented baseline intervals across different scenes, with no GPU timing or FPS comparison.
+
+**Third check.** Replayed frame 46 from each scene in a detached NPC renderer with only ordinary walking and idle actors, excluding riders, named actors, companions, falls, ejections, boarding, dancers, weapons and props. Alternated 12 pairs of 120 syncs after warmup, skipping only the known rejected pose in the second variant. Median CPU per sync was 0.0150 → 0.0150 ms for 15 street actors and 0.0133 → 0.0129 ms for 14 curbside actors. Skipping won 4/12 and 6/12 pairs respectively, even without computing visibility. Local harness and data in `tmp/task11-af5f4a03/`.
+
+The camera target changes after sync. A previous-frame check could miss a reveal. Preserve current roots for speech, passenger door timing, fall state, ambient prop lifecycle and companion effects. These paths were reviewed in code only. No online or lower-distance validation. Revisit if a different population or shorter range produces substantially more exclusions.
