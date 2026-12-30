@@ -392,6 +392,7 @@ export class NightLighting {
     this.facadeLights = null; // lazily populated from nightWindowGlow materials (hotels)
     this.neonLights = null; // lazily populated from nightGlow materials (neon/bulbs/signs)
     this.time = 0;
+    this.hiddenSeconds = 0;
     this.lampFactor = 0;
     this.lightReassignTimer = 0;
     this.activeLampCount = 0;
@@ -814,6 +815,16 @@ export class NightLighting {
   }
 
   // ---------------------------------------------------------------
+  advanceTime(dt, worldTime) {
+    this.time += dt;
+    this.lampFactor = nightFactors(worldTime).lamp;
+    this.hiddenSeconds += dt;
+  }
+
+  refreshAssignments() {
+    this.lightReassignTimer = this.landmarkRefresh = 0;
+  }
+
   update(dt, { worldTime, camera, player, input, vehicles = [], isNpcControlled = () => false, wantedStars = 0, extraSirenVehicles = [] }) {
     this.time += dt;
     const { lamp: lampFactor, headlight: headlightFactor } = nightFactors(worldTime);
@@ -943,6 +954,9 @@ export class NightLighting {
       mat.emissiveIntensity = (glow.dayBase ?? 0) * (1 - lampFactor) + lampFactor * glow.intensity * factor;
     }
 
+    // A speed difference across a whole visit is not one frame of braking.
+    const lightDt = dt + this.hiddenSeconds;
+    this.hiddenSeconds = 0;
     // Cars.
     const seen = new Set();
     const sirenActive = wantedStars > 0;
@@ -970,7 +984,7 @@ export class NightLighting {
         }
       }
       const speed = vehicle.speed || 0;
-      const decel = dt > 0 ? (entry.prevSpeed - speed) / dt : 0;
+      const decel = lightDt === dt && dt > 0 ? (entry.prevSpeed - speed) / dt : 0;
       entry.prevSpeed = speed;
 
       let engineOn = false;
@@ -991,7 +1005,7 @@ export class NightLighting {
         braking = decel > 2.2 && speed > 0.4;
       }
       this._updateCar(entry, vehicle, {
-        dt,
+        dt: lightDt,
         headlightFactor,
         engineOn,
         braking,

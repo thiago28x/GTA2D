@@ -130,10 +130,12 @@ export class AmbientPlaneSystem {
     }
 
     this.active.elapsed += dt;
-    const pose = sampleAmbientPlanePose(this.active.pass, this.active.elapsed);
+    if (this._outdoorVisible) {
+      const pose = sampleAmbientPlanePose(this.active.pass, this.active.elapsed);
+      this.active.model.group.position.set(pose.x, pose.y, pose.z);
+      this.active.model.group.rotation.y = pose.heading;
+    }
     const { model } = this.active;
-    model.group.position.set(pose.x, pose.y, pose.z);
-    model.group.rotation.y = pose.heading;
 
     if (model.rotors?.length) {
       for (let i = 0; i < model.rotors.length; i++) {
@@ -142,7 +144,7 @@ export class AmbientPlaneSystem {
       }
     }
 
-    if (pose.done) {
+    if (this.active.elapsed >= this.active.pass.duration) {
       this._clearActive();
       this.cooldown = this.intervalSec;
     }

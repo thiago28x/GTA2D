@@ -273,6 +273,7 @@ export class SkyWeatherSystem {
     this.group = new THREE.Group();
     this.group.name = "SkyWeatherSystem";
     this.elapsedTime = 0;
+    this.pendingDrift = 0;
 
     // 1. Sky Dome (follows camera position, always inside perspective far=500)
     this.skyUniforms = {
@@ -427,15 +428,23 @@ export class SkyWeatherSystem {
   }
 
   /** Advance cloud drift and anchor sky/clouds seamlessly to the active camera. */
-  update(dt, camera, { isOverview = false } = {}) {
+  advanceTime(dt) {
     const elapsed = Math.max(0, Number(dt) || 0);
     this.elapsedTime += elapsed;
+    this.pendingDrift += elapsed;
+  }
+
+  update(dt, camera, { isOverview = false } = {}) {
+    const step = Math.max(0, Number(dt) || 0);
+    this.elapsedTime += step;
     this.skyUniforms.uTime.value = this.elapsedTime;
 
     // Hide sky dome & clouds in top-down orthographic map overview so they never obstruct the island
     this.skyDome.visible = !isOverview;
     this.cloudsGroup.visible = !isOverview;
     if (!camera || isOverview) return;
+    const elapsed = step + this.pendingDrift;
+    this.pendingDrift = 0;
 
     const camPos = camera.position;
     this.skyDome.position.copy(camPos);

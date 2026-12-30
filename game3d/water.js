@@ -838,9 +838,12 @@ export class WaterSystem {
     this.sharedUniforms.uWaveMask.value.dispose();
   }
 
+  advanceTime(dt) {
+    this.elapsedTime += Math.max(0, Number(dt) || 0);
+  }
+
   update(dt, camera, focus = null) {
-    const elapsed = Math.max(0, Number(dt) || 0);
-    this.elapsedTime += elapsed;
+    this.advanceTime(dt);
     this.sharedUniforms.uTime.value = this.elapsedTime;
 
     if (camera) {

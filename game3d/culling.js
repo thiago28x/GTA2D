@@ -226,6 +226,24 @@ export class DrawDistanceManager {
     }
   }
 
+  updateVehicles(refX, refZ, vehicles, activeVehicle) {
+    if (vehicles) {
+      const vehMaxSq = this._tierDistSq.vehicle;
+      for (let i = 0; i < vehicles.length; i++) {
+        const v = vehicles[i];
+        if (!v?.group) continue;
+        if (v === activeVehicle) {
+          v.group.visible = true;
+          continue;
+        }
+        const dx = v.x - refX;
+        const dz = v.z - refZ;
+        const vis = dx * dx + dz * dz <= vehMaxSq;
+        if (v.group.visible !== vis) v.group.visible = vis;
+      }
+    }
+  }
+
   /**
    * Updates visibility & LOD states for all registered static objects and
    * optional dynamic collections (vehicles, NPCs, remote players).
@@ -351,21 +369,7 @@ export class DrawDistanceManager {
       }
     }
 
-    if (vehicles) {
-      const vehMaxSq = distSqMap.vehicle;
-      for (let i = 0; i < vehicles.length; i++) {
-        const v = vehicles[i];
-        if (!v?.group) continue;
-        if (v === activeVehicle) {
-          v.group.visible = true;
-          continue;
-        }
-        const dx = v.x - refX;
-        const dz = v.z - refZ;
-        const vis = dx * dx + dz * dz <= vehMaxSq;
-        if (v.group.visible !== vis) v.group.visible = vis;
-      }
-    }
+    this.updateVehicles(refX, refZ, vehicles, activeVehicle);
 
     if (npcEntries) {
       const npcMaxSq = distSqMap.npc;

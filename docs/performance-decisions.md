@@ -43,7 +43,7 @@ Original dev baseline: `6592fefe9db25a62cbab6f377e9e6361ca4902c4`. Tasks 1–5 o
 | 3 | Skip server parking/driveway/boat generation online; one anchor/collision pass for doors/pickups/story, identical authored anchors/clones/garages, full Solo/server layout. `main.js`, `shared/island-layout.js`, `shared/dockside-playtest.js`, `shared/wake-up-broke.js`. | `e3fd43d4` |
 | 4 | Outdoor markers separate from interior renderer imports; lazily load on entry intent concurrently with server response/fade, guard stale transitions/failures. Keep collision/doors eager, refresh/reconnect/garage/Solo. 48 modules, 636,218 raw JS bytes deferred. `door-markers.js`, `interior-world.js`, `interior-transition.js`, `main.js`. | `9717433e` |
 | 5 | Conservative local candidate lists for room floor finish/contact/light/occlusion; Lucky Tide main floor 4,954,752→≤242,432 exact+19,584 tile checks. Compute each referenced indexed vertex once (box 36→24, sphere 192→52); resolution/triangle stream/normals/lamp falloff/seating preserved. No retained room cache. `floor-bake-tiles.js`, `home-interior.js`, `service-interior.js`. | `aa1112a0` |
-| 6 | Outdoor scene work during interior visits: separate islet/police scene roots, culling/lighting/water; gate presentation only, retain network/simulation, restore first return street frame and garage vehicles. | Pending |
+| 6 | Hidden exterior matrix and presentation work | Accepted for CPU submission only, see Task 6 below. |
 | 7 | Vehicle cold-block build/upload/closeup hitch: `world-vehicles.js` / `vehicle-closeups.js`. Reuse/budget geometry work without delaying authoritative pose, collision/boarding or adding pop-in/memory growth. | Pending |
 | 8 | Pixel-art post pass: share only exactly equivalent adjacent depth reads (border clamps differ); skip normal samples only when contribution is zero. Preserve edges, pixel scale and road shading. | Pending |
 | 9 | Native sign-only rendering list: avoid full scene walk while preserving ancestor visibility, world transforms, occlusion and same-frame cutaways. CPU submission opportunity, not assumed GPU win. | Pending |
@@ -126,3 +126,31 @@ Existing runner `scripts/city-render-benchmark.mjs` and startup runner `scripts/
 - [Movement and rendering audit](movement-and-rendering-audit.md)
 - [Editor performance diagnostics](editor-performance-diagnostics.md)
 - [Authoritative pier collision performance](runtime-pier-collision-performance.md)
+
+## 2026-12-30 · Task 6, exterior presentation during visits
+
+Baseline `fad00b944c88d41b9504d106b2d8b420722397a6` includes the earlier `5266751` effects fix. The previous visibility flags already prevented most draws. Three still descended into invisible groups to update matrices, and the separate islet objects had no interior gate.
+
+The exterior parent now gates that walk and owns islet objects, traffic, police, detached parts and street effects. The fade commit controls it, including restored visits. Keep the player, room, indoor cues and shared lighting independent. Skip static and actor culling, foliage flushes, street lighting presentation, Ferris wheel and camera-dependent sky/water work when hidden. Keep haze transitions, water time and vehicle range checks for wave motion, police prediction and wheel motion, plane scheduling and rotors, vehicle simulation, door hysteresis and indoor lighting live. On reveal refresh the culling window, lamps, vehicle lights and cloud drift before drawing. Skip the one-frame brake estimate across a visit. No additional asset cache, resolution change or simulation shortcut.
+
+**Method.** Disposable native Solo exports, local instrumentation based on `scripts/city-render-benchmark.mjs`. Map 1 at (172.6, 65.94), yaw π/4, clear 11:00, High (balanced), Enhanced, Sun (resolved from Auto at 300 m, explicit at Max), 2 px, DPR 1, auto distance and quality off. Chrome 159.0.8154.113 headless, Apple M5 ANGLE Metal, battery, low power mode off. Seed 7261, live Solo traffic and pedestrians. Wall-clock traffic was not lockstep. Injected local visits at room spawn through the real fade, bypassing only the connection guard in both exports. No server session. First garage is Palm Bend at its garage spawn. First frames measure CPU render submission only, excluding construction and fade.
+
+Three pairs at 300 m, 5 s warmup and 9 s recording per view. Baseline first in pairs 1 and 3 at 300 m, candidate first in pairs 1 and 3 at Max. Values in ms are medians of run p50/p95/p99, before → after. GPU queries every fourth render, valid non-disjoint counts pooled. Draws and triangles are medians over all passes per frame. Lists below each table show individual paired run medians or first submits. The 300 m override was local to the harness. Its candidate game3d tree was `7e2ed038dddf77e0559ce23bb484caeab25b0f14`. Max used final tree `0a43a14336c37571c36ef38945f1b1dfdf913ed9`, also grouping wildlife and curbside cues and respecting overview on reveal.
+
+**300 m, 960×540 → 480×270, empty cast**
+
+| View | CPU submit | Frame interval | GPU | Queries | Draws / triangles |
+|---|---|---|---|---|---|
+| Street | 15.6/16.6/17.4 → 15.6/16.7/17.4 | 17.2/23.1/24.2 → 17.6/23.2/26.9 | 4.576/5.769/9.007 → 4.574/5.883/8 | 364 → 362 | 4674/995015 → 4670/994671 |
+| Casino | 2.9/3.2/3.5 → 1.5/1.8/1.8 | 16.7/17.3/17.7 → 16.7/20.1/20.8 | 1.44/1.714/1.82 → 1.42/1.765/2.105 | 406 → 405 | 1040/170508 |
+| Diner | 2.5/3/3.2 → 1.2/1.5/1.6 | 16.7/17.4/17.7 → 16.7/20.3/21.2 | 0.875/0.954/1.286 → 0.884/0.937/1.645 | 408 | 317/7098 |
+
+- Casino CPU submit 2.9/2.9/2.8 → 1.5/1.6/1.3 ms.
+- Diner CPU submit 2.6/2.5/2.5 → 1.2/1.4/1.2 ms.
+- First street after casino CPU submit 35.7/29.2/39.8 → 34.1/36.7/25.1 ms.
+- First garage CPU submit 4.9/4.5/5.3 → 3.3/3.8/3.8 ms.
+- First street after garage CPU submit 18.3/16.2/16.9 → 17.1/17.8/18.3 ms.
+
+Stock Max completed three candidate visits and two baseline visits with normal casts, parked car, night reveal and overview checks. Stopped before the aggregate report was available at owner request. No Max timing claim.
+
+**Decision.** Accept the indoor CPU saving. All three stress pairs improved both rooms at identical submissions and geometry counts. Seven measured calls per indoor frame (distance, foliage, night, sky, water) fell to zero, saving 0.1–0.2 ms outside render and avoiding the per-frame lighting Set and siren arrays. Heap bytes unmeasured. Most savings came during render submission. Street median CPU unchanged, 6–7 moving cars and 6–7 nearby NPCs within 60 m. Frame tails were mixed and sometimes worse. In both empty rooms p95 followed run order (second slower in all three pairs). No FPS, GPU or first-street gain claimed. Check physical phone and PC gameplay, saved online reconnect, cinema and garage driving manually before release.

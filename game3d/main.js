@@ -436,8 +436,12 @@ for (const [key, input] of Object.entries(hudToggleInputs)) {
     try { localStorage.setItem("viceKeyHudSettingsV1", JSON.stringify(hudSettings)); } catch { /* ignore */ }
   });
 }
-const skyWeather = new SkyWeatherSystem(renderer.scene);
-const ambientPlane = new AmbientPlaneSystem(renderer.scene);
+// Exterior-only scene objects stay hidden even when their own updates change visibility.
+const outdoorScene = new OutdoorScene(renderer.scene);
+const outdoorEffects = outdoorScene.group;
+
+const skyWeather = new SkyWeatherSystem(outdoorEffects);
+const ambientPlane = new AmbientPlaneSystem(outdoorEffects);
 const dayNight = new DayNightController({
   scene: renderer.scene,
   sunLight: renderer.sunLight,
@@ -551,7 +555,7 @@ const island = buildIslandTerrain(regionMap, null, {
 });
 performance.mark("tv:terrain-ready");
 island.water.setCoastalHazeMask(true);
-renderer.scene.add(island.group);
+outdoorEffects.add(island.group);
 drawDistance.addMany(island.cullables);
 dayNight.setWaterSystem(island.water);
 
@@ -581,15 +585,15 @@ if (mapIslets.length) {
     if (isOnAnyIslet(child.position.x, child.position.z)) toMove.push(child);
   }
   for (const child of toMove) isletWorldGroup.add(child);
-  renderer.scene.add(isletWorldGroup);
+  outdoorEffects.add(isletWorldGroup);
 }
 const disposeCityRenderBatches = batchStaticCity(island, world, {
   optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
   spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
-const fruitTreeEffects = createWorldFruitTrees(renderer.scene, world, regionMap, (x, z) => surfaceHeight(x, z, regionMap));
-const beachCollectibles = createBeachCollectiblesView(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
+const fruitTreeEffects = createWorldFruitTrees(outdoorEffects, world, regionMap, (x, z) => surfaceHeight(x, z, regionMap));
+const beachCollectibles = createBeachCollectiblesView(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap));
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isFruitRoot(entry.obj))
   .map(entry => ({ entry, obj: entry.obj }));
@@ -615,15 +619,15 @@ window.addEventListener("pagehide", event => {
     renderControls.dispose();
   }
 });
-renderer.scene.add(world.group);
+outdoorEffects.add(world.group);
 performance.mark("tv:city-ready");
 const animateFerrisWheels = createFerrisAnimation(world.group);
 garageDoors = createGarageDoorController(world.group);
 garageDoors.setOwnedPlacements([...ownedPropertyIds].map(id => propertyPlacements.get(id)).filter(Boolean));
 drawDistance.addMany(world.cullables);
-const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
+const harborAfterDark=isRustHarbor?new HarborAfterDark(outdoorEffects,world.group):null;
 
-const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
+const worldVehicles = new WorldVehiclesManager(outdoorEffects, regionMap);
 let lastUsedVehicle = null;
 let welcomeVehicleCount = null;
 
@@ -663,7 +667,7 @@ const collectionVenue=createCollectionVenueUI({
   onClose:()=>{activeCollectionSite=null;},
 });
 const photoStore=createPhotoStore(authUser?.id);
-const wildlifeView=createCollectionWildlifeView({scene:renderer.scene,camera:()=>renderer.camera,player:()=>player,
+const wildlifeView=createCollectionWildlifeView({scene:outdoorEffects,camera:()=>renderer.camera,player:()=>player,
   captureImage:()=>captureGalleryImage({canvas:renderer.canvas,render:renderGameScene}),
   saveImage:photo=>photoStore.save(photo),
   onPhoto:({birdId,nonce})=>net.sendCollectionAction({op:"photo",targetId:birdId,nonce}),
@@ -713,7 +717,7 @@ const collectingBag = createCollectingBag({
 });
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
-const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
+const remotePlayers = new RemotePlayersManager(outdoorEffects, regionMap);
 
 // Floating +$/-$ over the cash HUD. Every award/deduct path (missions,
 // pickups, shops, fines, transfers, garage, property, companion, ...) ends
@@ -876,12 +880,8 @@ function updatePeoplePanel() {
   }
 }
 
-// Exterior-only scene objects stay hidden even when their own updates change visibility.
-const outdoorScene = new OutdoorScene(renderer.scene);
-const outdoorEffects = outdoorScene.group;
-
 // Skidmarks & Vehicle Damage / Explosion VFX
-const skidmarks = new SkidmarkManager(renderer.scene, regionMap);
+const skidmarks = new SkidmarkManager(outdoorEffects, regionMap);
 const foamWash = new FoamWashVfx(outdoorEffects);
 const damageVfx = new DamageVfxManager(outdoorEffects);
 let explosionShakeTimer = 0;
@@ -974,7 +974,7 @@ function hideCapture() {
   waitingForSpawn = false;
 }
 let confirmedKills = 0;
-const npcRenderer = new NpcRenderer(renderer.scene, regionMap, {
+const npcRenderer = new NpcRenderer(outdoorEffects, regionMap, {
   reuseNpcAtlases: cityEnabled("cityNpcAtlasCache") ? undefined : false,
   onWaterImpact(npc) {
     if (interiorState || pendingInteriorDoor) return;
@@ -1016,11 +1016,11 @@ const missionMarker = new MissionMarker(outdoorEffects,
   (x, z) => surfaceHeight(x, z, regionMap),
   { resolveParkingBox: resolveObjectiveParkingBox });
 const missionInteractionVisual = new MissionInteractionVisual(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
-const curbsideMissionVisual = new CurbsideMissionVisual(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
+const curbsideMissionVisual = new CurbsideMissionVisual(outdoorEffects,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
 const waypointMarker = new MissionMarker(outdoorEffects,
   (x, z) => surfaceHeight(x, z, regionMap),
   { showChevron: false });
-ownedBayMarkers = new OwnedGarageBayMarkers(renderer.scene,
+ownedBayMarkers = new OwnedGarageBayMarkers(outdoorEffects,
   (x, z) => surfaceHeight(x, z, regionMap));
 syncOwnedGarageBayMarkers();
 const raceMarker = new MissionMarker(outdoorEffects, null);
@@ -1056,7 +1056,7 @@ function resolveStartupSites() {
 }
 const { buildingAnchors, wakeLayout, redbanMeet } = resolveStartupSites();
 const interiorDoors = deriveDoors(buildingAnchors).filter((door) => isInteriorEnterable(door.type));
-doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
+doorMarkers = new DoorMarkers(outdoorEffects, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
 const saleSignSites=propertySaleSignSites(regionMap,world.colliders,regionProperties);
 if(saleSignSites.length){
   saleSignWorld=createPropertySaleSignWorld(world.group,saleSignSites,
@@ -1066,7 +1066,7 @@ if(saleSignSites.length){
 }
 applyOwnedProperties(ownedPropertyIds);
 const worldPickups = derivePickups(buildingAnchors);
-const pickupWorld = new PickupWorld(renderer.scene, worldPickups, regionMap);
+const pickupWorld = new PickupWorld(outdoorEffects, worldPickups, regionMap);
 
 const collectedFlamingos = new Set();
 function updateFlamingoHud() {
@@ -1310,21 +1310,26 @@ function isCrossingDoor() {
     (interiorState && !interiorState.cast));
 }
 function setOutdoorVisible(visible) {
+  if (visible && !outdoorScene.visible) {
+    drawDistance.invalidateStaticWindow();
+    nightLights.refreshAssignments();
+  }
   outdoorScene.setVisible(visible);
   island.group.visible = visible;
   world.group.visible = visible;
-  worldVehicles.group.visible = visible;
+  const street = visible && renderer.mode !== "overview";
+  worldVehicles.group.visible = street;
   skidmarks.setOutdoorVisible(visible);
-  remotePlayers.group.visible = visible;
-  npcRenderer.group.visible = visible;
-  doorMarkers.setVisible(visible);
-  pickupWorld.setVisible(visible);
-  missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
+  remotePlayers.group.visible = street;
+  npcRenderer.group.visible = street;
+  doorMarkers.setVisible(street);
+  pickupWorld.setVisible(street);
+  missionMarker.group.visible = street && Boolean(missionState?.run?.objective)
     && !["intro", "talk", "take_car"].includes(missionState.run.objective.kind);
   missionInteractionVisual.reset();
   curbsideMissionVisual.group.visible = false;
-  waypointMarker.group.visible = visible && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
-  ownedBayMarkers?.setVisible(visible);
+  waypointMarker.group.visible = street && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
+  ownedBayMarkers?.setVisible(street);
   if (nightLights?.group) nightLights.group.visible = visible;
   if (skyWeather?.group) skyWeather.group.visible = visible;
   ambientPlane?.setVisible(visible);
@@ -1622,10 +1627,10 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
 const missionNav = new MissionNav();
 const routeChevron = new RouteChevron();
 if (touchNoticeDock) touchNoticeDock.append(routeChevron.el);
-const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap), {
+const turnMarkers = new TurnMarkers(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap), {
   laneOffsetAt: (x, z) => roadLaneOffsetAt(x, z, minimapRoads),
 });
-const walkingTrail = new WalkingTrail(renderer.scene, (x, z) =>
+const walkingTrail = new WalkingTrail(outdoorEffects, (x, z) =>
   Math.max(surfaceHeight(x, z, regionMap), padHeight(regionMap, x, z)));
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
@@ -3505,7 +3510,7 @@ updateControlsHud();
 // Weapons, loadout, radial wheel & shooting FX
 const loadout = createLoadout({ owned:STARTER_WEAPONS });
 player.setEquippedWeapon(loadout.selected);
-const shootingFx = new ShootingFxManager(renderer.scene);
+const shootingFx = new ShootingFxManager(outdoorEffects);
 const _muzzleVec = new THREE.Vector3();
 
 let reloadState = null; // { weaponId, elapsed, duration }
@@ -5847,16 +5852,16 @@ const islandMap = new IslandMap({
       island.ocean.visible = true;
       island.setIsletsVisible(true);
       if (isletWorldGroup) isletWorldGroup.visible = true;
-      worldVehicles.group.visible = !interiorState;
-      npcRenderer.group.visible = !interiorState;
-      remotePlayers.group.visible = !interiorState;
-      doorMarkers.setVisible(!interiorState);
-      pickupWorld.setVisible(!interiorState);
-      missionMarker.group.visible = !interiorState && Boolean(missionState?.run?.objective) &&
+      worldVehicles.group.visible = outdoorScene.visible;
+      npcRenderer.group.visible = outdoorScene.visible;
+      remotePlayers.group.visible = outdoorScene.visible;
+      doorMarkers.setVisible(outdoorScene.visible);
+      pickupWorld.setVisible(outdoorScene.visible);
+      missionMarker.group.visible = outdoorScene.visible && Boolean(missionState?.run?.objective) &&
         !["intro", "take_car"].includes(missionState.run.objective.kind) &&
         !wakeIntro?.playing && !travisCinematics?.playing && !missionState?.travisScene;
-      waypointMarker.group.visible = !interiorState && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
-      ownedBayMarkers?.setVisible(!interiorState);
+      waypointMarker.group.visible = outdoorScene.visible && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
+      ownedBayMarkers?.setVisible(outdoorScene.visible);
       player.group.visible = true;
     }
     if (sfxMaster && audioCtx) {
@@ -5976,7 +5981,7 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
           const afx = Math.sin(activeVehicle.heading || 0);
           const afz = Math.cos(activeVehicle.heading || 0);
           const frontA = afx * pair.nx + afz * pair.nz;
-          activeVehicle.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
+          activeVehicle.triggerImpactDeformation?.(pair.impactSpeed, outdoorEffects, {
             nx: -pair.nx,
             nz: -pair.nz,
             frontFactor: frontA,
@@ -5984,7 +5989,7 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
           const bfx = Math.sin(b.heading || 0);
           const bfz = Math.cos(b.heading || 0);
           const frontB = -(bfx * pair.nx + bfz * pair.nz);
-          b.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
+          b.triggerImpactDeformation?.(pair.impactSpeed, outdoorEffects, {
             nx: pair.nx,
             nz: pair.nz,
             frontFactor: frontB,
@@ -6668,7 +6673,7 @@ function tick(now) {
   // The shown room outlives its visit briefly during the exit fade.
   const roomAtmos = interiorWorld?.atmosphere;
   renderer.setInteriorPostProfile(roomAtmos?.postProfile ?? null);
-  const timeState = dayNight.update(dt, roomAtmos?.background);
+  const timeState = dayNight.update(dt, roomAtmos?.background, outdoorScene.visible);
   if (roomAtmos?.sunIntensity !== undefined) {
     renderer.sunLight.color.setHex(roomAtmos.sunColor);
     renderer.sunLight.intensity = roomAtmos.sunIntensity;
@@ -6734,29 +6739,39 @@ function tick(now) {
       && net.sendMissionAction("finish_intro", WAKE_UP_BROKE)) lastIntroAck = now;
   travisCinematics?.update(now, missionState);
   if (drawDistance.advanceHaze(dt)) applyDrawDistance(drawDistance.preset);
-  renderer.setCoastalHaze(drawDistance.hazeDistance);
-  island.setTerrainRenderOverview(renderer.mode === "overview");
-  drawDistance.update(renderer.target.x, renderer.target.z, {
-    isOverview: renderer.mode === "overview",
-    vehicles: worldVehicles.list,
-    activeVehicle,
-    npcEntries: npcRenderer.entries,
-    remotePlayers: remotePlayers.players,
-  });
-  for (const foliage of foliageBatches) foliage.flush();
-  nightLights.update(dt, {
-    worldTime: timeState.worldTime,
-    camera: renderer.camera,
-    player,
-    input: activeInput,
-    vehicles: worldVehicles.list,
-    isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
-    wantedStars: policeView.wantedStars,
-    extraSirenVehicles: policeView.getActiveSirenRigs(),
-  });
-  skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
+  // Visits change before the fade commits. Only the scene knows which
+  // camera is being presented. Keep clocks and simulation inputs live.
+  if (outdoorScene.visible) {
+    renderer.setCoastalHaze(drawDistance.hazeDistance);
+    island.setTerrainRenderOverview(renderer.mode === "overview");
+    drawDistance.update(renderer.target.x, renderer.target.z, {
+      isOverview: renderer.mode === "overview",
+      vehicles: worldVehicles.list,
+      activeVehicle,
+      npcEntries: npcRenderer.entries,
+      remotePlayers: remotePlayers.players,
+    });
+    for (const foliage of foliageBatches) foliage.flush();
+    nightLights.update(dt, {
+      worldTime: timeState.worldTime,
+      camera: renderer.camera,
+      player,
+      input: activeInput,
+      vehicles: worldVehicles.list,
+      isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
+      wantedStars: policeView.wantedStars,
+      extraSirenVehicles: policeView.getActiveSirenRigs(),
+    });
+    skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
+    island.water.update(dt, renderer.camera, renderer.target);
+  } else {
+    // Water motion uses the previous frame's vehicle visibility and wave time.
+    drawDistance.updateVehicles(renderer.target.x, renderer.target.z, worldVehicles.list, activeVehicle);
+    island.water.advanceTime(dt);
+    skyWeather.advanceTime(dt);
+    nightLights.advanceTime(dt, timeState.worldTime);
+  }
   ambientPlane.update(dt, { isOverview: renderer.mode === "overview" });
-  island.water.update(dt, renderer.camera, renderer.target);
   // Visible but unfocused window: keep sim/network at full rate, draw at
   // ~10 FPS so a backgrounded game doesn't burn GPU. Hidden tabs already
   // get no rAF at all from the browser.
@@ -6787,7 +6802,7 @@ function tick(now) {
     // The walking trail continues to the pin even after the HUD arrow fades.
     walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
       player.x, player.z);
-    animateFerrisWheels(now, nightLights.lampFactor);
+    if (outdoorScene.visible) animateFerrisWheels(now, nightLights.lampFactor);
     garageDoors.update(dt, worldVehicles.list, activeVehicle, player);
     // Cinema is local presentation, not a change to the shared room simulation.
     // Mask only ambient actors for the rendered frame, including contact shadows,

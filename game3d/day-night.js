@@ -380,7 +380,7 @@ export class DayNightController {
     if (materials.length) this.lamps.add({ object: meshOrLight, materials, isLight: false });
   }
 
-  update(dt, backgroundOverride = null) {
+  update(dt, backgroundOverride = null, outdoors = true) {
     const elapsed = Math.max(0, Number(dt) || 0);
     if (this.manualTime !== null) {
       this.worldTime = this.manualTime;
@@ -418,7 +418,7 @@ export class DayNightController {
       this.scene.background = backgroundOverride ?? this.sceneSkyBackground;
     }
 
-    if (this.skyWeather) {
+    if (outdoors && this.skyWeather) {
       colorAt(SKY_ZENITH_KEYS, time, this.zenithColor);
       if (coastalHaze) this.zenithColor.lerp(HARBOR_ZENITH, coastalHaze * .84);
       colorAt(SUN_KEYS, time, this.sunColor);
