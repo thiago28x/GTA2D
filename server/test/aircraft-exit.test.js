@@ -65,3 +65,13 @@ test("abandoned wheeled planes and helicopters sink on water contact", async () 
     expect(player.mode).toBe(PLAYER_MODE.SWIMMING);
   }
 });
+
+test("fast abandoned planes spiral down nearby and crash on land", async () => {
+  for (const id of ["skyhawk", "seaplane"]) {
+    const { room, v } = await bailOut(id, 0);
+    expect(v.fallAngle).toBeGreaterThan(0);
+    for (let i = 0; i < 80 && v.state !== "wrecked"; i++) room.step(.05);
+    expect(v.state).toBe("wrecked");
+    expect(Math.hypot(v.x, v.z)).toBeLessThan(12);
+  }
+});

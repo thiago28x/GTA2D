@@ -244,7 +244,7 @@ export class WorldVehiclesManager {
         v.targetBumpX = 0;
         v.targetBumpZ = 0;
         if (!v.damage?.exploded) {
-          if (v.carId === "helicopter" && wasFlying) onHeliCrash?.(v);
+          if (v.spec?.category === "aircraft" && wasFlying) onHeliCrash?.(v);
           v.damage.exploded = true;
           v.damage.stage = "wrecked";
           v.damage.hp = 0;

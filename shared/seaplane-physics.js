@@ -118,9 +118,17 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
   let phase = state.flightPhase;
   let inWater = false;
   const wasAirborne = phase !== "water" || state.altitude > 0.05;
+  const abandoned = state.state === "coasting" && state.altitude > 0;
 
   // 1. Speed & phase transitions
-  if (phase === "water") {
+  if (abandoned) {
+    state.speed *= Math.exp(-3.5 * clampedDt);
+    state.dropSpeed = Math.min(22, (state.dropSpeed || 0) + 16 * clampedDt);
+    state.altitude = Math.max(0, state.altitude - state.dropSpeed * clampedDt);
+    state.heading += 1.8 * clampedDt;
+    state.fallAngle = Math.min(0.65, (state.fallAngle || 0) + clampedDt);
+    phase = "landing";
+  } else if (phase === "water") {
     if (throttle > 0) {
       state.speed += accel * clampedDt;
     } else if (throttle < 0) {
@@ -255,7 +263,12 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
 
   if (!crashed && phase === "landing" && state.altitude <= 0) {
     state.altitude = 0;
-    if (!canUseSurface(isOnLandOrBridge(nextX, nextZ, radius * 0.65, map))) {
+    const onLand = isOnLandOrBridge(nextX, nextZ, 0, map);
+    if (abandoned && onLand) {
+      crashed = true;
+      collided = true;
+      impactSpeed = state.dropSpeed || 0;
+    } else if (!canUseSurface(isOnLandOrBridge(nextX, nextZ, radius * 0.65, map))) {
       collided = true;
       // A land plane touching water enters the normal sinking lifecycle.
       inWater = !isWaterCapableVehicle(spec) && !isOnLandOrBridge(nextX, nextZ, 0, map);
@@ -267,6 +280,11 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
     } else {
       phase = "water";
       landed = true;
+    }
+    if (abandoned) {
+      state.dropSpeed = 0;
+      state.fallAngle = 0;
+      state.speed = 0;
     }
   } else if (!crashed && phase === "water") {
     const hitsWrongSurface = canUseSurface(isOnLandOrBridge(prevX, prevZ, radius * 0.75, map))
