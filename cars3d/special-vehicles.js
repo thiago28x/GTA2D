@@ -390,6 +390,46 @@ function buildHarley(body, wheels, ctx) {
   box(body, 0.05, 0.08, 0.12, "#e52b2b", -1.08, 0.52, 0);
 }
 
+// Material colors are baked per vertex. Batch only rigid meshes inside
+// each existing group, so moving parts still animate normally.
+function batchRigidParts(parent, name) {
+  const bins=new Map();
+  const pos=new THREE.Vector3(), n=new THREE.Vector3();
+  const tint=new THREE.Color(), normalFrame=new THREE.Matrix3();
+  const recycled=new Set();
+  for (const mesh of [...parent.children]) {
+    if (!mesh.isMesh || !mesh.visible || Array.isArray(mesh.material) || mesh.material.map) continue;
+    const material=mesh.material;
+    const key=[mesh.castShadow,mesh.receiveShadow,material.side].join();
+    if (!bins.has(key)) bins.set(key,{p:[],n:[],c:[],cast:mesh.castShadow,receive:mesh.receiveShadow,side:material.side});
+    const bin=bins.get(key), geom=mesh.geometry;
+    const verts=geom.attributes.position, normals=geom.attributes.normal, colors=geom.attributes.color;
+    const indices=geom.index;
+    const count=indices ? indices.count : verts.count;
+    mesh.updateMatrix(); normalFrame.getNormalMatrix(mesh.matrix);
+    for(let i=0;i<count;i++){
+      const id=indices ? indices.getX(i) : i;
+      pos.fromBufferAttribute(verts,id).applyMatrix4(mesh.matrix);
+      n.fromBufferAttribute(normals,id).applyNormalMatrix(normalFrame);
+      tint.copy(material.color);
+      if(material.vertexColors && colors) {
+        tint.r*=colors.getX(id);tint.g*=colors.getY(id);tint.b*=colors.getZ(id);
+      }
+      bin.p.push(pos.x,pos.y,pos.z);bin.n.push(n.x,n.y,n.z);bin.c.push(tint.r,tint.g,tint.b);
+    }
+    mesh.removeFromParent();geom.dispose();recycled.add(material);
+  }
+  for (const {p,n,c,cast,receive,side} of bins.values()) {
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
+    geo.setAttribute("normal",new THREE.Float32BufferAttribute(n,3));
+    geo.setAttribute("color",new THREE.Float32BufferAttribute(c,3));
+    const mesh=addMesh(parent,geo,mat("#ffffff",{side,vertexColors:true}));
+    mesh.name=name;mesh.castShadow=cast;mesh.receiveShadow=receive;
+  }
+  for(const material of recycled) material.dispose();
+}
+
 function buildSportBike(body, wheels, ctx) {
   const red = "#d8232a";
   const redHighlight = "#e84549";
@@ -605,45 +645,6 @@ function buildSportBike(body, wheels, ctx) {
   for(const s of [-1,1]) box(body,.026,.022,.045,"#d2994c",-.976,.805,s*.095);
   kickstand(body,ctx,-.1,.34,-.12,-.26,.02,-.3,.02,STEEL);
 
-  // Material colors are baked per vertex. Batch only rigid meshes inside
-  // each existing group, so the wheels and kickstand still animate normally.
-  function batchRigidParts(parent, name) {
-    const bins=new Map();
-    const pos=new THREE.Vector3(), n=new THREE.Vector3();
-    const tint=new THREE.Color(), normalFrame=new THREE.Matrix3();
-    const recycled=new Set();
-    for (const mesh of [...parent.children]) {
-      if (!mesh.isMesh || !mesh.visible || Array.isArray(mesh.material) || mesh.material.map) continue;
-      const material=mesh.material;
-      const key=[mesh.castShadow,mesh.receiveShadow,material.side].join();
-      if (!bins.has(key)) bins.set(key,{p:[],n:[],c:[],cast:mesh.castShadow,receive:mesh.receiveShadow,side:material.side});
-      const bin=bins.get(key), geom=mesh.geometry;
-      const verts=geom.attributes.position, normals=geom.attributes.normal, colors=geom.attributes.color;
-      const indices=geom.index;
-      const count=indices ? indices.count : verts.count;
-      mesh.updateMatrix(); normalFrame.getNormalMatrix(mesh.matrix);
-      for(let i=0;i<count;i++){
-        const id=indices ? indices.getX(i) : i;
-        pos.fromBufferAttribute(verts,id).applyMatrix4(mesh.matrix);
-        n.fromBufferAttribute(normals,id).applyNormalMatrix(normalFrame);
-        tint.copy(material.color);
-        if(material.vertexColors && colors) {
-          tint.r*=colors.getX(id);tint.g*=colors.getY(id);tint.b*=colors.getZ(id);
-        }
-        bin.p.push(pos.x,pos.y,pos.z);bin.n.push(n.x,n.y,n.z);bin.c.push(tint.r,tint.g,tint.b);
-      }
-      mesh.removeFromParent();geom.dispose();recycled.add(material);
-    }
-    for (const {p,n,c,cast,receive,side} of bins.values()) {
-      const geo=new THREE.BufferGeometry();
-      geo.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
-      geo.setAttribute("normal",new THREE.Float32BufferAttribute(n,3));
-      geo.setAttribute("color",new THREE.Float32BufferAttribute(c,3));
-      const mesh=addMesh(parent,geo,mat("#ffffff",{side,vertexColors:true}));
-      mesh.name=name;mesh.castShadow=cast;mesh.receiveShadow=receive;
-    }
-    for(const material of recycled) material.dispose();
-  }
   batchRigidParts(body,"Ninja bodywork");
   for(const wheel of wheels) batchRigidParts(wheel.mesh,"Ninja rotating wheel");
 }
@@ -825,63 +826,145 @@ function buildSandBuggy(body, wheels, textures) {
 // -------------------------------------------------------------- helicopter
 
 function buildHelicopter(body, rotors) {
-  const white = "#e8e4da";
-  const red = "#c22e2e";
+  const ivory = "#f5edda", red = "#d93430", gold = "#ffb744", ink = "#203444";
+  const alloy = "#ced5cc", rubber = "#222731";
 
-  // Cabin shell + glass canopy + red cheatline
-  profile(body, [
-    [1.18, 0.62], [1.1, 0.98], [0.62, 1.24], [-0.3, 1.24], [-0.72, 1.0],
-    [-0.78, 0.58], [-0.3, 0.4], [0.7, 0.4],
-  ], 0.96, white, { taper: 0.16, crown: 0.05 });
-  profile(body, [[1.14, 0.7], [1.04, 1.04], [0.58, 1.25], [-0.02, 1.22], [-0.02, 0.78], [0.68, 0.66]], 1.05, GLASS, { taper: 0.12, crown: 0.04 });
-  profile(body, [[1.14, 0.62], [0.4, 0.66], [-0.74, 0.66], [-0.76, 0.54], [0.6, 0.5]], 0.99, red, { taper: 0.1, crown: 0 });
-  for (const s of [-1, 1]) {
-    box(body, 0.42, 0.34, 0.03, GLASS, -0.38, 0.95, s * 0.49); // cabin windows
-    box(body, 0.5, 0.05, 0.03, "#b9b2a4", -0.35, 0.72, s * 0.49); // door sill
-    cylX(body, 0.06, 0.22, "#3a4048", -0.55, 1.28, s * 0.3, 8); // exhausts
+  // Nose to tail. Keep the glass, belt line and swept paint bands on the
+  // same shell so the canopy never cuts through the roof or the door skins.
+  // x, half beam, crown, window sill, red stripe top/bottom, keel
+  const stations = [
+    [1.20,.085,.78,.722,.69,.65,.59],
+    [1.13,.265,.88,.715,.67,.61,.51],
+    [ .93,.422,1.10,.71,.65,.565,.43],
+    [ .65,.49,1.285,.735,.65,.55,.385],
+    [ .54,.50,1.30,.75,.655,.55,.375],
+    [ .04,.50,1.31,.78,.68,.57,.375],
+    [-.04,.50,1.31,.79,.69,.58,.375],
+    [-.49,.48,1.26,.84,.74,.625,.415],
+    [-.63,.43,1.205,.87,.78,.675,.47],
+    [-.84,.295,1.13,.935,.865,.78,.615],
+    [-1.05,.153,1.085,.974,.93,.872,.775],
+    [-1.73,.104,1.09,1.025,.99,.95,.88],
+    [-2.32,.066,1.095,1.056,1.037,1.008,.96],
+  ];
+  const rings = stations.map(([x,w,top,sill,hi,lo,base]) => {
+    const half = [[w*.60,top-(top-sill)*.08],[w*.91,top-(top-sill)*.23],
+      [w,sill],[w,hi],[w*.975,lo],[w*.96,lo-(lo-base)*.18],
+      [w*.925,lo-(lo-base)*.38],[w*.68,base+(lo-base)*.08]];
+    return [[x,top,0], ...half.map(([z,y]) => [x,y,z]), [x,base,0],
+      ...half.reverse().map(([z,y]) => [x,y,-z])];
+  });
+  const canopy = ["#497b90","#345972","#1d384e"];
+  const paint = [ivory,ivory,ivory,ivory,red,gold,ink,ivory,"#bcb7a9"];
+  aircraftSkin(body, "Belle cabin and tail boom", rings, (i,k) => {
+    const panel = Math.min(k,17-k);
+    if (i === 1 || i === 2) return canopy[panel] ?? paint[panel];
+    if (i === 4 || i === 6) {
+      if (panel === 1) return "#42677c";
+      if (panel === 2) return i === 4 ? "#203e54" : "#192e42";
+    }
+    return paint[panel];
+  });
+
+  // Follow actual pane edges, including the two bends in the windshield.
+  function frame(a,b,r,color) {
+    tube(body,...a,...b,r,color,5);
   }
-  box(body, 0.85, 0.16, 0.62, "#d8d2c4", -0.05, 1.3, 0); // engine deck
-  box(body, 0.3, 0.1, 0.4, DARK, 0.28, 1.36, 0); // intake
-
-  // Tail boom, fin, stabilizer, guarded tail rotor
-  taperedTube(body, -0.65, 0.88, 0, -2.2, 1.02, 0, 0.17, 0.07, white, 8);
-  profile(body, [[-2.02, 0.98], [-2.3, 1.42], [-2.42, 1.4], [-2.38, 0.92]], 0.09, red, { taper: 0 });
-  profile(body, [[-2.3, 0.95], [-2.42, 0.62], [-2.3, 0.6], [-2.18, 0.9]], 0.08, red, { taper: 0 });
-  box(body, 0.34, 0.05, 1.0, white, -1.85, 1.04, 0);
-  box(body, 0.34, 0.055, 0.18, red, -1.85, 1.04, 0.42);
-  box(body, 0.34, 0.055, 0.18, red, -1.85, 1.04, -0.42);
+  for (let i=1; i<=2; i++) frame(rings[i][0],rings[i+1][0],.016,ivory);
+  for (const s of [-1,1]) {
+    const edge = (i,k) => rings[i][s > 0 ? k : 18-k];
+    for (let i=1; i<=2; i++) frame(edge(i,3),edge(i+1,3),.012,ink);
+    // Wipers rest across the lower facets of the split windscreen.
+    frame([1.129,.874,s*.135],[1.026,.997,s*.078],.009,rubber);
+    frame([1.069,.953,s*.047],[.97,1.048,s*.193],.011,rubber);
+    for (const i of [4,6]) {
+      frame(edge(i,3),edge(i+1,3),.012,ink);
+      for (const j of [i,i+1]) {
+        frame(edge(j,2),edge(j,3),.011,ink);
+        frame(edge(j,3),edge(j,4),.007,"#746e65");
+        frame(edge(j,4),edge(j,7),.007,"#746e65");
+      }
+      box(body,.096,.022,.028,ink,stations[i+1][0]+.086,stations[i+1][3]-.043,s*(i === 4 ? .50 : .484),0,i === 4 ? 0 : -s*.044);
+    }
+    // Canted turbine stacks with dark openings and heat shields.
+    taperedTube(body,-.45,1.31,s*.205,-.76,1.355,s*.23,.094,.074,STEEL);
+    tube(body,-.75,1.354,s*.23,-.769,1.357,s*.231,.057,rubber,8);
+  }
+  aircraftSkin(body,"Turbine cowling",[
+    [.38,1.29,.165,.085,.06],[.255,1.31,.29,.125,.09],
+    [-.385,1.31,.315,.14,.13],[-.655,1.24,.24,.115,.116],
+    [-.86,1.115,.135,.068,.059],
+  ].map(row => aircraftOval(row,10)), (i,k) => i === 0 ? ink : ivory);
+  for (const s of [-1,1]) {
+    box(body,.265,.085,.022,ink,-.165,1.329,s*.296);
+    for (let i=0;i<4;i++) box(body,.019,.086,.026,alloy,-.26+i*.062,1.329,s*.302,0,0,-.24);
+    heroAirfoil(body,"Tailplane",[[0,-1.49,-1.83,1.01,.04],[.40,-1.56,-1.84,1.025,.026],
+      [.52,-1.64,-1.84,1.045,.021]],s,i => i ? red : ivory);
+    cylZ(body,.032,.04,s > 0 ? "#ff4735" : "#48dca4",-1.74,1.045,s*.52,6);
+  }
+  heroAirfoil(body,"Swept fin",[[.62,-2.32,-2.45,0,.025],[.99,-2.035,-2.38,0,.065],
+    [1.32,-2.20,-2.43,0,.046],[1.38,-2.23,-2.44,0,.038],[1.49,-2.29,-2.45,0,.025]],
+    1,i => [red,ivory,gold,red][i],true);
+  box(body,.077,.044,.051,"#ff4735",-2.37,1.5,0);
+  cylZ(body,.067,.23,STEEL,-2.32,1.14,.056,8);
   const tailRotor = new THREE.Group();
-  tailRotor.position.set(-2.32, 1.14, 0.09);
+  tailRotor.position.set(-2.32,1.14,.142);
   body.add(tailRotor);
-  box(tailRotor, 0.09, 0.78, 0.03, DARK, 0, 0, 0, 0, 0, 0.5);
-  box(tailRotor, 0.09, 0.78, 0.03, DARK, 0, 0, 0, 0, 0, 0.5 + Math.PI / 2);
-  cylZ(tailRotor, 0.06, 0.08, STEEL, 0, 0, 0, 8);
-  addMesh(body, new THREE.TorusGeometry(0.44, 0.028, 6, 18), mat(red), -2.32, 1.14, 0.09);
+  for (let i=0;i<4;i++) {
+    const angle = .5+i*Math.PI/2;
+    const blade = (radius,length,color) => box(tailRotor,.058,length,.021,color,
+      -Math.sin(angle)*radius,Math.cos(angle)*radius,0,0,0,angle);
+    blade(.17,.295,rubber);
+    blade(.336,.037,ivory);
+    blade(.377,.045,red);
+  }
+  cylZ(tailRotor,.055,.093,alloy,0,0,0,8);
+  addMesh(body,new THREE.TorusGeometry(.435,.024,5,24),mat(red),-2.32,1.14,.142);
+  tube(body,-2.36,.725,0,-2.32,.705,.142,.017,ink);
+  tube(body,-2.36,1.44,0,-2.32,1.575,.142,.017,ink);
   rotors.push({ group: tailRotor, axis: "z", speed: 22 });
 
-  // Main rotor: mast, hub, two long blades parked diagonal
-  const mastGeo = new THREE.CylinderGeometry(0.055, 0.07, 0.3, 8);
-  addMesh(body, mastGeo, mat(STEEL), 0.02, 1.48, 0);
+  // Swashplate, pitch links and articulated blade grips.
+  tube(body,.02,1.395,0,.02,1.65,0,.043,STEEL,8);
+  tube(body,.02,1.47,0,.02,1.515,0,.119,ink,8);
+  tube(body,.02,1.515,0,.02,1.54,0,.107,alloy,8);
   const rotor = new THREE.Group();
-  rotor.position.set(0.02, 1.64, 0);
-  rotor.rotation.y = 0.6;
+  rotor.position.set(.02,1.64,0);
+  rotor.rotation.y = .6;
   body.add(rotor);
-  box(rotor, 4.6, 0.035, 0.24, "#2b2f36", 0, 0, 0);
-  box(rotor, 0.4, 0.04, 0.25, red, 2.12, 0, 0);
-  box(rotor, 0.4, 0.04, 0.25, red, -2.12, 0, 0);
-  cylZ(rotor, 0.09, 0.16, STEEL, 0, 0, 0, 8).rotation.x = Math.PI / 2;
+  tube(rotor,0,-.047,0,0,.066,0,.088,alloy,8);
+  tube(rotor,0,.065,0,0,.083,0,.065,red,8);
+  for (const s of [-1,1]) {
+    tube(rotor,s*.08,-.12,0,s*.155,0,0,.014,alloy);
+    box(rotor,.29,.052,.083,STEEL,s*.16,0,0);
+    box(rotor,.105,.06,.127,ink,s*.255,0,0);
+    box(rotor,1.69,.029,.166,rubber,s*1.145,0,0);
+    box(rotor,.065,.029,.166,ivory,s*2.0225,0,0);
+    box(rotor,.245,.029,.166,red,s*2.1775,0,0);
+  }
   rotors.push({ group: rotor, axis: "y", speed: 9 });
 
-  // Skid landing gear + searchlight + pitot
-  for (const s of [-1, 1]) {
-    const z = s * 0.5;
-    tube(body, -0.75, 0.07, z, 0.85, 0.07, z, 0.038, STEEL);
-    tube(body, 0.85, 0.07, z, 1.12, 0.2, z, 0.038, STEEL);
-    tube(body, 0.55, 0.08, z, 0.35, 0.42, s * 0.3, 0.03, STEEL);
-    tube(body, -0.5, 0.08, z, -0.35, 0.42, s * 0.3, 0.03, STEEL);
+  for (const s of [-1,1]) {
+    const z = s*.5;
+    tube(body,-.75,.07,z,.85,.07,z,.037,ink);
+    tube(body,.835,.068,z,1.04,.134,z,.036,ink);
+    tube(body,1.025,.127,z,1.13,.224,z,.034,ink);
+    for (const x of [-.5,.55]) {
+      tube(body,x,.075,z,x*.68,.465,s*.287,.033,alloy);
+      tube(body,x-.067,.07,z,x+.067,.07,z,.046,STEEL);
+      tube(body,x*.84,.27,s*.375,x*.84,.27,s*.542,.015,STEEL);
+    }
+    box(body,.935,.037,.089,ink,.02,.27,s*.54);
+    box(body,.75,.012,.056,alloy,.02,.29,s*.54);
   }
-  cylX(body, 0.07, 0.1, DARK, 1.05, 0.44, 0.25, 10);
-  tube(body, 1.18, 0.78, -0.2, 1.42, 0.82, -0.24, 0.014, STEEL);
+  cylX(body,.079,.16,ink,1.02,.49,0);
+  cylX(body,.061,.013,"#ffe7a1",1.105,.49,0);
+  tube(body,1.12,.69,-.21,1.39,.74,-.24,.012,STEEL);
+
+  // Bake the rigid pieces separately so both animated pivots stay live.
+  batchRigidParts(body,"Belle 206 airframe");
+  batchRigidParts(rotor,"Main rotor");
+  batchRigidParts(tailRotor,"Tail rotor");
 }
 
 // ---------------------------------------------------------------- seaplane

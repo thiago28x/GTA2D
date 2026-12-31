@@ -312,3 +312,7 @@ One vertex-colored mesh replaces the two batched flame materials. Five tapered f
 ## 2026-12-31 · Magnolia Landing
 
 The shared door registry now includes Magnolia’s ground plan and collision data. Geometry stays in the indoor renderer. The sash windows, mantel, piano, paneling and furniture use the existing cutaway and furniture batches. The hall pattern and hearth glow bake into the single home floor texture on entry. Additional mesh detail and baked lamp samples increase room construction work. No new frame callbacks or dynamic lights. Chrome Solo on the existing Vice Key placement confirmed the door, room views and exit. Hardware timings, first entry cost and memory deltas are unmeasured.
+
+## 2026-12-31 Belle 206
+
+Reused the rigid vertex-color batch helper independently for the airframe and each spinning group. At the parked Vice Key Solo spawn, the vehicle subtree went from 17 meshes and 1,132 triangles to 7 meshes and 3,254 triangles. More geometry for the shaped cabin, hardware and rotor detail. No extra textures, lights or per-frame logic. Checked four in-game views. Hardware timings and memory deltas unmeasured.

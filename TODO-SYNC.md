@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex detailed the Belle 206 airframe and both rotors. Checked four Vice Key Solo angles and mesh counts.
 - [x] Codex added six beach pedestrian looks with stable colors. Vice Key spawns and bundle checked. 81 passed, bench height and diner date also fail on 54a4f95b.
 - [x] Codex added night reflections at Club Marea and Midnight Bar. Solo visuals, RTX 2050 265/300 m, bundle and 25 tests checked.
 - [x] Codex reused world clouds at noon inside Aqua Paradise. Midnight Chrome room preview, client bundle and 7 tests pass.
