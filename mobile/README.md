@@ -1,66 +1,56 @@
-# Turbo Vice — Android Phase 0 Spike (Capacitor)
+# Turbo Vice — Android App (Capacitor 9)
 
-Minimal Capacitor Android wrapper for the **Phase 0 real-phone performance gate** described in [`docs/android-apk-capacitor-plan.md`](../docs/android-apk-capacitor-plan.md).
+Capacitor Android shell for **Turbo Vice** (`online.turbovice.game`). See [`docs/android-apk-capacitor-plan.md`](../docs/android-apk-capacitor-plan.md) for the full roadmap and current status.
 
-- Wraps the live HTTPS web app (`https://turbovice.online` by default) directly in Android System WebView with zero backend/billing/push changes.
-- Locks landscape orientation (`android:screenOrientation="sensorLandscape"`) and enables immersive fullscreen + keep-screen-on.
-- Enables Android WebView remote debugging (`WebView.setWebContentsDebuggingEnabled(true)`) on debug builds for `chrome://inspect` profiling.
+## Key Features Implemented (Play Store v1)
+
+- **Per-page native orientation:** Portrait + `adjustResize` on landing, signup, lobby, and menus; automatic switch to `sensorLandscape` + immersive fullscreen + `FLAG_KEEP_SCREEN_ON` on `game.html`.
+- **Local bundled web shell:** `scripts/build-mobile-web.mjs` bundles player-facing pages, minified `game3d/bundle/*`, and runtime assets into `mobile/www/` (~25 MB release AAB), excluding admin/authoring/store pages and streaming `assets/music/` from `https://turbovice.online`.
+- **Platform feature flags (`shared/platform-runtime.js`):** Centralized `web` / `android` / `ios` switchboard (`casinoInterior`, `externalStore`, `webGoogleAuth` disabled on mobile apps for v1).
+- **Native shell polish:** `#17142b` dark splash, hardware Back button handler (`turbovice:back` → history back → double-press exit toast), external links routed to system browser, and WebView debugging automatically enabled only on debug builds (`FLAG_DEBUGGABLE`).
+- **Native push notifications (FCM):** `@capacitor/push-notifications` wired in `game3d/waifu-app.js` and `MainActivity.java` with contextual `POST_NOTIFICATIONS` permission in Waifu settings, `turbovice_waifu` private lockscreen channel, and tap deep-linking to companion threads.
 
 ## Prerequisites
 
-- Node.js + npm
-- JDK 21 (`JAVA_HOME`, or installed in `%LOCALAPPDATA%\Programs\Temurin-21`)
-- Android SDK (`ANDROID_HOME`, or installed in `%LOCALAPPDATA%\Android\Sdk`) with `platform-tools`, `platforms;android-37.0`, and matching `build-tools`
+- Node.js + npm + Bun
+- JDK 21 (`JAVA_HOME`, or `%LOCALAPPDATA%\Programs\Temurin-21`)
+- Android SDK (`ANDROID_HOME`, or `%LOCALAPPDATA%\Android\Sdk`) with `platform-tools`, `platforms;android-37.0`, and matching `build-tools`
 
-## Build Debug APK
+## Common Commands (run inside `mobile/`)
 
 ```powershell
-cd mobile
-npm install
+# Debug APK (remote live URL mode — quick dev testing)
 npm run build:debug
+
+# Debug APK (local bundled mode — matches Play Store build)
+npm run build:debug:bundled
+
+# Sideload & launch over USB (ADB)
+npm run install:debug
+npm run install:debug:bundled
+
+# First-time Play App Signing upload keystore (gitignored — back up outside git!)
+npm run keystore:init
+
+# Signed Play Store release bundle (.aab)
+# Remember to increment versionCode / versionName in android/app/build.gradle first!
+npm run build:release
 ```
 
-Output APK:
-`mobile/android/app/build/outputs/apk/debug/app-debug.apk`
+## Outputs
 
-### Point at a different staging / local dev URL
-
-```powershell
-cd mobile
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1 -ServerUrl "https://staging.example.com"
-```
-
-(If you pass an `http://` LAN URL for local testing, `capacitor.config.ts` automatically enables `cleartext: true` for that build.)
-
-## Sideload on a Real Android Phone
-
-### Option A — USB + ADB
-
-1. On the phone, enable **Developer options** and **USB debugging**, then connect via USB.
-2. Run:
-
-```powershell
-cd mobile
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-debug-apk.ps1 -Install -Launch
-```
-
-### Option B — Direct file transfer
-
-Copy `mobile/android/app/build/outputs/apk/debug/app-debug.apk` to your phone (USB file transfer, Google Drive, Telegram, etc.) and tap it to install (allow "Install unknown apps" for your file manager/browser).
+- Debug APK: `mobile/android/app/build/outputs/apk/debug/app-debug.apk`
+- Signed Play Store AAB: `mobile/android/app/build/outputs/bundle/release/app-release.aab`
+- Play Store 512×512 Icon: `mobile/play-store-icon-512.png`
 
 ## Remote Profiling (`chrome://inspect`)
 
-1. Connect the phone over USB with **USB debugging** enabled and open **Turbo Vice**.
-2. On your desktop Chrome, open `chrome://inspect/#devices`.
-3. Click **inspect** under `online.turbovice.game` (`WebView`) to check console logs, FPS/Performance traces, memory heap snapshots, WebSocket frames, and WebView version.
+1. Install a **debug** APK (`npm run build:debug` or `npm run build:debug:bundled`) with USB debugging enabled.
+2. Open `chrome://inspect/#devices` in desktop Chrome and inspect `online.turbovice.game`.
+*(Release `.aab` builds keep WebView debugging disabled.)*
 
-## Phase 0 Go / No-Go Checklist
+## Native Push Notifications (FCM Setup)
 
-Run the checklist in [`docs/android-apk-capacitor-plan.md`](../docs/android-apk-capacitor-plan.md) directly against mobile Chrome on the same phone and server build:
-
-- Cold boot time, average FPS, frame spikes, 15–20 min thermals/RAM/OOM
-- WebGL context loss/restore after screen lock / app switch
-- Touch controls & landscape orientation behavior
-- Web Audio playback after first tap and background/resume
-- Phone Gallery IndexedDB persistence across force-close & reopen
-- WebSocket reconnect on Wi-Fi/cellular switches
+1. Download `google-services.json` for `online.turbovice.game` from Firebase Console and place it at `mobile/android/app/google-services.json` (gitignored; `app/build.gradle` skips `com.google.gms.google-services` automatically when absent).
+2. Configure the server's Firebase service account using either `WAIFU_FCM_SERVICE_ACCOUNT_JSON` (raw JSON or base64), `WAIFU_FCM_SERVICE_ACCOUNT_FILE`, or `WAIFU_FCM_PROJECT_ID` + `WAIFU_FCM_CLIENT_EMAIL` + `WAIFU_FCM_PRIVATE_KEY` (see `.env.example`).
+3. Ensure Play Console app content/permission declarations include `POST_NOTIFICATIONS` before uploading a new `.aab` with push enabled.

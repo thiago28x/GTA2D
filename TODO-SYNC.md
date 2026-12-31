@@ -5,6 +5,16 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex added night reflections at Club Marea and Midnight Bar. Solo visuals, RTX 2050 265/300 m, bundle and 25 tests checked.
+- [x] Codex reused world clouds at noon inside Aqua Paradise. Midnight Chrome room preview, client bundle and 7 tests pass.
+- [x] Codex added a localized interior exit arch at Aqua Paradise. Chrome both sides and 5 focused tests pass.
+- [x] Codex fixed Tidal Wave seeded palette in game and preview. Map 1 mesh colors, options and links pass (9 tests). Original mall in buildings3d/backups.
+- [x] Codex Dockside van rear doors: timed mission-only hinged presentation, reset/cleanup covered; 3 mission-world tests pass. Existing BAIT_SHOP clearance assertion still fails; visual playtest pending.
+- [x] Codex Task 7 exact road assets and returning closeups. Chrome 36-car interest 19.6→7.4 ms, lifecycle test passed. First HD build and Map 1 street GPU validation pending.
+- [x] Codex added localhost-only phone mission reset. Wake Up Broke step zero, production UI gate, bundle and 7 tests passed. Dockside van clearance fails at BAIT_SHOP.
+- [x] Codex matched Dockside pickup to Travis. Both mission-world tests passed. Server playtest expects “Redban Marina” in concurrently edited offer.
+- [x] Codex set outdoor walking to widest zoom, separate from vehicles. Matched previous zoom-out matrices exactly. 68 tests and bundle passed.
+- [x] Codex enabled desktop and touch walking auto-follow in all directions. Held input stays straight. 57 tests and client bundle passed.
 - [x] Codex added chat blocks, reports, moderation and friends only. 17 tests, Chromium UI and PGlite passed. Review Admin > Users > Chat reports regularly.
 - [x] Codex disabled residential bloom in both graphics modes. 20 tests passed, Chrome home comparison and aquarium profile switch verified.
 - [x] Codex separated Play As audit data from gameplay. Profile, mission deed/restart, messages, inventory, admin and daily HEAT checks passed (20 tests). Keep session checks out of gameplay.
@@ -20,7 +30,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - [ ] **P1 seasonal dresses** — pricing and checkout pending. Existing account unlocks work from home wardrobes. No relationship progress or seasonal home offers. See `docs/holiday-2026-purchase-plan.md`.
 - [ ] **P1 economy:** time real starter sessions; first trailer target 4–6 substantial sessions is projected, not measured. Multiple homes stack bays. Keep prices/ledger/admin dashboard aligned; `docs/mmo-economy-balance.md`.
 - [ ] **P1 load:** v21 live with load bundle (−53% desktop / −57% emulated mobile in matched QA); integrated candidate keeps viewport-first boot and bundling. Real phone test pending. `docs/game-load-performance.md`.
-- [ ] **P1 performance:** profile Map 1 slow frames on Lenovo/phone at fixed visuals; distinguish GPU, simulation/network and cold mesh builds. No big visually safe gain proven yet; `docs/city-rendering-visual-first-plan.md`.
+- [ ] **P1 performance:** Tasks 1-5 on dev (RTX 2050 shoreline GPU -26%, not city-wide FPS); Task 6 indoor CPU submission improved, 27 focused checks passed, frame tails mixed. Task 8 retained the original shader after two M5 runs, pixel match but mixed GPU and worse frame p95. Task 9 held after two M5 runs and one lifecycle test. Frame p95 improved, median GPU rose. Task 10 held after native profiling and three bundled cold/warm pairs on 2639272b. Cold first frames varied. Task 11 held after street, staged curbside and pose replay checks. One skippable idle per frame, no reliable gain. Tasks 12–20 unmeasured. Busy-street benchmarks at fixed settings, shoreline only for water; see `docs/performance-decisions.md`.
 - [ ] **P1 Vice Key missions:** live cards now use real linked venue actions, beach rescue and curbside NPC handoffs; Phone Missions supports server-acknowledged resume/restart/retry; preserve mission version/receipts, parking and player control restoration. Manual full drive-through on target devices remains pending. See `docs/vice-key-mission-location-audit.md`.
 - [ ] **P2 email:** SES sender adapter exists; auth/receipt integration not verified. Confirm before wiring or sending.
 
@@ -34,7 +44,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Bob's Garage is full-size (8.2 x 7 m) at its existing `vk-lot-90` pose; preserve the site-bound door, drive/foot approaches and mission/parts-counter links. Bank and neighbors are unchanged. 16 focused mission/collection/interior checks pass.
 
-- Ambient watercraft choose random navigable piers, reroute around blockers and preserve player boats. See `docs/pier-boat-traffic.md`.
+- Ambient watercraft choose random navigable piers, reroute around blockers and preserve player boats. `4266591a` raised the random pier watercraft / new Boat Berth spawn chance to 90% (`PIER_BOAT_SPAWN_CHANCE`), leaving explicit authored berth chances and seaplane berths unchanged; 41 focused tests pass, 47 client bundles built. See `docs/pier-boat-traffic.md`.
 
 - Grounded collection v2 replaces the rejected menu-XP branch: real museum/pawn/clothing/fish/garage/grocery recipients, rare deliveries XP, physical stockroom CATs, fruit juice, 18 photo birds and 15 fish. No conversion or street clothes. Unknown catalog IDs from mixed-version welcome packets must not abort world sync; crabs sell at fish markets without XP. Fishing now has held rod, bite meter/ripples, overhead catch pose and themed Bag/Compendium/venue UI. See `docs/collection-venues.md`; keep the old feature branch unmerged.
 
@@ -57,6 +67,12 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — navigation routes hide within 8 m or the objective radius; manual waypoints clear on arrival. Four focused navigation/map checks pass; in-game check pending.
+- Codex — local admin user deletion handles PostgreSQL owned records and preserves ledger entries; direct local development only. Disposable PostgreSQL, account, mobile and remote-admin tests: 9 pass; no production deployment.
+- Codex ? tree brushes allow overlapping crowns with 2 m trunk clearance; drag dabs retry open ground. Editor foliage and coastal tests: 16 pass; browser check pending.
+- Codex — car social reactions end after one encounter, including speed changes; pedestrians resume routines. Night-worker and NPC manager tests: 28 pass. Pull blocked by concurrent unstaged edits; uncommitted on dev.
+- Codex — hid exterior car/race markers, mission props, police cars and vehicle effects in interiors; 39 focused checks pass.
+- Codex — setup gender filter defaults to male; saved looks remain selected in wardrobe. Setup preview tests: 3 pass.
 - Codex — sevenEleven konbini uses grocery gameplay. Chrome Map 1 door and models.html#sevenEleven offline entry verified. 71 pass, same 10 failures as e1d97101.
 - Codex — sevenEleven storefront, lit Japanese drink machines and rooftop detail. Chrome day/night mesh previews and 20 building/lighting tests passed on dev.
 
@@ -78,4 +94,6 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Seaplane descent braking (OpenCode): `shared/seaplane-physics.js` airborne braking now uses full `brakeDecel` in takeoff/cruise/landing, Space brake works airborne, landing coast-down and braking sink rate strengthened; takeoff/landing thresholds and 8 m/s touchdown floor unchanged. 36 focused plane tests pass (seaplane/small-planes/mangrove-sawgrass/offshore-limit/ambient/helicopter).
 
-- Android APK / Play Store v1 (Gemini): zero-IAP Play Store release ready on `dev`. Hid all Showroom/Payments/Stripe UI on Android (`isCapacitorAndroid()` + blocked in `MainActivity`), generated Turbo Vice adaptive icons + `mobile/play-store-icon-512.png`, added `privacy.html` + `POST /auth/delete-account` (Memory + PG) + Lobby delete-account flow, configured release signing (`keystore.properties` gitignored) and built signed `mobile/android/app/build/outputs/bundle/release/app-release.aab` (24.78 MB, R8 + lintVital passed). 10/10 mobile/account-deletion tests pass. Deploy `dev` -> `main` before Play Console upload so live server has `https://localhost` CORS, `privacy.html`, and `/auth/delete-account`.
+- Android APK / Play Store v1 & Phase 5 FCM Push (Gemini): zero-IAP Play Store v1 AAB ready on `dev`, plus Phase 5 Android FCM Push implemented (`030_waifu_push_fcm.sql`, `fcm-subscribe`/`fcm-unsubscribe`, FCM HTTP v1 dispatch + `UNREGISTERED` cleanup in `server/services/waifu-push.js`, `@capacitor/push-notifications` + contextual `POST_NOTIFICATIONS` + tap deep-linking) and Firebase `turbovice-54c7c` wired locally (`google-services.json` + `.secrets/` gitignored). 21/21 focused waifu/FCM/mobile tests and `processDebugGoogleServices` APK build (33.73 MB) pass. **Pending:** real-device FCM smoke test, production `WAIFU_FCM_*` env vars, and Play Console `POST_NOTIFICATIONS` declaration before uploading a new `.aab`.
+
+- Editor semantic search (OpenCode): `3a2f0b0d` added a small curated `assetType`-keyed tag table in `shared/asset-search-tags.js` for 12 uniquely named venues (e.g. barber/hair/salon, mod shop/tuning); wired into both asset palette and Find Object with tokenized matching + generic-label row meta, no map renames. 35 editor tests pass, 0 fail. Committed on local `dev` (not pushed).

@@ -402,7 +402,7 @@ function getSharedDoorColorMat(hex, extra = null) {
   return mat;
 }
 
-function doorShapeMesh(points, depth, material, spec, side, zBase, uvBounds = null) {
+function createDoorPanel(points, depth, material, spec, side, zBase, uvBounds = null) {
   const shape = new THREE.Shape();
   shape.moveTo(points[0][0], points[0][1]);
   for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
@@ -453,7 +453,13 @@ function doorShapeMesh(points, depth, material, spec, side, zBase, uvBounds = nu
   return mesh;
 }
 
-function buildOpeningDoors(bodyGroup, spec) {
+function buildOpeningDoors(bodyGroup, spec, assets) {
+  // The panel order and outlines are deterministic for a fixed catalog recipe.
+  let panelIndex = 0;
+  function doorShapeMesh(points, depth, material, spec, side, zBase, bounds) {
+    return roadMesh(assets, "panel" + panelIndex++, material,
+      () => createDoorPanel(points, depth, material, spec, side, zBase, bounds));
+  }
   if (!spec || DOOR_EXCLUDED_IDS.has(spec.id)) return [];
   const win = spec.sideWindows?.[0];
   if (!win || win.length < 3) return [];
@@ -493,11 +499,14 @@ function buildOpeningDoors(bodyGroup, spec) {
     [rearX, winMaxY + 0.01],
   ];
 
-  const bodyMat = getSharedDoorColorMat(spec.palette.body);
-  const glassMat = getSharedDoorColorMat(spec.palette.glass);
-  const trimMat = getSharedDoorColorMat(spec.palette.trim || "#262830");
-  const innerMat = getSharedDoorColorMat("#4a4238", { side: THREE.DoubleSide });
-  const doorwayMat = getSharedDoorwayMaterial();
+  const doorPaint = assets ? createPixelMaterial : getSharedDoorColorMat;
+  const bodyMat = doorPaint(spec.palette.body);
+  const glassMat = doorPaint(spec.palette.glass);
+  const trimMat = doorPaint(spec.palette.trim || "#262830");
+  const innerMat = doorPaint("#4a4238", { side: THREE.DoubleSide });
+  const doorwayMat = assets ? createPixelMaterial(getSharedDoorwayMaterial().map, {
+    side: THREE.DoubleSide,
+  }) : getSharedDoorwayMaterial();
   const doorwayUvBounds = {
     xMin: rearX,
     xMax: hingeX + 0.02,
@@ -716,6 +725,52 @@ export function buildShowModelOpeningDoors(bodyGroup, carId, colorOverride = nul
  * Returns { group, bodyGroup, wheels, dispose, meta }.
  */
 export function buildCarFromSpec(rawSpec, options = {}) {
+  return buildSpecModel(rawSpec, options);
+}
+
+// Only immutable buffers and painted canvases cross vehicle boundaries.
+// Keep the normal factory for editor builds, custom shells and special vehicles.
+export function buildRoadCar(cache, id, options) {
+  if (!Object.hasOwn(CAR_SPECS, id) || isSpecialVehicle(id) || id === "elCamino" || id === "airboat")
+    return buildCar(id, options);
+  const key = JSON.stringify([id, options.color, options.finish, options.decal, options.wing]);
+  let assets = cache.get(key);
+  if (!assets) {
+    if (cache.size >= 40) return buildCar(id, options);
+    assets = {
+      refs: 0, buffers: new Map(), textures: new Map(),
+      release() {
+        if (--this.refs) return;
+        cache.delete(key);
+        for (const geometry of this.buffers.values()) geometry.dispose();
+        for (const texture of this.textures.values()) texture.dispose();
+      },
+    };
+    cache.set(key, assets);
+  }
+  assets.refs++;
+  try {
+    return buildSpecModel(CAR_SPECS[id], options, assets);
+  } catch (error) {
+    assets.release();
+    throw error;
+  }
+}
+
+function roadMesh(assets, slot, material, create) {
+  if (!assets) return create();
+  const geometry = assets.buffers.get(slot);
+  if (!geometry) {
+    const mesh = create();
+    assets.buffers.set(slot, mesh.geometry);
+    return mesh;
+  }
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+function buildSpecModel(rawSpec, options, assets) {
   const spec = options.color ? withColorOverride(rawSpec, options.color) : rawSpec;
   const root = new THREE.Group();
   root.name = spec.name;
@@ -733,6 +788,15 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   modelGroup.add(bodyGroup);
 
   const textures = [];
+  function texture(slot, create) {
+    if (assets) {
+      if (!assets.textures.has(slot)) assets.textures.set(slot, create());
+      return assets.textures.get(slot);
+    }
+    const map = create();
+    textures.push(map);
+    return map;
+  }
   const axles = spec.wheels;
   const wheels = [];
   const isCaminbro = spec.id === "elCamino";
@@ -746,13 +810,13 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   } else if (isAirboat) {
     buildEvergladesAirboat(bodyGroup, spec.palette.body);
   } else {
-    const sideTex = createCarSideTexture(spec, options.decal);
-    const wrapTex = createCarWrapTexture(spec);
-    textures.push(sideTex, wrapTex);
-    bodyGroup.add(createExtrudedCarBody(
-      spec.profilePoints, spec.width,
-      bodyMaterial(sideTex), bodyMaterial(wrapTex), spec.shaping
-    ));
+    const materials = [
+      bodyMaterial(texture("side", () => createCarSideTexture(spec, options.decal))),
+      bodyMaterial(texture("wrap", () => createCarWrapTexture(spec))),
+    ];
+    bodyGroup.add(roadMesh(assets, "body", materials, () => createExtrudedCarBody(
+      spec.profilePoints, spec.width, materials[0], materials[1], spec.shaping
+    )));
   }
 
   // 2–3. Only vehicles with axles need a wheel-well backing or tires.
@@ -776,11 +840,10 @@ export function buildCarFromSpec(rawSpec, options = {}) {
     wheelsGroup.name = "Wheels";
     modelGroup.add(wheelsGroup);
     const isCybertruck = spec.id === "cybertruck";
-    const wheelTex = isCaminbro
+    const wheelTex = texture("wheel", () => isCaminbro
       ? createRallyWheelTexture()
       : isCybertruck ? createCyberWheelTexture(spec.palette.rim)
-      : createWheelTexture(spec.palette.rim, spec.id === "corsaWind");
-    textures.push(wheelTex);
+      : createWheelTexture(spec.palette.rim, spec.id === "corsaWind"));
     const tireMat = createPixelMaterial("#17191f");
     const wheelCapMat = createPixelMaterial(wheelTex);
     const tireWidth = isCybertruck || spec.width > 1.72 ? 0.22 : 0.18;
@@ -791,7 +854,8 @@ export function buildCarFromSpec(rawSpec, options = {}) {
       for (const side of [-1, 1]) {
         const pivot = new THREE.Group();
         pivot.position.set(wInfo.x, wInfo.y, side * wheelOffsetZ);
-        const wheel = createCarWheel(wInfo.radius, tireWidth, tireMat, wheelCapMat);
+        const wheel = roadMesh(assets, "tire" + wInfo.radius, [tireMat, wheelCapMat, wheelCapMat],
+          () => createCarWheel(wInfo.radius, tireWidth, tireMat, wheelCapMat));
         pivot.add(wheel);
         wheelsGroup.add(pivot);
         wheels.push({ pivot, mesh: wheel, isFront, radius: wInfo.radius });
@@ -803,7 +867,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   if (!isCaminbro && !isAirboat) attachVehicleAccessories(bodyGroup, spec, textures);
 
   // 5. Opening front doors (Corrala prototype; empty for other cars)
-  const doors = buildOpeningDoors(bodyGroup, spec);
+  const doors = buildOpeningDoors(bodyGroup, spec, assets);
 
   const extraH = spec.features?.iceCreamCone
     ? CHERRY_TRUCK_TOP - spec.height
@@ -829,6 +893,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
   root.userData.doors = doors;
   if (policeLightbar) root.userData.policeLightbar = policeLightbar;
 
+  let disposed = false;
   return {
     group: root,
     bodyGroup,
@@ -837,9 +902,12 @@ export function buildCarFromSpec(rawSpec, options = {}) {
     policeLightbar,
     meta,
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      const shared = assets && new Set(assets.buffers.values());
       root.traverse((obj) => {
         if (obj.isMesh) {
-          obj.geometry?.dispose();
+          if (!shared?.has(obj.geometry)) obj.geometry?.dispose();
           if (Array.isArray(obj.material)) {
             obj.material.forEach((m) => { if (!m?.userData?.shared) m?.dispose(); });
           } else if (!obj.material?.userData?.shared) {
@@ -848,6 +916,7 @@ export function buildCarFromSpec(rawSpec, options = {}) {
         }
       });
       textures.forEach((t) => t.dispose());
+      assets?.release();
     },
   };
 }

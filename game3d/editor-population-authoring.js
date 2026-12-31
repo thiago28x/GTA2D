@@ -34,7 +34,7 @@ export class EditorPopulationAuthoring{
         if(this.tab==="place"&&this.selected&&this.action!=="place"){
           const data=copy(this.read()),a=data.anchors.find(a=>a.id===this.selected);
           if(a){Object.assign(a,this.style(),{heading:this.heading()});this.write(data);this.changed("Updated population placement.");}
-        }else this.refresh();
+        }else {this.style();this.refresh();}
       };
     }
     $("popCount").oninput=()=>{this.refresh();};
@@ -45,7 +45,12 @@ export class EditorPopulationAuthoring{
   layout(){
     if(this.active)$("pedPanel").style.setProperty("--pop-panel-top",Math.ceil($("topbar").getBoundingClientRect().bottom+8)+"px");
   }
-  style(){return {preset:$("popPreset").value,schedule:$("popSchedule").value,behavior:$("popBehavior").value};}
+  style(){
+    const preset=$("popPreset").value, input=$("popBehavior"), basic=this.tab==="paint"||isWildlife(preset);
+    for(const option of input.options)option.disabled=basic&&!["stand","wander"].includes(option.value);
+    if(input.selectedOptions[0]?.disabled)input.value=this.tab==="paint"?"wander":"stand";
+    return {preset,schedule:$("popSchedule").value,behavior:input.value};
+  }
   heading(){return clamp($("popHeading").valueAsNumber,0,360,0)*Math.PI/180;}
   layer(){return isWildlife(this.style().preset)?"wildlife":"humans";}
   setActive(active){
@@ -67,13 +72,13 @@ export class EditorPopulationAuthoring{
     $("popHeadingField").hidden=tab!=="place";
     if(tab==="paint")$("popBehavior").value="wander";
     if(tab==="place")$("popBehavior").value="stand";
-    this.refresh();this.queueOverlay();
+    this.style();this.refresh();this.queueOverlay();
   }
   select(id){
     const a=this.read()?.anchors?.find(a=>a.id===id);
     this.selected=a?.id??null;this.action="select";
     if(a){$("popPreset").value=a.preset;$("popSchedule").value=a.schedule;$("popBehavior").value=a.behavior;$("popHeading").value=deg(a.heading);}
-    this.refresh();this.queueOverlay();
+    this.style();this.refresh();this.queueOverlay();
   }
   refresh(){
     const data=this.read()??emptyPopulation();

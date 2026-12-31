@@ -39,10 +39,14 @@ export function docksideMarinaPoint(map, id, localX, localZ, { allowUnplaced = f
   };
 }
 
-function dryMarinaPickup(map, defaultPoint) {
+export function marinaPlacementColliders(map, layout = buildIslandStaticLayout({ map })) {
+  return [...layout.colliders, ...roadFurnitureColliders(map)];
+}
+
+function dryMarinaPickup(map, defaultPoint, getMarinaColliders) {
   if (!defaultPoint || storyPoint(map, "dockside.pickup", null)
       || isOnLandOrBridge(defaultPoint.x, defaultPoint.z, 1.44, map)) return defaultPoint;
-  const colliders = [...buildIslandStaticLayout({ map }).colliders, ...roadFurnitureColliders(map)];
+  const colliders = getMarinaColliders?.() ?? marinaPlacementColliders(map);
   let best, nearest = 45;
   for (const path of map.roads?.paths ?? []) {
     const spec = getRoadTypeSpec(path.type);
@@ -62,12 +66,12 @@ function dryMarinaPickup(map, defaultPoint) {
 }
 
 const marinaCollision = new WeakMap();
-export function dryMarinaNpcOrPark(map, id, localX, localZ, { radius = 0.4, avoid, allowUnplaced = false } = {}) {
+export function dryMarinaNpcOrPark(map, id, localX, localZ, { radius = 0.4, avoid, allowUnplaced = false, getMarinaColliders } = {}) {
   const candidate = docksideMarinaPoint(map, id, localX, localZ, { allowUnplaced });
   if (!candidate || storyPoint(map, id, null)) return candidate;
-  let colliders = marinaCollision.get(map);
+  let colliders = getMarinaColliders?.() ?? marinaCollision.get(map);
   if (!colliders) {
-    colliders = [...buildIslandStaticLayout({ map }).colliders, ...roadFurnitureColliders(map)];
+    colliders = marinaPlacementColliders(map);
     marinaCollision.set(map, colliders);
   }
   const clear = (x, z) => (!avoid || Math.hypot(x - avoid.x, z - avoid.z) >= 2.4) &&
@@ -87,13 +91,13 @@ export function dryMarinaNpcOrPark(map, id, localX, localZ, { radius = 0.4, avoi
   return undefined;
 }
 
-export function docksideLocations(map, { allowUnplaced = false } = {}) {
+export function docksideLocations(map, { allowUnplaced = false, getMarinaColliders } = {}) {
   if (map?.regionId !== DOCKSIDE_REGION) throw new Error("Dockside playtest only runs on Vice Key");
   const point = (id, x, z) => docksideMarinaPoint(map, id, x, z, { allowUnplaced });
-  const car = dryMarinaNpcOrPark(map, "dockside.car", 7.3, 3.3, { radius: getVehicleSpec(DOCKSIDE_CAR_ID).radius, allowUnplaced });
-  const pickup = dryMarinaPickup(map, point("dockside.pickup", 15.4, 9.5));
+  const car = dryMarinaNpcOrPark(map, "dockside.car", 7.3, 3.3, { radius: getVehicleSpec(DOCKSIDE_CAR_ID).radius, allowUnplaced, getMarinaColliders });
+  const pickup = dryMarinaPickup(map, point("dockside.pickup", 15.4, 9.5), getMarinaColliders);
   if (!pickup && !allowUnplaced) throw new Error("Set the Dockside pickup pin on a road in Map Editor → Story Mode.");
-  const spawn = dryMarinaNpcOrPark(map, "dockside.spawn", 9.7, 2, { radius: 0.55, avoid: car, allowUnplaced });
+  const spawn = dryMarinaNpcOrPark(map, "dockside.spawn", 9.7, 2, { radius: 0.55, avoid: car, allowUnplaced, getMarinaColliders });
   const bait = map.objects.find(({ id, deleted }) => id === DOCKSIDE_BAIT_SHOP_ID && !deleted);
   const drop = storyPoint(map, "dockside.drop", bait ? { x: bait.pos[0] - 10.8, z: bait.pos[2] - 0.2 } : null);
   if (!drop && !allowUnplaced) throw new Error("Dockside playtest needs a saved delivery pin or Sundial Bait & Ice.");
@@ -149,7 +153,7 @@ export function docksideLocations(map, { allowUnplaced = false } = {}) {
     return { x: Math.round((drop.x + 3.4) * 100) / 100, z: Math.round((drop.z + 1.2) * 100) / 100 };
   })();
   const dropBox = { width: 2.57, length: 4.24, heading: bait?.rotY ?? 0 };
-  const meet = dryMarinaNpcOrPark(map, "wake.redban", 6.2, 0.2, { allowUnplaced });
+  const meet = dryMarinaNpcOrPark(map, "wake.redban", 6.2, 0.2, { allowUnplaced, getMarinaColliders });
   return {
     meet,
     REDBAN_MEET: meet && { ...meet, radius: 3.4 },
@@ -179,7 +183,7 @@ const EN = {
   "phone.closeEsc": "Esc · Close",
   "phone.accepted": "Mission started. Go talk to Redban at the marina.",
   "dockside.title": "Dockside Drop",
-  "dockside.offer": "Come see me at Redban Marina. I've got a cold parcel to move. Pays ${cash}.",
+  "dockside.offer": "Travis gave me your number. Says you can drive and keep your mouth shut. If you want work, come see me at the marina. I don't hire over text. Pays ${cash} if you're as good as he says. Redban.",
   "dockside.meet": "Talk to Redban at the marina.",
   "dockside.van": "Get into Redban's van outside the marina.",
   "dockside.load": "Park at Citrus Fish Packing. Wait for the worker.",

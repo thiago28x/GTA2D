@@ -7897,7 +7897,7 @@
     {
       "id": "parked-car-2",
       "source": "default",
-      "name": "Fjord Mustbang Convertible",
+      "name": "Mustbang Convertible",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -7925,7 +7925,7 @@
     {
       "id": "parked-car-4",
       "source": "default",
-      "name": "Fjord F-OneFiddy",
+      "name": "F-OneFiddy",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -8121,7 +8121,7 @@
     {
       "id": "parked-car-18",
       "source": "default",
-      "name": "Fjord F-OneFiddy",
+      "name": "F-OneFiddy",
       "category": "car",
       "deleted": true,
       "pos": [

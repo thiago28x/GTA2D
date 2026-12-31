@@ -39,9 +39,9 @@ function isBarVenue(type) {
   return type === "bar" || Object.hasOwn(BAR_LAYOUTS, type);
 }
 
-export function createVisit(type, doorId, { viaGarage = false, garageParkedVehicles = [] } = {}) {
+export function createVisit(type, doorId, { viaGarage = false, garageParkedVehicles = [], night = false } = {}) {
   const enteredAt = Date.now();
-  const cast = interiorCast(type);
+  const cast = interiorCast(type,{night});
   const room = interiorRoom(type);
   const spawn = viaGarage && room.garageSpawn ? room.garageSpawn : room.spawn;
   return {

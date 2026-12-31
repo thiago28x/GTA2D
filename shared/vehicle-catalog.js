@@ -130,7 +130,7 @@ const baseVehicleSpecs = {
   // =========================================================================
   brownSUV: {
     id: "brownSUV",
-    name: "Fjord Exploder",
+    name: "Exploder",
     price: 11500,
     category: "utility",
     rarityWeight: 9.5,
@@ -151,7 +151,7 @@ const baseVehicleSpecs = {
   },
   pickupTruck: {
     id: "pickupTruck",
-    name: "Fjord F-OneFiddy",
+    name: "F-OneFiddy",
     price: 14500,
     category: "utility",
     rarityWeight: 9.5,
@@ -217,7 +217,7 @@ const baseVehicleSpecs = {
   redConvertible: {
     id: "redConvertible",
     roofless: true,
-    name: "Fjord Mustbang Convertible",
+    name: "Mustbang Convertible",
     price: 32000,
     category: "sports",
     rarityWeight: 4.5,
@@ -242,7 +242,7 @@ const baseVehicleSpecs = {
   // =========================================================================
   cargoVan: {
     id: "cargoVan",
-    name: "Fjord Transhit",
+    name: "Transhit",
     price: 16500,
     category: "utility",
     rarityWeight: 7.0,
@@ -909,7 +909,7 @@ const baseVehicleSpecs = {
   },
   gt40Gulf: {
     id: "gt40Gulf",
-    name: "Fjord GT-40oz Gulf",
+    name: "GT-40oz Gulf",
     price: 1950000,
     category: "sports",
     rarityWeight: 1.6,
@@ -2098,7 +2098,7 @@ const baseVehicleSpecs = {
   },
   hotRod: {
     id: "hotRod",
-    name: "Fjord Deuce Hot Rod",
+    name: "Deuce Hot Rod",
     price: 36000,
     category: "classic",
     rarityWeight: 1.2,

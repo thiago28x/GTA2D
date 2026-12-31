@@ -1,10 +1,14 @@
 package online.turbovice.game;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -18,18 +22,23 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
 
     private static final long BACK_EXIT_WINDOW_MS = 2000L;
+    private static final String WAIFU_CHANNEL_ID = "turbovice_waifu";
 
     private boolean inGameMode = false;
     private long lastBackPressMs = 0L;
+    private String pendingWaifuNpc = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        ensureWaifuNotificationChannel();
+        captureWaifuNotificationIntent(getIntent());
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
@@ -76,6 +85,18 @@ public class MainActivity extends BridgeActivity {
         });
 
         applyGameMode(false);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String npc = captureWaifuNotificationIntent(intent);
+        if (npc != null && getBridge() != null && getBridge().getWebView() != null) {
+            String js = "window.dispatchEvent(new CustomEvent('turbovice:waifu-open', { detail: { npc: "
+                    + JSONObject.quote(npc) + " } }));";
+            getBridge().getWebView().evaluateJavascript(js, null);
+        }
     }
 
     @Override
@@ -198,10 +219,41 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private void ensureWaifuNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        NotificationChannel channel = new NotificationChannel(
+                WAIFU_CHANNEL_ID,
+                "Companion Messages",
+                NotificationManager.IMPORTANCE_DEFAULT
+        );
+        channel.setDescription("Optional companion message notifications");
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        manager.createNotificationChannel(channel);
+    }
+
+    private String captureWaifuNotificationIntent(Intent intent) {
+        if (intent == null) return null;
+        String npc = intent.getStringExtra("npc");
+        String type = intent.getStringExtra("type");
+        if (npc == null || npc.isEmpty() || npc.length() > 240) return null;
+        if (!"turbovice-waifu-open".equals(type) && !intent.hasExtra("google.message_id")) return null;
+        pendingWaifuNpc = npc;
+        return npc;
+    }
+
     private final class TurboViceNativeBridge {
         @JavascriptInterface
         public void setGameMode(boolean gameMode) {
             runOnUiThread(() -> applyGameMode(gameMode));
+        }
+
+        @JavascriptInterface
+        public String consumePendingWaifuNpc() {
+            String npc = pendingWaifuNpc;
+            pendingWaifuNpc = null;
+            return npc;
         }
 
         @JavascriptInterface

@@ -124,6 +124,54 @@ function waitFor(socket, predicate) {
   });
 }
 
+test("only direct local development exposes and accepts phone mission resets", async () => {
+  const localDev = { checkout: { branch: "test" }, reload: { inject: html => html } };
+  for (const local of [false, true]) {
+    const server = await createGameServer({
+      host: "127.0.0.1", port: 0, databaseUrl: "", trafficCount: 0, serveStatic: true,
+      liveViceKeyStory: false, devMode: true, trustProxy: false, ...(local ? { localDev } : {}),
+    });
+    let socket;
+    try {
+      const page = headers => fetch(server.url + "/game.html", { headers }).then(r => r.text());
+      expect((await page()).includes('"missionResetLabel":')).toBe(local);
+      expect(await page({ "X-Forwarded-For": "203.0.113.5" })).not.toContain('"missionResetLabel":');
+      const response = await fetch(server.url + "/auth/signup", {
+        method: "POST", body: JSON.stringify({ email: "reset@test.dev", password: "mission-pass-123" }),
+      });
+      const { token } = await response.json();
+      socket = new WebSocket(server.wsUrl + "?token=" + token);
+      await new Promise(resolve => socket.addEventListener("open", resolve, { once: true }));
+      const send = packet => socket.send(JSON.stringify(packet));
+      const joined = waitFor(socket, m => m.type === S2C.WELCOME);
+      send({ type: C2S.JOIN, protocol: PROTOCOL_VERSION });
+      const player = server.room.players.get((await joined).playerId);
+      player.missions.completed.add(missionId);
+      const reset = { type: C2S.MISSION_ACTION, action: "phone_reset", missionId, requestId: "reset1", allowMissionReset: true };
+      const flush = async () => {
+        const pong = waitFor(socket, m => m.type === S2C.PONG);
+        send(reset);
+        send({ type: C2S.PING, t: 1 });
+        await pong;
+      };
+      await flush();
+      const run = player.missions.runner.run;
+      if (!local) {
+        expect(run).toBeNull();
+        continue;
+      }
+      expect(run).toMatchObject({ status: "active", stepIndex: 0, mission: { id: missionId } });
+      expect(run).toBe(player.missions.playtestRun);
+      expect(player.missions.completed.has(missionId)).toBe(true);
+      await flush();
+      expect(player.missions.runner.run).toBe(run);
+    } finally {
+      socket?.close();
+      await server.stop();
+    }
+  }
+}, 30000);
+
 test("online clients can run independently, abandon, replay, and claim their first-clear payout once", async () => {
   const store = createStore();
   const anchors = createMissionRunner("vice-key-1").anchors;

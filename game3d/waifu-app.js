@@ -2,12 +2,22 @@ import { waifuText } from "./waifu-copy.js";
 import {homeGuestText} from "./home-guest-copy.js";
 import { portraitElement } from "./npc-ui.js";
 import { gamePage } from "./mobile-orientation.js";
-import { isFeatureEnabled } from "../shared/platform-runtime.js";
+import {
+  getNativePushPlugin,
+  getPlatform,
+  isFeatureEnabled,
+  readStoredNativeFcmToken,
+  writeStoredNativeFcmToken,
+} from "../shared/platform-runtime.js";
 import { createWaifuAccountScope, createWaifuStatusReads, WaifuHistoryReads, mergeWaifuHistory, waifuHistoryScroll, waifuPendingText, waifuMessageBaseline, waifuSendAttempt, retainWaifuAttempt } from "./waifu-app-state.js";
 
-export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,button,onInviteHome,homeInviteProblem}) {
+const NATIVE_CHANNEL_ID = "turbovice_waifu";
+const NATIVE_REGISTER_TIMEOUT_MS = 10000;
+
+export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,onOpenNotification,getPortrait,el,button,onInviteHome,homeInviteProblem}) {
   let status=null, body=null, pane="inbox", current=null, locale="en", problem=null, loading=false;
-  let hasLoaded=false, registration=null, pushLocal=false, initialized=false;
+  let hasLoaded=false, registration=null, pushLocal=false, initialized=false, pollTimer=null;
+  let nativeListenersBound=false, pendingNativeReg=null;
   const histories=new Map(), drafts=new Map(), pending=new Map(), attempts=new Map(), deleting=new Set();
   const accountScope=createWaifuAccountScope(getToken);
   const statusReads=createWaifuStatusReads(scope=>accountScope.isCurrent(scope));
@@ -43,8 +53,83 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
   const accountLanguage=()=>locale==="pt"?"pt-BR":locale || "en";
   const tz=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
   const configBody=fields=>({locale:accountLanguage(),timeZone:tz(),...fields});
-  const pushSupported=()=>window.isSecureContext && "serviceWorker" in navigator &&
+  const nativePushPlugin=()=>getNativePushPlugin();
+  const nativePushSupported=()=>Boolean(nativePushPlugin());
+  const webPushSupported=()=>!nativePushSupported() && window.isSecureContext && "serviceWorker" in navigator &&
     "PushManager" in window && "Notification" in window;
+  const pushSupported=()=>nativePushSupported() || webPushSupported();
+  const serverPushReady=()=>nativePushSupported() ? Boolean(status?.fcmPushReady) : Boolean(status?.pushKey);
+  function bindNativePushListeners() {
+    const plugin=nativePushPlugin();
+    if (!plugin?.addListener || nativeListenersBound) return;
+    nativeListenersBound=true;
+    Promise.resolve(plugin.addListener("registration",event=>{
+      const token=typeof event?.value==="string" ? event.value : "";
+      if (pendingNativeReg) {
+        const waiter=pendingNativeReg;
+        pendingNativeReg=null;
+        if (token) waiter.resolve(token);
+        else waiter.reject(new Error("WAIFU_PUSH_UNAVAILABLE"));
+        return;
+      }
+      if (!token) return;
+      const scope=syncAccount();
+      if (pushLocal && scope.token && status?.consent && status?.fcmPushReady) {
+        writeStoredNativeFcmToken(token);
+        void api("push/fcm-subscribe",{token,platform:getPlatform()},scope).catch(()=>{});
+      }
+    })).catch(()=>{});
+    Promise.resolve(plugin.addListener("registrationError",()=>{
+      if (!pendingNativeReg) return;
+      const waiter=pendingNativeReg;
+      pendingNativeReg=null;
+      waiter.reject(new Error("WAIFU_PUSH_UNAVAILABLE"));
+    })).catch(()=>{});
+    Promise.resolve(plugin.addListener("pushNotificationReceived",()=>{
+      void refresh();
+    })).catch(()=>{});
+    Promise.resolve(plugin.addListener("pushNotificationActionPerformed",action=>{
+      const rawNpc=action?.notification?.data?.npc;
+      const npc=typeof rawNpc==="string" && rawNpc.length>0 && rawNpc.length<=240 ? rawNpc : null;
+      onOpenNotification?.(npc);
+    })).catch(()=>{});
+  }
+  async function ensureNativeChannel(plugin) {
+    if (!plugin?.createChannel) return;
+    try {
+      await plugin.createChannel({
+        id:NATIVE_CHANNEL_ID,
+        name:"Companion Messages",
+        description:"Optional companion notifications",
+        importance:3,
+        visibility:0,
+      });
+    } catch {}
+  }
+  function registerNativeFcmToken(plugin) {
+    bindNativePushListeners();
+    if (pendingNativeReg) {
+      pendingNativeReg.reject(new Error("WAIFU_PUSH_UNAVAILABLE"));
+      pendingNativeReg=null;
+    }
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{
+        if (pendingNativeReg===waiter) pendingNativeReg=null;
+        reject(new Error("WAIFU_PUSH_UNAVAILABLE"));
+      },NATIVE_REGISTER_TIMEOUT_MS);
+      const waiter={
+        resolve:token=>{clearTimeout(timer);resolve(token);},
+        reject:err=>{clearTimeout(timer);reject(err);},
+      };
+      pendingNativeReg=waiter;
+      Promise.resolve(plugin.register()).catch(()=>{
+        if (pendingNativeReg===waiter) {
+          pendingNativeReg=null;
+          waiter.reject(new Error("WAIFU_PUSH_UNAVAILABLE"));
+        }
+      });
+    });
+  }
   async function api(path,payload,scope=syncAccount()) {
     assertScope(scope);
     if (!scope.token) throw new Error("UNAUTHORIZED");
@@ -222,7 +307,19 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
     }
   }
   function preparePush(scope=syncAccount()) {
-    if (!status?.consent || !status?.pushKey || !pushSupported() || registration) return;
+    if (!status?.consent || !serverPushReady() || !pushSupported()) return;
+    if (nativePushSupported()) {
+      const plugin=nativePushPlugin();
+      bindNativePushListeners();
+      void Promise.resolve(plugin.checkPermissions?.()).then(perm=>{
+        if (!currentScope(scope)) return;
+        const granted=perm?.receive==="granted";
+        pushLocal=granted && Boolean(readStoredNativeFcmToken()) && status?.deviceCount>0;
+        if (body && pane==="settings") render();
+      }).catch(()=>{});
+      return;
+    }
+    if (registration) return;
     registration=navigator.serviceWorker.register("/game3d/waifu-sw.js",{updateViaCache:"none"}).then(async reg=>{
       if (!reg.active && reg.installing) await new Promise(resolve=>{
         const timer=setTimeout(resolve,5000);
@@ -240,7 +337,31 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
   }
   async function togglePush(scope) {
     assertScope(scope);
-    if (!pushSupported() || !status?.pushKey) throw new Error("WAIFU_PUSH_UNAVAILABLE");
+    if (!pushSupported() || !serverPushReady()) throw new Error("WAIFU_PUSH_UNAVAILABLE");
+    if (nativePushSupported()) {
+      const plugin=nativePushPlugin();
+      if (pushLocal) {
+        const stored=readStoredNativeFcmToken();
+        await api("push/fcm-unsubscribe",stored ? {token:stored} : {},scope);
+        writeStoredNativeFcmToken(null);
+        await plugin.unregister?.().catch(()=>{});
+        if (currentScope(scope)) pushLocal=false;
+        return;
+      }
+      // Permission must come straight from this settings button click.
+      const currentPerm=await plugin.checkPermissions();
+      const perm=currentPerm?.receive==="granted" ? currentPerm : await plugin.requestPermissions();
+      if (perm?.receive!=="granted") throw new Error("WAIFU_PUSH_UNAVAILABLE");
+      assertScope(scope);
+      await ensureNativeChannel(plugin);
+      const token=await registerNativeFcmToken(plugin);
+      assertScope(scope);
+      try { await api("push/fcm-subscribe",{token,platform:getPlatform()},scope); }
+      catch (error) { if (currentScope(scope)) await plugin.unregister?.().catch(()=>{}); throw error; }
+      writeStoredNativeFcmToken(token);
+      pushLocal=true;
+      return;
+    }
     // Permission must come straight from this settings button click.
     const allowed=pushLocal ? "granted" : await Notification.requestPermission();
     if (allowed!=="granted") throw new Error("WAIFU_PUSH_UNAVAILABLE");
@@ -356,12 +477,17 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
         root.append(settingCheckbox("checkins",status.proactive,status.paid,(next,scope)=>settings({proactive:next},scope)),
           bar(W("quiet")),settingCheckbox("muteAll",status.mutedAlerts,true,(next,scope)=>settings({mutedAlerts:next},scope)),
           bar(W("pushDetail")));
-        if (status.pushKey && pushSupported()) root.append(control(pushLocal?"pushOff":"pushOn",()=>void action(togglePush)));
+        if (serverPushReady() && pushSupported()) root.append(control(pushLocal?"pushOff":"pushOn",()=>void action(togglePush)));
         if (status.deviceCount) root.append(control("pushAllOff",()=>void action(async scope=>{
           await api("push/off",{},scope);
-          const local=await (await registration)?.pushManager.getSubscription();
-          assertScope(scope);
-          await local?.unsubscribe();
+          if (nativePushSupported()) {
+            writeStoredNativeFcmToken(null);
+            await nativePushPlugin()?.unregister?.().catch(()=>{});
+          } else {
+            const local=await (await registration)?.pushManager.getSubscription();
+            assertScope(scope);
+            await local?.unsubscribe();
+          }
           if(currentScope(scope))pushLocal=false;
         })));
         root.append(control("disable",()=>void action(scope=>settings({consent:false},scope))));
@@ -448,18 +574,28 @@ export function createWaifuApp({apiUrl,getToken,onStatus,onAlert,getPortrait,el,
   }
   const poll=async()=>{
     const scope=syncAccount();
-    if (document.hidden || !scope.token || status?.enabled===false) return;
+    if (typeof document==="undefined" || document.hidden || !scope.token || status?.enabled===false) return;
     await refresh();
     if (currentScope(scope) && status?.consent) void api("active",{},scope).catch(()=>{});
   };
+  const onVisibility=()=>{if(typeof document!=="undefined" && !document.hidden) void poll();};
+  const onStorage=()=>{syncAccount();};
   return {
     init() {
       if (initialized) return;
       initialized=true;
+      bindNativePushListeners();
       void poll();
-      setInterval(()=>void poll(),25000);
-      document.addEventListener("visibilitychange",()=>{if(!document.hidden) void poll();});
-      window.addEventListener("storage",()=>{syncAccount();});
+      pollTimer=setInterval(()=>void poll(),25000);
+      document.addEventListener("visibilitychange",onVisibility);
+      window.addEventListener("storage",onStorage);
+    },
+    dispose() {
+      clearInterval(pollTimer);
+      pollTimer=null;
+      initialized=false;
+      if (typeof document!=="undefined") document.removeEventListener?.("visibilitychange",onVisibility);
+      if (typeof window!=="undefined") window.removeEventListener?.("storage",onStorage);
     },
     mount(nextBody,npc) {
       syncAccount();

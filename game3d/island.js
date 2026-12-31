@@ -118,11 +118,112 @@ function visibleMarking(row, offset, nearby, includeWalk = false, openings = nul
 }
 
 
+// A shallow fillet trims only the street-facing edge of a sidewalk at a
+// genuinely clipped intersection mouth. Reuse the same ribbon, leaving its
+// outer verge and every uncut/driveway station alone.
+function roundWalkCuts(row, offset, width, startCut, endCut) {
+  if (!startCut && !endCut) return row;
+  const distances = [0];
+  for (let i = 1; i < row.length; i++) distances.push(distances[i-1] + Math.hypot(row[i][0]-row[i-1][0], row[i][1]-row[i-1][1]));
+  const total = distances.at(-1);
+  const radius = Math.min(0.38, width * 0.48, total * 0.35);
+  if (radius < 0.08) return row;
+  const steps = [...distances];
+  for (const fraction of [1/3,2/3,1]) {
+    if (startCut) steps.push(radius*fraction);
+    if (endCut) steps.push(total-radius*fraction);
+  }
+  steps.sort((a,b) => a-b);
+  const stations = [];
+  let i = 0;
+  const side = Math.sign(offset);
+  for (const d of steps) {
+    if (stations.length && Math.abs(d-stations.at(-1).d)<1e-6) continue;
+    while (i < row.length-2 && distances[i+1]<d) i++;
+    const t = (d-distances[i]) / Math.max(1e-9,distances[i+1]-distances[i]);
+    const v = row[i].map((n,k)=>n+(row[i+1][k]-n)*t);
+    const gap = Math.min(startCut ? d : Infinity,endCut ? total-d : Infinity);
+    if (gap < radius) {
+      const inset = radius-Math.sqrt(Math.max(0,radius*radius-(radius-gap)**2));
+      const scale = 1-inset/width;
+      const shift = offset*(1-scale)+side*inset/2;
+      v[0]+=v[2]*shift; v[1]+=v[3]*shift; v[2]*=scale; v[3]*=scale;
+    }
+    stations.push({d,v});
+  }
+  return stations.map(station=>station.v);
+}
+
+// Cover the small area uncovered when a sidewalk fillet is trimmed.
+// Backing follows the original ribbon, extends slightly into the intersecting
+// pavement to close its clipped margin, and sits below the asphalt top.
+// It is opaque, world-UV asphalt (never a coplanar grime decal).
+function appendWalkCornerBacking(out, row, offset, width, top, start) {
+  const path=start?row:row.slice().reverse();
+  let remaining=.80;
+  const first=path[0], stations=[first];
+  for(let i=1;i<path.length && remaining>1e-6;i++){
+    const a=path[i-1], b=path[i], length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(length<1e-6)continue;
+    const t=Math.min(1,remaining/length);
+    stations.push(a.map((v,k)=>v+(b[k]-v)*t));
+    remaining-=length;
+  }
+  if(stations.length<2)return;
+  const second=stations[1], length=Math.hypot(second[0]-first[0],second[1]-first[1]);
+  if(length<1e-6)return;
+  stations.unshift([first[0]-.60*(second[0]-first[0])/length,
+    first[1]-.60*(second[1]-first[1])/length,first[2],first[3],first[4]]);
+  const side=Math.sign(offset);
+  const point=(v,lat)=>[v[0]+v[2]*lat,top+v[4],v[1]+v[3]*lat];
+  const inner=offset-side*(width/2+.23), outer=offset+side*width/2;
+  const triangle=(a,b,c)=>{
+    // Keep top-facing winding regardless of road direction or curb side.
+    const normalY=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+    if(Math.abs(normalY)<1e-10)return;
+    out.push(...a,...(normalY>0?b:c),...(normalY>0?c:b));
+  };
+  for(let i=1;i<stations.length;i++){
+    const a=point(stations[i-1],inner), b=point(stations[i-1],outer);
+    const c=point(stations[i],outer), d=point(stations[i],inner);
+    triangle(a,b,c);triangle(a,c,d);
+  }
+}
+
+function addWalkCornerBacking(group,positions,material) {
+  if(!positions.length)return;
+  const geometry=new THREE.BufferGeometry();
+  const uv=[],colors=[];
+  for(let i=0;i<positions.length;i+=3){uv.push(positions[i]/4,positions[i+2]/4);colors.push(1,1,1);}
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.name="ViceKeyCurbAsphaltBacking";
+  mesh.receiveShadow=true;
+  group.add(mesh);
+}
+
+// Use the existing vertical curb face for contact tint, not a coplanar
+// asphalt decal (which would fight with the intersecting road ribbons).
+function tintWalkCurb(mesh, offset) {
+  if (!offset) return;
+  const geo=mesh.geometry, face=geo.groups[Math.sign(offset)>0?1:0];
+  if (!face || !geo.index) return;
+  const colors=new Float32Array(geo.attributes.position.count*3).fill(1);
+  for (let i=face.start;i<face.start+face.count;i++) {
+    const k=geo.index.getX(i)*3;
+    colors[k]=0.70; colors[k+1]=0.72; colors[k+2]=0.71;
+  }
+  geo.setAttribute("color",new THREE.BufferAttribute(colors,3));
+}
+
 /**
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, nearbyPavement, layout, graded, refineGrade, footprints) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, nearbyPavement, layout, graded, refineGrade, footprints, cornerBacking) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -214,7 +315,10 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     });
     const strip = (offset, w, top, thickness, material, path = row) => {
       const isRoad = material === mats.roadMat;
-      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded, refineGrade, isRoad, isRoad);
+      const viceWalk = material === mats.sidewalkMat && mats.roadMat.userData.viceKeyUniformPaving;
+      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded, refineGrade, isRoad || viceWalk, isRoad);
+      if (isRoad && material.userData.viceKeyUniformPaving) flattenPavingColors(mesh);
+      if (viceWalk) tintWalkCurb(mesh,offset);
       mesh.userData.roadId = road.id;
       group.add(mesh);
       return mesh;
@@ -260,7 +364,19 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
         for (const span of clear) {
           const openings = [];
           const pieces = entrances.length ? visibleMarking(span, offset, entrances, false, openings) : [span];
-          for (const path of pieces) strip(offset, walk, sidewalkTopY, sidewalkThickness, sidewalkMat, path);
+          for (const path of pieces) {
+            const sameEnd = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]) < 1e-6;
+            const fillet = sidewalkMat === mats.sidewalkMat && mats.roadMat.userData.viceKeyUniformPaving && !raised;
+            const startCut = fillet && !sameEnd(span[0],row[0]) && sameEnd(path[0],span[0]);
+            const endCut = fillet && !sameEnd(span.at(-1),row.at(-1)) && sameEnd(path.at(-1),span.at(-1));
+            if(cornerBacking && surfaceMat===mats.roadMat){
+              // Extend under the original curb footprint without changing
+              // the roadway's authoritative drive/walk geometry.
+              if(startCut)appendWalkCornerBacking(cornerBacking,path,offset,walk,asphaltTopY-.004,true);
+              if(endCut)appendWalkCornerBacking(cornerBacking,path,offset,walk,asphaltTopY-.004,false);
+            }
+            strip(offset,walk,sidewalkTopY,sidewalkThickness,sidewalkMat,roundWalkCuts(path,offset,walk,startCut,endCut));
+          }
           for (const path of openings) {
             strip(offset, walk, asphaltTopY, 0.06, surfaceMat, path);
             footprints?.addStrip(path, offset - walk/2, offset + walk/2);
@@ -346,6 +462,14 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const curb = bulb ? walkWidth : walkWidth || 0.45;
     for (const mesh of turnaroundMeshes(cap,mouth,start,spec,curb,sidewalkTopY,materials,footprints)) {
       mesh.name = bulb ? "CulDeSac" : "RoadEndCap";
+      if (mats.roadMat.userData.viceKeyUniformPaving) {
+        if (mesh.material === mats.roadMat) flattenPavingColors(mesh);
+        if (mesh.material === mats.sidewalkMat) {
+          const {position,uv}=mesh.geometry.attributes;
+          for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/4,position.getZ(i)/4);
+          tintWalkCurb(mesh,1);
+        }
+      }
       mesh.userData.roadId = road.id;
       group.add(mesh);
     }
@@ -495,9 +619,11 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
 
   // Render roads in elevation order so dirt/alley sit cleanly under paved streets
   const ordered = [...sampledRoads].sort((a, b) => a.spec.yOffset - b.spec.yOffset);
-  // One crossing per junction, favoring the narrow side street.
+  // Keep the legacy opt-in behavior on other islands. Map 1 uses one
+  // compact batch of paint at actual walkable street junctions.
   const marked = [];
-  for (const jc of crossings) {
+  const vicePaint = map?.regionId === "vice-key-1" && mats.fadedJunctionMat;
+  if (!vicePaint) for (const jc of crossings) {
     const candidates = jc.arms.filter(a => paved(a) && a.crosswalks).sort((a,b) => a.width-b.width);
     for (const arm of candidates) {
       if (marked.some(m => Math.hypot(m.x-arm.x, m.z-arm.z) < 28)) continue;
@@ -524,6 +650,8 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     }
   }
   const nearbyPavement = createPavementLookup(pavement, sampledRoads.reduce((max,entry)=>Math.max(max,entry.width),0), {indexed:indexPavement});
+  if (vicePaint) addViceKeyJunctionPaint(roadGroup, crossings, sampledRoads, pavement, map, graded, vicePaint, marked);
+  const cornerBacking=mats.roadMat.userData.viceKeyUniformPaving?[]:null;
   for (const entry of ordered) {
     const profile = bridges?.profiles.get(entry.road);
     const planted = ["grass", "grass_wide", "planter"].includes(entry.road.median);
@@ -532,8 +660,9 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     const openings = planted ? junctions.filter(j => j.arms.length >= 3 ||
       j.arms.some(a => a.roadId !== entry.id && !getRoadTypeSpec(a.type).hasMedian)) : junctions;
     const stripes = marked.filter(a => a.roadId === entry.id);
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, nearbyPavement, layouts.get(entry.road), graded, graded, footprints));
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, nearbyPavement, layouts.get(entry.road), graded, graded, footprints, cornerBacking));
   }
+  if(cornerBacking)addWalkCornerBacking(roadGroup,cornerBacking,mats.roadMat);
   for (const joint of bridges?.joints ?? []) {
     addBridgeJoint(roadGroup, joint, mats);
     footprints?.addPolygon(joint.pavement);
@@ -650,6 +779,78 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   }
   const editorRoadSource = editorPreview ? {map,sampledRoads,layouts,bridges} : null;
   return { roadGroup, poleGroup, junctions, setPlanterDensity, getPlanterGroup: id => planterBatches.get(id), disposePlanters, dispose, editorRoadSource };
+}
+
+// Shared flat opaque paint. Only ground-level paved approaches with a
+// concrete sidewalk qualify; prefer the side road where a through road exists.
+function addViceKeyJunctionPaint(group, crossings, roads, pavement, map, graded, material, marked) {
+  const byId = new Map(roads.map(r=>[r.id,r]));
+  const segments = new Map(roads.map(r=>[r.road,[]]));
+  for (const s of pavement) segments.get(s.road)?.push(s);
+  const positions=[], colors=[];
+  const nearest = (x,z,spans) => {
+    let best=null;
+    for (const s of spans) {
+      const t=Math.max(0,Math.min(s.len,(x-s.x)*s.u+(z-s.z)*s.v));
+      const px=s.x+t*s.u,pz=s.z+t*s.v,dist=Math.hypot(x-px,z-pz);
+      if (!best || dist<best.dist) best={s,x:px,z:pz,dist};
+    }
+    return best;
+  };
+  for (const jc of crossings) {
+    const arms=jc.arms.filter(a=>{
+      const r=byId.get(a.roadId);
+      return r?.spec.surface==="asphalt" && !r.spec.hasMedian && getSidewalkSpec(r.road.sidewalk).material==="concrete";
+    });
+    if (arms.length<2) continue;
+    // At T junctions the mutually opposite arms are the through route.
+    let through=null;
+    for (const a of arms) for (const b of arms) {
+      if (a===b || a.dirX*b.dirX+a.dirZ*b.dirZ>-.78) continue;
+      const score=(a.roadId===b.roadId?20:0)+a.width+b.width;
+      if (!through || score>through.score) through={a,b,score};
+    }
+    const side=through ? arms.filter(a=>a!==through.a&&a!==through.b) : arms;
+    const maxWidth=Math.max(...arms.map(a=>a.width));
+    const narrower=arms.filter(a=>a.width<maxWidth-.3);
+    const eligible=(narrower.length?narrower:side.length?side:arms).slice().sort((a,b)=>a.width-b.width || Number(b.crosswalks)-Number(a.crosswalks));
+    const chosen=[eligible[0]];
+    if (arms.length>=4) {
+      const opposite=eligible.find(a=>a!==chosen[0] && a.dirX*chosen[0].dirX+a.dirZ*chosen[0].dirZ<-.75);
+      if(opposite)chosen.push(opposite);
+    }
+    for (const arm of chosen) {
+      const r=byId.get(arm.roadId), spans=segments.get(r.road);
+      const center=nearest(arm.x,arm.z,spans);
+      if(!center || center.dist>.25 || bridgeHeight(center.x,center.z,map)>0.01)continue;
+      const flip=center.s.u*arm.dirX+center.s.v*arm.dirZ>=0?1:-1;
+      const dx=center.s.u*flip,dz=center.s.v*flip,rx=dz,rz=-dx;
+      const x=center.x,z=center.z,y=r.spec.yOffset-.05+.012+(graded ? .023 : 0);
+      if(marked.some(m=>Math.hypot(m.x-x,m.z-z)<5))continue;
+      const corners=(offset,along,w,l)=>[
+        [-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]
+      ].map(([u,v])=>[x+rx*(offset+u)+dx*(along+v),z+rz*(offset+u)+dz*(along+v)]);
+      const half=r.width/2, usable=r.width-.8;
+      const count=Math.max(3,Math.floor(usable/.78)), pitch=usable/count;
+      const quads=Array.from({length:count},(_,i)=>corners(-usable/2+pitch*(i+.5),0,Math.min(.46,pitch*.64),1.16));
+      quads.push(corners(-half/2,1.24,Math.max(.8,half-.56),.23));
+      // No painted bars on a curved/off-road approach or over a bridge.
+      if(!quads.every(q=>q.every(([px,pz])=>nearest(px,pz,spans)?.dist<=half-.10 && bridgeHeight(px,pz,map)<=.01)))continue;
+      for(const [i,q] of quads.entries()) {
+        const fade=.93-(i%3)*.035;
+        for(const n of [0,2,1,0,3,2]) { positions.push(q[n][0],y,q[n][1]); colors.push(fade,fade,fade); }
+      }
+      marked.push({...arm,x,z,radius:0});
+    }
+  }
+  if(!positions.length)return;
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.name="ViceKeyJunctionPaint"; mesh.receiveShadow=true;
+  group.add(mesh);
 }
 
 /**
@@ -774,12 +975,88 @@ function stainBackwaterBank(geometry, dryColor, tint, rim = false) {
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 }
 
+// Intersecting authored road ribbons share world-space asphalt UVs but can
+// overlap at the same height. Give their existing color buffers the same
+// value, including road end caps and driveway openings, so a different
+// curb gradient cannot flash through the overlapping road. Keep the exact
+// geometry, grading, lane markings, and collision footprint unchanged.
+function flattenPavingColors(mesh) {
+  mesh.geometry.attributes.color?.array.fill(1);
+}
+
+// Paint onto the original tiny shared canvases before their first GPU upload.
+// Use quiet, seamless, pixel-sized weathering rather than conspicuous tire
+// tracks that would visibly repeat every four metres and cross junctions.
+function polishViceKeyPaving(texture, concrete, seed) {
+  const canvas = texture.image;
+  const ctx = canvas.getContext("2d");
+  const size = canvas.width;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const wrap = n => ((n % size) + size) % size;
+  const fleck = (x, z, w, h) => {
+    for (let dz = 0; dz < h; dz++) for (let dx = 0; dx < w; dx++) {
+      ctx.fillRect(wrap(x + dx), wrap(z + dz), 1, 1);
+    }
+  };
+  if (concrete) {
+    const half = size / 2;
+    // Individual sun-bleached slabs, not a checkerboard: a few small shifts
+    // between pours, and the same seam treatment at both sides of the tile.
+    const tones = ["rgba(131,119,95,.075)", "rgba(255,248,220,.065)",
+      "rgba(103,123,132,.045)", "rgba(158,144,119,.035)"];
+    for (let slab = 0; slab < 4; slab++) {
+      const x = slab % 2 * half, z = Math.floor(slab / 2) * half;
+      ctx.fillStyle = tones[slab];
+      ctx.fillRect(x + 1, z + 1, half - 2, half - 2);
+      for (let i = 0; i < 11; i++) {
+        const px = x + 2 + Math.floor(random() * (half - 4));
+        const pz = z + 2 + Math.floor(random() * (half - 4));
+        ctx.fillStyle = i % 3 === 0 ? "rgba(107,94,76,.14)" : "rgba(128,138,133,.075)";
+        ctx.fillRect(px, pz, i % 4 === 0 ? 2 : 1, 1);
+      }
+    }
+    ctx.fillStyle = "rgba(83,91,91,.19)";
+    for (const n of [half - 1, size - 1]) {
+      ctx.fillRect(n, 0, 1, size);
+      ctx.fillRect(0, n, size, 1);
+    }
+    ctx.fillStyle = "rgba(255,255,239,.16)";
+    for (const n of [0, half]) {
+      ctx.fillRect(n, 0, 1, size);
+      ctx.fillRect(0, n, size, 1);
+    }
+  } else {
+    // Layer broad faint worn/dirty spots beneath the small aggregate pixels.
+    for (let i = 0; i < 16; i++) {
+      const x = Math.floor(random() * size), z = Math.floor(random() * size);
+      const rx = 2 + Math.floor(random() * size / 11), rz = 2 + Math.floor(random() * size / 13);
+      ctx.fillStyle = i % 3 === 0 ? "rgba(150,145,127,.07)" : "rgba(28,29,34,.075)";
+      for (let dy = -rz; dy <= rz; dy++) {
+        const span = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy / rz) ** 2)));
+        fleck(x - span, z + dy, span * 2 + 1, 1);
+      }
+    }
+    for (let i = 0; i < size * 2; i++) {
+      ctx.fillStyle = i % 3 === 0 ? "rgba(163,158,142,.16)" : "rgba(28,31,39,.15)";
+      fleck(Math.floor(random() * size), Math.floor(random() * size), 1, 1);
+    }
+  }
+  // Preserve nearest pixel detail up close, but filter small texels when
+  // minified so the new grain and seams do not crawl as the camera moves.
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.needsUpdate = true;
+}
+
 /**
  * Builds the entire 3D Coastal Island, Ocean, Layered Shoreline, Beach,
  * Sidewalk-lined Road Network, Crosswalks, Bridges, Piers, and Utility Poles/Power Lines.
  */
 export function buildIslandTerrain(map = null, roadFootprints = null, {
-  editorTerrainChunks = false, editorStaticMatrices = false, gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight, editorPartialTerrainUploads = true,
+  editorTerrainChunks = false, editorStaticMatrices = false, gameplayTerrainChunks = false, indexPavement = true, reuseDrapeSamples, drapeHeightAt = landHeight, editorPartialTerrainUploads = true, indexShoreline = false,
 } = {}) {
   // This map has been finalized before gameplay boot. Register before the
   // expensive cap tessellation and road build, not after it. The editor
@@ -818,6 +1095,13 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   const sandRoadTex = createDrivewayTexture(beachSandColor, 902);
   sandRoadTex.repeat.set(4/3, 4/3);
   const cobbleTex = createConcreteTexture("#666c75", 907);
+  const viceKeyPaving = map?.regionId === "vice-key-1";
+  if (viceKeyPaving) {
+    polishViceKeyPaving(sidewalkTex, true, 904);
+    polishViceKeyPaving(plazaConcreteTex, true, 905);
+    polishViceKeyPaving(lotAsphaltTex, false, 908);
+    polishViceKeyPaving(roadAsphaltTex, false, 909);
+  }
 
   const grassMat = harbor ? createPixelMaterial(harborFinish("grass"),{color:"#aaa77d",vertexColors:true}) : createPixelMaterial(grassTex);
   let beachSurface;
@@ -825,17 +1109,18 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   const shoreSandMat = createPixelMaterial(harbor ? "#948873" : "#ecd8a4");
   const shoreWallMat = createPixelMaterial(harbor ? "#736a59" : "#c9b386");
   const stainedBankMat = createPixelMaterial("#ffffff", { vertexColors: true });
-  const water = new WaterSystem(map);
+  const water = new WaterSystem(map, { indexShoreline });
   const oceanMat = water.oceanMaterial;
   const surfaceBias = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
   const markingBias = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
   const roadMat = harbor ? createPixelMaterial(harborFinish("asphalt"),{color:"#696965",vertexColors:true,...surfaceBias}) : createPixelMaterial(roadAsphaltTex, {vertexColors:true,...surfaceBias});
+  roadMat.userData.viceKeyUniformPaving = viceKeyPaving;
   const dirtMat = createPixelMaterial(dirtTex, surfaceBias);
   const dirtRutMat = createPixelMaterial("#967145", surfaceBias);
   const sandRoadMat = createPixelMaterial(sandRoadTex, surfaceBias);
   const sandRutMat = createPixelMaterial("#cbb184", surfaceBias);
   const cobbleMat = createPixelMaterial(cobbleTex, surfaceBias);
-  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489",...surfaceBias}) : createPixelMaterial(sidewalkTex, surfaceBias);
+  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489",...surfaceBias}) : createPixelMaterial(sidewalkTex, {...surfaceBias,vertexColors:viceKeyPaving});
   const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48", markingBias);
   const whiteLineMat = createPixelMaterial(harbor?"#cfcbc1":"#f0ede2", markingBias);
   const shoulderMat = createPixelMaterial(harbor?"#b0aea6":"#d8dce0", markingBias);
@@ -859,6 +1144,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     sidewalkMat,
     yellowLineMat,
     whiteLineMat,
+    ...(viceKeyPaving ? {fadedJunctionMat:createPixelMaterial("#d5d1bf",{...markingBias,vertexColors:true})} : {}),
     shoulderMat,
     woodMat,
     poleMat,

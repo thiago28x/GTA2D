@@ -58,7 +58,7 @@ export function serviceDoorLocal(type, anchor, pad=1.15) {
     // The open mall plaza is approached from local +Z. Use the actual
     // scaled forecourt, not the middle of the curved solid retail shell.
     const factor=anchor.radiusX>0?2*anchor.radiusX/WAVE_MALL.width:scale;
-    return {x:0,z:12.85*WAVE_MALL.exteriorScale*factor+Math.min(pad,.84*factor),yaw:0};
+    return {x:0,z:WAVE_MALL.entranceZ*WAVE_MALL.exteriorScale*factor+Math.min(pad,.84*factor),yaw:0};
   }
   if(type==="luckyTideCasino"){
     const spec=LUCKY_TIDE_CASINO;

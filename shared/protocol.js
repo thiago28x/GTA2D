@@ -25,6 +25,7 @@ export const C2S = {
   VEHICLE_ENTER: "vehicle_enter",
   VEHICLE_EXIT: "vehicle_exit",
   DEV_SPAWN_CAR: "dev_spawn_car",
+  DEV_WORLD_TIME: "dev_world_time",
   MISSION_ACTION: "mission_action",
   FOAM_REPAIR: "foam_repair",
   RESPRAY_QUOTE: "respray_quote",
@@ -63,6 +64,7 @@ export const S2C = {
   PLAYER_EVENT: "player_event",
   SHOP_RESULT: "shop_result",
   SERVER_VERSION: "server_version",
+  WORLD_CLOCK: "world_clock",
 };
 
 export const PLAYER_MODE = {

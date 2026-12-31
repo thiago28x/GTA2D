@@ -3,6 +3,7 @@ import { collectingItemName } from "./collecting-ui-copy.js";
 import { loadDocksideProfile } from "./dockside-session.js";
 import { createWaifuApp } from "./waifu-app.js";
 import { waifuText } from "./waifu-copy.js";
+import { consumeNativePendingWaifuNpc } from "../shared/platform-runtime.js";
 import {homeGuestText} from "./home-guest-copy.js";
 import { createRealEstateApp } from "./real-estate-app.js";
 import { gamePage } from "./mobile-orientation.js";
@@ -44,8 +45,8 @@ const phoneLabels = {
   "Failed": ["Falhou", "Fallida", "Fallita"], "Dropped": ["Abandonada", "Abandonada", "Abbandonata"], "On a job": ["Ocupado", "En otra misión", "In un lavoro"],
   "Available": ["Disponível", "Disponible", "Disponibile"], "Incoming": ["Nova mensagem", "Mensaje entrante", "Nuovo messaggio"],
   "NEW MESSAGE": ["NOVA MENSAGEM", "NUEVO MENSAJE", "NUOVO MESSAGGIO"], "Text message": ["Mensagem de texto", "Mensaje de texto", "Messaggio di testo"],
-  "Read / Accept": ["Ler / Aceitar", "Leer / Aceptar", "Leggi / Accetta"], "Ignore": ["Ignorar", "Ignorar", "Ignora"],
-  "Read / Accept · E": ["Ler / Aceitar · E", "Leer / Aceptar · E", "Leggi / Accetta · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc", "Ignora · Esc"],
+  "Accept": ["Aceitar", "Aceptar", "Accetta"], "Ignore": ["Ignorar", "Ignorar", "Ignora"],
+  "Accept · E": ["Aceitar · E", "Aceptar · E", "Accetta · E"], "Ignore · Esc": ["Ignorar · Esc", "Ignorar · Esc", "Ignora · Esc"],
   "Starting mission…": ["Iniciando missão…", "Iniciando misión…", "Avvio missione…"], "Start mission": ["Iniciar missão", "Iniciar misión", "Inizia missione"],
   "Resume mission": ["Retomar missão", "Continuar misión", "Riprendi missione"], "Restart from beginning": ["Reiniciar do começo", "Reiniciar desde el principio", "Ricomincia da capo"],
   "Mission unavailable.": ["Missão indisponível.", "Misión no disponible.", "Missione non disponibile."],
@@ -66,7 +67,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, photoStore, hudDirector = null, noticeDock = null }) {
+export function createDocksidePhone({ action, missionAction, missionResetLabel, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, photoStore, hudDirector = null, noticeDock = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -181,6 +182,10 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
   }
   document.body.append(pill, replay, panel);
   if (waifuOptions) waifuApp=createWaifuApp({...waifuOptions,el,button,onInviteHome,homeInviteProblem,
+    onOpenNotification(npc) {
+      wantWaifu=true;
+      pendingWaifuNpc=typeof npc==="string" && npc.length<=240 ? npc : null;
+    },
     onStatus(before,after) {
       const unread=Boolean(after.threads?.some(t=>t.unread&&!t.muted));
       mobilePhone?.classList.toggle("waifu-unread",unread);
@@ -526,7 +531,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         : message?.text || entry?.blocked || entry?.briefing || ""));
       body.append(copy);
       if (stage === "incoming") {
-        const read = button("is-primary", ui(noticeDock ? "Read / Accept" : "Read / Accept · E"));
+        const read = button("is-primary", ui(noticeDock ? "Accept" : "Accept · E"));
         read.onclick = readIncoming;
         const ignore = button("", ui(noticeDock ? "Ignore" : "Ignore · Esc"));
         ignore.onclick = close;
@@ -569,6 +574,16 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
         play.onclick = () => requestMission("phone_start",entry);
         addActions(play, back);
       } else addActions(back);
+      if (missionResetLabel && tab === "missions" && entry && !entry.story && !entry.blocked && !entry.rewardPending) {
+        const reset = button("is-mission-action", missionResetLabel);
+        reset.disabled = !!phonePending;
+        reset.onclick = () => {
+          if (run?.status === "active" &&
+              !window.confirm("Replace your current run with a playtest of " + entry.title + " from the beginning? Progress won't be saved.")) return;
+          requestMission("phone_reset", entry);
+        };
+        addActions(reset);
+      }
       return;
     }
     if (homesOpen) {
@@ -795,6 +810,15 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
       pendingWaifuNpc=sessionStorage.getItem("tv-waifu-target");
       sessionStorage.removeItem("tv-waifu-target");
     } catch {}
+    const nativeNpc=consumeNativePendingWaifuNpc();
+    if (nativeNpc) {
+      wantWaifu=true;pendingWaifuNpc=nativeNpc;
+    }
+    window.addEventListener("turbovice:waifu-open",event=>{
+      const npc=event?.detail?.npc;
+      wantWaifu=true;
+      pendingWaifuNpc=typeof npc==="string" && npc.length<=240 ? npc : null;
+    });
     navigator.serviceWorker?.addEventListener("message",event=>{
       if (event.origin===location.origin && event.data?.type==="turbovice-waifu-open") {
         wantWaifu=true;pendingWaifuNpc=event.data.npc;
@@ -908,7 +932,7 @@ export function createDocksidePhone({ action, missionAction, onMissionNavigate, 
           onMissionNavigate?.(state);
           close();
         }else{
-          lastError=result.code==="ANOTHER_MISSION"?ui("Finish or abandon the current mission first."):ui("Mission unavailable.");
+          lastError=result.code==="EXIT_BUILDING"?"Exit the building first.":result.code==="ANOTHER_MISSION"?ui("Finish or abandon the current mission first."):ui("Mission unavailable.");
           key="";
         }
       }

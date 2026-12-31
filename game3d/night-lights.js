@@ -1,3 +1,4 @@
+import { venueReflections, updateReflections } from "./venue-reflections.js";
 import { landHeight } from "../shared/island-math.js";
 import * as THREE from "three";
 import { addElCaminoLamps } from "../cars3d/el-camino.js";
@@ -392,18 +393,28 @@ export class NightLighting {
     this.facadeLights = null; // lazily populated from nightWindowGlow materials (hotels)
     this.neonLights = null; // lazily populated from nightGlow materials (neon/bulbs/signs)
     this.time = 0;
+    this.hiddenSeconds = 0;
     this.lampFactor = 0;
     this.lightReassignTimer = 0;
     this.activeLampCount = 0;
 
     this._buildStreetLamps(cullables);
 
+    // Three counts visible lights even at zero intensity. Only group the
+    // real sources here: fixture meshes still render and cast shadows by day.
+    this.nightSources = new THREE.Group();
+    this.sirenSources = new THREE.Group();
+    this.nightSources.visible = this.sirenSources.visible = false;
+    this.group.add(this.nightSources, this.sirenSources);
+
     // Keep the number of real point lights bounded regardless of how many
     // sites are authored. Baked emissive signs still read from a distance.
     this.landmarkSpots = viceKeyLandmarkLights(map).concat(getPierLampSpots(map));
+    this.reflectionLevel = 0;
+    this.reflections = venueReflections(map, this.group, this.glowTex, this.landmarkSpots);
     this.landmarkLights = Array.from({ length: Math.min(2, this.landmarkSpots.length) }, () => {
       const light = new THREE.PointLight("#ffd297", 0, 8, 2);
-      this.group.add(light);
+      this.nightSources.add(light);
       return light;
     });
     this.nearLandmarks = [];
@@ -414,22 +425,21 @@ export class NightLighting {
     for (let i = 0; i < 6; i++) {
       const light = new THREE.PointLight(STREET_LAMP_COLOR, 0, 24, 1.85);
       light.position.set(0, -10, 0);
-      this.group.add(light);
+      this.nightSources.add(light);
       this.lampLights.push(light);
     }
 
     // Real spotlight for the car the player is driving.
     this.headSpot = new THREE.SpotLight(HEADLIGHT_COLOR, 0, 30, 0.52, 0.85, 1.4);
     this.headSpotTarget = new THREE.Object3D();
-    this.group.add(this.headSpot);
-    this.group.add(this.headSpotTarget);
+    this.nightSources.add(this.headSpot, this.headSpotTarget);
     this.headSpot.target = this.headSpotTarget;
 
     // Pooled real point lights for the nearest active police sirens.
     this.sirenLights = Array.from({ length: 3 }, () => {
       const light = new THREE.PointLight(0xff2238, 0, 16, 1.8);
       light.position.set(0, -10, 0);
-      this.group.add(light);
+      this.sirenSources.add(light);
       return light;
     });
     this._sirenPos = new THREE.Vector3();
@@ -808,10 +818,29 @@ export class NightLighting {
   }
 
   // ---------------------------------------------------------------
+  advanceTime(dt, worldTime) {
+    this.time += dt;
+    this.lampFactor = nightFactors(worldTime).lamp;
+    this.hiddenSeconds += dt;
+  }
+
+  setReflectionLevel(level) {
+    this.reflectionLevel = level;
+    this.landmarkRefresh = 0;
+  }
+
+  refreshAssignments() {
+    this.lightReassignTimer = this.landmarkRefresh = 0;
+  }
+
   update(dt, { worldTime, camera, player, input, vehicles = [], isNpcControlled = () => false, wantedStars = 0, extraSirenVehicles = [] }) {
     this.time += dt;
     const { lamp: lampFactor, headlight: headlightFactor } = nightFactors(worldTime);
     this.lampFactor = lampFactor;
+    // Lamp assignments refresh above .01, but assigned lights fade all
+    // the way to zero. Keep the spotlight in the same shader variant even
+    // on foot. Headlights start later than lamps and turn off earlier.
+    this.nightSources.visible = lampFactor > 0;
     const activeVehicle = player?.isInVehicle ? player.vehicle : null;
 
     // Street lamps (shared materials, one set of opacity writes).
@@ -861,12 +890,13 @@ export class NightLighting {
       light.intensity = i < this.activeLampCount ? lampFactor * 38 : 0;
     }
 
+    updateReflections(this.reflections, player, lampFactor * this.reflectionLevel);
     this.landmarkRefresh -= dt;
     if (player && lampFactor > 0.01 && this.landmarkRefresh <= 0) {
       this.landmarkRefresh = .4;
       this.nearLandmarks = this.landmarkSpots
         .map(spot => ({ spot, distance: Math.hypot(spot.x - player.x, spot.z - player.z) }))
-        .filter(({ distance }) => distance < 45)
+        .filter(({ spot, distance }) => distance < 45 && (!spot.reflection || this.reflectionLevel > 0))
         .sort((a, b) => a.distance - b.distance);
       this.landmarkLights.forEach((light, index) => {
         const spot = this.nearLandmarks[index]?.spot;
@@ -877,7 +907,8 @@ export class NightLighting {
       });
     }
     this.landmarkLights.forEach((light, index) => {
-      light.intensity = player ? lampFactor * (this.nearLandmarks[index]?.spot.intensity ?? 0) : 0;
+      const spot = this.nearLandmarks[index]?.spot;
+      light.intensity = player && spot ? lampFactor * spot.intensity * (spot.reflection ? this.reflectionLevel : 1) : 0;
     });
 
     // Subtle interior window lights (30% of windows, 50/50 warm vs white LED).
@@ -933,6 +964,9 @@ export class NightLighting {
       mat.emissiveIntensity = (glow.dayBase ?? 0) * (1 - lampFactor) + lampFactor * glow.intensity * factor;
     }
 
+    // A speed difference across a whole visit is not one frame of braking.
+    const lightDt = dt + this.hiddenSeconds;
+    this.hiddenSeconds = 0;
     // Cars.
     const seen = new Set();
     const sirenActive = wantedStars > 0;
@@ -960,7 +994,7 @@ export class NightLighting {
         }
       }
       const speed = vehicle.speed || 0;
-      const decel = dt > 0 ? (entry.prevSpeed - speed) / dt : 0;
+      const decel = lightDt === dt && dt > 0 ? (entry.prevSpeed - speed) / dt : 0;
       entry.prevSpeed = speed;
 
       let engineOn = false;
@@ -981,7 +1015,7 @@ export class NightLighting {
         braking = decel > 2.2 && speed > 0.4;
       }
       this._updateCar(entry, vehicle, {
-        dt,
+        dt: lightDt,
         headlightFactor,
         engineOn,
         braking,
@@ -1003,12 +1037,17 @@ export class NightLighting {
       if (!seen.has(key)) entry.release();
     }
 
-    // Pool real red/blue point lights onto the nearest active police sirens.
+    // Keep all three slots at night. By day, reserve them for a pursuit
+    // or any active police rig (including other players' responders).
+    // Neither flash phase nor the 48 m assignment radius changes the count.
+    let useSirens = this.nightSources.visible || sirenActive;
     for (const extra of extraSirenVehicles) {
       if (!extra?.sirenRig?.active) continue;
+      useSirens = true;
       const d = player ? Math.hypot(extra.x - player.x, extra.z - player.z) : 0;
       if (d < 48) activeSirenCandidates.push({ d, sirenRig: extra.sirenRig });
     }
+    this.sirenSources.visible = useSirens;
     activeSirenCandidates.sort((a, b) => a.d - b.d);
     for (let i = 0; i < this.sirenLights.length; i++) {
       const light = this.sirenLights[i];

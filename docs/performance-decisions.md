@@ -1,0 +1,294 @@
+# Turbo Vice performance decisions (living log)
+
+Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
+
+## Vice Key ground finish, 2026-12-30
+
+First art-only pass reuses the existing 32/64 px sidewalk, plaza, parking and asphalt canvases in Map 1. User observed rapid shimmering at overlapping road junctions with contrasting curb vertex gradients. The revised pass keeps the existing vertex buffers and assigns matching asphalt colors across road ribbons, openings and end caps. It also enables trilinear minification and mipmaps only on the four small paving canvases to reduce texel crawl (under 10 KiB additional RGBA mip storage). No mesh/draw count, texture base resolution, shader, shadow pass, collider, or frame-update code changes. The initial canvas painting is one-time work. Hardware timing and manual motion review remain unmeasured; do not treat this as a verified performance gain or screen-space proof.
+
+Map 1 intersection polish: derive faded crosswalk and incoming stop-bar paint from eligible ground-level sidewalk junction arms, preferably narrower side roads. Assemble all paint as one opaque static geometry, not one mesh per stripe, at positive clearance above the graded asphalt. Rounded sidewalk cut stations reuse the original strips and leave uncut sections, driveway openings and bridges alone. Tint the existing vertical curb face via vertex colors and use consistent world-space sidewalk UVs; no coplanar extra gutter decals. A small additional vertex buffer/geometry cost and one paint draw; GPU impact unmeasured. No map or simulation changes, no other regions affected. Manual visual review pending.
+
+Curb follow-up: trimming a sidewalk exposed terrain in the clipped corner margins. Add one opaque world-space asphalt backing mesh over those margins, slightly below the main asphalt top and above terrain. It follows the existing drape and uses the same material/color; no physics footprint edits or extra shadow pass. One additional batch, hardware impact unmeasured. Rendered five Map 1 intersections with matching actual Solo cameras at 11:00, High/2 px. First revision left two small green wedges at skewed corners; extended their backing and rerendered all five. No exposed grass at the rounded curb cutaways in these checked views. Not a hardware performance benchmark or a map-wide motion proof.
+
+## Dockside van doors, 2026-12-30
+
+The mission adds a temporary rear-door presentation only during a crate handoff. It does not alter shared vehicle buffers, ordinary traffic models, simulation or quality settings; its small geometries and materials are disposed when closed or when the selected van changes. The existing solid shell remains behind a dark opening panel, so this is a shallow visual treatment rather than a modeled cargo interior. Focused mission animation checks cover opening, reset and disposal. Hardware render timings and manual in-game visual review are unmeasured; no performance improvement is claimed.
+
+**Current status (Dec 30)** — Tasks 1–5 integrated at `339c6e93`. Tasks 6–7 have scoped CPU improvements. Task 8 retained the original shader. Tasks 9 and 10 remain outside defaults after mixed measurements. Task 11 found little discardable pose work. [Tasks 12–20](../ANA-CODEX-TODO.md) remain unmeasured. Historical Windows results apply to the measured scenes only.
+
+## Protect the gains
+
+- Treat performance as a feature contract. Preserve player-selected draw distance, pixel scale, haze, lighting, silhouettes, readable signs, animation, collision, navigation, simulation and game rules. Optimize duplicate or unnecessary work before reducing quality.
+- Preserve exact/conservative results and independent visibility, materials, texture ownership, authored variants and editor regeneration. Don't turn startup cost into a first-use hitch; watch memory, uploads, shader compilation and resource disposal.
+- Before performance-sensitive changes, read this log and the relevant detailed report. Add/update focused deterministic checks for stable invariants, not incidental implementation strings, exact authored counts or evolving map positions. Only run approved, relevant validation; do not profile unrelated small edits.
+- For material changes to rendering/streaming/load paths, compare the affected workload with the last accepted version at identical settings. Record actual measurements or state explicitly that they are unavailable. Reject meaningful regressions unless the owner approves the tradeoff. Keep source-level counts, CPU timing, real GPU timing and software renderer observations distinct. Record a decision (keep/reject/opt-in/pending) and reproduction details.
+- Primary stress cohort: Map 1, 300 m effective building distance, fixed scene/route, identical viewport/render resolution, 2 px, Balanced, Sun, Enhanced, clear 11:00, autosettings off. Use actual hardware acceleration for GPU results; software-only tests are labeled. Separate cold/warm startup, first entry, cold/warm driving, CPU submit, GPU timer and frame p95/p99. Do not add overlapping CPU/GPU timings or extrapolate software FPS.
+- For general city benchmarks, position the player and camera facing a representative busy street with buildings, moving traffic and pedestrians. Use a shoreline view only for water-specific changes. Also record a matched practical High graphics / Max (265 m) city cohort with both automatic settings disabled when hardware is available.
+- Preserve the accepted baseline and compare before release. Do not push/deploy unapproved work.
+
+## Established decisions (don't redo without new evidence)
+
+| Decision | Disposition |
+|---|---|
+| Static city material batching, geometry-centered 48 m cells | Keep. Compatible opaque static geometry within its visibility/material/shadow/LOD group; keep glass, signs, custom shaders, individually lit windows independent. |
+| Exact palm/foliage instancing and per-cell visibility | Keep. Independent placement variants, shadows and mutable editor behavior; update only changed ranges. |
+| Immutable runtime road and coastline CPU caches, sparse-flat-height shortcuts | Keep. Exact ordered broad phases; editor mutability/invalidation preserved. |
+| Contact shadows | Opt-in only: historical 135 m tests saved ~2.6 ms median GPU but lost directional scenery shadows; not an equivalent visual win. |
+| Static sun shadow cache/dual map | Rejected: historical 300 m GPU median 6.47→6.99 ms; even ~620 fewer draws at 135 m didn't reliably improve p95; boundary and first-use artifacts. |
+| Reduced normals radius / global depth-only outlines | Rejected: 52 m pass cap saved draws, GPU 5.85→5.94 ms; depth-only removes player/foliage internal edges. Existing normal fade by 82 m. |
+| Broad 64 m terrain partition | Not prioritized: triangles 1.09M→633k but GPU 5.41→5.33 ms, CPU 6.0→6.3 ms, p95 17.9→18.2 ms. Added construction cost/draws. |
+| Exact cross-building merge | Rejected: only one color draw saved in densest eligible 300 m sample. Independent building visibility wins. |
+| Release-only split/minified ESM, immutable fingerprint chunks, precompression, lazy premium vinyl, landscape shell | Keep. Correct native fallback and actual first-frame readiness. |
+| Remove pagehide resource disposal | Rejected. Warm reload improvement not repeatable. |
+| Lower quality/pixel scale/draw distance | User choice, never a silent optimization or default regression. |
+
+Historical Apple M5 results are documented in [Map 1 visual-first handoff](city-rendering-visual-first-plan.md); not current Lenovo/phone results.
+
+## 2026-12-30 deep performance queue
+
+Original dev baseline: `6592fefe9db25a62cbab6f377e9e6361ca4902c4`. Tasks 1–5 originally implemented sequentially by Codex GPT-6.3 Astra High; task 10 by Dot GPT-6.2 Sol High. The original local checkout reset on Dec 30 at ~10:04 BRT. A private active candidate contains Tasks 1–5, with the measured Task 5 scope narrowed to the casino. Task 10 is preserved separately for hardware comparison, not active. No recovery branch has been pushed, deployed or integrated with concurrent dev changes. Tasks 6–9 remain pending. Historical timings from the original revisions and fresh CPU-only measurements are reported separately.
+
+| # | Original decision / acceptance criteria | Original local revision |
+|---|---|---|
+| 1 | Water fragment exact shoreline candidate index, preserve nearest distances and ray parity/holes/islets, surf/shallow tint/boats. 1,003 checks per eligible cell → 50 median /145 p95/256 max; texture 16→1,200 KiB, 2 MiB cap and full scan fallback. `water.js`, `water-shore-bounds.js`, `island.js`. | `72544daf` |
+| 2 | Daylight dormant light pools excluded from Three shader list; ordinary day 11 points+1 spot→0, police day→3 points, dusk/night unchanged. Preserve lamps, headlights/police, shadows, stable states; first-use shader recompilation risk. `night-lights.js`. | `f7d4788a` |
+| 3 | Skip server parking/driveway/boat generation online; one anchor/collision pass for doors/pickups/story, identical authored anchors/clones/garages, full Solo/server layout. `main.js`, `shared/island-layout.js`, `shared/dockside-playtest.js`, `shared/wake-up-broke.js`. | `e3fd43d4` |
+| 4 | Outdoor markers separate from interior renderer imports; lazily load on entry intent concurrently with server response/fade, guard stale transitions/failures. Keep collision/doors eager, refresh/reconnect/garage/Solo. 48 modules, 636,218 raw JS bytes deferred. `door-markers.js`, `interior-world.js`, `interior-transition.js`, `main.js`. | `9717433e` |
+| 5 | Conservative local candidate lists for room floor finish/contact/light/occlusion; Lucky Tide main floor 4,954,752→≤242,432 exact+19,584 tile checks. Compute each referenced indexed vertex once (box 36→24, sphere 192→52); resolution/triangle stream/normals/lamp falloff/seating preserved. No retained room cache. `floor-bake-tiles.js`, `home-interior.js`, `service-interior.js`. | `aa1112a0` |
+| 6 | Hidden exterior matrix and presentation work | Accepted for CPU submission only, see Task 6 below. |
+| 7 | Vehicle cold-block build/upload/closeup hitch: `world-vehicles.js` / `vehicle-closeups.js`. Reuse/budget geometry work without delaying authoritative pose, collision/boarding or adding pop-in/memory growth. | Exact road asset and returning closeup reuse below. First HD build pending. |
+| 8 | Pixel-art post pass: share only exactly equivalent adjacent depth reads (border clamps differ); skip normal samples only when contribution is zero. Preserve edges, pixel scale and road shading. | Keep original. See Task 8 below. |
+| 9 | Native sign-only rendering list: avoid full scene walk while preserving ancestor visibility, world transforms, occlusion and same-frame cutaways. CPU submission opportunity, not assumed GPU win. | Held for GPU comparison. See Task 9 below. |
+| 10 | Seven static seed-independent prop factories reused finished geometry (245 placements including 151 potted shrubs); independent metadata/transforms; scoped foliage passes, skip hidden legacy driveways, reuse identical gravel/sand source pixels with independent texture tiling/disposal. Seeded and editor generation unchanged. | `8433b28d` (separate) |
+
+## Active and archived recovery revisions
+
+| Task | Recovered commit | Recovery evidence and remaining checks |
+|---|---|---|
+| 1 | `727ece6` | Independently reconstructed nearest-edge and even/odd ray index, including holes and detached islets. Full scan remains for unsupported cases, editor and non-target regions. Current Map 1 source has 1,003 full-scan edges versus 24 median / 110 p95 / 234 max tile candidates, with a 400 KiB allocation (1 MiB cap). Two focused deterministic tests passed and five water-only SwiftShader comparisons against full scan were pixel-identical. Neither is a 300 m hardware timing. |
+| 2 | `ca713fb` | Restored the exact lighting code blob from the original change. No new integrated runtime validation; verify day/night and first activation before release. |
+| 3 | `a062d89` | Restored the original main/placement patches; reconstructed the dockside and Wake Up Broke lazy collider callers. The equivalence intent is unchanged; the original 139-anchor equality and timings do not verify the reconstructed callers. Verify live login, mission locations and Solo. |
+| 4 | `57b4f0a` | Independently reconstructed shared room-load promise and fade/visit guards with unchanged synchronous preview. Matched native static graph: 698→650 modules and 8,116,749→7,479,700 raw JS bytes. Focused transition readiness/supersession/failure and existing exit checks passed before integration. In-game first entry, saved-position refresh, reconnect and garage remain to verify. |
+| 5 | `9c4f018` + guard `d6d3edd` | Active only for casino floor rasterization. Home source (including shared furniture batches) restored byte-for-byte to pre-Task 5. Tile candidates preserve authored precedence, exact per-pixel predicates, texture resolution, mesh topology and cutaways; non-casino rooms do not allocate that index. The prior broader candidate was slower in 4 of 7 counterbalanced Palm Bend bakes. |
+| 10 | `ae21243` (archive only) | Exact recovered code; excluded from the active branch. Fewer generated textures but mixed CPU startup in both original and recovery comparisons. Do not promote without matched 300 m hardware and cold-start evidence. |
+
+The branch stays based on the original commit for comparison. Before introducing it to newer dev, retain the later outdoor scene visibility fix (`5266751`) and compare its scope against Task 6. Preserve all concurrent changes.
+
+## Fresh recovery measurements and decisions
+
+Windows was unavailable and the cloud lacked a hardware GPU. These observations are CPU-only construction timings or static work counts, **not** a 300 m game-render result. The whole terrain and scene are always built before draw-distance culling, so an effective draw distance does not apply to these CPU stages. AMD EPYC cloud host, Bun 1.3.13, Three.js vendors from each archived revision, native CPU Canvas 0.1.80 for generated maps/signs. Detached rooms use the real `InteriorWorld.show(type, [])` with no actor roster, fade, display, or GPU work. Three counterbalanced process pairs per comparison; medians are pooled except where noted.
+
+| Task | Recovered or guarded result | Boundary / decision |
+|---|---|---|
+| 1 | Actual packed Map 1 coastline: 1,003 full-scan edges; tile candidates 24 median / 110 p95 / 234 max. 400 KiB texture; first index construction 39.45 ms median across 3 fresh processes. | Extra CPU startup/memory work; GPU speed still unmeasured. |
+| 2 | Ordinary daylight source configuration removes 11 zero-output point slots and 1 spot; retains siren slots when active. | Source count only, not GPU timing. |
+| 3 | Adjacent pre/post warm CPU: online anchors 48.31→4.41 ms; Wake map sites + layout 51.09→9.48 ms; anchors + colliders 48.22→7.35 ms (30 samples each). | Same 139 anchors, 402 collider inputs and Wake positions by digest; leaves 63 server-only vehicles out of routine online work. Not total login latency. |
+| 4 | Adjacent source graph 698→650 modules (−637,049 raw JS bytes). | Native static graph inventory, not production transfer size or first visit time. |
+| 5 | Final guard `d6d3edd` vs `57b4f0a`: Lucky Tide warm 940.52→532.70 ms, first bake 1,557.29→816.65 ms; all pair medians improve. Same 576×506, 161×283 and 506×270 floor texture sizes. | Keeps casino-only benefit. Palm Bend broader candidate 458.40→504.57 ms direct CPU medians with identical observed floor/mesh bytes; prior home path restored. |
+| 10 | Archived adjacent comparison: city 5,316.89→5,558.97 ms; terrain + city 10,381.18→10,461.23 ms, mixed pairs. 8 fewer generated CPU canvases; same matched building, collider, cullable and pre-cull visible mesh counts. | Held for real hardware. The archived all-tasks series also had mixed terrain+city timings, 8,970.01→9,120.04 ms; not a measurement of the active no-Task-10 branch or total load. |
+
+Keep the active candidate private pending integration approval. See the subsequent Windows hardware results at 300 m. Measure cold/warm startup, fixed shore/streets and first entry separately, with the same rendering settings and no user saves. Do not combine CPU-stage percentages, native module counts and historical software frame results into an FPS claim.
+
+## Windows hardware check, 2026-12-30
+
+Before: Windows `dev` at `baf5aaf9`. After: `4acac6ad`, the same revision plus the five-task candidate (no Task 10 or broader home bake). Both were exported to isolated native-script localhost snapshots. Neither `dev` nor the live game was changed.
+
+Windows / Intel i5-12450H / NVIDIA GeForce RTX 2050, ANGLE D3D11 hardware and valid non-disjoint WebGL GPU timer queries, Chrome 159, Legion Quiet Mode unchanged. Map 1, effective building cull **300 m**, Balanced / 2 px (960×540 viewport, 480×270 render target) / Sun / Enhanced / clear 11:00; autosettings off. Fixed cameras, moving traffic cleared for rendering. Three alternating pairs, 5 s warmup / 9 s recording for integrated GPU and 4 s / 6 s for isolated GPU. Aggregates are medians of per-run estimates, not pooled FPS.
+
+| Comparison | Measured before → after | Interpretation |
+|---|---|---|
+| All five, shore | GPU median **13.96 → 10.28 ms** (−26%); GPU p95 **16.43 → 14.25 ms** (−13%); both improved in every pair. Frame median 19.8 → 16.8 ms; p95 27.5 → 23.2 ms (2/3 faster), p99 31.3 → 31.4 ms (mixed). Median 1,047 draws / 378,290 triangles unchanged. | More GPU headroom in this scene, not a map-wide FPS promise. |
+| 1 — shoreline only | With the same candidate and debug full-scan toggle: GPU median **11.81 → 10.18 ms** (−14%, 3/3 faster), GPU p95 15.05 → 14.59 ms (2/3). Median 1,052 draws and 378,354 triangles unchanged; frame p95 18.9 → 20.4 ms was mixed. | Keep the exact index. No standalone frame-tail claim. |
+| 2 — dormant daylight lighting only | Adjacent revisions `3acb96f4` → `d7bed40e`: fixed street GPU median 37.89 → 41.59 ms, p95 50.70 → 50.18 ms; pair results mixed. Same warmed page control (eight alternating 3 s blocks, 2 s warmup each, exactly 12 zero-output slots): GPU median **29.35 → 28.34 ms**, p95 40.16 → 42.67 ms; 2/4 paired median wins. | Fewer dormant slots verified; standalone speedup not established. Keep it separately reviewable and verify heavier street performance and dusk/sirens before promotion. |
+| 3 — online anchor path | Direct CPU microbenchmark **41.65 → 1.90 ms**, all pairs faster; 139 anchors on both, 63 parked vehicles generated before and zero after. | Measures the online placement path in isolation, not live login latency. Full Solo layout is still built during Solo startup. |
+| 4 — eager JavaScript | On every paired launch: **732 → 685** same-origin JS requests and **8,579,286 → 7,938,144 decoded bytes** (−641,142 B). Combined boot to first frame **6.98 → 6.81 s** median (2/3 faster, first pair unusually slow). | Native-script localhost with network cache disabled; wall time noisy. Not a production bundle transfer result or first-door timing. |
+| 5 — Lucky Tide casino floor | Detached real casino room build, first **820 → 460 ms** (−44%), warm **644 → 275 ms** (−57%), every pair faster in both metrics. | CPU room work excludes cast, fade, GPU upload and door interaction. Casino only; no broader home-bake claim. |
+
+All counts/timings are workload-specific; do not add percentages. Keep both branches reproducible and keep the candidate private until the owner approves integration. Before promotion, check normal in-game first entry/reload/reconnect, dawn/dusk and sirens, plus production bundle topology and a longer matched street route. No unrelated tests, visuals, or live account traffic were used.
+
+
+## Benchmark evidence from original local commits
+
+**Cloud browser was ANGLE SwiftShader (Subzero), software raster only. No actual hardware GPU timings.** Fixed Vice Key 300 m, 960×540 viewport /480×270 scene buffer, 2 px, Balanced, Sun, Enhanced, clear 11:00, autosettings off, moving traffic cleared. Three alternating serial pairs, 4–5 s warmup, 8–9 s frame samples. Different workloads, not additive percentages. Real GPU confirmation pending.
+
+| Task | Original measured before→after | Caveat |
+|---|---|---|
+| 1 shoreline | Software frame median 442.9→221.95 ms; p95 1009→647 ms. Draws/triangles unchanged (~1,059 /379,310). | No hardware GPU inference. |
+| 2 daylight | Software p95 2625→1808 ms; median CPU render-submit 148.8→113.1 ms. | Noisy 15–26 frames/run; draws varied ~3%. |
+| 3 online layout | CPU anchors 62.83→2.98 ms; story colliders 65.09→4.72 ms, 20 paired runs. 139 identical anchors, identical colliders and 63 redundant vehicles skipped. | Routine only, not total login time. |
+| 4 lazy interior modules | JS requests 731→683, decoded ~8.42→7.78 MB, boot to first frame 9.12→7.44 s. | Native unbundled localhost, cache disabled, 3 alternating pairs; not production transfer/entry. |
+| 5 room bake | Warm Lucky Tide 789→456 ms, Palm Bend 411→159 ms; first bake 1,797→709 ms, 972→253 ms. | Detached room construction, 3 alternating pairs × six builds per room, excludes actors/fade/GPU upload. |
+| 10 startup props | City build 3.06→2.58 s (2/3 pairs faster); full boot 10.88→10.37 s inconsistent, software p95 1.65→1.97 s mixed. | No proven total load or GPU gain. Keep separate for hardware validation. |
+
+## Performance-sensitive change gate
+
+1. Read this log before editing relevant code. Identify what the change might increase: eager imports, render passes, pipeline variants/lights, draws/shader loops, per-frame allocations/traversals, loading/baking, cache memory or GPU uploads.
+2. Protect stable behavior through cheap focused structural or deterministic regression checks where appropriate (lazy loading, inactive light counts, exact caches/anchors, hidden scene work and bounded allocations). Do not pin changing authored map counts or arbitrary source strings. Add or update checks rather than disabling them to make an unrelated edit pass.
+3. If materially render/load-sensitive, compare the affected workload to the accepted baseline using the same settings and intended hardware; report frame p95/p99/GPU headroom/cold startup/memory or specific unavailable evidence. A meaningful regression requires explicit owner acceptance and a recorded reason in this log. No numerical GPU budget until physical hardware baseline is measured. Unrelated small feature/UI edits don't need the performance suite.
+4. Add each accepted/rejected decision with date/revision, hotspot, invariant, settings, evidence type, before/after, memory/visual tradeoff, manual review, rationale and next steps. Never claim a benchmark before running it; don't silently reduce quality to pass a budget.
+
+Existing runner `scripts/city-render-benchmark.mjs` and startup runner `scripts/game-load-benchmark.mjs`; see linked reports for reproducible hardware command, compare 300 m benchmark-only override, actual hardware renderer and valid non-disjoint GPU timer samples. Manual review depth/shoreline/light/vehicle/room/garage/refresh/collision/lettering when touched.
+
+## Prior reports (detailed evidence and rollback)
+
+- [City performance plan](city-rendering-performance-plan.md)
+- [City rendering rollout](city-rendering-rollout.md)
+- [Map 1 / Lenovo visual-first handoff](city-rendering-visual-first-plan.md)
+- [Game world cold-start](game-load-performance.md)
+- [Movement and rendering audit](movement-and-rendering-audit.md)
+- [Editor performance diagnostics](editor-performance-diagnostics.md)
+- [Authoritative pier collision performance](runtime-pier-collision-performance.md)
+
+## 2026-12-30 · Task 6, exterior presentation during visits
+
+Baseline `fad00b944c88d41b9504d106b2d8b420722397a6` includes the earlier `5266751` effects fix. The previous visibility flags already prevented most draws. Three still descended into invisible groups to update matrices, and the separate islet objects had no interior gate.
+
+The exterior parent now gates that walk and owns islet objects, traffic, police, detached parts and street effects. The fade commit controls it, including restored visits. Keep the player, room, indoor cues and shared lighting independent. Skip static and actor culling, foliage flushes, street lighting presentation, Ferris wheel and camera-dependent sky/water work when hidden. Keep haze transitions, water time and vehicle range checks for wave motion, police prediction and wheel motion, plane scheduling and rotors, vehicle simulation, door hysteresis and indoor lighting live. On reveal refresh the culling window, lamps, vehicle lights and cloud drift before drawing. Skip the one-frame brake estimate across a visit. No additional asset cache, resolution change or simulation shortcut.
+
+**Method.** Disposable native Solo exports, local instrumentation based on `scripts/city-render-benchmark.mjs`. Map 1 at (172.6, 65.94), yaw π/4, clear 11:00, High (balanced), Enhanced, Sun (resolved from Auto at 300 m, explicit at Max), 2 px, DPR 1, auto distance and quality off. Chrome 159.0.8154.113 headless, Apple M5 ANGLE Metal, battery, low power mode off. Seed 7261, live Solo traffic and pedestrians. Wall-clock traffic was not lockstep. Injected local visits at room spawn through the real fade, bypassing only the connection guard in both exports. No server session. First garage is Palm Bend at its garage spawn. First frames measure CPU render submission only, excluding construction and fade.
+
+Three pairs at 300 m, 5 s warmup and 9 s recording per view. Baseline first in pairs 1 and 3 at 300 m, candidate first in pairs 1 and 3 at Max. Values in ms are medians of run p50/p95/p99, before → after. GPU queries every fourth render, valid non-disjoint counts pooled. Draws and triangles are medians over all passes per frame. Lists below each table show individual paired run medians or first submits. The 300 m override was local to the harness. Its candidate game3d tree was `7e2ed038dddf77e0559ce23bb484caeab25b0f14`. Max used final tree `0a43a14336c37571c36ef38945f1b1dfdf913ed9`, also grouping wildlife and curbside cues and respecting overview on reveal.
+
+**300 m, 960×540 → 480×270, empty cast**
+
+| View | CPU submit | Frame interval | GPU | Queries | Draws / triangles |
+|---|---|---|---|---|---|
+| Street | 15.6/16.6/17.4 → 15.6/16.7/17.4 | 17.2/23.1/24.2 → 17.6/23.2/26.9 | 4.576/5.769/9.007 → 4.574/5.883/8 | 364 → 362 | 4674/995015 → 4670/994671 |
+| Casino | 2.9/3.2/3.5 → 1.5/1.8/1.8 | 16.7/17.3/17.7 → 16.7/20.1/20.8 | 1.44/1.714/1.82 → 1.42/1.765/2.105 | 406 → 405 | 1040/170508 |
+| Diner | 2.5/3/3.2 → 1.2/1.5/1.6 | 16.7/17.4/17.7 → 16.7/20.3/21.2 | 0.875/0.954/1.286 → 0.884/0.937/1.645 | 408 | 317/7098 |
+
+- Casino CPU submit 2.9/2.9/2.8 → 1.5/1.6/1.3 ms.
+- Diner CPU submit 2.6/2.5/2.5 → 1.2/1.4/1.2 ms.
+- First street after casino CPU submit 35.7/29.2/39.8 → 34.1/36.7/25.1 ms.
+- First garage CPU submit 4.9/4.5/5.3 → 3.3/3.8/3.8 ms.
+- First street after garage CPU submit 18.3/16.2/16.9 → 17.1/17.8/18.3 ms.
+
+Stock Max completed three candidate visits and two baseline visits with normal casts, parked car, night reveal and overview checks. Stopped before the aggregate report was available at owner request. No Max timing claim.
+
+**Decision.** Accept the indoor CPU saving. All three stress pairs improved both rooms at identical submissions and geometry counts. Seven measured calls per indoor frame (distance, foliage, night, sky, water) fell to zero, saving 0.1–0.2 ms outside render and avoiding the per-frame lighting Set and siren arrays. Heap bytes unmeasured. Most savings came during render submission. Street median CPU unchanged, 6–7 moving cars and 6–7 nearby NPCs within 60 m. Frame tails were mixed and sometimes worse. In both empty rooms p95 followed run order (second slower in all three pairs). No FPS, GPU or first-street gain claimed. Check physical phone and PC gameplay, saved online reconnect, cinema and garage driving manually before release.
+
+## 2026-12-30 · Task 7, vehicle interest and returning closeups
+
+Keep synchronous construction and batching. In Chrome on Apple M5 (ANGLE Metal), 36 direct uncached builds including materials took 24.6 ms vs 2.2 ms batching on ecb762d5. Reuse immutable shell, door and tire buffers and painted textures for up to 40 live model/color/finish/decal/wing combinations per world. Last release frees the entry. Overflow and special shells use the original factory. Retain up to four detached intact closeups by vehicle identity, dropping them on appearance changes, eviction or clear. This trades bounded retained HD memory for avoiding repeat construction. No visual queue or change to collision, lighting or selection distance.
+
+Matched headless Chrome microbenchmark, 960×540, ambient light, camera (0,26,29) aimed at origin, 55° vertical FOV, far plane 300. Cycle redHatchback, tanCompactSedan, yellowTaxiCab alternating #224488 and #bb3322. Six rows of six at 4 m X and 6 m Z spacing centered at origin, heading zero. Add one row per animation frame, render 60 frames per fresh manager, then add the first closeup, remove and re-enter the first ID and add again. Three managers per browser after direct build profiling.
+
+| Measurement in sequence | ecb762d5 | Candidate |
+|---|---|---|
+| Total interest CPU ms | 19.6 / 15.9 / 14.4 | 7.4 / 7.3 / 5.8 |
+| First six render calls including upload and gl.finish, ms | 167.9 / 16.3 / 18.1 | 21.2 / 16.2 / 13.3 |
+| Next six render calls, ms | 4.7 / 4.2 / 5.1 | 5.4 / 5.8 / 4.1 |
+| Frame work p95 ms | 4.7 / 4.0 / 3.7 | 3.3 / 3.2 / 3.1 |
+| Frame work p99 ms | 163.3 / 12.2 / 13.8 | 18.1 / 15.0 / 11.3 |
+| Frames over 16.67 ms | 1 / 0 / 0 | 1 / 0 / 0 |
+| First HD build ms | 38.2 / 19.9 / 11.6 | 33.3 / 10.4 / 25.3 |
+| Returning HD ms | 12.7 / 11.7 / 9.6 | 0 / 0 / 0.1 |
+
+Three renderer geometries/textures 228/120 → 60/30, zero after clear, 612 draw calls either way. Counts exclude unrendered HD models. Frame work measures interest plus render wall time, excluding animation scheduling and HD swaps. Cold shader/driver cache order can skew first render. Warm timings mixed. No isolated GPU timer, upload-only, material-only, heap byte or city FPS claim. This fixture favors repeated variants. First HD construction remains expensive. Within the three-run limit, one Bun lifecycle case covered doors, collider pose, damage, customization, re-entry and teardown. Full Map 1 300 m and practical street comparisons, live boarding and disconnect remain unverified.
+
+## 2026-12-30 · Task 8, pixel-art post pass
+
+**Keep the original shader at `c25d677d`.** The candidate matched the sampled output but showed no consistent post GPU advantage. Full-frame p95 rose in all three cohorts. No runtime variant, extra target or setting change retained.
+
+The center depth already serves both AO and outlines. The candidate reused four highp normalized depths before multiplication by camera far, only after AO sampled them and both `uv ± uTexelSize` endpoints lay inside the AO clamp on both axes. Otherwise outlines read their original raw cardinal UVs, including the two-pixel border. The eight variable-radius AO taps and Classic bloom's two-texel color offsets are separate. Zero far outline fade bypassed outlines, and zero normal fade skipped the center/right/up normal reads. The 82 m fade, orthographic behavior, glass, water mask, bloom gates and sign depth remained unchanged.
+
+Two local Solo runs based on `scripts/city-render-benchmark.mjs`, Chrome 159.0.8154.113 headless on Apple M5 ANGLE Metal, battery. Vice Key street (172.6, 65.94), yaw π/4, seed 7261, clear 11:00, High (balanced), Sun, Enhanced, both autos off, DPR 1, 960×540 viewport. Stock Max shows 265 m with a 270 m building cutoff (135 × 2). Changing only the preset distance and haze left that cutoff unchanged, so those preliminary stress samples are excluded. The second run set the actual building threshold, static window reach and haze for 300 m in the fixture.
+
+Original → candidate in ms. Each variant had two 91-frame blocks with a single post draw per frame, ABBA at 2 px and BAAB at 1 px. Pooled 182 valid non-disjoint post queries and 180 frame intervals per variant per row. Live traffic varied between blocks.
+
+| Distance / scale | Post GPU median / p95 | CPU submit median | Frame p95 / p99 | Median draws / triangles |
+|---|---|---|---|---|
+| Max / 2 px | 1.004 / 1.445 → 0.964 / 1.497 | 15.2 → 15.5 | 21.5 / 29.5 → 21.8 / 22.0 | 4659 / 989559 → 4811 / 998621 |
+| 300 m / 2 px | 0.993 / 1.453 → 1.005 / 1.636 | 16.7 → 16.5 | 23.6 / 27.7 → 26.4 / 27.4 | 4844 / 1016109 → 4743 / 1009247 |
+| 300 m / 1 px | 2.032 / 3.347 → 1.994 / 2.645 | 16.6 → 16.7 | 24.0 / 27.2 → 26.3 / 28.3 | 4923 / 1026985 → 4843 / 1020199 |
+
+Separately, alternating the draw order on identical same-frame attachments gave 31, 31 and 32 faster candidate post queries out of 64 pairs respectively. Outside timing, RGBA8 readbacks matched every pixel including borders at both scales, on Low with both styles, at the shore and inside Palm Bend with bloom off in both styles. The fixture bypassed the online guard for entry. Both shaders used the same color-pass depth texture. No separate atrium, sign overlay, PC or phone verification. Short live blocks cannot isolate the cause of frame-tail changes.
+
+## 2026-12-30 · Task 9, native lettering traversal
+
+**Hold outside defaults.** On `439067bd`, CPU submission and frame p95 improved in every pair. Median GPU duration rose at both distances, including all three 300 m pairs. GPU p95 improved in aggregate. Check the GPU tradeoff on the target PC before promotion. No gameplay or editor default changed.
+
+Three r170 still walks visible branches for layer 2 when matrix updates are off. The city census counts frustum-eligible building draws, omitting other roots and traversal cost. World lettering comes from the two factories in `buildings3d/world-sign.js`. Property sale boards use ordinary textured meshes. The map editor shares the game renderer and can skip the pass. The building preview enables the lettering layer on its own camera.
+
+A local prototype indexed the current signs at each comparison. The second run collected the actual lettering meshes in scene order during the color matrix walk, including frozen meshes, then filtered by current layer and ancestor visibility. A separate Scene borrowed the leaves with matrix updates disabled. Three kept frustum tests, materials, sorting and the original world transforms. Layered ancestor groups and non-leaf signs fall back to the full scene. No reparenting, persistent registration, duplicate geometry or depth copy. The collector relies on sign factories and the color matrix walk. A new independent layer-2 mesh or an addition between color and lettering would need special handling.
+
+**Attribution.** At Max, a separate Scene that still visited the entire world took 10.6 ms median CPU submit and 0.4 ms in lettering in one control block. The filtered scene took 10.1 and 0.2 ms. Most of the total saving therefore appears related to separating Three's per-scene render state. Switching between lit world and unlit lettering on the same scene can invalidate light state. The exact internal cost was not instrumented.
+
+**Method.** Two local Solo runs using the city runner, Chrome 159.0.8154.113 headless, Apple M5 ANGLE Metal on battery. Map 1 (172.6, 65.94), yaw π/4, seed 7261, clear 11:00, High, Sun, Enhanced, autos off, 960×540 DPR 1, 2 px. Stock Max (265 m haze, 270 m building cutoff) and a fixture-only 300 m cutoff, static window reach and haze. Live traffic and pedestrians varied across blocks. In the second run 11 then 5 moving cars and as many NPCs were within 60 m at sampling start. The loopback fixture switched between the original pass and collector in the same page. Three pairs, AB/BA/AB at Max and BA/AB/BA at 300 m, 5 s initial warmup, 220 ms settling and 116 frames per block. Median of block percentiles in ms, original → candidate. Full-render non-disjoint GPU queries every fourth frame, 87 per variant per distance.
+
+| Street | Max | 300 m |
+|---|---|---|
+| Sign traversal visits including hidden roots, sampled | 7940 → 120 | 8194 → 120 |
+| Native sign draws | 93 → 93 | 93 → 93 |
+| Sign CPU median / p95 | 0.4 / 0.5 → 0.2 / 0.3 | 0.4 / 0.5 → 0.2 / 0.3 |
+| All passes CPU median / p95 | 15.6 / 16.4 → 10.1 / 10.6 | 16.3 / 17.1 → 10.5 / 11.1 |
+| Frame median / p95 / p99 | 16.8 / 22.1 / 22.6 → 16.7 / 17.0 / 18.6 | 17.8 / 22.5 / 23.0 → 16.7 / 17.3 / 17.9 |
+| GPU median / p95 / p99 | 4.697 / 5.880 / 6.623 → 4.792 / 5.285 / 6.274 | 4.619 / 5.978 / 6.274 → 4.850 / 5.709 / 5.828 |
+| Median draws / triangles | 4713 / 996207 → 4683 / 995501 | 4766 / 1022011 → 4850 / 1021241 |
+
+The preliminary 76-frame blocks also showed higher median GPU (4.502 → 4.658 and 4.590 → 4.989 ms) and lower frame p95 (20.8 → 17.4 and 21.5 → 17.6 ms). Short windows and differing frame cadence limit attribution.
+
+Full RGBA readbacks and ordered sign draw IDs matched on same-tick paired renders at both distances, 1 px, panel addition/hide/removal, Lucky Tide and Matinee Vice entry, camera reversal and exit. Room entry bypassed the online guard locally. One Bun case passed for hierarchy changes, cutaways, skipped lettering and state restoration after a thrown draw. The plain Scene fallback and skipped-pass cleanup were added after browser measurement. Actual editor regeneration, continuous doorway occlusion, sustained flicker, heap usage, PC and phone remain unverified. Local-only patch, test, harness and JSON are in `tmp/task9-439067bd/` on the measurement machine.
+
+## 2026-12-30 · Task 10, Map 1 road overlap diagnostics
+
+**Abandoned after mixed cold starts.** Baseline `2639272b` on Apple M5, Chrome 159.0.8154.113 headless, ANGLE Metal, loopback Solo, 960×540 DPR 1. The archived prop cache stayed out. One native CPU profile at default settings measured 239 ms terrain, 729 ms city and 1,933 ms to the first post-spawn frame. Time-weighted samples attributed about 280 ms to ground resolution, including 97 ms in overlap area checks and 88 ms in site clipping. Asset factories accounted for about 235 ms, including 181 ms in procedural houses. Sample estimates overlap their parents.
+
+The local candidate screened building footprints against the road reserve in `shared/ground-resolver.js`. It counted ray crossings per polygon, including holes, and kept full clipping for containment or any edge bounds touching the footprint box. Only the building-over-road warning calculation changed. The renderer still needs override suppression diagnostics. No new cache, requests or deferred work.
+
+Bundled comparison using the release builder and local load fixture, fresh Chrome profiles with one cached reload each, AB/BA/AB. High (balanced), Max (265 m haze, 270 m building cutoff), 2 px, Sun, Enhanced, both autos off. Medians in ms from the game marks, baseline → candidate.
+
+| Startup | Terrain | City | Terrain + city | First post-spawn frame | Ready |
+|---|---|---|---|---|---|
+| Cold | 227.5 → 223.6 | 688.1 → 636.9 | 915.9 → 868.0 | 1667.7 → 1629.9 | 1668.8 → 1631.0 |
+| Warm | 204.2 → 200.3 | 618.7 → 577.5 | 818.2 → 779.8 | 1492.4 → 1453.3 | 1493.0 → 1453.8 |
+
+City and combined construction improved in all six pairs. Cold first frames were 1667.7 → 1598.9, 1679.3 → 1629.9 and **1621.0 → 1678.2**. All warm first frames improved. Terrain and city created 17 and 548 HTML canvases respectively on each load. Requests matched at 43 cold and 42 warm. Seeding Math.random (7261) did not fix the first visible workload. In the slow pair, first-frame WebGL bufferData volume was 13.8 → 34.1 MB and textures created were 53 → 234. Post-ready JS heap medians were 99 → 84 MB cold and 262 → 269 MB warm, sensitive to GC and reload timing. No causal upload or memory claim. A future comparison should pin the actual Solo spawn and camera. No GPU timers, 300 m street, chunk or room entry, editor or diagnostic parity validation after rejection.
+
+
+## 2026-12-30 · Task 11, NPC poses before visibility checks
+
+**Keep the current renderer.** On `af5f4a03`, only one ordinary idle pose per frame was eligible to skip in both samples. A detached replay with advance knowledge of the discarded actor showed no consistent saving. No runtime changes.
+
+Local Solo Chrome 159.0.8154.113, Apple M5 ANGLE Metal, Map 1 at (172.6, 65.94), initial yaw π/4, seed 7261, live population and traffic. High (balanced), Sun, Enhanced, clear 11:00, autos off, 960×540 DPR 1 → 480×270. Fixture set building cutoff, static reach and haze for 300 m, retaining Max NPC/rider ranges of 152/192 m. Adapted the city runner on loopback. Counted actual `setPose` calls in NPC sync, then checked group visibility after sync, after distance and immediately before drawing. Columns count calls over 100 frames each, with each rejection counted once. Surviving these gates does not imply an on-screen draw.
+
+| Scene | Poses | Distance | Further cinema hides | Hidden prop updates | Sync CPU median / p95 ms | Frame interval p95 / p99 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Street, 28 posed actors within 60 m | 3,402 | 100 | 0 | 0 | 0.1 / 0.2 | 19.0 / 19.9 |
+| Staged curbside approach | 3,310 | 100 | 200 | 0 | 0.1 / 0.2 | 21.1 / 24.6 |
+
+One ambient prop updated per frame and survived both gates. No separate board, rod or sidearm attachments were observed. The Solo player entered a spawned hatchback. A local approaching phase drove the handoff lock, worker, camera and mask in place of an online mission. Both additional hidden actors were outside the simple walk/idle subset. Both received a pose on the first frame back. Seated riders were present. These are instrumented baseline intervals across different scenes, with no GPU timing or FPS comparison.
+
+**Third check.** Replayed frame 46 from each scene in a detached NPC renderer with only ordinary walking and idle actors, excluding riders, named actors, companions, falls, ejections, boarding, dancers, weapons and props. Alternated 12 pairs of 120 syncs after warmup, skipping only the known rejected pose in the second variant. Median CPU per sync was 0.0150 → 0.0150 ms for 15 street actors and 0.0133 → 0.0129 ms for 14 curbside actors. Skipping won 4/12 and 6/12 pairs respectively, even without computing visibility. Local harness and data in `tmp/task11-af5f4a03/`.
+
+The camera target changes after sync. A previous-frame check could miss a reveal. Preserve current roots for speech, passenger door timing, fall state, ambient prop lifecycle and companion effects. These paths were reviewed in code only. No online or lower-distance validation. Revisit if a different population or shorter range produces substantially more exclusions.
+
+## 2026-12-30 · Tidal Wave exterior
+
+Keep the single-storey shell on the existing landmark with opaque color batches and one native lettering block. The archived model and recipe are outside the import graph. Isolated Chrome r170 mesh inspection at native scale against e9d60367 showed 23 → 12 meshes, 2,704 → 2,732 triangles and peak height 8.68 → 5.45 m. No new textures, lights, frame callbacks or indoor imports. These are asset counts only. City frame times, GPU, memory and startup were not measured for this local art edit.
+
+Aqua Paradise follow-up. The saved Vice Key seed substituted Sunny Canary colors at placement. Preserve the authored palette during placement and preview generation. Verified generated mesh colors on the saved seed. No geometry or frame loop changes.
+
+Aqua Paradise interior exit marker uses one static vertex-colored arch and one two-sided lettering mesh in the existing decor disposal scope. No new lights, textures or per-frame work. Checked both sides in the Chrome room preview. Hardware timings unmeasured.
+
+## Aqua Paradise daylight sky, 2026-12-30
+
+Replace the static 512×256 painted backdrop with the existing sky dome and cloud field for this room. The visible sky now costs cloud motion and sky draws during perspective visits. Cull clouds against the room camera frustum and hide the sky in overview. Reparent only the sky at the fade, preserving the hidden exterior parent, other rooms' clock-only path and the outdoor field's geometry, shader and drift. Reuse noon palette samples across visits. Chrome room preview at outdoor midnight and focused transition tests verified daylight and palette restoration. Frame and hardware GPU costs unmeasured.
+
+## Venue night reflections, 2026-12-30
+
+Club Marea and Midnight Bar reuse the existing two landmark slots and lamp falloff. The nearest fixtures take priority. Each facade lazily retains one instanced plane batch for broken pavement reflections and glass highlights, hidden by day, at zero strength and beyond 40 m. No extra texture, reflection camera, shadow light or car material. Keep strength adjustable, default 65% desktop and off on touch or devices reporting at most 4 GB. Intermediate settings change brightness. Zero removes the batch from rendering and excludes the new bounce fixtures.
+
+Chrome 159, Windows RTX 2050 ANGLE D3D11, local Solo Vice Key at midnight, camera facing Club Marea, parked AE86, live actors, 1080x600 at 2 px (540x300), automatic distance and quality off. Local city benchmark fixture with fixed camera, 30 settling frames then 120 measured per block, 0/100/100/0%, 238 available non-disjoint timer queries per setting. Times in ms, off to full.
+
+| Profile | GPU median | CPU render median | Frame p95 | Frame p99 |
+| --- | --- | --- | --- | --- |
+| Balanced 300 m fixture | 15.42 to 15.51 | 20.10 to 19.90 | 36.40 to 34.70 | 44.70 to 44.40 |
+| High Max 265 m | 21.37 to 15.82 | 27.90 to 20.80 | 77.40 to 47.50 | 103.40 to 53.00 |
+
+The High session drifted substantially over time. No speedup claim. Before edits on 8fe22593 with concurrent local changes, the initial closer camera without the added car measured 21.03 ms High and 22.03 ms Balanced GPU medians. An early candidate run had a 789 ms frame p99 during settling. Use the within-session comparison above for steady-state cost. First-use stalls, mobile performance, memory and cold/warm startup deltas remain unisolated. Reviewed both venues and settings in Solo.
+
+
+## Vice Key nightlife population, 2026-12-30
+
+58 authored nightlife anchors across seven venues, 13 active by day; scheduled nighttime anchors do not consume the daytime pedestrian budget. Keep the existing global population cap and nighttime ordinary pedestrian reduction. Reuse embedded seating and existing pose/prop pipelines; four new ordinary benches, one seated visitor per venue, seven smoking guests at night. Do not enable authored population in the local traffic-only NPC manager: the room owns authored pedestrians and wildlife, and rendering both managers created duplicate overlapping actors. Actual game captures at 14:00 and 22:00 confirmed one rendered authoritative actor per venue seat and no local authored duplicates. Four small venue interiors add two guests each after dark; three larger venue casts retain their existing counts. No new global lights or measured GPU/frame-time claim.

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { GameRoom } from "../world/room.js";
 import { getRegionMapMtime } from "../world/map-loader.js";
+import { NET_DEFAULTS } from "../../shared/protocol.js";
 import {
   DEFAULT_REGION_ID,
   REGIONS,
@@ -54,6 +55,7 @@ export class RoomRegistry {
     this.ticketTtlMs = Math.max(50, Number(config.ticketTtlMs ?? 30000));
     this.emptyRoomTtlMs = Math.max(50, Number(config.emptyRoomTtlMs ?? 180000));
     this.defaultRoomId = config.roomId || DEFAULT_REGION_ID;
+    this.worldClockOffsetSec = 0;
 
     this._ticketTimer = null;
     this._reapTimer = null;
@@ -142,6 +144,7 @@ export class RoomRegistry {
       parkedVehicles: layout.initialParkedVehicles || [],
       trafficCount: layout.mapError ? 0 : trafficCount,
       map: layout.map || null,
+      worldClockOffsetSec: this.worldClockOffsetSec,
       docksidePlaytest: layout.docksidePlaytest ?? null,
       reuseAmbientGeometry:layout.reuseAmbientGeometry===true&&!layout.mapError,
       canIdleWhenEmpty:this.defaultRoomOptions.pauseEmptySimulation===true ? ()=>{
@@ -169,6 +172,23 @@ export class RoomRegistry {
   hasRoomWork(roomId,entry,now=Date.now()) {
     return Boolean(entry.room.players.size || (entry.room.hasPendingWork?.() ?? entry.room.interactions?.hasPendingWork?.()) ||
       this.getActiveTicketsForRoom(roomId,now) || this.getPendingCountForRoom(roomId));
+  }
+
+  /**
+   * Shift the shared server world clock across all rooms (and future rooms).
+   */
+  setWorldTime(normalizedTime, nowMs = Date.now()) {
+    const value = Number(normalizedTime);
+    if (!Number.isFinite(value)) return false;
+    const wrapped = ((value % 1) + 1) % 1;
+    const dayCycleSeconds = NET_DEFAULTS.DAY_CYCLE_SECONDS;
+    const targetSec = wrapped * dayCycleSeconds;
+    const baseMod = ((nowMs / 1000) % dayCycleSeconds + dayCycleSeconds) % dayCycleSeconds;
+    this.worldClockOffsetSec = targetSec - baseMod;
+    for (const entry of this.rooms.values()) {
+      entry.room.setWorldTime(wrapped, nowMs);
+    }
+    return true;
   }
 
   /**

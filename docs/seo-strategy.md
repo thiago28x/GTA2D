@@ -30,8 +30,8 @@ in titles/meta/copy (see `.agents/rules/no-gta-mentions.md`).
 - [x] Google Search Console (lindathefi@gmail.com): property verified via
       meta tag, sitemap submitted + processed (3 pages found), URL
       Inspection says homepage is indexed, indexing re-requested 2026-12-23.
-- [ ] Bing Webmaster Tools: import from GSC (one click after GSC), plus
-      IndexNow ping for Bing/Yandex.
+- [ ] Bing Webmaster Tools: import from GSC (one click after GSC).
+      IndexNow ping for Bing/Yandex done 2026-12-30 (HTTP 200, 3 URLs).
 - [ ] Check `site:turbovice.online` weekly until indexed (expect days, not
       hours; a brand-new domain with no backlinks is slow).
 
@@ -89,3 +89,13 @@ with the same name/description/screenshots as the landing:
   Inspection, priority crawl requested. IndexNow key live; ping pending.
 
 - 2026-12-23: itch.io published https://thiago28x.itch.io/turbo-vice (embed verified playing live game).
+
+- 2026-12-30: weekly check. `site:turbovice.online` web search: no results
+  (note: GSC URL Inspection said homepage indexed 2026-12-23; search-engine
+  `site:` check still empty). `Turbo Vice free browser game`: not in top
+  results. Live: robots.txt, sitemap.xml, homepage, IndexNow key file all
+  200; canonical + google-site-verification present, no fix needed. GSC
+  skipped (no access to Thiago's Chrome/sign-in in this run), so
+  impressions/clicks unknown. IndexNow ping sent (HTTP 200) for /, showroom,
+  features. Next Phase 2: GameJolt listing (needs account signup, Thiago's
+  call) or Bing Webmaster import from GSC.

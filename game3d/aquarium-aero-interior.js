@@ -4,8 +4,10 @@ import * as THREE from "three";
 import {tidalWaveAeroPlan,WAVE_BAYS,wavePoint,waveHeading,AERO_WAVE_LIGHT} from "../shared/aero-wave-layout.js";
 import { WAVE_MALL } from "../shared/wave-mall.js";
 import { homePropSpec } from "../shared/home-prop-catalog.js";
-import { buildServiceInterior, buildServicePropMesh } from "./service-interior.js";
+import { createSignLettering } from "../buildings3d/world-sign.js";
+import { landmarkText, buildServiceInterior, buildServicePropMesh } from "./service-interior.js";
 import { Batch } from "./home-interior.js";
+import { noonSkyAtmosphere } from "./day-night.js";
 import { addAeroWater } from "./aquarium-aero-water.js";
 
 export const AERO_AQUARIUM_ID = "deepEndAquariumAero";
@@ -14,34 +16,9 @@ const PI = Math.PI, TAU = PI*2;
 const aqua="#09c3e2", mint="#65e2cc", pearl="#f2fffd", chrome="#bde7ed", lime="#a9da46", blue="#176cbe";
 const lightTheme=AERO_WAVE_LIGHT;
 export const aeroAquariumPlan=tidalWaveAeroPlan;
-// Procedural Dreamcast-like summer sky for the open glass canopy.
-function summerSky(){
-  const w=512,h=256,data=new Uint8Array(w*h*4);
-  const clouds=[[.10,.42,.060,.080],[.19,.39,.054,.085],[.25,.43,.060,.060],
-    [.46,.24,.045,.075],[.51,.20,.052,.085],[.57,.25,.064,.055],
-    [.75,.44,.077,.082],[.83,.39,.057,.083],[.89,.45,.058,.058],
-    [.04,.74,.065,.061],[.12,.70,.070,.079],[.91,.70,.063,.070]];
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const u=x/(w-1),v=y/(h-1),wi=(y*w+x)*4;
-    let r=34+v*148,g=156+v*75,b=235+v*17;
-    const day=Math.max(0,1-Math.hypot((u-.19)*1.6,(v-.19)*1.25)*1.7);
-    r+=day*35;g+=day*22;b+=day*8;
-    let puff=0;
-    for(const [cx,cy,rx,ry] of clouds){
-      const q=((u-cx)/rx)**2+((v-cy)/ry)**2;
-      const soft=Math.min(1,Math.max(0,(1.06-q)*3.3));
-      puff=Math.max(puff,soft*soft*(3-2*soft));
-    }
-    const cloud=puff*.91;
-    data[wi]=Math.min(255,r+(255-r)*cloud);data[wi+1]=Math.min(255,g+(255-g)*cloud);data[wi+2]=Math.min(255,b+(255-b)*cloud);data[wi+3]=255;
-  }
-  const tex=new THREE.DataTexture(data,w,h,THREE.RGBAFormat);
-  tex.colorSpace=THREE.SRGBColorSpace;tex.flipY=true;tex.minFilter=THREE.LinearFilter;
-  tex.magFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;
-}
 let skyAtmosphere;
 export function getAeroAquariumAtmosphere(){
-  return skyAtmosphere??=Object.freeze({...lightTheme,background:summerSky(),postProfile:"daylit",
+  return skyAtmosphere??=Object.freeze({...lightTheme,background:new THREE.Color(lightTheme.background),worldSky:noonSkyAtmosphere(),postProfile:"daylit",
     sunPosition:Object.freeze([-32,56,26]),hemiColor:0xd7f4ff,hemiGroundColor:0xa7c9ce});
 }
 
@@ -378,6 +355,35 @@ function moonJellyGallery({parent,group,plan,g,m,mesh,timeUniform}){
   mesh(room,panels,finish(1));
 }
 
+// Echo the exterior portal just beyond the exit ring. Keep both approaches
+// legible, including the overview camera looking in from outside the room.
+function exitPortalGeometry(){
+  const positions=[],colors=[];
+  const navy=new THREE.Color("#115481"),cap=new THREE.Color(aqua),rim=new THREE.Color("#aafff8");
+  const quad=(color,a,b,c,d)=>{
+    positions.push(...a,...b,...c,...a,...c,...d);
+    for(let i=0;i<6;i++)colors.push(color.r,color.g,color.b);
+  };
+  const profile=(t,width,height,z)=>[width*Math.sin(t),height*Math.cos(t)**.65,z];
+  const inner=(t,z)=>profile(t,2.22,2.52,z);
+  const outer=(t,z)=>profile(t,3.04,3.78,z);
+  for(let i=0;i<24;i++){
+    const a=PI*(i/24-.5),b=PI*((i+1)/24-.5);
+    for(const z of [-.28,.28]){
+      const l=profile(a,2.35,2.64,z),r=profile(b,2.35,2.64,z);
+      const face=(color,...points)=>quad(color,...(z<0?points.reverse():points));
+      face(rim,inner(a,z),inner(b,z),r,l);
+      face(navy,l,r,outer(b,z),outer(a,z));
+    }
+    quad(cap,outer(a,-.28),outer(a,.28),outer(b,.28),outer(b,-.28));
+    quad(rim,inner(a,.28),inner(a,-.28),inner(b,-.28),inner(b,.28));
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  return geo;
+}
+
 function studioDetails(parent,plan,isFollowing){
   const group=new THREE.Group();group.name="Aqua Paradise / skylight, hydroglass and kinetic sculpture";parent.add(group);
   const materials=new Set(),geometry=new Set(),arcs=[],timeUniform={value:0};
@@ -386,6 +392,13 @@ function studioDetails(parent,plan,isFollowing){
   const mesh=(parent,geo,mat,x=0,y=0,z=0)=>{
     const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);return o;
   };
+  const exit=mesh(group,g(exitPortalGeometry()),m(new THREE.MeshBasicMaterial({vertexColors:true})),
+    plan.exit.x,0,plan.exit.z+.42);
+  const label=createSignLettering(landmarkText("EXIT"),2.42,.62,{color:pearl,depth:.30,twoSided:true});
+  label.position.y=3.12;
+  g(label.geometry);
+  m(label.material);
+  exit.add(label);
   const porcelain=m(new THREE.MeshPhongMaterial({color:pearl,emissive:"#67b8c8",emissiveIntensity:.16,specular:"#ffffff",shininess:95}));
   const metallic=m(new THREE.MeshPhongMaterial({color:"#9cd7eb",emissive:"#2e98c6",emissiveIntensity:.22,specular:"#ffffff",shininess:140}));
   const neon=m(new THREE.MeshBasicMaterial({color:"#9ffcff",toneMapped:false}));

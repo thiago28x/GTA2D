@@ -1,3 +1,4 @@
+import { isNightTime } from "./night-workers.js";
 import { joinTasks,cancelledJoin,invalidFriendJoin,discardPreparedPlayer } from "./room-join.js";
 import { createSnapshotFrame, encodeRoomSnapshot } from "./room-snapshot-frame.js";
 import { bumpPlayerStat, flushPlayerStats, persistPlayerCrime, queueLevelRewards, checkpointRoom, checkpointDepartedPlayer, trackPlayerWork } from "./room-persistence.js";
@@ -318,6 +319,36 @@ export class GameRoom {
     const sec = nowMs / 1000 + this.worldClockOffsetSec;
     const mod = ((sec % this.dayCycleSeconds) + this.dayCycleSeconds) % this.dayCycleSeconds;
     return mod / this.dayCycleSeconds;
+  }
+
+  /**
+   * Shift the room's epoch-anchored world clock to normalizedTime in [0, 1)
+   * and broadcast the updated clock to all connected players in the room.
+   */
+  setWorldTime(normalizedTime, nowMs = Date.now()) {
+    const value = Number(normalizedTime);
+    if (!Number.isFinite(value)) return false;
+    const wrapped = ((value % 1) + 1) % 1;
+    const targetSec = wrapped * this.dayCycleSeconds;
+    const baseMod = ((nowMs / 1000) % this.dayCycleSeconds + this.dayCycleSeconds) % this.dayCycleSeconds;
+    this.worldClockOffsetSec = targetSec - baseMod;
+    const payload = encodeMessage({
+      type: S2C.WORLD_CLOCK,
+      worldClock: {
+        serverTime: nowMs,
+        dayCycleSeconds: this.dayCycleSeconds,
+        offsetSec: this.worldClockOffsetSec,
+      },
+    });
+    for (const player of this.players.values()) {
+      try { player.sendFn?.(payload); } catch {}
+    }
+    return true;
+  }
+
+  handleDevWorldTime(playerId, normalizedTime, nowMs = Date.now()) {
+    if (!this.players.has(playerId)) return false;
+    return this.setWorldTime(normalizedTime, nowMs);
   }
 
   async addPlayer({ id, username, profile = {}, sendFn, closeFn, playtestMissionId, spawnNearPlayerId = null, spawnOverride = null, nearbyVehicleWelcome = false, stillJoining = ()=>true }) {
@@ -938,7 +969,7 @@ export class GameRoom {
     const garageBays=homeEntry&&garageMats.length?resolveBuildingParkingBays(homeEntry,{map:this.map,property:home}):[];
     const garageParkedVehicles=projectResidentialGarageVehicles(garageBays,garageMats,this.vehicles.vehicles.values(),tidiedVehicle?.netId);
     player.interior = {
-      ...createVisit(door.type,door.doorId,{viaGarage,garageParkedVehicles}),
+      ...createVisit(door.type,door.doorId,{viaGarage,garageParkedVehicles,night:isNightTime(this.getWorldTime())}),
       enteredViaGarage: Boolean(viaGarage),
       returnAnchor: { x: door.x, z: door.z, heading: door.exitHeading, elevY: door.elevY ?? 0 },
     };
@@ -1294,6 +1325,12 @@ export class GameRoom {
     if (missionId === TRAVIS_CAR_MISSION && !cleaningTravis) this.travisCar?.fresh(player);
     if (publish) this.missions.publish(player);
     return result;
+  }
+
+  resetMissionForPlaytest(playerId, message) {
+    const player = this.players.get(playerId);
+    if (!player || player.departing || !player.missions) return;
+    this.missions.phoneAction(player, message, () => this.jumpMissionForPlaytest(player, message.missionId, false));
   }
 
   handleMissionAction(playerId, message) {

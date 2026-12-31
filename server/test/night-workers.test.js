@@ -3,7 +3,7 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
 import { districtAt } from "../../shared/island-zones.js";
-import { NpcManager } from "../../shared/npc-manager.js";
+import { NpcManager, registerRoutine } from "../../shared/npc-manager.js";
 import { companionProfile } from "../../shared/companions.js";
 import {
   HEART_REACTION_PALETTES,
@@ -425,5 +425,43 @@ describe("night workers", () => {
     });
     expect(civilians.every((n) => n.pose === "reject")).toBe(true);
     expect(events.some((e) => e.kind === "reject" && e.reason === "roofless")).toBe(true);
+  });
+
+  test("pedestrians react once while a car stays nearby, even as its speed changes", () => {
+    const map = {
+      terrain: { polygon: [[-100, -100], [100, -100], [100, 100], [-100, 100]] },
+      roads: { paths: [] },
+      objects: [{ id: "club-1", assetType: "house:rh-club", pos: [0, 0, 0], rotY: 0 }],
+    };
+    const manager = new NpcManager({ map, seed: 13 });
+    manager.syncNightWorkers(true);
+    const worker = manager.npcs[0];
+    registerRoutine({ id: "test_social_walk", create(npc) { npc.routineState = {}; }, step(npc, dt) { npc.x += dt * 0.1; npc.pose = "walk"; } });
+    const civilian = manager.spawnNpc({ presetId: "lucia_casual", routineId: "test_social_walk", x: 30, z: 0 });
+    civilian.civilianCompanion = true;
+    const players = [
+      { id: "worker-driver", x: worker.x + 3, z: worker.z, speed: 0, vehicle: { modelId: "chevette" } },
+      { id: "civilian-driver", x: 33, z: 0, speed: 0, honking: true, vehicle: { modelId: "chevette" } },
+    ];
+    manager.update(0.1, { players });
+    expect(worker.pose).toBe("reject");
+    expect(civilian.pose).toBe("reject");
+    players[1].honking = false;
+    for (let i = 0; i < 50; i++) manager.update(0.1, { players });
+    expect(worker.pose).not.toBe("reject");
+    expect(civilian.pose).not.toBe("reject");
+    expect(civilian.x).toBeGreaterThan(30);
+    players[0].speed = players[1].speed = 8;
+    manager.update(0.1, { players });
+    players[0].speed = players[1].speed = 0;
+    players[1].honking = true;
+    manager.update(0.1, { players });
+    expect(worker.pose).not.toBe("reject");
+    expect(civilian.pose).not.toBe("reject");
+    players[1].x = 90;
+    manager.update(0.1, { players });
+    players[1].x = civilian.x + 3;
+    manager.update(0.1, { players });
+    expect(civilian.pose).toBe("reject");
   });
 });

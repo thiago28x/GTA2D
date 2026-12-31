@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import { WalkCameraInput } from "../../game3d/camera-follow.js";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
 
 mock.module("three", () => THREE);
@@ -110,9 +111,9 @@ test("crossing the clearance margin never sends the camera through a wall or tra
   }
 });
 
-test("walking and driving use the arm while overview, interiors and cinematics reset it", () => {
+function chaseCamera() {
   // Exercise the real chase camera without creating a WebGL context.
-  const renderer = Object.assign(Object.create(PixelGameRenderer.prototype), {
+  return Object.assign(Object.create(PixelGameRenderer.prototype), {
     canvas: { clientWidth: 1280, clientHeight: 720 },
     cameraCollision: camera(block(0, 3, 4, 10, 6, 1)),
     perspectiveCamera: new THREE.PerspectiveCamera(54, 16 / 9, 0.5, 500),
@@ -127,10 +128,28 @@ test("walking and driving use the arm while overview, interiors and cinematics r
       uSunScreenPosition: { value: new THREE.Vector2() }, uSunVisibility: {}, uAspect: {},
     },
   });
+}
+
+test("walking toward the camera turns the view behind the same held direction", () => {
+  const renderer = chaseCamera();
+  renderer.isOrbiting = false;
+  renderer.cameraSettings.walkingTilt = 21;
+  renderer.walkCameraInput = new WalkCameraInput();
+  for (let i = 0; i < 300; i++) {
+    const walk = renderer.walkCameraInput.resolve({ down: true }, renderer.azimuth);
+    expect(walk.azimuth).toBeCloseTo(0, 6);
+    renderer.updateCamera(0, 0, 1 / 60, 0, true, 0, 0, false, {
+      moveHeading: walk.heading, moveSpeed: 5.6,
+    });
+  }
+  expect(renderer.camera.position.z).toBeLessThan(0);
+  expect(Math.cos(renderer.azimuth)).toBeCloseTo(-1, 3);
+});
+
+test("walking and driving use the arm while overview, interiors and cinematics reset it", () => {
   for (const walking of [true, false]) {
     for (const mode of ["overview", "interior", "cinematic"]) {
-      renderer.mode = "thirdPerson";
-      renderer.interiorCamera = false;
+      const renderer = chaseCamera();
       renderer.updateCamera(0, 0, 0.1, 0, walking, 20);
       expect(renderer.camera.position.z).toBeLessThan(3.1);
       expect(renderer.cameraCollision.fraction).toBeLessThan(1);
@@ -138,9 +157,110 @@ test("walking and driving use the arm while overview, interiors and cinematics r
       renderer.interiorCamera = mode === "interior";
       renderer.updateCamera(0, 0, 0.1, 0, walking, 20, 0, mode === "cinematic");
       expect(renderer.cameraCollision.fraction).toBe(1);
-      expect(renderer.camera.position.z).toBeGreaterThan(5);
+      // Interiors have their own shorter framing. Compare each mode with
+      // its unobstructed view instead of assuming a common minimum distance.
+      const clear = chaseCamera();
+      clear.cameraCollision = null;
+      clear.updateCamera(0, 0, 0.1, 0, walking, 20);
+      clear.mode = renderer.mode;
+      clear.interiorCamera = renderer.interiorCamera;
+      clear.updateCamera(0, 0, 0.1, 0, walking, 20, 0, mode === "cinematic");
+      expect(renderer.camera.position.z).toBeCloseTo(clear.camera.position.z, 6);
       expect(renderer.azimuth).toBe(0);
       expect(renderer.elevation).toBe(0.3);
+    }
+  }
+});
+
+function streetCamera({ walking = false, bicycle = false, speed = 0 } = {}) {
+  const renderer = chaseCamera();
+  renderer.cameraCollision = null;
+  renderer.cameraSettings = {};
+  renderer.setCameraSettings();
+  renderer.isOrbiting = false;
+  for (let frame = 0; frame < 120; frame++) {
+    renderer.updateCamera(0, 0, 1 / 60, Math.PI, walking, speed, 0, false, { isBicycle: bicycle });
+  }
+  renderer.camera.updateMatrixWorld();
+  return renderer;
+}
+
+test("outdoor walking starts with close street framing and keeps wheel zoom separate from cars", () => {
+  const renderer = streetCamera({ walking: true });
+  let wheel;
+  renderer.canvas.addEventListener = (name, handler) => {
+    if (name === "wheel") wheel = handler;
+  };
+  renderer._setupPointerControls();
+  const wheelChanges = [];
+  renderer.onCameraDistanceChange = change => wheelChanges.push(change);
+  function settle(walking, bicycle = false, speed = 0) {
+    for (let i = 0; i < 120; i++) renderer.updateCamera(0, 0, 1 / 60, Math.PI, walking, speed, 0, false, { isBicycle: bicycle });
+    renderer.camera.updateMatrixWorld();
+    return renderer.camera;
+  }
+  const start = renderer.camera.position.clone();
+  const head = point(0, 1.2, 0).project(renderer.camera).y;
+  const feet = point(0, 0, 0).project(renderer.camera).y;
+  expect(head).toBeLessThan(1);
+  expect(feet).toBeGreaterThan(-1);
+  expect((head - feet) / 2).toBeWithin(0.55, 0.65);
+  wheel({ deltaY: 1, preventDefault() {} });
+  expect(settle(true).position.z).toBeGreaterThan(start.z);
+  wheel({ deltaY: -1, preventDefault() {} });
+  wheel({ deltaY: -1, preventDefault() {} });
+  const closer = settle(true).position.clone();
+  expect(closer.z).toBeLessThan(start.z);
+  expect(settle(false).position.z).toBeCloseTo(streetCamera().camera.position.z, 2);
+  expect(settle(true).position.z).toBeCloseTo(closer.z, 2);
+  const walkDistance = renderer.cameraSettings.walkingViewHeight;
+  expect(wheelChanges.at(-1)).toEqual({ walkingViewHeight: walkDistance });
+  settle(false);
+  wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.drivingViewHeight).toBeGreaterThan(7.5);
+  expect(renderer.cameraSettings.walkingViewHeight).toBe(walkDistance);
+  const carDistance = renderer.cameraSettings.drivingViewHeight;
+  settle(false, true);
+  wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.bicycleViewHeight).toBeGreaterThan(5);
+  expect(renderer.cameraSettings.drivingViewHeight).toBe(carDistance);
+  for (let i = 0; i < 90; i++) wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.bicycleViewHeight).toBe(14);
+  settle(false);
+  for (let i = 0; i < 90; i++) wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.drivingViewHeight).toBe(14);
+  expect(settle(false, false, 26).position.z).toBeLessThanOrEqual(14);
+  settle(true);
+  for (let i = 0; i < 90; i++) wheel({ deltaY: 1, preventDefault() {} });
+  expect(renderer.cameraSettings.walkingViewHeight).toBe(8);
+});
+
+test("pedal bikes sit closer and lower than cars and the chase camera eases back at speed", () => {
+  const bike = streetCamera({ bicycle: true });
+  const car = streetCamera();
+  expect(bike.camera.position.z).toBeLessThan(car.camera.position.z);
+  expect(bike.camera.position.y).toBeLessThan(car.camera.position.y);
+  for (const [renderer, rear] of [[bike, 1], [car, 2.2]]) {
+    expect(point(0, 0, rear).project(renderer.camera).y).toBeGreaterThan(-1);
+  }
+  const parked = car.camera.position.z;
+  car.updateCamera(0, 0, 1 / 60, Math.PI, false, 26);
+  expect(car.camera.position.z).toBeGreaterThan(parked);
+  expect(car.camera.position.z).toBeLessThan(streetCamera({ speed: 26 }).camera.position.z);
+});
+
+test("walking toward or away from the camera keeps the walker visible during motion", () => {
+  for (const velocity of [-5.6, 5.6]) {
+    const renderer = streetCamera({ walking: true });
+    for (let frame = 1; frame <= 60; frame++) {
+      const z = velocity * frame / 60;
+      renderer.updateCamera(0, z, 1 / 60, 0, true);
+      renderer.camera.updateMatrixWorld();
+      const head = point(0, 1.2, z).project(renderer.camera).y;
+      const feet = point(0, 0, z).project(renderer.camera).y;
+      expect(feet).toBeGreaterThan(-1);
+      expect(head).toBeLessThan(1);
+      expect((head - feet) / 2).toBeWithin(0.55, 0.65);
     }
   }
 });

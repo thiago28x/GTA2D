@@ -111,6 +111,7 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
       if (msg.type === S2C.RESPRAY_RESULT) net.onResprayResult(msg);
       if (msg.type === S2C.PICKUP_RESULT) net.onPickupResult(msg);
       if (msg.type === S2C.PICKUP_TAKEN) net.onPickupTaken(msg);
+      if (msg.type === S2C.WORLD_CLOCK) net.onWorldClock(msg);
       if (msg.type === S2C.SNAPSHOT) {
         net.acknowledge(msg.self.lastSeq);
         net.onSnapshot(msg, net.predictedInputs());
@@ -135,6 +136,8 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
           return room.handleVehicleExit(id, msg.actionId);
         case C2S.DEV_SPAWN_CAR:
           return room.handleDevSpawnCar(id);
+        case C2S.DEV_WORLD_TIME:
+          return room.handleDevWorldTime(id, msg.worldTime);
         case C2S.NPC_ACTION:
           return room.handleNpcAction(id, msg);
         case C2S.INTERIOR_ENTER:

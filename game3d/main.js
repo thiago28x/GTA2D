@@ -21,6 +21,7 @@ import { withTravisOpeningAssets } from "../shared/travis-opening-layout.js";
 import { HarborAfterDark } from "./harbor-after-dark.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import * as THREE from "three";
+import { OutdoorScene } from "./outdoor-scene.js";
 import { configureWakeText, TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT, WAKE_UP_BROKE, wakeUpBrokeLocations, wakeText } from "../shared/wake-up-broke.js";
 import { buildIslandTerrain } from "./island.js";
 import {
@@ -82,7 +83,8 @@ import { createMissionChoiceUI } from "./mission-choice-ui.js";
 import { missionInteractionLabel, visibleMissionInteraction, missionHandoffPhase } from "./mission-interaction.js";
 import { MissionInteractionVisual, CurbsideMissionVisual } from "./mission-interaction-visual.js";
 import {
-  DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR, docksideLocations,
+  DOCKSIDE_MISSION, DOCKSIDE_NPC, DOCKSIDE_REGION, DOCKSIDE_CAR_ID, DOCKSIDE_CAR_COLOR,
+  docksideLocations, marinaPlacementColliders,
 } from "../shared/dockside-playtest.js";
 import { NpcUI, findMeshPortraitBuilt } from "./npc-ui.js";
 import { namedNpcs } from "../shared/npc-registry.js";
@@ -97,7 +99,8 @@ import {
   resolveBuildingParkingBays,
   resolveDestinationParkingSpot,
 } from "../shared/building-parking.js";
-import { DoorMarkers, InteriorWorld } from "./interior-world.js";
+import { DoorMarkers } from "./door-markers.js";
+import { HomeSeatVisual } from "./home-seat-visual.js";
 import {localInteriorFollowDistance} from "./interior-room-focus.js";
 import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
@@ -105,7 +108,7 @@ import { MakeItRainHUD } from "./make-it-rain-hud.js";
 import { PickupWorld } from "./pickup-world.js";
 import { derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
 
-import { buildIslandStaticLayout } from "../shared/island-layout.js";
+import { buildIslandClientLayout, buildIslandStaticLayout } from "../shared/island-layout.js";
 import { projectResidentialGarageVehicles,residentialGarageCarCollider } from "../shared/residential-garage-vehicles.js";
 import {
   INTERIOR_ENTER_RADIUS,
@@ -116,7 +119,7 @@ import {
   deriveDoors,
   interiorColliders,
 } from "../shared/interiors.js";
-import { isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
+import { hasReachedNavigationDestination, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { createMinimapHud, isMinimapVisible } from "./minimap-hud.js";
 import { createMusicController, isWaterVehicleAfloat } from "./music-controller.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
@@ -268,6 +271,7 @@ const statsOut = document.getElementById("statsOut");
 const netStatus = document.getElementById("netStatus");
 const worldClock = document.getElementById("worldClock");
 const worldTimeSelect = document.getElementById("worldTimeSelect");
+if (worldTimeSelect) worldTimeSelect.selectedIndex = -1;
 const controlsHint = document.getElementById("controlsHint");
 const mapNameOut = document.getElementById("map-name");
 const interactPrompt = document.getElementById("interactPrompt");
@@ -433,8 +437,12 @@ for (const [key, input] of Object.entries(hudToggleInputs)) {
     try { localStorage.setItem("viceKeyHudSettingsV1", JSON.stringify(hudSettings)); } catch { /* ignore */ }
   });
 }
-const skyWeather = new SkyWeatherSystem(renderer.scene);
-const ambientPlane = new AmbientPlaneSystem(renderer.scene);
+// Exterior-only scene objects stay hidden even when their own updates change visibility.
+const outdoorScene = new OutdoorScene(renderer.scene);
+const outdoorEffects = outdoorScene.group;
+
+const skyWeather = new SkyWeatherSystem(outdoorEffects);
+const ambientPlane = new AmbientPlaneSystem(outdoorEffects);
 const dayNight = new DayNightController({
   scene: renderer.scene,
   sunLight: renderer.sunLight,
@@ -523,7 +531,6 @@ async function refreshHomeGarageAccess() {
   } catch { /* Reconnect, tab focus, or the next purchase retries the same read. */ }
 }
 const authoredDealerships = extractDealershipsFromMap(regionMap);
-const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap) : null;
 delete window.__GAME_MAP_LOADING__;
 const isRustHarbor = activeRegionId === RUST_HARBOR_ID;
 if (isRustHarbor) {
@@ -542,12 +549,14 @@ setLoadProgress(42, "Building ${name}...", { name: activeRegion.name });
 await nextFrame();
 performance.mark("tv:terrain-start");
 const island = buildIslandTerrain(regionMap, null, {
+  indexShoreline: activeRegionId === DEFAULT_REGION_ID && !(isLocalhost &&
+    urlParams.get("debug") === "1" && urlParams.get("shorelineFullScan") === "1"),
   gameplayTerrainChunks: isLocalhost && urlParams.get("debug") === "1" &&
     urlParams.get("offline") === "1" && urlParams.get("terrainChunks") === "1",
 });
 performance.mark("tv:terrain-ready");
 island.water.setCoastalHazeMask(true);
-renderer.scene.add(island.group);
+outdoorEffects.add(island.group);
 drawDistance.addMany(island.cullables);
 dayNight.setWaterSystem(island.water);
 
@@ -577,15 +586,15 @@ if (mapIslets.length) {
     if (isOnAnyIslet(child.position.x, child.position.z)) toMove.push(child);
   }
   for (const child of toMove) isletWorldGroup.add(child);
-  renderer.scene.add(isletWorldGroup);
+  outdoorEffects.add(isletWorldGroup);
 }
 const disposeCityRenderBatches = batchStaticCity(island, world, {
   optimizeViceKey: activeRegionId === DOCKSIDE_REGION,
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
   spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
-const fruitTreeEffects = createWorldFruitTrees(renderer.scene, world, regionMap, (x, z) => surfaceHeight(x, z, regionMap));
-const beachCollectibles = createBeachCollectiblesView(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap));
+const fruitTreeEffects = createWorldFruitTrees(outdoorEffects, world, regionMap, (x, z) => surfaceHeight(x, z, regionMap));
+const beachCollectibles = createBeachCollectiblesView(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap));
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isFruitRoot(entry.obj))
   .map(entry => ({ entry, obj: entry.obj }));
@@ -611,15 +620,15 @@ window.addEventListener("pagehide", event => {
     renderControls.dispose();
   }
 });
-renderer.scene.add(world.group);
+outdoorEffects.add(world.group);
 performance.mark("tv:city-ready");
 const animateFerrisWheels = createFerrisAnimation(world.group);
 garageDoors = createGarageDoorController(world.group);
 garageDoors.setOwnedPlacements([...ownedPropertyIds].map(id => propertyPlacements.get(id)).filter(Boolean));
 drawDistance.addMany(world.cullables);
-const harborAfterDark=isRustHarbor?new HarborAfterDark(renderer.scene,world.group):null;
+const harborAfterDark=isRustHarbor?new HarborAfterDark(outdoorEffects,world.group):null;
 
-const worldVehicles = new WorldVehiclesManager(renderer.scene, regionMap);
+const worldVehicles = new WorldVehiclesManager(outdoorEffects, regionMap);
 let lastUsedVehicle = null;
 let welcomeVehicleCount = null;
 
@@ -644,9 +653,8 @@ function applyServerLook(value) {
   currentLookValue = value;
   player._setAppearance(resolveLookConfig(value, NPC_PRESETS_BY_ID) || value);
 }
-if (authUser?.username) {
-  player.group.add(createNameTag(authUser.username, { y: 1.75 }));
-}
+const localNameTag = authUser?.username ? createNameTag(authUser.username, { y: 1.75 }) : null;
+if (localNameTag) player.group.add(localNameTag);
 renderer.scene.add(player.group);
 player.setPosition(-6, getMainRoadZ(-6, regionMap) + 2.2, Math.PI * 0.5);
 renderer.target.set(player.x, 0.6, player.z);
@@ -660,7 +668,7 @@ const collectionVenue=createCollectionVenueUI({
   onClose:()=>{activeCollectionSite=null;},
 });
 const photoStore=createPhotoStore(authUser?.id);
-const wildlifeView=createCollectionWildlifeView({scene:renderer.scene,camera:()=>renderer.camera,player:()=>player,
+const wildlifeView=createCollectionWildlifeView({scene:outdoorEffects,camera:()=>renderer.camera,player:()=>player,
   captureImage:()=>captureGalleryImage({canvas:renderer.canvas,render:renderGameScene}),
   saveImage:photo=>photoStore.save(photo),
   onPhoto:({birdId,nonce})=>net.sendCollectionAction({op:"photo",targetId:birdId,nonce}),
@@ -710,7 +718,7 @@ const collectingBag = createCollectingBag({
 });
 renderer.desiredTarget.set(player.x, 0.6, player.z);
 
-const remotePlayers = new RemotePlayersManager(renderer.scene, regionMap);
+const remotePlayers = new RemotePlayersManager(outdoorEffects, regionMap);
 
 // Floating +$/-$ over the cash HUD. Every award/deduct path (missions,
 // pickups, shops, fines, transfers, garage, property, companion, ...) ends
@@ -874,9 +882,9 @@ function updatePeoplePanel() {
 }
 
 // Skidmarks & Vehicle Damage / Explosion VFX
-const skidmarks = new SkidmarkManager(renderer.scene, regionMap);
-const foamWash = new FoamWashVfx(renderer.scene);
-const damageVfx = new DamageVfxManager(renderer.scene);
+const skidmarks = new SkidmarkManager(outdoorEffects, regionMap);
+const foamWash = new FoamWashVfx(outdoorEffects);
+const damageVfx = new DamageVfxManager(outdoorEffects);
 let explosionShakeTimer = 0;
 let explosionShakeMag = 0;
 
@@ -885,6 +893,7 @@ setLoadProgress(80, "Waking the locals...");
 await nextFrame();
 const npcManager = new NpcManager({
   // Only seated traffic riders live locally. The room owns pedestrians.
+  authoredPopulationEnabled: false,
   pois: [],
   colliders: world.colliders,
   drivableVehicles: worldVehicles.list,
@@ -895,7 +904,7 @@ const npcManager = new NpcManager({
       Math.hypot(player.x - x, player.z - z));
   },
 });
-const policeView = new PoliceView(renderer.scene, regionMap);
+const policeView = new PoliceView(outdoorEffects, regionMap);
 let respawns = 0;
 const captureScreen = document.getElementById("captureScreen");
 const captureSound = new Audio(new URL("../assets/music/sfx/erro.mp3", import.meta.url).href);
@@ -967,7 +976,7 @@ function hideCapture() {
   waitingForSpawn = false;
 }
 let confirmedKills = 0;
-const npcRenderer = new NpcRenderer(renderer.scene, regionMap, {
+const npcRenderer = new NpcRenderer(outdoorEffects, regionMap, {
   reuseNpcAtlases: cityEnabled("cityNpcAtlasCache") ? undefined : false,
   onWaterImpact(npc) {
     if (interiorState || pendingInteriorDoor) return;
@@ -985,6 +994,7 @@ npcRenderer.sync(npcManager.npcs);
 
 // Warm sodium street lamps + car headlights / brake lights at night.
 const nightLights = new NightLighting(renderer.scene, regionMap, island.cullables);
+renderSettings.bindReflections(level => nightLights.setReflectionLevel(level));
 world.colliders.push(...nightLights.colliders);
 
 let initialWelcomeDone = false;
@@ -1005,36 +1015,51 @@ const resolveObjectiveParkingBox = (objective) => resolveDestinationParkingSpot(
   sampledRoads: minimapRoads,
   fallbackToRoadStall: true,
 });
-const missionMarker = new MissionMarker(renderer.scene,
+const missionMarker = new MissionMarker(outdoorEffects,
   (x, z) => surfaceHeight(x, z, regionMap),
   { resolveParkingBox: resolveObjectiveParkingBox });
 const missionInteractionVisual = new MissionInteractionVisual(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
-const curbsideMissionVisual = new CurbsideMissionVisual(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
-const waypointMarker = new MissionMarker(renderer.scene,
+const curbsideMissionVisual = new CurbsideMissionVisual(outdoorEffects,(x,z)=>surfaceHeight(x,z,regionMap) ?? 0);
+const waypointMarker = new MissionMarker(outdoorEffects,
   (x, z) => surfaceHeight(x, z, regionMap),
   { showChevron: false });
-ownedBayMarkers = new OwnedGarageBayMarkers(renderer.scene,
+ownedBayMarkers = new OwnedGarageBayMarkers(outdoorEffects,
   (x, z) => surfaceHeight(x, z, regionMap));
 syncOwnedGarageBayMarkers();
-const raceMarker = new MissionMarker(renderer.scene, null);
-const companionMarker = new MissionMarker(renderer.scene,(x,z)=>surfaceHeight(x,z,regionMap));
+const raceMarker = new MissionMarker(outdoorEffects, null);
+const companionMarker = new MissionMarker(outdoorEffects,(x,z)=>surfaceHeight(x,z,regionMap));
 const companionSpotRing = new THREE.Mesh(new THREE.RingGeometry(.53,.60,26),
   new THREE.MeshBasicMaterial({color:0xed69b4,transparent:true,opacity:.83,side:THREE.DoubleSide,depthWrite:false}));
 companionSpotRing.rotation.x=-Math.PI/2;
 companionSpotRing.visible=false;
 renderer.scene.add(companionSpotRing);
 let raceFinish = null;
-const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(renderer.scene) : null;
+const docksideCarMarker = inDocksidePlaytest ? new DocksideCarMarker(outdoorEffects) : null;
 const docksideLoader = activeRegionId === DOCKSIDE_REGION
-  ? new DocksideLoader(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap)) : null;
+  ? new DocksideLoader(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap)) : null;
 const crimeUi = new CrimeUI({ onLevelUp: isTouchDevice ? showPickupToast : null });
 
-// Interiors + pickups derive from the same anchors the server uses, so
-// editor move/delete updates doors/spawns identically on both peers.
-const staticLayout = buildIslandStaticLayout({ map: regionMap });
-const buildingAnchors = staticLayout.buildingAnchors || [];
+// Solo hosts its own room. Online vehicles arrive with the welcome and
+// snapshots, and ordinary client movement already uses world.colliders.
+const soloLayout = urlParams.get("offline") === "1" ? buildIslandStaticLayout({ map: regionMap }) : null;
+function resolveStartupSites() {
+  let layout = soloLayout;
+  let marinaColliders;
+  // Unpinned story positions require the server's exact obstacle list.
+  // Share that same pass with doors and pickups, even for multiple NPCs.
+  function getMarinaColliders() {
+    layout ??= buildIslandClientLayout(regionMap, { includeColliders: true });
+    return marinaColliders ??= marinaPlacementColliders(regionMap, layout);
+  }
+  const wakeLayout = inWakeUpBroke ? wakeUpBrokeLocations(regionMap, { getMarinaColliders }) : null;
+  const redbanMeet = inDocksidePlaytest && !wakeLayout
+    ? docksideLocations(regionMap, { getMarinaColliders }).meet : null;
+  layout ??= buildIslandClientLayout(regionMap);
+  return { buildingAnchors: layout.buildingAnchors, wakeLayout, redbanMeet };
+}
+const { buildingAnchors, wakeLayout, redbanMeet } = resolveStartupSites();
 const interiorDoors = deriveDoors(buildingAnchors).filter((door) => isInteriorEnterable(door.type));
-doorMarkers = new DoorMarkers(renderer.scene, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
+doorMarkers = new DoorMarkers(outdoorEffects, interiorDoors,(x,z)=>surfaceHeight(x,z,regionMap) || 0);
 const saleSignSites=propertySaleSignSites(regionMap,world.colliders,regionProperties);
 if(saleSignSites.length){
   saleSignWorld=createPropertySaleSignWorld(world.group,saleSignSites,
@@ -1044,7 +1069,7 @@ if(saleSignSites.length){
 }
 applyOwnedProperties(ownedPropertyIds);
 const worldPickups = derivePickups(buildingAnchors);
-const pickupWorld = new PickupWorld(renderer.scene, worldPickups, regionMap);
+const pickupWorld = new PickupWorld(outdoorEffects, worldPickups, regionMap);
 
 const collectedFlamingos = new Set();
 function updateFlamingoHud() {
@@ -1084,18 +1109,40 @@ function updateArmorHud(armor) {
   const fill = document.getElementById("hudArmorFill");
   if (fill && Number.isFinite(armor)) fill.style.width = `${Math.max(0, Math.min(100, armor))}%`;
 }
-const interiorWorld = new InteriorWorld(renderer.scene);
+let interiorWorld = null;
+let interiorRoomClass = null;
+let interiorRoomImport = null;
+const localInteriorSeat = new HomeSeatVisual();
+const localInteriorTv = new Map();
+function loadInteriorRoom() {
+  return interiorRoomImport ??= import("./interior-world.js").then(module => {
+    interiorRoomClass = module.InteriorWorld;
+    return interiorRoomClass;
+  }, error => {
+    interiorRoomImport = null;
+    throw error;
+  });
+}
+function requestInteriorEntry(door, options) {
+  pendingInteriorDoor = door;
+  // The first explicit entry starts fetching in parallel with server approval
+  // and the fade. Approaching a venue never eagerly downloads its rooms.
+  void loadInteriorRoom().catch(() => {});
+  if (net.sendInteriorEnter(door.doorId, options)) return true;
+  pendingInteriorDoor = null;
+  return false;
+}
 const casinoMenu=new CasinoMenu({
   t,onOpen:fixture=>{
     clearGameplayInput();pointerAim.fireHeld=false;
     ensureAudio();
-    interiorWorld.homeRoom?.casinoVisuals?.reserve(fixture.id);
-    if(fixture.kind==="slots")interiorWorld.people?.casino?.playerUsesSlot(fixture.id,player);
+    interiorWorld?.homeRoom?.casinoVisuals?.reserve(fixture.id);
+    if(fixture.kind==="slots")interiorWorld?.people?.casino?.playerUsesSlot(fixture.id,player);
   },
-  onEvent:(fixture,event)=>interiorWorld.homeRoom?.casinoVisuals?.play(fixture.id,event),
+  onEvent:(fixture,event)=>interiorWorld?.homeRoom?.casinoVisuals?.play(fixture.id,event),
   onClose:()=>{
-    clearGameplayInput();interiorWorld.homeRoom?.casinoVisuals?.reserve(null);
-    interiorWorld.people?.casino?.playerUsesSlot(null,player);
+    clearGameplayInput();interiorWorld?.homeRoom?.casinoVisuals?.reserve(null);
+    interiorWorld?.people?.casino?.playerUsesSlot(null,player);
   },
 });
 const rainHud = new MakeItRainHUD();
@@ -1116,18 +1163,18 @@ let fridgeMenu = null;
 function openHomeFridge() {
   fridgeMenu ??= new HomeFridgeMenu({
     send:(op,itemId,txId)=>net.sendInteriorTransact(HOME_FRIDGE_ACTION,txId,null,{op,itemId}),
-    onFixture:key=>{interiorWorld.localFridge=key;},
+    onFixture:key=>{if(interiorWorld)interiorWorld.localFridge=key;},
   });
   collectingBag.close();
-  fridgeMenu.show(interiorState?.visitId,{guestHere:interiorWorld.people?.homeActivity?.id==="fridge"});
+  fridgeMenu.show(interiorState?.visitId,{guestHere:interiorWorld?.people?.homeActivity?.id==="fridge"});
 }
 const homeMenuOpen=()=>Boolean(wardrobeMenu?.open || fridgeMenu?.open || collectionVenue.open || casinoMenu.open);
 const homeSeatController=createHomeSeatController({
-  visit:()=>interiorState,visual:interiorWorld.localSeat,notify:showPickupToast,
+  visit:()=>interiorState,visual:localInteriorSeat,notify:showPickupToast,
   send:(op,txId)=>net.sendInteriorTransact(HOME_SEAT_ACTION,txId,null,{op}),
 });
 const homeTvController=createHomeTvController({
-  visit:()=>interiorState,settings:interiorWorld.localTv,notify:showPickupToast,
+  visit:()=>interiorState,settings:localInteriorTv,notify:showPickupToast,
   send:(change,txId)=>net.sendInteriorTransact(HOME_TV_ACTION,txId,null,change),
 });
 function openWardrobeMenu() {
@@ -1219,9 +1266,7 @@ function tryAutoEnterOwnedGarage() {
   expectedVehicleMode = PLAYER_MODE.ON_FOOT;
   sfxHornStop();
   sfxEngineStop();
-  pendingInteriorDoor = door;
-  if (!net.sendInteriorEnter(door.doorId, { viaGarage: true, bayIndex: targetBay.bayIndex })) {
-    pendingInteriorDoor = null;
+  if (!requestInteriorEntry(door, { viaGarage: true, bayIndex: targetBay.bayIndex })) {
     pendingGarageEnterVehicleId = null;
   }
   updateControlsHud();
@@ -1230,7 +1275,7 @@ function tryAutoEnterOwnedGarage() {
 function tryEnterInteriorVehicle() {
   if (!interiorState || !isHomeInterior(interiorState.type) || isCrossingDoor() || pendingInteriorExit) return false;
   if (shopMenu.open || homeMenuOpen() || npcUi.dialogueOpen || npcChat.focused) return false;
-  const nearby = player.findNearbyVehicle(interiorWorld.vehicles);
+  const nearby = player.findNearbyVehicle(interiorWorld?.vehicles ?? []);
   if (!nearby) return false;
   pendingInteriorExit = true;
   if (!net.sendInteriorExit({ vehicleId: nearby.netId })) pendingInteriorExit = false;
@@ -1241,26 +1286,55 @@ interiorFade.style.cssText =
   "position:fixed;inset:0;background:#0b0e16;opacity:0;pointer-events:none;transition:opacity 200ms ease;z-index:60";
 document.body.appendChild(interiorFade);
 const interiorTransition = createInteriorTransition({ overlay: interiorFade });
+const interiorLoadError = document.createElement("div");
+interiorLoadError.hidden = true;
+interiorLoadError.setAttribute("role", "alert");
+interiorLoadError.style.cssText = "position:fixed;inset:0;z-index:10000;background:#0b0e16;color:#fff;place-content:center;text-align:center;padding:24px";
+const interiorLoadErrorText = document.createElement("p");
+const reloadInteriorButton = document.createElement("button");
+reloadInteriorButton.type = "button";
+reloadInteriorButton.addEventListener("click", () => location.reload());
+interiorLoadError.append(interiorLoadErrorText, reloadInteriorButton);
+document.body.append(interiorLoadError);
+function clearInteriorLoadError() {
+  interiorLoadError.hidden = true;
+  interiorLoadError.style.display = "";
+}
+function showInteriorLoadError(error) {
+  console.error("Could not load the interior scene.", error);
+  interiorLoadErrorText.textContent = t("Could not load the interior. Refresh to try again.");
+  reloadInteriorButton.textContent = t("Refresh");
+  interiorLoadError.hidden = false;
+  interiorLoadError.style.display = "grid";
+  reloadInteriorButton.focus();
+}
 function isCrossingDoor() {
-  return Boolean(interiorTransition.pending || pendingInteriorDoor || pendingInteriorExit);
+  return Boolean(interiorTransition.pending || pendingInteriorDoor || pendingInteriorExit ||
+    (interiorState && !interiorState.cast));
 }
 function setOutdoorVisible(visible) {
+  if (visible && !outdoorScene.visible) {
+    drawDistance.invalidateStaticWindow();
+    nightLights.refreshAssignments();
+  }
+  outdoorScene.setVisible(visible);
   island.group.visible = visible;
   world.group.visible = visible;
-  worldVehicles.group.visible = visible;
+  const street = visible && renderer.mode !== "overview";
+  worldVehicles.group.visible = street;
   skidmarks.setOutdoorVisible(visible);
-  remotePlayers.group.visible = visible;
-  npcRenderer.group.visible = visible;
-  doorMarkers.setVisible(visible);
-  pickupWorld.setVisible(visible);
-  missionMarker.group.visible = visible && Boolean(missionState?.run?.objective)
+  remotePlayers.group.visible = street;
+  npcRenderer.group.visible = street;
+  doorMarkers.setVisible(street);
+  pickupWorld.setVisible(street);
+  missionMarker.group.visible = street && Boolean(missionState?.run?.objective)
     && !["intro", "talk", "take_car"].includes(missionState.run.objective.kind);
   missionInteractionVisual.reset();
   curbsideMissionVisual.group.visible = false;
-  waypointMarker.group.visible = visible && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
-  ownedBayMarkers?.setVisible(visible);
+  waypointMarker.group.visible = street && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
+  ownedBayMarkers?.setVisible(street);
   if (nightLights?.group) nightLights.group.visible = visible;
-  if (skyWeather?.group) skyWeather.group.visible = visible;
+  skyWeather.setRoomSky(renderer.scene, visible ? null : interiorWorld?.atmosphere?.worldSky);
   ambientPlane?.setVisible(visible);
 }
 function enterInteriorLocal(msg) {
@@ -1284,10 +1358,13 @@ function enterInteriorLocal(msg) {
   reloadState = null;
   player.setReloadProgress(0);
   updateWeaponHud();
+  const garageVehicleId = pendingInteriorDoor?.doorId === msg.doorId ? pendingGarageEnterVehicleId : null;
+  pendingGarageEnterVehicleId = null;
   pendingInteriorDoor = null;
+  pendingInteriorExit = false;
+  clearInteriorLoadError();
   interiorTransition.run("enter", () => {
-    if (interiorState !== visit) return;
-    setOutdoorVisible(false);
+    if (interiorState !== visit || !net.isOnline || net.visitId !== visit.visitId) return;
     const door = interiorDoors.find(d => d.doorId === msg.doorId);
     const placement = door?.type === "grocery"
       ? regionMap?.objects?.find(obj => obj.id === door.buildingId) : null;
@@ -1296,15 +1373,18 @@ function enterInteriorLocal(msg) {
     }
     const property = door ? regionProperties.find(p => p.doorId === door.doorId) : null;
     const parkedVehicles = msg.garageParkedVehicles ?? (property && isHomeInterior(msg.interiorType)
-      ? getGarageParkedVehicles(property, msg.tidiedVehicle?.netId ?? pendingGarageEnterVehicleId)
+      ? getGarageParkedVehicles(property, msg.tidiedVehicle?.netId ?? garageVehicleId)
       : []);
-    pendingGarageEnterVehicleId = null;
+    interiorWorld ??= new interiorRoomClass(renderer.scene, {
+      localSeat: localInteriorSeat, localTv: localInteriorTv,
+    });
     interiorWorld.show(msg.interiorType, msg.cast, {
       id: door?.buildingId, seed: placement?.randomBuildingSeed ?? placement?.seed,
       presetKey: msg.doorId === "playtest:sevenEleven" ? "sevenEleven"
         : door?.type === "grocery" ? buildingAnchors.find(a => a.id === door.buildingId)?.presetKey : undefined,
       parkedVehicles,
     });
+    setOutdoorVisible(false);
     collectionStorageView.sync(msg.collectionDrops??[]);
     visit.cast = interiorWorld.people.cast;
     for(const patch of visit.companionActors??[])syncInteriorCompanionActor(patch);
@@ -1328,9 +1408,10 @@ function enterInteriorLocal(msg) {
     renderer.target.set(player.x, player.y + 1.1, player.z);
     renderer.desiredTarget.copy(renderer.target);
     updateControlsHud();
-  });
+  }, null, { ready: interiorRoomClass ? null : loadInteriorRoom(), onError: showInteriorLoadError });
 }
 function exitInteriorLocal(msg) {
+  clearInteriorLoadError();
   casinoMenu.close();
   collectionVenue.close();collectionStorageView.sync([]);
   homeTvController.clear();
@@ -1379,7 +1460,7 @@ function restoreExteriorScene() {
   homeSeatController.clear();
   wardrobeMenu?.close(true);
   fridgeMenu?.close(true);
-  interiorWorld.hide();
+  interiorWorld?.hide();
   player.interiorMode = false;
   player.setHolstered(false);
   setOutdoorVisible(true);
@@ -1439,11 +1520,11 @@ function interiorPrompt() {
     return {kind:"fridge",placement,text:isTouchDevice?label:"E · "+label};
   }
   const sit=prompt?.kind!=="exit" && !missionBlocksSocialMessages() && homeSeatController.prompt(player,{touch:isTouchDevice,
-    guestFixture:interiorWorld.people?.homeActivity?.seatFixtureId,
+    guestFixture:interiorWorld?.people?.homeActivity?.seatFixtureId,
   });
   if(sit)return sit;
   const tv=prompt?.kind!=="exit" && !missionBlocksSocialMessages() &&
-    homeTvPrompt(interiorState,player,interiorWorld.localTv,interiorWorld.people?.homeActivity,{touch:isTouchDevice});
+    homeTvPrompt(interiorState,player,localInteriorTv,interiorWorld?.people?.homeActivity,{touch:isTouchDevice});
   if(tv)return tv;
   if (!prompt) {
     if (isBarInterior(interiorState.type) && !npcUi.conversation) {
@@ -1524,14 +1605,14 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
       if(actor.casinoGuest){
         // These guests are decoration in a private room. The normal prompt
         // already checks the current XZ and floor; dialogue has no game state.
-        interiorWorld.people.respond(actor.id,player);
+        interiorWorld?.people?.respond(actor.id,player);
         npcUi.showTalk({ok:true,card:actor,line:actor.line,remaining:[],venue:interiorState.label},
           () => getMeshPortrait(actor.id));
         sfxNpcVoice({cue:"greet",npcId:actor.id,presetId:actor.presetId},Math.hypot(actor.x-player.x,actor.z-player.z));
       }else net.sendInteriorTransact("talk",crypto.randomUUID(),actor.id);
     } else if (prompt.kind === "counter") {
       npcUi.hideDialogue();
-      interiorWorld.people.respond(prompt.actor.id,player);
+      interiorWorld?.people?.respond(prompt.actor.id,player);
       shopMenu.show(interiorState.type,prompt.actor,interiorState);
     } else if (prompt.kind === "rain") {
       net.sendInteriorTransact("make_it_rain", crypto.randomUUID(), null);
@@ -1543,17 +1624,16 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
   const vehicle = preferCloserVehicle && player.findNearbyVehicle(getAllEnterableVehicles());
   const vehicleDist = vehicle ? Math.hypot(player.x - vehicle.x, player.z - vehicle.z) : Infinity;
   if (vehicle && vehicleDist < near.dist) return false; // vehicle is closer
-  pendingInteriorDoor = near.door;
-  if (!net.sendInteriorEnter(near.door.doorId)) pendingInteriorDoor = null;
+  requestInteriorEntry(near.door);
   return true;
 }
 const missionNav = new MissionNav();
 const routeChevron = new RouteChevron();
 if (touchNoticeDock) touchNoticeDock.append(routeChevron.el);
-const turnMarkers = new TurnMarkers(renderer.scene, (x, z) => surfaceHeight(x, z, regionMap), {
+const turnMarkers = new TurnMarkers(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap), {
   laneOffsetAt: (x, z) => roadLaneOffsetAt(x, z, minimapRoads),
 });
-const walkingTrail = new WalkingTrail(renderer.scene, (x, z) =>
+const walkingTrail = new WalkingTrail(outdoorEffects, (x, z) =>
   Math.max(surfaceHeight(x, z, regionMap), padHeight(regionMap, x, z)));
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
@@ -1649,7 +1729,7 @@ function tickPairedCompanion(now) {
     shopMenu.open || docksidePhone.isOpen || !settingsOverlay.hidden || islandMap.open || renderer.mode==="overview"){
     pairedCompanionEmote=null;return;
   }
-  const indoor=interiorState?.cast && interiorWorld.people?.actors.find(entry=>entry.actor.id===pair.actorId);
+  const indoor=interiorState?.cast && interiorWorld?.people?.actors.find(entry=>entry.actor.id===pair.actorId);
   const partner=interiorState ? indoor : npcRenderer.entries.get("town_"+pair.npcId);
   if(!partner?.built?.group?.parent){
     if(elapsed>.17)pairedCompanionEmote=null;
@@ -1667,7 +1747,7 @@ function syncInteriorCompanionActor({actor,removedActor,visitId}){
     if(patches.length>=8)patches.shift();
     patches.push({actor,removedActor,visitId});return;
   }
-  const people=interiorWorld.people;
+  const people=interiorWorld?.people;
   if(!people)return;
   if(actor){
     const i=visit.cast.findIndex(a=>a.id===actor.id);
@@ -1718,7 +1798,7 @@ const companionUi = createCompanionUi({
     return {canUse,position:player,interior:interiorState,candidate,touch:isTouchDevice};
   },
   getPortrait(member){
-    const actor=interiorWorld.people?.actors.find(e=>e.actor.npcId===member.id);
+    const actor=interiorWorld?.people?.actors.find(e=>e.actor.npcId===member.id);
     const built=actor?.built ?? npcRenderer.entries.get("town_"+member.npcId)?.built;
     if(built)return renderNpcPortrait(built);
     if(!member.presetId)return null;
@@ -1727,7 +1807,7 @@ const companionUi = createCompanionUi({
   },
   onPartyStarted(){worldSpeech.clearNpc();},
   onPose(pose){
-    if(pose.visitId===interiorState?.visitId)interiorWorld.people?.moveCompanion(pose);
+    if(pose.visitId===interiorState?.visitId)interiorWorld?.people?.moveCompanion(pose);
   },
   onEmote(emote){
     if(document.hidden || (emote.visitId??null)!==(interiorState?.visitId??null) || missionBlocksSocialMessages())return;
@@ -1739,20 +1819,20 @@ const companionUi = createCompanionUi({
     pairedCompanionEmote=null;
     const delay=emote.player?.length ? .42 : .04;
     if(emote.player)playerCompanionEmote={clip:companionEmote(emote.player,performance.now()/1000),visitId:emote.visitId??null};
-    if(interiorState)interiorWorld.people?.playCompanionEmote(emote.actorId,emote.partner,delay);
+    if(interiorState)interiorWorld?.people?.playCompanionEmote(emote.actorId,emote.partner,delay);
     else npcRenderer.playCompanionEmote(emote.npcId,emote.partner,delay);
   },
   onScene(scene){
     if(!interiorState || (scene && scene.visitId!==interiorState.visitId))return;
     interiorState.dateScene=scene;
     if(scene?.stage==="activity" || scene?.stage==="serving")playerCompanionEmote=null;
-    if(interiorState.cast)interiorWorld.people?.setDateScene(scene);
+    if(interiorState.cast)interiorWorld?.people?.setDateScene(scene);
   },
   showLine(msg,text){
     if (missionBlocksSocialMessages() || !settingsOverlay.hidden || islandMap.open || paintGarage?.active || document.hidden || (isTouchDevice && touchOwner !== "game")) return;
     if(msg.cue?.startsWith("home_") && msg.visitId!==interiorState?.visitId)return;
     const actor=interiorState?.cast?.find(a=>a.npcId===msg.contact);
-    if(actor) interiorWorld.people?.respond(actor.id,player);
+    if(actor) interiorWorld?.people?.respond(actor.id,player);
     if(msg.emote?.pair==="high_five" && player.weaponMesh?.group.visible)text=companionText("high_five_hands_free");
     const voice=companionVoiceCue(msg.cue);
     const silent=/^home_(?:moment_|notice_|tv_off$|prep$|request_prep$)/.test(msg.cue??"");
@@ -1943,6 +2023,7 @@ const docksidePhone = createDocksidePhone({
   },
   action: (offerId) => net.sendMissionAction("accept_offer", offerId),
   missionAction: (action, missionId, options) => net.sendMissionAction(action, missionId, options),
+  missionResetLabel: isLocalhost && gameConfig.devMode && gameConfig.localDev && gameConfig.missionResetLabel,
   onMissionNavigate: state => {
     // A selected mission takes priority over a stale manually chosen map pin.
     setMapWaypoint(null);
@@ -1972,7 +2053,7 @@ const docksidePhone = createDocksidePhone({
 const namedNpcBodies = namedNpcs()
   .map((card) => {
     const pos = wakeLayout ? wakeLayout.positions[card.id]
-      : inDocksidePlaytest && card.id === DOCKSIDE_NPC ? docksideLocations(regionMap).meet : null;
+      : card.id === DOCKSIDE_NPC ? redbanMeet : null;
     return pos && {
       id: `named_${card.id}`, npcId: card.id, name: card.name, tier: card.tier,
       presetId: card.bodyPreset, x: pos.x, z: pos.z,
@@ -2051,7 +2132,7 @@ const renderNpcPortrait = createNpcPortraits(renderer.renderer);
 // inside shops/interiors gets the mesh face instead of initials.
 const getMeshPortrait = (id) => renderNpcPortrait(findMeshPortraitBuilt(id, {
   streetEntries: npcRenderer.entries,
-  interiorActors: interiorWorld.people?.actors,
+  interiorActors: interiorWorld?.people?.actors,
 }));
 const npcChat = createNpcChat({ getMeshPortrait });
 function companionVoiceCue(cue) {
@@ -2064,7 +2145,7 @@ const worldSpeech = createWorldSpeech({
   resolveSpeaker(kind, message) {
     if(kind==="companion" && message.actorId){
       if(message.visitId!==interiorState?.visitId)return null;
-      const entry=interiorWorld.people?.actors.find(a=>a.actor.id===message.actorId && a.actor.companion);
+      const entry=interiorWorld?.people?.actors.find(a=>a.actor.id===message.actorId && a.actor.companion);
       const root=entry?.built.group;
       return root?.parent ? {root,height:entry.actor.seat?1.47:1.97} : null;
     }
@@ -2339,7 +2420,7 @@ function applyMissionState(state, notify = false) {
       hideCapture();
     }
     if (npcUi.storyOpen) npcUi.hideDialogue();
-    docksidePhone?.resetPlaytest();
+    if (state.phoneResult?.action !== "phone_reset") docksidePhone?.resetPlaytest();
     missionMarker.update(null);
     docksideLoader?.update(null);
   }
@@ -2600,6 +2681,7 @@ const net = new NetClient({
     else {
       pendingInteriorDoor = null;
       pendingInteriorExit = false;
+      pendingGarageEnterVehicleId = null;
     }
     if (msg.inside && msg.visitId === interiorState?.visitId) interiorState.propertyAccess = msg.propertyAccess;
     if (msg.inside && msg.visitId === interiorState?.visitId && msg.property &&
@@ -2710,7 +2792,7 @@ const net = new NetClient({
       grantWeapon(loadout,msg.weaponId);
       updateWeaponHud();
     }
-    if (msg.actorId) interiorWorld.people?.respond(msg.actorId,player);
+    if (msg.actorId) interiorWorld?.people?.respond(msg.actorId,player);
     if (Number.isFinite(msg.money)) {
       profileMoney = msg.money;
       updateProfilePanel();
@@ -2737,7 +2819,7 @@ const net = new NetClient({
         if (!msg.idempotentReplay) {
           const mult = msg.multiplier ?? 1;
           const intensity = mult >= 10 ? 2.0 : mult >= 5 ? 1.6 : mult >= 2 ? 1.25 : 1.0;
-          const crowd = interiorWorld.makeItRain(player, mult);
+          const crowd = interiorWorld?.makeItRain(player, mult);
           if (crowd) {
             sfxRainCheer(crowd);
             player.makeItRain(mult >= 5 ? 1.65 : 1.45, intensity);
@@ -2805,6 +2887,7 @@ const net = new NetClient({
     else rememberDevRegion(authUser?.id, msg.regionId);
     const returningFromInterior = Boolean(interiorState || interiorTransition.pending || player.interiorMode || renderer.interiorCamera);
     interiorTransition.cancel();
+    clearInteriorLoadError();
     if (returningFromInterior) {
       interiorState = null;
       applyHudSettings();
@@ -2815,6 +2898,7 @@ const net = new NetClient({
     }
     pendingInteriorDoor = null;
     pendingInteriorExit = false;
+    pendingGarageEnterVehicleId = null;
     respawns = 0;
     hideCapture();
     confirmedKills = 0;
@@ -2868,6 +2952,12 @@ const net = new NetClient({
   },
   onServerVersion(msg) {
     versionBanner.observe(msg.serverRelease);
+  },
+  onWorldClock(msg) {
+    if (msg.worldClock) {
+      dayNight.setManualOverride(null);
+      dayNight.syncServerClock(msg.worldClock);
+    }
   },
   onProtocolMismatch(msg) {
     versionBanner.show(msg.serverRelease);
@@ -3429,7 +3519,7 @@ updateControlsHud();
 // Weapons, loadout, radial wheel & shooting FX
 const loadout = createLoadout({ owned:STARTER_WEAPONS });
 player.setEquippedWeapon(loadout.selected);
-const shootingFx = new ShootingFxManager(renderer.scene);
+const shootingFx = new ShootingFxManager(outdoorEffects);
 const _muzzleVec = new THREE.Vector3();
 
 let reloadState = null; // { weaponId, elapsed, duration }
@@ -5121,14 +5211,14 @@ const characterMenu=createCharacterInteraction({
       docksidePhone.isOpen || pendingInteriorDoor || pendingInteriorExit ||
       document.body.classList.contains("game-ui-hidden") || isEditingMenuField(document.activeElement);
     if(interiorState){
-      const entry=interiorWorld.people?.actors.find(e=>e.actor.companion && e.actor.npcId===member.id);
+      const entry=interiorWorld?.people?.actors.find(e=>e.actor.companion && e.actor.npcId===member.id);
       return entry ? {member,root:entry.built.group,origin:player,seated:Boolean(entry.actor.seat),touch:isTouchDevice,blocked} : null;
     }
     const entry=npcRenderer.entries.get("town_"+member.npcId);
     return entry && !entry.fall && !entry.seated && member.status!=="riding"
       ? {member,root:entry.built.group,origin:player,touch:isTouchDevice,blocked} : null;
   },
-  getOccluders:()=>interiorState ? [interiorWorld.group,player.group]
+  getOccluders:()=>interiorState && interiorWorld ? [interiorWorld.group,player.group]
     : [world.group,worldVehicles.group,npcRenderer.group,remotePlayers.group,player.group],
   onAction:(id,action,value)=>companionUi.partyAction(id,action,value),
   onOpen:()=>{pointerAim.fireHeld=false;companionUi.closePartyMenu();},
@@ -5267,7 +5357,7 @@ if (isTouchDevice) {
   bindMobileHold(mobileFireButton, () => {
     if (characterMenu.open || characterMenu.waitingForTap) return;
     if (interiorState || (player.isInVehicle && !player.canDriveBy() && player.vehicle?.carId !== "tank")) return;
-    const move = getCameraRelativeMoveDir(touchWalkInput(input, touchMode === "foot" ? touchStick : null), renderer.azimuth);
+    const move = getCameraRelativeMoveDir(touchWalkInput(input, touchMode === "foot" ? touchStick : null), renderer.azimuth - renderer.walkCameraInput.offset);
     if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
     else if (aimAssist.lastTurn !== player.heading) aimAssist.steering = player.heading;
     pointerAim.fireHeld = true;
@@ -5464,9 +5554,12 @@ debuggerOverlay.addEventListener("change", (e) => {
 });
 
 worldTimeSelect.addEventListener("change", () => {
-  const selectedTime = worldTimeSelect.value;
-  if (selectedTime === "server") dayNight.setManualOverride(null);
-  else dayNight.setManualOverride(Number(selectedTime));
+  const selectedTime = Number(worldTimeSelect.value);
+  if (!Number.isFinite(selectedTime)) return;
+  dayNight.setManualOverride(null);
+  if (!net.sendDevWorldTime(selectedTime)) {
+    dayNight.setWorldTime(selectedTime);
+  }
 });
 
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
@@ -5771,16 +5864,16 @@ const islandMap = new IslandMap({
       island.ocean.visible = true;
       island.setIsletsVisible(true);
       if (isletWorldGroup) isletWorldGroup.visible = true;
-      worldVehicles.group.visible = !interiorState;
-      npcRenderer.group.visible = !interiorState;
-      remotePlayers.group.visible = !interiorState;
-      doorMarkers.setVisible(!interiorState);
-      pickupWorld.setVisible(!interiorState);
-      missionMarker.group.visible = !interiorState && Boolean(missionState?.run?.objective) &&
+      worldVehicles.group.visible = outdoorScene.visible;
+      npcRenderer.group.visible = outdoorScene.visible;
+      remotePlayers.group.visible = outdoorScene.visible;
+      doorMarkers.setVisible(outdoorScene.visible);
+      pickupWorld.setVisible(outdoorScene.visible);
+      missionMarker.group.visible = outdoorScene.visible && Boolean(missionState?.run?.objective) &&
         !["intro", "take_car"].includes(missionState.run.objective.kind) &&
         !wakeIntro?.playing && !travisCinematics?.playing && !missionState?.travisScene;
-      waypointMarker.group.visible = !interiorState && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
-      ownedBayMarkers?.setVisible(!interiorState);
+      waypointMarker.group.visible = outdoorScene.visible && Boolean(mapWaypoint?.parkingBox) && !ownedPropertyIds.has(mapWaypoint?.propertyId);
+      ownedBayMarkers?.setVisible(outdoorScene.visible);
       player.group.visible = true;
     }
     if (sfxMaster && audioCtx) {
@@ -5900,7 +5993,7 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
           const afx = Math.sin(activeVehicle.heading || 0);
           const afz = Math.cos(activeVehicle.heading || 0);
           const frontA = afx * pair.nx + afz * pair.nz;
-          activeVehicle.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
+          activeVehicle.triggerImpactDeformation?.(pair.impactSpeed, outdoorEffects, {
             nx: -pair.nx,
             nz: -pair.nz,
             frontFactor: frontA,
@@ -5908,7 +6001,7 @@ function predictVehicleContacts(activeVehicle, simVehicles, input) {
           const bfx = Math.sin(b.heading || 0);
           const bfz = Math.cos(b.heading || 0);
           const frontB = -(bfx * pair.nx + bfz * pair.nz);
-          b.triggerImpactDeformation?.(pair.impactSpeed, renderer.scene, {
+          b.triggerImpactDeformation?.(pair.impactSpeed, outdoorEffects, {
             nx: pair.nx,
             nz: pair.nz,
             frontFactor: frontB,
@@ -6031,7 +6124,11 @@ function tick(now) {
     ? { ...baseInput, turret: activeVehicle.targetTurretHeading }
     : baseInput;
 
-  if (!guideRoad && !interiorState && !crossingDoor) net.recordInput(activeInput, renderer.azimuth, movementDt);
+  const walk = renderer.walkCameraInput.resolve(
+    activeVehicle || crossingDoor || !renderer.mobileAutoFollow || renderer.mode === "overview"
+      ? null : activeInput, renderer.azimuth,
+  );
+  if (!guideRoad && !interiorState && !crossingDoor) net.recordInput(activeInput, walk.azimuth, movementDt);
 
   // Local prediction for the player-driven vehicle only; all other vehicles interpolate from server snapshots.
   const activeNetId = activeVehicle ? (activeVehicle.netId || 0) : 0;
@@ -6181,14 +6278,14 @@ function tick(now) {
     jumping:player.isJumping,interrupted:missionBlocksSocialMessages(),position:player,
   });
   if (interiorState?.cast && !crossingDoor) {
-    net.recordInteriorInput(footInput,renderer.azimuth,movementDt,player.speed > 0);
+    net.recordInteriorInput(footInput,walk.azimuth,movementDt,player.speed > 0);
   }
   const playerState = crossingDoor ? null : player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
-    azimuth: renderer.azimuth,
+    azimuth: walk.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
     floorProfile:interiorState?.floorProfile,
     vehicles: interiorState ? [] : worldVehicles.list,
-    enterable: interiorState ? (isHomeInterior(interiorState.type) ? interiorWorld.vehicles : []) : allVehicles,
+    enterable: interiorState ? (isHomeInterior(interiorState.type) ? (interiorWorld?.vehicles ?? []) : []) : allVehicles,
   });
   tryAutoEnterOwnedGarage();
   const districtPosition = player.isInVehicle && player.vehicle ? player.vehicle : player;
@@ -6204,7 +6301,7 @@ function tick(now) {
     });
   }
   casinoAudio.tick(now,(!crossingDoor&&interiorState?.type==="luckyTideCasino")
-    ? interiorWorld.homeRoom?.casinoVisuals : null,player,renderer.azimuth,interiorWorld.people?.actors);
+    ? interiorWorld?.homeRoom?.casinoVisuals : null,player,renderer.azimuth,interiorWorld?.people?.actors);
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
       player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||
@@ -6428,7 +6525,7 @@ function tick(now) {
   missionInteractionVisual.update(actionRun,player,interiorState,{
     enabled: !crossingDoor && !islandMap.open && settingsOverlay.hidden && !wakeIntro?.playing
       && !travisCinematics?.playing && (!interiorState || Boolean(interiorState.cast)),
-    giver:actionGiver,interiorActors:interiorWorld.people?.actors,
+    giver:actionGiver,interiorActors:interiorWorld?.people?.actors,
   });
   curbsideMissionVisual.update(actionRun,player,{
     enabled: !interiorState && !crossingDoor && !islandMap.open && settingsOverlay.hidden &&
@@ -6436,9 +6533,9 @@ function tick(now) {
   });
   missionHud.setVehicleRequirement(actionRun,player);
   if (docksideLoader) {
-    const van = player.isInVehicle ? player.vehicle
+    const van = player.isInVehicle && player.vehicle?.carId === DOCKSIDE_CAR_ID ? player.vehicle
       : worldVehicles.list.find((v) => v.carId === DOCKSIDE_CAR_ID && v.colorHex === DOCKSIDE_CAR_COLOR);
-    docksideLoader.tick(dt, van ? { x: van.x, z: van.z, heading: van.heading } : null);
+    docksideLoader.tick(dt, van ?? null);
   }
   if (missionChoiceUI) {
     const run = settingsOverlay.hidden && !wakeIntro?.playing && !crossingDoor && !islandMap.open &&
@@ -6501,7 +6598,7 @@ function tick(now) {
   // Keep touch movement direction separate from the last assisted turn,
   // so snapping the gun cannot recursively widen the target cone.
   if (isTouchDevice) {
-    const move = getCameraRelativeMoveDir(footInput, renderer.azimuth);
+    const move = getCameraRelativeMoveDir(footInput, walk.azimuth);
     if (!player.isInVehicle && move.moving) aimAssist.steering = Math.atan2(move.x, move.z);
     else if (aimAssist.lastTurn !== player.heading || player.isInVehicle) aimAssist.steering = player.heading;
   }
@@ -6586,9 +6683,9 @@ function tick(now) {
   renderer.setShakeOffset(shake.offsetX + expX, shake.offsetY + expY);
 
   // The shown room outlives its visit briefly during the exit fade.
-  const roomAtmos = interiorWorld.atmosphere;
+  const roomAtmos = interiorWorld?.atmosphere;
   renderer.setInteriorPostProfile(roomAtmos?.postProfile ?? null);
-  const timeState = dayNight.update(dt, roomAtmos?.background);
+  const timeState = dayNight.update(dt, roomAtmos?.background, outdoorScene.visible);
   if (roomAtmos?.sunIntensity !== undefined) {
     renderer.sunLight.color.setHex(roomAtmos.sunColor);
     renderer.sunLight.intensity = roomAtmos.sunIntensity;
@@ -6636,7 +6733,8 @@ function tick(now) {
   const cinematic = storyCinematic || handoffScene;
   renderer.updateCamera(player.x+(handoffFocus.x-player.x)*blend,player.z+(handoffFocus.z-player.z)*blend,
     dt,player.heading,!player.isInVehicle,vehicleSpeed,targetY+(handoffFocus.y-targetY)*blend,storyCinematic,{
-      autoFollowWalk:isTouchDevice && !handoffScene,
+      isBicycle:player.vehicle?.category === "bicycle",
+      moveHeading:walk.heading,
       isAiming:Boolean(pointerAim.fireHeld),
       moveSpeed:player.speed||0,
       actorFocus:blend,actorAzimuth:handoffShotAzimuth,
@@ -6644,7 +6742,7 @@ function tick(now) {
       interiorFollowDistance:localInteriorFollowDistance(interiorState?.cameraRooms,player),
     });
   // Occlusion uses the camera that will actually render this frame.
-  interiorWorld.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id,renderer.camera?.position);
+  interiorWorld?.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id,renderer.camera?.position);
 
   wakeIntro?.update(now, Boolean(initialWelcomeDone && document.getElementById("loadingScreen")?.hidden &&
     missionState?.run?.missionId === WAKE_UP_BROKE && missionState.run.objective?.kind === "intro"));
@@ -6653,29 +6751,41 @@ function tick(now) {
       && net.sendMissionAction("finish_intro", WAKE_UP_BROKE)) lastIntroAck = now;
   travisCinematics?.update(now, missionState);
   if (drawDistance.advanceHaze(dt)) applyDrawDistance(drawDistance.preset);
-  renderer.setCoastalHaze(drawDistance.hazeDistance);
-  island.setTerrainRenderOverview(renderer.mode === "overview");
-  drawDistance.update(renderer.target.x, renderer.target.z, {
-    isOverview: renderer.mode === "overview",
-    vehicles: worldVehicles.list,
-    activeVehicle,
-    npcEntries: npcRenderer.entries,
-    remotePlayers: remotePlayers.players,
-  });
-  for (const foliage of foliageBatches) foliage.flush();
-  nightLights.update(dt, {
-    worldTime: timeState.worldTime,
-    camera: renderer.camera,
-    player,
-    input: activeInput,
-    vehicles: worldVehicles.list,
-    isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
-    wantedStars: policeView.wantedStars,
-    extraSirenVehicles: policeView.getActiveSirenRigs(),
-  });
-  skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
+  // Visits change before the fade commits. Only the scene knows which
+  // camera is being presented. Keep clocks and simulation inputs live.
+  if (outdoorScene.visible) {
+    renderer.setCoastalHaze(drawDistance.hazeDistance);
+    island.setTerrainRenderOverview(renderer.mode === "overview");
+    drawDistance.update(renderer.target.x, renderer.target.z, {
+      isOverview: renderer.mode === "overview",
+      vehicles: worldVehicles.list,
+      activeVehicle,
+      npcEntries: npcRenderer.entries,
+      remotePlayers: remotePlayers.players,
+    });
+    for (const foliage of foliageBatches) foliage.flush();
+    nightLights.update(dt, {
+      worldTime: timeState.worldTime,
+      camera: renderer.camera,
+      player,
+      input: activeInput,
+      vehicles: worldVehicles.list,
+      isNpcControlled: (id) => npcManager.isVehicleControlledByNpc(id),
+      wantedStars: policeView.wantedStars,
+      extraSirenVehicles: policeView.getActiveSirenRigs(),
+    });
+    skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
+    island.water.update(dt, renderer.camera, renderer.target);
+  } else {
+    // Water motion uses the previous frame's vehicle visibility and wave time.
+    drawDistance.updateVehicles(renderer.target.x, renderer.target.z, worldVehicles.list, activeVehicle);
+    island.water.advanceTime(dt);
+    if (roomAtmos?.worldSky) skyWeather.update(dt, renderer.camera, { isOverview: renderer.mode === "overview" });
+    else skyWeather.advanceTime(dt);
+    nightLights.advanceTime(dt, timeState.worldTime);
+  }
   ambientPlane.update(dt, { isOverview: renderer.mode === "overview" });
-  island.water.update(dt, renderer.camera, renderer.target);
+  if (!interiorState && mapWaypoint && hasReachedNavigationDestination(player, mapWaypoint)) setMapWaypoint(null);
   // Visible but unfocused window: keep sim/network at full rate, draw at
   // ~10 FPS so a backgrounded game doesn't burn GPU. Hidden tabs already
   // get no rAF at all from the browser.
@@ -6706,7 +6816,7 @@ function tick(now) {
     // The walking trail continues to the pin even after the HUD arrow fades.
     walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
       player.x, player.z);
-    animateFerrisWheels(now, nightLights.lampFactor);
+    if (outdoorScene.visible) animateFerrisWheels(now, nightLights.lampFactor);
     garageDoors.update(dt, worldVehicles.list, activeVehicle, player);
     // Cinema is local presentation, not a change to the shared room simulation.
     // Mask only ambient actors for the rendered frame, including contact shadows,
@@ -6766,6 +6876,7 @@ function tick(now) {
     tryResolveGameReady();
   }
   if (!skipDraw) {
+    if (localNameTag) localNameTag.position.y = player.isInVehicle || interiorState ? 1.75 : 1.49;
     updateNameTags(renderer.camera, player);
     if (characterMenu.open && companionUi.partyMenuOpen) characterMenu.close(false);
     characterMenu.update(now);
@@ -6797,11 +6908,11 @@ function tick(now) {
   }
 }
 
-setLoadProgress(88, urlParams.get("offline") === "1" ? "Starting solo..." : "Connecting to the server...");
+setLoadProgress(88, soloLayout ? "Starting solo..." : "Connecting to the server...");
 let soloRoom = null;
-if (urlParams.get("offline") === "1") {
+if (soloLayout) {
   const { connectSolo } = await import("./solo.js");
-  soloRoom = await connectSolo(net, regionMap, activeRegionId, staticLayout);
+  soloRoom = await connectSolo(net, regionMap, activeRegionId, soloLayout);
   // The building viewer can start an isolated playtest even on a map that
   // lacks this business. Leaving the room returns to the normal solo spawn.
   const preview = urlParams.get("interior");

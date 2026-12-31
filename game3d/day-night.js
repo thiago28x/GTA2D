@@ -262,6 +262,18 @@ function colorAt(keys, time, target) {
   return target.set(keys[0][1]);
 }
 
+// Sample the same clear midday palette without changing the simulation clock.
+export function noonSkyAtmosphere() {
+  const noon = keys => colorAt(keys, .5, new THREE.Color());
+  return {
+    zenithColor: noon(SKY_ZENITH_KEYS), midColor: noon(SKY_KEYS),
+    horizonColor: noon(SKY_HORIZON_KEYS), sunColor: noon(SUN_KEYS),
+    sunDir: new THREE.Vector3(0, 1, 0), sunIntensity: .9,
+    cloudTopColor: noon(CLOUD_TOP_KEYS), cloudMidColor: noon(CLOUD_MID_KEYS),
+    cloudShadowColor: noon(CLOUD_SHADOW_KEYS),
+  };
+}
+
 function getPhase(time) {
   if (time >= 0.20 && time <= 0.30) return "dawn";
   if (time >= 0.70 && time <= 0.80) return "sunset";
@@ -380,7 +392,7 @@ export class DayNightController {
     if (materials.length) this.lamps.add({ object: meshOrLight, materials, isLight: false });
   }
 
-  update(dt, backgroundOverride = null) {
+  update(dt, backgroundOverride = null, outdoors = true) {
     const elapsed = Math.max(0, Number(dt) || 0);
     if (this.manualTime !== null) {
       this.worldTime = this.manualTime;
@@ -418,7 +430,7 @@ export class DayNightController {
       this.scene.background = backgroundOverride ?? this.sceneSkyBackground;
     }
 
-    if (this.skyWeather) {
+    if (outdoors && this.skyWeather) {
       colorAt(SKY_ZENITH_KEYS, time, this.zenithColor);
       if (coastalHaze) this.zenithColor.lerp(HARBOR_ZENITH, coastalHaze * .84);
       colorAt(SUN_KEYS, time, this.sunColor);

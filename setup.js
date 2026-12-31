@@ -42,8 +42,13 @@ const { token, user } = wardrobeMode
   : await requireAuth({ allowNotOnboarded: true });
 const returnToLanding = new URLSearchParams(location.search).get("return") === "landing";
 
-const presets = PLAYER_MESH_IDS.map((id) => NPC_PRESETS_BY_ID[id]).filter(Boolean);
+const allPresets = PLAYER_MESH_IDS.map((id) => NPC_PRESETS_BY_ID[id]).filter(Boolean);
+const presetGender = (preset) => preset.id === "beach_aunt" || preset.body === "woman" || preset.body === "glam" ? "female" : "male";
 const savedLook = decodePlayerLook(user.playerMesh);
+const savedPreset = allPresets.find((p) => p.id === savedLook?.presetId);
+const genderFilter = document.getElementById("genderFilter");
+genderFilter.value = user.onboarded && savedPreset ? presetGender(savedPreset) : "male";
+let presets = allPresets.filter((p) => presetGender(p) === genderFilter.value);
 let selectedIdx = Math.max(0, presets.findIndex((p) => p.id === savedLook?.presetId));
 // Customization overrides; kept when cycling bodies, null = preset default.
 const overrides = {
@@ -333,6 +338,10 @@ swatchRow(panels.outfit, t("bottomColor"), "bottomColor", BOTTOM_COLORS);
 select(selectedIdx);
 if(!presets.length){saveBtn.disabled=true;setupMsg.textContent=t("invalid_mesh");}
 
+genderFilter.addEventListener("change", () => {
+  presets = allPresets.filter((p) => presetGender(p) === genderFilter.value);
+  select(0);
+});
 document.getElementById("prevBtn").addEventListener("click", () => select(selectedIdx - 1));
 document.getElementById("nextBtn").addEventListener("click", () => select(selectedIdx + 1));
 document.getElementById("randBtn").addEventListener("click", () => {
@@ -399,7 +408,7 @@ function currentSession(){
 window.addEventListener("storage",event=>{if(!wardrobeMode&&event.key==="vk_token"&&event.newValue!==token)currentSession();});
 function toggleSaveControls(disabled,previous){
   if(disabled){
-    const fields=new Map([...document.querySelectorAll("button,input")].map(field=>[field,field.disabled]));
+    const fields=new Map([...document.querySelectorAll("button,input,select")].map(field=>[field,field.disabled]));
     for(const field of fields.keys())field.disabled=true;
     return fields;
   }

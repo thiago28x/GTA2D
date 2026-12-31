@@ -255,7 +255,7 @@
     <h3>Actor type</h3>
     <label>Appearance <select id="popPreset"></select></label>
     <label>Active hours <select id="popSchedule"><option value="always">Always</option><option value="day">Day</option><option value="night">Night</option></select></label>
-    <label>Behavior <select id="popBehavior"><option value="stand">Stay in place</option><option value="wander">Wander nearby</option></select></label>
+    <label>Behavior <select id="popBehavior"><option value="stand">Stay in place</option><option value="wander">Wander nearby</option><option value="sit">Sit on nearby bench</option><option value="chat">Chat / listen</option><option value="smoke">Smoke</option></select></label>
     <label id="popHeadingField">Facing (°) <input id="popHeading" type="number" min="0" max="360" step="15" value="0"></label>
   </div>
   <div class="pop-card" id="popPlaceControls" hidden>
@@ -572,7 +572,7 @@
     <details id="editorObjectBrowser" class="editor-fold" data-tone="objects" open>
       <summary data-icon="list-bullets">Find Object <span class="editor-count" id="objectCount"></span></summary>
     <div id="listTools">
-      <input type="search" id="inSearch" placeholder="Name or ID…" aria-label="Search objects" />
+      <input type="search" id="inSearch" placeholder="Name, ID or use…" aria-label="Search objects" />
       <select id="selCategory" aria-label="Filter objects by type">
         <option value="">All types</option><option value="building">Buildings</option>
         <option value="pier">Piers</option>
@@ -1178,7 +1178,7 @@ import {
   normalizePad, usesOriginalPadLayout, normalizeIslandMap,
 } from "./shared/island-map-schema.js";
 
-import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
+import { GENERIC_PARKING_SPAWN_CHANCE, MAX_PARKING_SPOTS_PER_OBJECT, PIER_BOAT_SPAWN_CHANCE, getAllowedVehicleIdsForSpot, isPierParkingTarget, parkingSpotStyle, pierParkingSpot } from "./shared/parking-spots.js";
 import { facingPierBerth, isPierParkingClear, parkingFootprintsOverlap, pierParkingPose, pierParkingSize } from "./shared/pier-parking.js";
 import { createParkingSpotManager } from "./game3d/parking-spot-manager.js";
 import { createQuickParkingPicker, quickParkingModelChoice } from "./game3d/editor-parking-quick.js";
@@ -3595,7 +3595,16 @@ function refreshInspectorValues(force = false, moving = false) {
 var objectBrowser=createEditorObjectBrowser({
   list:$("objectList"),count:$("objectCount"),search:$("inSearch"),category:$("selCategory"),
   readRecords:()=>records.values(),readMode:()=>editorMode,readScope:()=>activeMapId,isFoliageEditable:rec=>isFoliageEditable(rec),
-  recordLabel:rec=>rec.name,recordCategory:rec=>CATEGORY_LABEL[rec.category]||rec.category,
+  searchForRecord:rec=>{
+    const def=assetByType.get(rec.assetType);
+    return `${rec.assetType??""} ${def?.label??""} ${(def?.tags??[]).join(" ")}`;
+  },
+  recordLabel:rec=>rec.name,
+  recordCategory:rec=>{
+    const cat=CATEGORY_LABEL[rec.category]||rec.category;
+    const label=assetByType.get(rec.assetType)?.label;
+    return label&&label!==rec.name&&label.length<=28?`${cat} · ${label}`:cat;
+  },
   selected:rec=>selection.has(rec.id)||selectedGroundPad?.record?.id===rec.id,
   onSelect:(rec,additive)=>selectRecord(rec,{additive,lot:false}),
   onFocus:rec=>{selectRecord(rec,{lot:false});focusSelection();}
@@ -4626,19 +4635,23 @@ function paintFoliageAt(point, force = false) {
   const chosenPalm = $("selPalmBrushStyle").value;
   const palette = foliageBrushKind === "palm"
     ? (chosenPalm ? [chosenPalm] : palmBrushTypes) : mixedTreeBrushTypes;
-  const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
-  if (!onCustomLand(x, z, 0, currentTerrain)) return;
-  const onBeach = isBeachPoint(x, z);
-  const created = createAssetObject(onBeach && !isPalmAsset(type)
-    ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
-  if (!created) return;
-  const { obj } = created;
-  obj.position.x = x;
-  obj.position.z = z;
-  obj.rotation.y = rotY;
-  if (!foliageStroke.tryPlace(obj)) return;
-  insertAssetObject(created, seed);
-  brushObjectsChanged = foliageStroke.changed = true;
+  // Clicks place at the cursor; drag dabs can retry within the brush area.
+  for (let attempt = 0; attempt < (force ? 1 : 6); attempt++) {
+    const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
+    if (!onCustomLand(x, z, 0, currentTerrain)) continue;
+    const onBeach = isBeachPoint(x, z);
+    const created = createAssetObject(onBeach && !isPalmAsset(type)
+      ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
+    if (!created) continue;
+    const { obj } = created;
+    obj.position.x = x;
+    obj.position.z = z;
+    obj.rotation.y = rotY;
+    if (!foliageStroke.tryPlace(obj)) continue;
+    insertAssetObject(created, seed);
+    brushObjectsChanged = foliageStroke.changed = true;
+    break;
+  }
 }
 
 function isBeachPoint(x, z) { return editorBeachPoint(x, z, currentTerrain); }
@@ -8246,7 +8259,7 @@ function addQuickParkingAt(e) {
   const headingOffset = water ? 0 : nearest?.headingOffset ?? 0;
   let spot = { id: "spot-" + n, offset, headingOffset, label: (water ? "Boat Berth " : "Parking Spot ") + n,
     allowedCategories: [water ? "watercraft" : "commercial"], allowedModels: [],
-    spawnChance: water ? 0.5 : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
+    spawnChance: water ? PIER_BOAT_SPAWN_CHANCE : GENERIC_PARKING_SPAWN_CHANCE, respawnDelay: 0 };
   const map = serializeState();
   if (water) spot = facingPierBerth(t, spot, map);
   if (offset.some(n => !Number.isFinite(n) || Math.abs(n) > 80) || !quickParkingClear(rec, spot, map)) {

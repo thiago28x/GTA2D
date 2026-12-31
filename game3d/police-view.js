@@ -120,8 +120,11 @@ export class PoliceView {
       }
       if (!model) continue;
       const car = a.parked || a;
-      model.group.position.set(car.x, surfaceHeight(car.x,car.z,this.map) + 0.06, car.z);
-      model.group.rotation.y = car.heading;
+      // Keep prediction, wheel spin and steering continuous across a visit.
+      if (this.scene.visible) {
+        model.group.position.set(car.x, surfaceHeight(car.x,car.z,this.map) + 0.06, car.z);
+        model.group.rotation.y = car.heading;
+      }
       const wheels = model.wheels || model.group.userData?.wheels;
       if (wheels?.length) {
         const wheelSpeed = a.parked ? 0 : a.speed || 0;
@@ -135,7 +138,7 @@ export class PoliceView {
           if (w.mesh) w.mesh.rotation.z -= (wheelSpeed * step) / Math.max(0.12, w.radius || 0.24);
         }
       }
-      model.sirenRig?.update(true, now * 0.001, camera, nightFactor);
+      if (this.scene.visible) model.sirenRig?.update(true, now * 0.001, camera, nightFactor);
     }
   }
 }

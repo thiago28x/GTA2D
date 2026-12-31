@@ -38,6 +38,7 @@ VPS-ssh.txt
 /tmp
 
 # Mobile / Android build outputs, IDE caches, and signing secrets
+.secrets/
 mobile/www/
 mobile/android/.gradle/
 mobile/android/build/
@@ -48,6 +49,9 @@ mobile/android/.cxx/
 mobile/android/.externalNativeBuild/
 mobile/android/local.properties
 mobile/android/app/google-services.json
+google-services.json
+*-firebase-adminsdk-*.json
+firebase-adminsdk*.json
 mobile/android/capacitor-cordova-android-plugins/
 mobile/android/app/src/main/assets/public/
 mobile/android/app/src/main/assets/capacitor.config.json

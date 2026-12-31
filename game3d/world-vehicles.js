@@ -1,6 +1,6 @@
 import { restoreHandbrakeDrift } from "../shared/handbrake-drift.js";
 import * as THREE from "three";
-import { buildCar } from "../cars3d/builders.js";
+import { buildRoadCar } from "../cars3d/builders.js";
 import { batchVehicleBody } from "./static-batches.js";
 import { DrivableVehicle } from "./car.js";
 import { VehicleCloseups } from "./vehicle-closeups.js";
@@ -31,6 +31,7 @@ export class WorldVehiclesManager {
     this.byNetId = new Map(); // netId -> DrivableVehicle
     this.metadata = new Map();
     this.inactive = new Map();
+    this.roadAssets = new Map();
     this.closeups = new VehicleCloseups();
     this.motionClock = new RemoteVehicleClock();
     this.list = []; // cached array for physics/HUD iteration
@@ -50,6 +51,13 @@ export class WorldVehiclesManager {
     // meshes only once a nearby snapshot arrives, including parked vehicles.
     for (const m of metaList) {
       if (!m?.n) continue;
+      // A recycled ID can describe an entirely different vehicle class.
+      const prior = this.inactive.get(m.n);
+      if (prior && m.model && prior.carId !== m.model) {
+        this.closeups.remove(prior);
+        prior.dispose();
+        this.inactive.delete(m.n);
+      }
       const vehicle = this.byNetId.get(m.n) ?? this.inactive.get(m.n);
       if (!vehicle) {
         this.metadata.set(m.n, m);
@@ -58,13 +66,11 @@ export class WorldVehiclesManager {
       const finish = installedPaintFinish(m.upgrades);
       const decal = installedAfterhoursDecal(m.upgrades);
       const wing = installedMoonlightWing(m.model, m.upgrades);
-      if (JSON.stringify(vehicle.upgrades?.build)!==JSON.stringify(m.upgrades?.build)) {
-        this.closeups.remove(vehicle);
-      }
+      const buildChanged = JSON.stringify(vehicle.upgrades?.build) !== JSON.stringify(m.upgrades?.build);
       if ((m.color !== undefined && vehicle.colorHex !== m.color) || installedPaintFinish(vehicle.upgrades) !== finish || vehicle.appearanceDecal !== decal || (vehicle.appearanceWing ?? "stock") !== wing) {
         this.closeups.remove(vehicle);
         const color = m.color === undefined ? vehicle.colorHex : m.color;
-        const model = buildCar(vehicle.carId, { forwardAxis: "z", color, decal, wing, finish });
+        const model = buildRoadCar(this.roadAssets, vehicle.carId, { forwardAxis: "z", color, decal, wing, finish });
         batchVehicleBody(model);
         const prior = vehicle.group;
         const parent = prior.parent;
@@ -80,7 +86,10 @@ export class WorldVehiclesManager {
         vehicle.group.rotation.order = "YXZ";
         if (parent) parent.add(vehicle.group);
         vehicle.syncTransform();
+      } else if (buildChanged) {
+        this.closeups.remove(vehicle);
       }
+      if (m.engineLocked !== undefined) vehicle.engineLocked = Boolean(m.engineLocked);
       vehicle.storyUnavailable = Boolean(m.storyUnavailable);
       vehicle.ownedVehicleId = m.ownedVehicleId || null;
       vehicle.upgrades = m.upgrades || null;
@@ -94,7 +103,7 @@ export class WorldVehiclesManager {
     for (const id of removed) {
       const v = this.byNetId.get(id);
       if (!v) continue;
-      this.closeups.remove(v);
+      this.closeups.remove(v, !v.sinking);
       v.bumpTip = null;
       this.group.remove(v.group);
       v.yachtWake?.clear();
@@ -131,7 +140,7 @@ export class WorldVehiclesManager {
         v.riderDead = Boolean(sv.rd);
         v.syncTransform();
       } else {
-        const built = buildCar(m.model, { forwardAxis: "z", color: m.color, decal: installedAfterhoursDecal(m.upgrades), wing: installedMoonlightWing(m.model, m.upgrades), finish: installedPaintFinish(m.upgrades) });
+        const built = buildRoadCar(this.roadAssets, m.model, { forwardAxis: "z", color: m.color, decal: installedAfterhoursDecal(m.upgrades), wing: installedMoonlightWing(m.model, m.upgrades), finish: installedPaintFinish(m.upgrades) });
         batchVehicleBody(built);
         v = new DrivableVehicle({
           map: this.map,
@@ -164,6 +173,7 @@ export class WorldVehiclesManager {
     // Avoid rebuilding cars that briefly cross the visibility boundary.
     while (this.inactive.size > 40) {
       const id = this.inactive.keys().next().value;
+      this.closeups.remove(this.inactive.get(id));
       this.inactive.get(id).dispose();
       this.inactive.delete(id);
     }

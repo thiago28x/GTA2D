@@ -273,6 +273,7 @@ export class SkyWeatherSystem {
     this.group = new THREE.Group();
     this.group.name = "SkyWeatherSystem";
     this.elapsedTime = 0;
+    this.pendingDrift = 0;
 
     // 1. Sky Dome (follows camera position, always inside perspective far=500)
     this.skyUniforms = {
@@ -386,6 +387,17 @@ export class SkyWeatherSystem {
     }
   }
 
+  // Only the sky leaves the hidden exterior during open-air room visits.
+  // The outdoor clock supplies fresh uniforms on the first frame back.
+  setRoomSky(scene, atmosphere) {
+    const active = Boolean(atmosphere);
+    const parent = active ? scene : this.scene;
+    if (!active && this.group.parent === parent) return;
+    if (this.group.parent !== parent) parent.add(this.group);
+    if (active) this.setAtmosphere(atmosphere);
+    for (const { mesh } of this.clouds) mesh.frustumCulled = active;
+  }
+
   /** Apply time-of-day sky gradient & cloud palette colors. */
   setAtmosphere({
     zenithColor,
@@ -427,15 +439,23 @@ export class SkyWeatherSystem {
   }
 
   /** Advance cloud drift and anchor sky/clouds seamlessly to the active camera. */
-  update(dt, camera, { isOverview = false } = {}) {
+  advanceTime(dt) {
     const elapsed = Math.max(0, Number(dt) || 0);
     this.elapsedTime += elapsed;
+    this.pendingDrift += elapsed;
+  }
+
+  update(dt, camera, { isOverview = false } = {}) {
+    const step = Math.max(0, Number(dt) || 0);
+    this.elapsedTime += step;
     this.skyUniforms.uTime.value = this.elapsedTime;
 
     // Hide sky dome & clouds in top-down orthographic map overview so they never obstruct the island
     this.skyDome.visible = !isOverview;
     this.cloudsGroup.visible = !isOverview;
     if (!camera || isOverview) return;
+    const elapsed = step + this.pendingDrift;
+    this.pendingDrift = 0;
 
     const camPos = camera.position;
     this.skyDome.position.copy(camPos);

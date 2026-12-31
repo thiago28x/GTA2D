@@ -701,7 +701,7 @@ export const PRESETS = {
     },
     // Every copy gets a real rideable bike/BMX/Wespa parked out back.
     defaultParkingSpots: [
-      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: -Math.PI / 2, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
     ],
     roofStyle: "shingles",
     features: {
@@ -763,7 +763,7 @@ export const PRESETS = {
     },
     // Every copy gets a real rideable bike/BMX/Wespa parked out back.
     defaultParkingSpots: [
-      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: 0, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
+      { id: "bike-spot", offset: [-0.6, -3.4], headingOffset: -Math.PI / 2, label: "Bike Spot", allowedCategories: [], allowedModels: ["bicycle", "bmxBike", "scooter"], spawnChance: 1, respawnDelay: 60 },
     ],
   },
 
@@ -1228,10 +1228,10 @@ export const PRESETS = {
   tidal_wave_mall: {
     archetype: "waveMall",
     category: "landmarks",
-    label: "Tidal Wave Mall",
+    label: "Tidal Wave · Aqua Paradise",
     signText: "TIDAL WAVE",
     seed: 912,
-    palette: { ...PALETTES.colonyDeco, wall: "#f4dec0", roof: "#76d1c9", door: "#ee796c" },
+    palette: { ...PALETTES.colonyDeco, wall: "#e0f7ff", roof: "#6ed7dc", door: "#267eae" },
     roofStyle: "flat",
     features: { yardBase: false },
   },
@@ -2381,10 +2381,7 @@ export function generateRecipeFromSeed(seed, archetype = null) {
   if (archetype === "beigeCompliance") {
     return { ...structuredClone(PRESETS.beige_compliance), seed };
   }
-  if (archetype === "waveMall") {
-    const palette = structuredClone(pick(rng, Object.values(PALETTES)));
-    return { ...structuredClone(PRESETS.tidal_wave_mall), seed, palette };
-  }
+  if (archetype === "waveMall") return { ...structuredClone(PRESETS.tidal_wave_mall), seed };
   const allArchetypes = [
     "bungalow",
     "porchCottage",

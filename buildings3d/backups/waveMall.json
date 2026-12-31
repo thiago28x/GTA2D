@@ -1,0 +1,36 @@
+{
+  "archetype": "waveMall",
+  "category": "landmarks",
+  "label": "Tidal Wave Mall",
+  "signText": "TIDAL WAVE",
+  "seed": 912,
+  "palette": {
+    "name": "colonyDeco",
+    "wall": "#f4dec0",
+    "roof": "#76d1c9",
+    "roofTrim": "#2e8a94",
+    "carportRoof": "#d9e0d8",
+    "carportPost": "#faf6ec",
+    "door": "#ee796c",
+    "awning": "#2e8a94",
+    "awningTrim": "#2e8a94",
+    "shutter": "#2e8a94",
+    "chimney": "#ebe2cc",
+    "foundation": "#949188",
+    "porchWood": "#a87043",
+    "porchRoof": "#e3e6de",
+    "railColor": "#faf6ec",
+    "deckWood": "#a87043",
+    "stiltWood": "#734a2b",
+    "rustPatch": "#a86239",
+    "bumpWood": "#a87043",
+    "signBg": "#f4f1e6",
+    "signText": "#c22e3e",
+    "signBorder": "#c22e3e",
+    "chairSeat": "#f2f4f6"
+  },
+  "roofStyle": "flat",
+  "features": {
+    "yardBase": false
+  }
+}

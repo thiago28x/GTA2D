@@ -56,6 +56,7 @@ export class NetClient {
     onChatControl,
     onPlayerEvent,
     onServerVersion,
+    onWorldClock,
     onProtocolMismatch,
     onStatusChange,
     onAuthClosed,
@@ -89,6 +90,7 @@ export class NetClient {
     this.onChatHistory = onChatHistory || (() => {});
     this.onPlayerEvent = onPlayerEvent || (() => {});
     this.onServerVersion = onServerVersion || (() => {});
+    this.onWorldClock = onWorldClock || (() => {});
     this.onProtocolMismatch = onProtocolMismatch || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
@@ -345,6 +347,8 @@ export class NetClient {
         this.onPlayerEvent(msg);
       } else if (msg.type === S2C.SERVER_VERSION) {
         this.onServerVersion(msg);
+      } else if (msg.type === S2C.WORLD_CLOCK) {
+        this.onWorldClock(msg);
       }
     });
 
@@ -564,13 +568,19 @@ export class NetClient {
     return true;
   }
 
+  sendDevWorldTime(worldTime) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.DEV_WORLD_TIME, worldTime }));
+    return true;
+  }
+
   sendMissionAction(action, missionId, choice = null) {
     if (!this.isOnline) return false;
     const interaction = action === "interact" || action === "choose";
     if (interaction && this.visitId) this.flushInteriorInput();
     this.ws.send(encodeMessage({
       type: C2S.MISSION_ACTION, action, missionId,
-      ...(choice?.requestId && ["phone_resume","phone_restart","phone_start"].includes(action) ? {requestId:choice.requestId} : {}),
+      ...(choice?.requestId && ["phone_resume","phone_restart","phone_start","phone_reset"].includes(action) ? {requestId:choice.requestId} : {}),
       ...(choice && interaction ? {
         stepId: choice.stepId,
         ...(action === "choose" ? { optionId: choice.optionId } : {}),

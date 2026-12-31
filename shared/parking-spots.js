@@ -101,8 +101,10 @@ export function pierParkingSpot(spot) {
   };
 }
 
+export const PIER_BOAT_SPAWN_CHANCE = 0.9;
+
 export const PIER_PARKING_PRESETS = Object.freeze([
-  { id: "pierBoat", label: "Boat Berth", allowedCategories: ["watercraft"], allowedModels: [], spawnChance: 0.5, respawnDelay: 0 },
+  { id: "pierBoat", label: "Boat Berth", allowedCategories: ["watercraft"], allowedModels: [], spawnChance: PIER_BOAT_SPAWN_CHANCE, respawnDelay: 0 },
   { id: "pierSeaplane", label: "Seaplane Berth", allowedCategories: ["seaplane"], allowedModels: [], spawnChance: 0.5, respawnDelay: 20 },
 ]);
 

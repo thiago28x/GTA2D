@@ -62,7 +62,7 @@ export const SPECIAL_VEHICLE_CATALOG = [
   { id: "monsterTruck", name: "Grave Bigger Monster Truck", label: "51. Grave Bigger Monster Truck", length: 3.9, width: 2.7, height: 2.2, color: "#6a2a9e" },
   LIMOUSINE,
   { id: "lowrider", name: "Chevre Impaled '64 Lowrider", label: "53. Chevre Impaled '64 Lowrider", length: 3.8, width: 1.6, height: 0.95, color: "#8e1f6e" },
-  { id: "hotRod", name: "Fjord Deuce Hot Rod", label: "54. Fjord Deuce Hot Rod", length: 3.4, width: 1.6, height: 1.25, color: "#c22222" },
+  { id: "hotRod", name: "Deuce Hot Rod", label: "54. Deuce Hot Rod", length: 3.4, width: 1.6, height: 1.25, color: "#c22222" },
   { id: "classicBeetle", name: "Folkswagen Bug", label: "55. Folkswagen Bug", length: 3.0, width: 1.5, height: 1.25, color: "#58b8c8" },
   { id: "goKart", name: "Phony Kart Go-Kart", label: "56. Phony Kart Go-Kart", length: 1.7, width: 1.05, height: 0.75, color: "#28518f" },
   { id: "bmxBike", name: "BM-Ex Bike", label: "57. BM-Ex Bike", length: 1.5, width: 0.55, height: 0.95, color: "#e8641b" },

@@ -82,7 +82,9 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply,unlocked=fals
       }
       threads = [...byId.values()];
     }
-    const [devices] = await sql`SELECT count(*)::int AS count FROM waifu_push_devices WHERE player_id=${player}`;
+    const [devices] = await sql`SELECT
+      (SELECT count(*)::int FROM waifu_push_devices WHERE player_id=${player}) +
+      (SELECT count(*)::int FROM waifu_push_fcm_devices WHERE player_id=${player}) AS count`;
     return {
       consent:unlocked ? true : Boolean(state?.consent_at),
       paid:unlocked ? true : waifuPaid(state),
@@ -124,6 +126,7 @@ export function createWaifuChat({sql,ai,notify,generate=waifuReply,unlocked=fals
           COALESCE(next_checkin, now()+INTERVAL '8 hours') ELSE NULL END WHERE player_id=${player}`;
       if (!consent) {
         await tx`DELETE FROM waifu_push_devices WHERE player_id=${player}`;
+        await tx`DELETE FROM waifu_push_fcm_devices WHERE player_id=${player}`;
         // Turning consent back on cannot resurrect a previously canceled AI job.
         // The attempt remains counted against the service budget, not the demo.
         await tx`UPDATE waifu_requests SET status='failed'

@@ -5,6 +5,8 @@ import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import {
   GENERIC_PARKING_SPAWN_CHANCE,
+  PIER_BOAT_SPAWN_CHANCE,
+  PIER_PARKING_PRESETS,
   SPECIAL_PARKING_SPAWN_CHANCE,
   getAllowedVehicleIdsForSpot,
   getDefaultParkingSpotsForAssetType,
@@ -57,6 +59,8 @@ describe("Parking spots system", () => {
       expect(s.spawnChance).toBe(SPECIAL_PARKING_SPAWN_CHANCE);
     }
     expect(GENERIC_PARKING_SPAWN_CHANCE).toBe(0.35);
+    expect(PIER_BOAT_SPAWN_CHANCE).toBe(0.9);
+    expect(PIER_PARKING_PRESETS.find(p => p.id === "pierBoat").spawnChance).toBe(0.9);
   });
 
   test("schema preserves omitted (null/inherit), explicit empty array (cleared), and custom spots", () => {

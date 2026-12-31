@@ -136,7 +136,14 @@ function prefIndex(kinds,kind){
   const i=kinds.indexOf(kind);
   return i<0?12:i;
 }
-export function landmarkGuestCast(type,room){
+// Nightlife uses a wide variety of the existing adult party/evening
+// presets without changing the normal street roster or the crew.
+const lateVenueLooks=Object.freeze({
+  badInfluence:["landmark_neon_dancer","landmark_neon_satin","fishnet_clubber","goth_baddie","y2k_party","rave_girl","neon_club","night_clubber","miami_glam","diva_noite"],
+  velvetHour:["landmark_velvet_guest","landmark_jade_guest","casino_dress_velvet_emerald","casino_dress_velvet_ruby","casino_dress_deco_gold","casino_dress_wrap_amethyst","modelo_fashion","diva_noite","miami_glam"],
+  clubMarea:["landmark_marea_dancer","garota_cidade","miami_glam","modelo_fashion","night_clubber","diva_noite","sailor_girl","y2k_party"],
+});
+export function landmarkGuestCast(type,room,{night=false}={}){
   const roster=LANDMARK_CAST_PLANS[type];
   if(!roster)return [];
   const marks=landmarkSpots(room), taken=[], actors=[];
@@ -154,7 +161,8 @@ export function landmarkGuestCast(type,room){
   const prospects=marks.filter(s=>!s.role);
   const amount=Math.min(Math.round(prospects.length*.69),roster.count);
   // Keep each venue character distinctive: use every eligible look before repeating.
-  const lookPool=[...new Set([...roster.looks,...actorColors])];
+  const party=night?lateVenueLooks[type]:null;
+  const lookPool=[...new Set([...(party??[]),...roster.looks,...actorColors])];
   const guestLooks=new Map();
   for(let i=0;i<amount;i++){
     const wish=roster.preferred[i%roster.preferred.length];
@@ -171,7 +179,10 @@ export function landmarkGuestCast(type,room){
       const nearby=actors.reduce((n,a)=>n+(a.presetId===id?Math.max(0,1-distance(a,pick.position)/6):0),0);
       return count*12+nearby*3+(id===preferred?0:roster.looks.includes(id)?0.35:0.7);
     };
-    const presetId=lookPool.reduce((best,id)=>cost(id)<cost(best)?id:best,lookPool[0]);
+    // Two of every three late-night guest positions use evening looks;
+    // retain other patrons, staff, and the venue's own activities.
+    const pool=party&&i%3!==2?party:lookPool;
+    const presetId=pool.reduce((best,id)=>cost(id)<cost(best)?id:best,pool[0]);
     guestLooks.set(presetId,(guestLooks.get(presetId)??0)+1);
     actors.push({id:type+"/guest/"+i,name:locals[(i+type.length)%locals.length],presetId,
       role:"Guest",vendor:false,landmarkGuest:true,ambientOnly:true,landmarkSpot:pick.id,preferred:wish,

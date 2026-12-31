@@ -22150,7 +22150,7 @@
             0,
             6
           ],
-          "headingOffset": 0,
+          "headingOffset": -1.571,
           "label": "Bike Spot",
           "allowedCategories": [],
           "allowedModels": [
@@ -38251,6 +38251,70 @@
       "scale": 1,
       "assetType": "house:tidal_wave_mall",
       "seed": 19744
+    },
+    {
+      "id": "nightlife-bench-neonBar",
+      "source": "added",
+      "name": "Nightlife bench - neonBar",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        -37.77,
+        0,
+        72.65
+      ],
+      "rotY": -4.515,
+      "scale": 0.76,
+      "assetType": "house:rh-bench",
+      "seed": 82000
+    },
+    {
+      "id": "nightlife-bench-clubMarea",
+      "source": "added",
+      "name": "Nightlife bench - clubMarea",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        55.66,
+        0,
+        -16.1
+      ],
+      "rotY": 1.394,
+      "scale": 0.76,
+      "assetType": "house:rh-bench",
+      "seed": 82001
+    },
+    {
+      "id": "nightlife-bench-badInfluence",
+      "source": "added",
+      "name": "Nightlife bench - badInfluence",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        76.38,
+        0,
+        -33.34
+      ],
+      "rotY": 1.571,
+      "scale": 0.76,
+      "assetType": "house:rh-bench",
+      "seed": 82002
+    },
+    {
+      "id": "nightlife-bench-velvetHour",
+      "source": "added",
+      "name": "Nightlife bench - velvetHour",
+      "category": "flat",
+      "deleted": false,
+      "pos": [
+        122.09,
+        0,
+        -28.29
+      ],
+      "rotY": 3.473,
+      "scale": 0.76,
+      "assetType": "house:rh-bench",
+      "seed": 82003
     }
   ],
   "population": {
@@ -38263,6 +38327,528 @@
         "preset": "bouncer_club",
         "schedule": "always",
         "behavior": "stand"
+      },
+      {
+        "id": "nightlife-midnightBar-1",
+        "x": 1.81,
+        "z": 59.62,
+        "heading": -2.947,
+        "preset": "night_clubber",
+        "schedule": "always",
+        "behavior": "sit"
+      },
+      {
+        "id": "nightlife-midnightBar-2",
+        "x": 3.08,
+        "z": 58.87,
+        "heading": -0.6517984652565884,
+        "preset": "diva_noite",
+        "schedule": "always",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-midnightBar-3",
+        "x": -4.53,
+        "z": 61.61,
+        "heading": -2.094395102393194,
+        "preset": "modelo_fashion",
+        "schedule": "night",
+        "behavior": "smoke"
+      },
+      {
+        "id": "nightlife-midnightBar-4",
+        "x": -5.32,
+        "z": 60.25,
+        "heading": 0,
+        "preset": "fishnet_clubber",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-midnightBar-5",
+        "x": -6.11,
+        "z": 61.61,
+        "heading": 2.094395102393194,
+        "preset": "garota_cidade",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-midnightBar-6",
+        "x": -1.35,
+        "z": 54.24,
+        "heading": -1.5707963267948966,
+        "preset": "neon_club",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-midnightBar-7",
+        "x": -3.17,
+        "z": 54.24,
+        "heading": 1.5707963267948966,
+        "preset": "y2k_party",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-tikiBar-1",
+        "x": -75.45,
+        "z": -17.69,
+        "heading": 0.229,
+        "preset": "sailor_girl",
+        "schedule": "always",
+        "behavior": "sit"
+      },
+      {
+        "id": "nightlife-tikiBar-2",
+        "x": -74.53,
+        "z": -19.74,
+        "heading": -0.6781966344706031,
+        "preset": "lucia_casual",
+        "schedule": "always",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-tikiBar-3",
+        "x": -66.89,
+        "z": -18.24,
+        "heading": -2.094395102393201,
+        "preset": "bikini_lilas",
+        "schedule": "night",
+        "behavior": "smoke"
+      },
+      {
+        "id": "nightlife-tikiBar-4",
+        "x": -67.68,
+        "z": -19.61,
+        "heading": 0,
+        "preset": "resort_sunhat",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-tikiBar-5",
+        "x": -68.47,
+        "z": -18.24,
+        "heading": 2.0943951023931975,
+        "preset": "y2k_party",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-tikiBar-6",
+        "x": -65.27,
+        "z": -20.34,
+        "heading": 3.141592653589793,
+        "preset": "bikini_coral",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-tikiBar-7",
+        "x": -65.27,
+        "z": -22.16,
+        "heading": 0,
+        "preset": "night_clubber",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-fishBar-1",
+        "x": 47.79,
+        "z": -38.34,
+        "heading": -0.273,
+        "preset": "sailor_girl",
+        "schedule": "always",
+        "behavior": "sit"
+      },
+      {
+        "id": "nightlife-fishBar-2",
+        "x": 54.47,
+        "z": -38.55,
+        "heading": 3.141592653589793,
+        "preset": "lucia_casual",
+        "schedule": "night",
+        "behavior": "smoke"
+      },
+      {
+        "id": "nightlife-fishBar-3",
+        "x": 55.26,
+        "z": -39.92,
+        "heading": -1.0471975511965996,
+        "preset": "garota_cidade",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-fishBar-4",
+        "x": 53.69,
+        "z": -39.92,
+        "heading": 1.0471975511965996,
+        "preset": "modelo_fashion",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-fishBar-5",
+        "x": 46.55,
+        "z": -40.16,
+        "heading": 3.141592653589793,
+        "preset": "night_clubber",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-neonBar-1",
+        "x": -36.67,
+        "z": 72.75,
+        "heading": 1.7681853071795868,
+        "preset": "fishnet_clubber",
+        "schedule": "always",
+        "behavior": "sit"
+      },
+      {
+        "id": "nightlife-neonBar-2",
+        "x": -39.11,
+        "z": 71.94,
+        "heading": 0.9526637456461203,
+        "preset": "night_clubber",
+        "schedule": "always",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-neonBar-3",
+        "x": -44.7,
+        "z": 73.34,
+        "heading": 3.141592653589793,
+        "preset": "diva_noite",
+        "schedule": "night",
+        "behavior": "smoke"
+      },
+      {
+        "id": "nightlife-neonBar-4",
+        "x": -43.91,
+        "z": 71.97,
+        "heading": -1.0471975511965996,
+        "preset": "neon_club",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-neonBar-5",
+        "x": -45.49,
+        "z": 71.97,
+        "heading": 1.0471975511965996,
+        "preset": "rave_girl",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-neonBar-6",
+        "x": -39.17,
+        "z": 70.39,
+        "heading": -1.0471975511965996,
+        "preset": "garota_cidade",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-neonBar-7",
+        "x": -40.75,
+        "z": 71.3,
+        "heading": 2.094395102393194,
+        "preset": "y2k_party",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-neonBar-8",
+        "x": -37.04,
+        "z": 76.86,
+        "heading": 3.141592653589793,
+        "preset": "modelo_fashion",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-clubMarea-1",
+        "x": 56.65,
+        "z": -15.61,
+        "heading": 1.394,
+        "preset": "landmark_marea_dancer",
+        "schedule": "always",
+        "behavior": "sit"
+      },
+      {
+        "id": "nightlife-clubMarea-2",
+        "x": 54.23,
+        "z": -14.72,
+        "heading": 2.2219016232050506,
+        "preset": "garota_cidade",
+        "schedule": "always",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-clubMarea-3",
+        "x": 51.86,
+        "z": -14.2,
+        "heading": -2.0943951023931957,
+        "preset": "diva_noite",
+        "schedule": "night",
+        "behavior": "smoke"
+      },
+      {
+        "id": "nightlife-clubMarea-4",
+        "x": 51.07,
+        "z": -15.57,
+        "heading": 0,
+        "preset": "miami_glam",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-clubMarea-5",
+        "x": 50.28,
+        "z": -14.2,
+        "heading": 2.0943951023931957,
+        "preset": "modelo_fashion",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-clubMarea-6",
+        "x": 46.53,
+        "z": -14.13,
+        "heading": -2.6179938779914966,
+        "preset": "night_clubber",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-clubMarea-7",
+        "x": 45.62,
+        "z": -15.71,
+        "heading": 0.5235987755982967,
+        "preset": "sailor_girl",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-clubMarea-8",
+        "x": 45.97,
+        "z": -17.43,
+        "heading": -1.0471975511965996,
+        "preset": "y2k_party",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-clubMarea-9",
+        "x": 44.4,
+        "z": -16.52,
+        "heading": 2.094395102393194,
+        "preset": "neon_club",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-1",
+        "x": 77.44,
+        "z": -33.03,
+        "heading": 1.571,
+        "preset": "landmark_neon_dancer",
+        "schedule": "always",
+        "behavior": "sit"
+      },
+      {
+        "id": "nightlife-badInfluence-2",
+        "x": 75.36,
+        "z": -31.82,
+        "heading": 2.4288744562381472,
+        "preset": "fishnet_clubber",
+        "schedule": "always",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-3",
+        "x": 71.81,
+        "z": -31.36,
+        "heading": -2.094395102393201,
+        "preset": "landmark_neon_satin",
+        "schedule": "night",
+        "behavior": "smoke"
+      },
+      {
+        "id": "nightlife-badInfluence-4",
+        "x": 71.02,
+        "z": -32.73,
+        "heading": 0,
+        "preset": "y2k_party",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-5",
+        "x": 70.23,
+        "z": -31.36,
+        "heading": 2.0943951023931975,
+        "preset": "rave_girl",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-6",
+        "x": 65.44,
+        "z": -32.15,
+        "heading": 3.141592653589793,
+        "preset": "neon_club",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-7",
+        "x": 65.44,
+        "z": -33.97,
+        "heading": 0,
+        "preset": "night_clubber",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-8",
+        "x": 62.51,
+        "z": -32.61,
+        "heading": -2.094395102393194,
+        "preset": "diva_noite",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-9",
+        "x": 61.72,
+        "z": -33.97,
+        "heading": 0,
+        "preset": "modelo_fashion",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-10",
+        "x": 60.93,
+        "z": -32.61,
+        "heading": 2.094395102393194,
+        "preset": "garota_cidade",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-11",
+        "x": 73.17,
+        "z": -34.3,
+        "heading": -1.5707963267948966,
+        "preset": "landmark_neon_dancer",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-badInfluence-12",
+        "x": 71.35,
+        "z": -34.3,
+        "heading": 1.5707963267948966,
+        "preset": "rave_girl",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-velvetHour-1",
+        "x": 122.04,
+        "z": -29.39,
+        "heading": -2.8101853071795864,
+        "preset": "landmark_velvet_guest",
+        "schedule": "always",
+        "behavior": "sit"
+      },
+      {
+        "id": "nightlife-velvetHour-2",
+        "x": 121.77,
+        "z": -26.98,
+        "heading": 2.743483364962606,
+        "preset": "landmark_jade_guest",
+        "schedule": "always",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-velvetHour-3",
+        "x": 125.09,
+        "z": -27.87,
+        "heading": 3.141592653589793,
+        "preset": "diva_noite",
+        "schedule": "night",
+        "behavior": "smoke"
+      },
+      {
+        "id": "nightlife-velvetHour-4",
+        "x": 125.88,
+        "z": -29.23,
+        "heading": -1.0471975511965959,
+        "preset": "modelo_fashion",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-velvetHour-5",
+        "x": 124.3,
+        "z": -29.23,
+        "heading": 1.0471975511965925,
+        "preset": "casino_dress_deco_gold",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-velvetHour-6",
+        "x": 120.78,
+        "z": -28.79,
+        "heading": -1.0471975511965959,
+        "preset": "casino_dress_velvet_emerald",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-velvetHour-7",
+        "x": 119.21,
+        "z": -27.88,
+        "heading": 2.0943951023931975,
+        "preset": "night_clubber",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-velvetHour-8",
+        "x": 114.66,
+        "z": -17.69,
+        "heading": -2.6179938779914966,
+        "preset": "garota_cidade",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-velvetHour-9",
+        "x": 114.66,
+        "z": -19.27,
+        "heading": -0.5235987755982967,
+        "preset": "casino_dress_wrap_amethyst",
+        "schedule": "night",
+        "behavior": "chat"
+      },
+      {
+        "id": "nightlife-velvetHour-10",
+        "x": 113.3,
+        "z": -18.48,
+        "heading": 1.5707963267948966,
+        "preset": "miami_glam",
+        "schedule": "night",
+        "behavior": "chat"
       }
     ],
     "humans": {},

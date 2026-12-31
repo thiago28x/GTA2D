@@ -368,7 +368,7 @@ export class MissionService {
   // Phone navigation is explicit and acknowledged. A resume never replaces
   // the current attempt; restart discards only that attempt, not its receipt,
   // prior chapter completions, actual wanted level or the player's location.
-  phoneAction(player, message) {
+  phoneAction(player, message, resetForPlaytest = null) {
     const session=player.missions, {runner,pending,completed}=session;
     const {action,missionId,requestId}=message;
     if(typeof requestId!=="string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(requestId) ||
@@ -399,6 +399,13 @@ export class MissionService {
     if(player.pendingRespawn||player.storyFreeze)return reply(false,"SCENE_ACTIVE");
     const mission=runner.catalog.find(m=>m.id===missionId);
     if(!mission||this.missingAnchor(player,mission))return reply(false,"UNAVAILABLE");
+    if (action === "phone_reset") {
+      if (!resetForPlaytest || !this.view(player).catalog.some(entry => entry.id === missionId)) return reply(false,"UNAVAILABLE");
+      const result = resetForPlaytest();
+      if (!result.ok) return reply(false, player.interior ? "EXIT_BUILDING" : "UNAVAILABLE");
+      session.venueReaction = session.martaReaction = null;
+      return reply(true);
+    }
     if(old?.status==="active"&&(action!=="phone_restart"||old.mission.id!==missionId))return reply(false,"ANOTHER_MISSION");
     if(action==="phone_restart"&&(!old||old.mission.id!==missionId||!["active","failed","abandoned"].includes(old.status)))return reply(false,"NOT_ACTIVE");
     const fare=this.live&&repeatableFare(session,mission);

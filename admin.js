@@ -468,6 +468,7 @@ import { CHANGELOG } from "./shared/changelog.js";
     }
     actions.appendChild(act("Kick",()=>api("POST",path+"/kick").then(()=>say("Kicked "+u.username+".",true)),"",{group}));
     actions.appendChild(act("Logout",()=>api("POST",path+"/logout").then(()=>say("Ended login sessions for "+u.username+".",true)),"",{group}));
+    if(localAccess && config.localUserDeletion === true) actions.appendChild(act("Delete user",()=>api("DELETE",path).then(()=>{userDrafts.delete(u.id);say("Deleted "+u.username+".",true);}),"btn-danger",{group}));
     actions.appendChild(missionPicker(u,canJumpMissions));if(group.busy)disableGroup(group);tr.appendChild(actions);return tr;
   }
 

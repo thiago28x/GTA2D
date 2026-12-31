@@ -52,6 +52,7 @@ import { BEACH_SHOWER_ASSET } from "../shared/beach-shower.js";
 import { createVariationRng, varyPaletteAccents } from "../buildings3d/variations.js";
 import { withViceKeyExterior } from "../buildings3d/vice-key-building-looks.js";
 import { withShopMassing } from "../shared/shop-massing.js";
+import { assetSearchTags } from "../shared/asset-search-tags.js";
 
 export function rngFromSeed(seed) {
   return createVariationRng(seed);
@@ -77,7 +78,7 @@ function varyPresetRecipe(base, seed) {
   const rng = rngFromSeed(seed);
   recipe.seed = seed;
   // These storefronts & civic landmarks keep their branded colors on every placement.
-  if (["donutShop", "midnightBar", "luckyTideCasino", "viceLandmark", "waterTower", "pelicanBank", "gatorGals", "melons", "tacoTantrum", "cluckTilDawn", "floridaSuburban", "noQuestionsStorage", "humanToast", "suddenFoam", "beigeCompliance", "sofaKingTired", "almostNewAuto", "refundPelican", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
+  if (["donutShop", "midnightBar", "luckyTideCasino", "waveMall", "viceLandmark", "waterTower", "pelicanBank", "gatorGals", "melons", "tacoTantrum", "cluckTilDawn", "floridaSuburban", "noQuestionsStorage", "humanToast", "suddenFoam", "beigeCompliance", "sofaKingTired", "almostNewAuto", "refundPelican", "ammuNation", "policePrecinct", "hospital", "civicStation"].includes(base.archetype)
     || base.commercial?.variant === "sevenEleven") {
     return recipe;
   }
@@ -125,7 +126,7 @@ function buildingPresetsForCategory(catId) {
 const HARBOR_BAR_IDS = new Set(["club", "taproom"]);
 const VICE_KEY_BEACH_COLOR_PROPS = new Set(["beachUmbrellaSet", "dockBuoyRope", "fishCleaningTable"]);
 
-export const ASSETS = [
+const ASSET_SECTIONS = [
   {
     section: "Detailed homes",
     items: Object.entries(PRESETS).filter(([,base])=>DETAILED_HOME_ARCHETYPES.has(base.archetype))
@@ -321,6 +322,15 @@ export const ASSETS = [
     })],
   },
 ];
+
+const withSearchTags = (item) => {
+  const tags = assetSearchTags(item.type);
+  return tags.length ? { ...item, tags } : item;
+};
+export const ASSETS = ASSET_SECTIONS.map(section => ({
+  ...section,
+  items: section.items.map(withSearchTags),
+}));
 
 // Keep the palette separate from the road-populate categories. Regional and
 // detailed variants can move in the UI without entering unrelated pools.

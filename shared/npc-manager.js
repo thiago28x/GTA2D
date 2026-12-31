@@ -1,4 +1,5 @@
 import { roomAmbientHabitats } from "./ambient-life-habitats.js";
+import { nearestAmbientBench, BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
 import { createAmbientLife } from "./ambient-life.js";
 import { createFixedNpcTrafficCandidates } from "./npc-traffic-candidates.js";
 import { staticColliderCursor } from "./static-collider-index.js";
@@ -21,6 +22,7 @@ import {
   pickNightWorkerLine,
 } from "./night-workers.js";
 import { VEHICLE_STATE } from "./protocol.js";
+import { canPlayerMoveTo } from "./player-physics.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { pickDriverPreset } from "./driver-profiles.js";
 import { createEjection } from "./ejection.js";
@@ -157,13 +159,25 @@ function stepCivilianApproach(npc, dt, ctx) {
   if (prev) prev.cooldown = Math.max(0, prev.cooldown - dt);
   if (!trigger) {
     if (prev) {
-      prev.active = false;
-      prev.ignored = false;
+      const observer = ctx.observers.find((obs) => obs?.id === prev.target && obs.vehicle && !obs.interior && !obs.pendingRespawn && !obs.companionQuiet);
+      if (!observer || dist2D(observer.x, observer.z, npc.x, npc.z) > NIGHT_WORKER_RADII.release) {
+        prev.active = false;
+        prev.ignored = false;
+      } else if (!prev.ignored) {
+        prev.hold = 0;
+      }
     }
     return false;
   }
   const { obs, approach } = trigger;
   const { verdict, reason } = approach;
+  const sameEncounter = prev?.active && prev.target === obs.id && prev.reason === reason;
+  const freshHonk = Boolean(obs.honking) && !prev?.honking && prev?.ignored;
+  if (sameEncounter && !freshHonk) {
+    prev.honking = Boolean(obs.honking);
+    if (prev.ignored || prev.hold <= 0) return false;
+    prev.hold = Math.max(0, prev.hold - dt);
+  }
   if (verdict === "reject" && !obs.honking) {
     const sameApproach = prev?.active && prev.target === obs.id && prev.reason === reason;
     if (sameApproach && prev.ignored) return false;
@@ -190,15 +204,17 @@ function stepCivilianApproach(npc, dt, ctx) {
     const cooldown = verdict === "reject"
       ? NIGHT_WORKER_TIMERS.rejectReactionLineCooldown
       : NIGHT_WORKER_TIMERS.reactionLineCooldown;
-    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown, lastLine: text };
+    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown, lastLine: text, hold: verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold, honking: Boolean(obs.honking) };
     ctx.onNightWorkerLine?.({ npc, kind: pose, reason, text });
   } else if (prev) {
     prev.active = true;
     prev.ignored = false;
     prev.target = obs.id;
     prev.reason = reason;
+    if (!sameEncounter || freshHonk) prev.hold = verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold;
+    prev.honking = Boolean(obs.honking);
   } else {
-    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown: 0, lastLine: null };
+    npc.socialApproach = { active: true, ignored: false, target: obs.id, reason, cooldown: 0, lastLine: null, hold: verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold, honking: Boolean(obs.honking) };
   }
   return true;
 }
@@ -696,7 +712,17 @@ registerRoutine({
       }
     }
 
-    const trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
+    let trigger = honkMatch ?? pullUpMatch ?? onFootMatch;
+    if (st.completedApproach) {
+      const observer = observers.find((obs) => obs?.id === st.completedApproach.id && !obs.interior && !obs.pendingRespawn && !obs.companionQuiet);
+      if (!observer || dist2D(observer.x, observer.z, npc.x, npc.z) > NIGHT_WORKER_RADII.release) st.completedApproach = null;
+    }
+    if (trigger && st.completedApproach) {
+      const approach = trigger.approach ?? companionVehicleApproach(trigger.obs, ctx.map);
+      if (st.completedApproach.id === trigger.obs.id && st.completedApproach.reason === approach.reason) trigger = null;
+      else st.completedApproach = null;
+      if (st.completedApproach) st.completedApproach.honking = Boolean(honkMatch);
+    }
     if (trigger) {
       const { obs, isHonk } = trigger;
       const { verdict, reason } = trigger.approach ?? companionVehicleApproach(obs, ctx.map);
@@ -707,10 +733,17 @@ registerRoutine({
       const enteringReaction = prevPhase !== "beckon" && prevPhase !== "reject";
 
       st.phase = desiredPhase;
-      st.phaseTimer = verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold;
+      if (enteringReaction || targetChanged || reasonChanged) st.phaseTimer = verdict === "accept" ? NIGHT_WORKER_TIMERS.beckonHold : NIGHT_WORKER_TIMERS.rejectHold;
+      st.phaseTimer -= dt;
       st.reactionTargetId = obs.id;
       st.reactionVerdict = verdict;
       st.reactionReason = reason;
+
+      if (st.phaseTimer <= 0) {
+        st.completedApproach = { id: obs.id, reason, honking: Boolean(isHonk) };
+        st.phase = "idle";
+        st.phaseTimer = 0;
+      } else {
 
       const faceAngle = Math.atan2(obs.x - npc.x, obs.z - npc.z);
       npc.heading = lerpAngle(npc.heading, faceAngle, Math.min(1, dt * 8));
@@ -731,6 +764,7 @@ registerRoutine({
         ctx.onNightWorkerLine?.({ npc, kind: desiredPhase, reason, text });
       }
       return;
+      }
     }
 
     // 3) Hold current beckon / reject pose briefly after trigger ends, until player leaves.
@@ -742,6 +776,9 @@ registerRoutine({
         npc.pose = st.phase;
         npc.animPhase += dt * (st.phase === "beckon" ? 2.2 : 2.4);
         return;
+      }
+      if (trackedObs && trackedObs.d <= NIGHT_WORKER_RADII.release) {
+        st.completedApproach = { id: st.reactionTargetId, reason: st.reactionReason, honking: false };
       }
       st.phase = "idle";
       st.phaseTimer = 1.4 + ctx.rng() * 1.4;
@@ -1319,6 +1356,7 @@ export class NpcManager {
     colliders = [],
     drivableVehicles = [],
     onRiderLaunch = null,
+    authoredPopulationEnabled = true,
     seed = 2027,
     map = null,
   } = {}) {
@@ -1339,8 +1377,14 @@ export class NpcManager {
     this._shelvedDaytimeNpcs = [];
     this.beachVacancies = [];
     this._seq = 0;
-    this.authoredPopulation = normalizePopulation(map?.population);
+    this.authoredPopulation = authoredPopulationEnabled ? normalizePopulation(map?.population) : null;
     this.authoredPlan = planPopulation(this.authoredPopulation,(x,z,preset)=>this.populationSite(x,z,preset));
+    // Resolve a seated anchor once against its actual model seat. Anchors
+    // are placed on the clear approach, never inside the furniture collider.
+    for(const spec of this.authoredPlan.people)if(spec.behavior==="sit"){
+      const station=nearestAmbientBench(this.map,spec);
+      if(station&&Math.hypot(spec.x-station.front.x,spec.z-station.front.z)<=.65)spec.seat=station;
+    }
     this.authoredActors = new Map();
     this.wildlife = [];
     this.authoredNight = null;
@@ -1386,7 +1430,12 @@ export class NpcManager {
 
     // Authored people take priority within the existing civilian cap. A user
     // may explicitly place people even with the automatic road limit at zero.
-    if(this.authoredPopulation) strollers=Math.min(strollers,Math.max(0,pedestrianSettings(this.map?.pedestrians,this.map?.roads?.paths).limit-this.authoredPlan.people.length));
+    if(this.authoredPopulation){
+      // The venue crowd comes out after dark, when the existing streets
+      // already shelve 70% of civilian walkers. Do not drain daytime streets.
+      const reserve=this.authoredPlan.people.filter(p=>!(p.id.startsWith("anchor:nightlife-")&&p.schedule==="night")).length;
+      strollers=Math.min(strollers,Math.max(0,pedestrianSettings(this.map?.pedestrians,this.map?.roads?.paths).limit-reserve));
+    }
     // Space walkers by sidewalk length, independent of how densely curves are sampled.
     const { nodes, authored, spawnNodes, weightedLength } = this.network;
     if (authored && !spawnNodes.length) return this.npcs;
@@ -1527,8 +1576,11 @@ export class NpcManager {
 
   populationSite(x,z,preset) {
     if(!(preset==="wildlife_alligator"||isOnLandOrBridge(x,z,.4,this.map)))return false;
-    const radius=isWildlife(preset) ? .75 : .45;
-    const p=resolveNpcCollisions(x,z,this.colliders,radius);
+    // Human placements use the real oriented building body, rather than
+    // the generic pedestrian's conservative whole-lot AABB. This is what
+    // lets an authored actor use a real porch or clear venue apron.
+    if(!isWildlife(preset))return canPlayerMoveTo(x,z,this.colliders,[],.45,.35,{map:this.map});
+    const p=resolveNpcCollisions(x,z,this.colliders,.75);
     return Math.hypot(p.x-x,p.z-z)<.08;
   }
 
@@ -1557,22 +1609,56 @@ export class NpcManager {
       npc.heading=spec.heading;
       npc.authoredPopulation=spec;
       npc.routineState={wait:1.5};
+      if(!animal && spec.seat){
+        npc.x=spec.seat.seat.x;npc.z=spec.seat.seat.z;npc.heading=spec.seat.heading;
+        npc.pose="life:breaktime.seated";npc.animPhase=BENCH_SETTLE_SECONDS+this.rng()*7;
+        npc.routineState.seated=true;
+      }else if(!animal&&spec.behavior==="chat")npc.pose="life:gossip";
+      else if(!animal&&spec.behavior==="smoke")npc.pose="life:smoke";
       if(animal)this.wildlife.push(npc);
       this.authoredActors.set(spec.id,npc);
     }
+  }
+
+  moveAuthoredToward(npc,x,z,dt){
+    const dx=x-npc.x,dz=z-npc.z,d=Math.hypot(dx,dz);
+    if(d<.03)return;
+    const step=Math.min(d,dt*1.05),px=npc.x+dx/d*step,pz=npc.z+dz/d*step;
+    if(!this.populationSite(px,pz,npc.presetId))return;
+    npc.x=px;npc.z=pz;npc.heading=lerpAngle(npc.heading,Math.atan2(dx,dz),Math.min(1,dt*8));
   }
 
   stepAuthored(npc,dt,animal=false){
     const spec=npc.authoredPopulation;
     if(!spec)return;
     const st=npc.routineState, b=spec.bounds;
-    const stand=spec.behavior==="stand";
+    if(!animal&&spec.behavior==="sit"&&spec.seat){
+      const station=spec.seat, seat=station.seat;
+      if(st.seated&&Math.hypot(npc.x-seat.x,npc.z-seat.z)>.22){st.seated=false;st.settle=0;}
+      if(st.seated){npc.heading=station.heading;npc.pose="life:breaktime.seated";npc.animPhase+=dt;return;}
+      if(!st.settle&&Math.hypot(npc.x-spec.x,npc.z-spec.z)>.18){
+        this.moveAuthoredToward(npc,spec.x,spec.z,dt);npc.pose="walk";npc.animPhase+=dt*3;return;
+      }
+      st.settle=Math.min(BENCH_SETTLE_SECONDS,(st.settle??0)+dt);
+      const t=st.settle/BENCH_SETTLE_SECONDS, blend=t*t*(3-2*t);
+      npc.x=station.front.x+(seat.x-station.front.x)*blend;
+      npc.z=station.front.z+(seat.z-station.front.z)*blend;
+      npc.heading=station.heading;npc.pose="life:breaktime.seated";npc.animPhase=st.settle;
+      st.seated=t>=1;return;
+    }
+    const stand=spec.behavior!=="wander";
     // Return toward the anchor after a normal human dodge/panic reaction.
     if(stand){
       if(!animal&&Math.hypot(npc.x-spec.x,npc.z-spec.z)>.18){
-        moveNpcToward(npc,spec.x,spec.z,1.1,dt,this.colliders,.12,this.map);npc.pose="walk";
-      }else{npc.heading=spec.heading;npc.pose="idle";}
-      npc.animPhase+=dt*3;return;
+        this.moveAuthoredToward(npc,spec.x,spec.z,dt);npc.pose="walk";
+      }else{
+        npc.heading=spec.heading;
+        if(!animal&&spec.behavior==="chat"){
+          npc.pose=Math.floor((npc.animPhase+spec.heading*2)/5)%2?"life:gossip.listen":"life:gossip";
+        }else if(!animal&&spec.behavior==="smoke")npc.pose="life:smoke";
+        else npc.pose="idle";
+      }
+      npc.animPhase+=dt*(npc.pose.startsWith("life:")?1:3);return;
     }
     st.wait=Math.max(0,(st.wait??0)-dt);
     if(st.wait>0){npc.pose="idle";npc.animPhase+=dt;return;}

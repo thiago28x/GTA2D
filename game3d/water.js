@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { saturatedShoreBounds, SATURATED_SHORE_DISTANCE } from "./water-shore-bounds.js";
+import { buildShoreIndex, SHORE_INDEX_TEXTURE_WIDTH } from "./water-shore-index.js";
 import { OCEAN_SWELL_GLSL, WAVE_MASK_SIZE, buildWaveMaskData } from "./water-waves.js";
 import { DEFAULT_TERRAIN, DEFAULT_ROADS, MAX_COAST_EDGES, landParts } from "../shared/island-map-schema.js";
 
@@ -139,6 +140,10 @@ const OCEAN_FRAG = /* glsl */ `
   uniform bool uCoastBoundsValid;
   uniform vec4 uCoastSaturatedBounds;
   uniform highp sampler2D uEdges;
+  uniform bool uShoreIndexValid;
+  uniform highp sampler2D uShoreIndex;
+  uniform vec4 uShoreIndexGrid; // origin x/z, reciprocal cell size, columns
+  uniform int uShoreIndexRows;
 
   varying vec3 vWorldPos;
   varying float vWaveMask;
@@ -160,6 +165,28 @@ const OCEAN_FRAG = /* glsl */ `
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   }
 ${OCEAN_SWELL_GLSL}
+  vec4 shoreIndexTexel(int i) {
+    return texelFetch(uShoreIndex,
+      ivec2(i % ${SHORE_INDEX_TEXTURE_WIDTH}, i / ${SHORE_INDEX_TEXTURE_WIDTH}), 0);
+  }
+
+  void sampleShoreEdge(vec2 p, vec4 edge, bool nearest, bool parity,
+                       inout float minDistSq, inout bool inside) {
+    vec2 prev = edge.xy;
+    vec2 curr = edge.zw;
+    if (nearest) {
+      vec2 ab = curr - prev;
+      float lenSq = dot(ab, ab);
+      float t = lenSq > 1e-8 ? clamp(dot(p - prev, ab) / lenSq, 0.0, 1.0) : 0.0;
+      vec2 diff = p - (prev + t * ab);
+      minDistSq = min(minDistSq, dot(diff, diff));
+    }
+    if (parity && ((prev.y > p.y) != (curr.y > p.y))) {
+      float xInt = prev.x + (p.y - prev.y) * (curr.x - prev.x) / (curr.y - prev.y);
+      if (p.x < xInt) inside = !inside;
+    }
+  }
+
   // Exact near-shore distance. Beyond the padded coast bounds every
   // consumer is already fully saturated, so the costly edge loop cannot
   // change the final color, foam, AO, or wetland tint.
@@ -169,22 +196,30 @@ ${OCEAN_SWELL_GLSL}
          p.x > uCoastSaturatedBounds.z || p.y > uCoastSaturatedBounds.w)) {
       return ${SATURATED_SHORE_DISTANCE.toFixed(1)};
     }
+    if (uShoreIndexValid) {
+      ivec2 cell = ivec2(floor((p - uShoreIndexGrid.xy) * uShoreIndexGrid.z));
+      int cols = int(uShoreIndexGrid.w);
+      if (cell.x >= 0 && cell.y >= 0 && cell.x < cols && cell.y < uShoreIndexRows) {
+        vec4 header = shoreIndexTexel(cell.y * cols + cell.x);
+        float minDistSq = ${(SATURATED_SHORE_DISTANCE ** 2).toFixed(1)};
+        bool inside = header.z > 0.5;
+        int begin = int(header.x);
+        int end = begin + int(header.y);
+        for (int k = 0; k < ${MAX_COAST_EDGES}; k++) {
+          int at = begin + k;
+          if (at >= end) break;
+          int packedEdge = int(shoreIndexTexel(at / 4)[at % 4]);
+          vec4 edge = texelFetch(uEdges, ivec2(packedEdge / 4, 0), 0);
+          sampleShoreEdge(p, edge, (packedEdge & 1) != 0, (packedEdge & 2) != 0, minDistSq, inside);
+        }
+        return inside ? 0.0 : sqrt(minDistSq);
+      }
+    }
     float minDistSq = 1e9;
     bool inside = false;
     for (int i = 0; i < ${MAX_COAST_EDGES}; i++) {
       if (i >= uPolyCount) break;
-      vec4 edge = texelFetch(uEdges, ivec2(i, 0), 0);
-      vec2 prev = edge.xy;
-      vec2 curr = edge.zw;
-      vec2 ab = curr - prev;
-      float lenSq = dot(ab, ab);
-      float t = lenSq > 1e-8 ? clamp(dot(p - prev, ab) / lenSq, 0.0, 1.0) : 0.0;
-      vec2 diff = p - (prev + t * ab);
-      minDistSq = min(minDistSq, dot(diff, diff));
-      if ((prev.y > p.y) != (curr.y > p.y)) {
-        float xInt = prev.x + (p.y - prev.y) * (curr.x - prev.x) / (curr.y - prev.y);
-        if (p.x < xInt) inside = !inside;
-      }
+      sampleShoreEdge(p, texelFetch(uEdges, ivec2(i, 0), 0), true, true, minDistSq, inside);
     }
     return inside ? 0.0 : sqrt(minDistSq);
   }
@@ -577,7 +612,8 @@ ${OCEAN_SWELL_GLSL}
  * and seawall/bridge contact AO.
  */
 export class WaterSystem {
-  constructor(map = null) {
+  constructor(map = null, { indexShoreline = false } = {}) {
+    this.indexShoreline = indexShoreline;
     this.elapsedTime = 0;
     const tCfg = map?.terrain || DEFAULT_TERRAIN;
     const rCfg = map?.roads || DEFAULT_ROADS;
@@ -634,6 +670,10 @@ export class WaterSystem {
       uPolyCount: { value: 0 },
       uCoastBoundsValid: { value: false },
       uCoastSaturatedBounds: { value: new THREE.Vector4() },
+      uShoreIndexValid: { value: false },
+      uShoreIndex: { value: null },
+      uShoreIndexGrid: { value: new THREE.Vector4() },
+      uShoreIndexRows: { value: 0 },
       uEdges: { value: new THREE.DataTexture(new Float32Array(MAX_COAST_EDGES * 4),
         MAX_COAST_EDGES, 1, THREE.RGBAFormat, THREE.FloatType) },
     };
@@ -734,6 +774,20 @@ export class WaterSystem {
     u.uPolyCount.value = tCfg.polygon?.length === 0 ? -1 : count;
     u.uEdges.value.needsUpdate = true;
 
+    const index = this.indexShoreline ? buildShoreIndex(u.uEdges.value.image.data, count) : null;
+    u.uShoreIndexValid.value = false;
+    u.uShoreIndex.value?.dispose();
+    u.uShoreIndex.value = null;
+    if (index) {
+      const tex = new THREE.DataTexture(index.data, SHORE_INDEX_TEXTURE_WIDTH, index.height,
+        THREE.RGBAFormat, THREE.FloatType);
+      tex.needsUpdate = true;
+      u.uShoreIndex.value = tex;
+      u.uShoreIndexGrid.value.set(...index.origin, 1 / index.cellSize, index.size[0]);
+      u.uShoreIndexRows.value = index.size[1];
+      u.uShoreIndexValid.value = true;
+    }
+
     this._lastMap = map;
     if (u.uVertexWaves.value > 0.5) {
       this._refreshWaveMask(map);
@@ -780,12 +834,16 @@ export class WaterSystem {
     this.oceanMesh = null;
     this.oceanMaterial.dispose();
     this.sharedUniforms.uEdges.value.dispose();
+    this.sharedUniforms.uShoreIndex.value?.dispose();
     this.sharedUniforms.uWaveMask.value.dispose();
   }
 
+  advanceTime(dt) {
+    this.elapsedTime += Math.max(0, Number(dt) || 0);
+  }
+
   update(dt, camera, focus = null) {
-    const elapsed = Math.max(0, Number(dt) || 0);
-    this.elapsedTime += elapsed;
+    this.advanceTime(dt);
     this.sharedUniforms.uTime.value = this.elapsedTime;
 
     if (camera) {

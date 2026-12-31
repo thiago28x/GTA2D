@@ -60,6 +60,7 @@ export function createAdminRoutes({
   store,
   online,
   kickPlayer,
+  allowLocalUserDeletion = false,
   removeChatMessage,
   getSettings,
   updateSettings,
@@ -194,6 +195,14 @@ export function createAdminRoutes({
 
     if (!action && req.method === "GET") {
       return json({ user: { ...target, online: online.has(id) } }, 200, cors);
+    }
+
+    if (!action && parts.length === 3 && req.method === "DELETE") {
+      if (!isLocalRequest || !allowLocalUserDeletion) return err(403, "forbidden", "Account deletion is only available in local development.", cors);
+      const deleted = await store.deleteLocalUser(id);
+      if (!deleted) return err(404, "not_found", "User not found.", cors);
+      kickPlayer(id, 4001, "account_deleted");
+      return json({ ok: true }, 200, cors);
     }
 
     if (!action && req.method === "PATCH") {

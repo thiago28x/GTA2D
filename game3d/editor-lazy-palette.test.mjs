@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assetSearchTerms,assetPaletteEntries,assetPaletteMatches,createLazyAssetButtons } from "./editor-lazy-palette.js";
+import { assetSearchTags } from "../shared/asset-search-tags.js";
 test("matching searches metadata regardless of DOM and retains aliases, labels, IDs, and whitespace",()=>{
   const items=[{type:"house:abc",label:"Rusty Shop"},{type:"house:def",label:"Blue Bar"}];
   const entries=assetPaletteEntries(items,"Harbor Stores","Commercial");
@@ -9,6 +10,15 @@ test("matching searches metadata regardless of DOM and retains aliases, labels, 
   assert.equal(assetPaletteMatches(entries,assetSearchTerms("   ")),entries);
   assert.deepEqual(assetPaletteMatches(entries,assetSearchTerms("unknown")),[]);
   assert(entries.every(e=>e.button===null));
+});
+test("curated functional tags make uniquely named venues findable by use and synonym",()=>{
+  const barber={type:"house:barberShop",label:"Barber Shop",tags:assetSearchTags("house:barberShop")};
+  const customs={type:"house:afterhoursCustoms",label:"Afterhours Customs",tags:assetSearchTags("house:afterhoursCustoms")};
+  const entries=assetPaletteEntries([barber,customs],"Shops","Commercial");
+  assert.deepEqual(assetPaletteMatches(entries,assetSearchTerms("hair stylist")).map(e=>e.item),[barber]);
+  assert.deepEqual(assetPaletteMatches(entries,assetSearchTerms("mod shop")).map(e=>e.item),[customs]);
+  assert.deepEqual(assetPaletteMatches(entries,assetSearchTerms("salon")).map(e=>e.item),[barber]);
+  assert.deepEqual(assetPaletteMatches(entries,assetSearchTerms("tuning")).map(e=>e.item),[customs]);
 });
 test("collapsed shelf builds zero buttons; search builds only matches; delegated click uses exact item",()=>{
   const items=Array.from({length:508},(_,i)=>({type:"asset:"+i,label:"Model "+i}));

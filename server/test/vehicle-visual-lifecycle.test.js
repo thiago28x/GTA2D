@@ -157,3 +157,128 @@ test("crush and repair remain visible across stock HD, customized HD and base bo
     closeups.clear();vehicle.dispose();
   }
 });
+
+test("first frame after a night visit refreshes headlights without a false braking flash", () => {
+  const scene = new THREE.Scene();
+  const vehicle = new DrivableVehicle({ carId: "tanCompactSedan", id: "returning" });
+  scene.add(vehicle.group);
+  const lights = new NightLighting(scene);
+  const player = { x: 0, z: 0, isInVehicle: false };
+  const step = worldTime => lights.update(0.016, { worldTime, player, vehicles: [vehicle] });
+  vehicle.speed = 12;
+  step(0.5);
+  const rig = lights.carRigs.get(vehicle.id);
+  expect(rig.level).toBe(0);
+  lights.advanceTime(10, 0.1);
+  vehicle.speed = 4;
+  lights.refreshAssignments();
+  step(0.1);
+  expect(rig.level).toBeGreaterThan(0.9);
+  expect(rig.brakeLevel).toBe(0);
+  vehicle.speed = 3;
+  step(0.1);
+  expect(rig.brakeLevel).toBeGreaterThan(0);
+  vehicle.dispose();
+});
+
+test("detached parts stay outside a working garage while the street is hidden", async () => {
+  const { OutdoorScene } = await import("../../game3d/outdoor-scene.js");
+  const { createGarageDoorController } = await import("../../game3d/garage-doors.js");
+  const scene = new THREE.Scene();
+  const exterior = new OutdoorScene(scene);
+  const fleet = new THREE.Group();
+  const vehicle = new DrivableVehicle({ carId: "tanCompactSedan" });
+  fleet.add(vehicle.group);
+  const door = new THREE.Group();
+  door.userData.openableGarageDoor = { open: 0 };
+  exterior.group.add(fleet, door);
+  const controller = createGarageDoorController(exterior.group);
+  exterior.setVisible(false);
+  hit(vehicle, null); // The car's own collision path resolves the effects parent.
+  const hood = scene.getObjectByName("DeformableHoodPivot");
+  expect(hood.parent).toBe(exterior.group);
+  controller.update(0.2, [], { x: 0, z: 2 });
+  expect(door.userData.openableGarageDoor.open).toBeGreaterThan(0);
+  const visible = new Set();
+  scene.traverseVisible(node => visible.add(node));
+  expect(visible.has(hood)).toBe(false);
+  exterior.setVisible(true);
+  scene.traverseVisible(node => visible.add(node));
+  expect(visible.has(hood)).toBe(true);
+  vehicle.dispose();
+});
+
+test("a hidden cruiser keeps predicting motion and shows current sirens on return", async () => {
+  const { OutdoorScene } = await import("../../game3d/outdoor-scene.js");
+  const { PoliceView } = await import("../../game3d/police-view.js");
+  const { packUnit } = await import("../../shared/police-wire.js");
+  const exterior = new OutdoorScene(new THREE.Scene());
+  const previous = globalThis.document;
+  let police;
+  try {
+    globalThis.document = { ...previous, getElementById: () => ({ classList: { toggle() {} }, style: {} }) };
+    police = new PoliceView(exterior.group);
+  } finally {
+    globalThis.document = previous;
+  }
+  exterior.setVisible(false);
+  const car = packUnit({ id: "dispatch_1", owner: 1, x: 1, z: 3, heading: 0, speed: 8, phase: 0, car: true });
+  police.sync({ units: [car], people: [], stars: 1 }, noop);
+  police.update(0.05, 50);
+  expect(police.units[0].z).toBeGreaterThan(3);
+  expect(police.getActiveSirenRigs()).toHaveLength(0);
+  exterior.setVisible(true);
+  police.update(0.05, 100);
+  const [rig] = police.getActiveSirenRigs();
+  expect(rig.z).toBe(police.units[0].z);
+  police.sync({ units: [], people: [], stars: 0 }, noop);
+});
+
+test("interest shares exact road assets until last release and reclaims only the same car's closeup", async () => {
+  const { WorldVehiclesManager } = await import("../../game3d/world-vehicles.js");
+  const scene = new THREE.Scene();
+  const world = new WorldVehiclesManager(scene);
+  const meta = [1, 2, 3].map(n => ({
+    n, model: "redHatchback", color: "#bb3322", engineLocked: n === 2,
+  }));
+  const snapshot = meta.map(({ n }) => ({ n, x: n * 5, z: 3, s: 0, h: 0 }));
+  world.applyMetaList(meta);
+  world.updateInterest(snapshot);
+  const a = world.get(1), b = world.get(2);
+  const shell = v => v.bodyGroup.children.find(m => Array.isArray(m.material) && m.material[0].map);
+  const body = shell(a), paint = body.material[0];
+  const geometryDisposed = countDisposed(body.geometry), textureDisposed = countDisposed(paint.map);
+  expect(shell(b).geometry).toBe(body.geometry);
+  expect(shell(b).material[0]).not.toBe(paint);
+  expect(shell(b).material[0].map).toBe(paint.map);
+  expect(a.wheels[0].pivot).not.toBe(b.wheels[0].pivot);
+  expect(b.engineLocked).toBe(true);
+  expect(a.getCollider().x).toBe(5);
+  a.setDriverDoorOpen(true);
+  a.updateDoors(.5);
+  expect(a.doors.some(d => d.open > 0)).toBe(true);
+  expect(b.doors.every(d => d.open === 0)).toBe(true);
+  world.closeups.add(a);
+  const hd = a.closeupModel;
+  expect(hd).toBeDefined();
+  world.updateInterest([], [1]);
+  world.applyMetaList(meta);
+  world.updateInterest([{ ...snapshot[0], x: 7 }]);
+  expect(world.get(1)).toBe(a);
+  expect(a.getCollider().x).toBe(7);
+  world.closeups.add(a);
+  expect(a.closeupModel).toBe(hd);
+  world.updateInterest([], [1]);
+  world.applyMetaList([{ ...meta[0], color: "#224488" }]);
+  world.updateInterest([snapshot[0]]);
+  expect(shell(a).material[0].map).not.toBe(paint.map);
+  world.closeups.add(a);
+  expect(a.closeupModel).not.toBe(hd);
+  expect(geometryDisposed()).toBe(0);
+  expect(textureDisposed()).toBe(0);
+  hit(b, scene);
+  world.updateInterest([], [1, 2]);
+  world.clear();
+  expect(geometryDisposed()).toBe(1);
+  expect(textureDisposed()).toBe(1);
+});

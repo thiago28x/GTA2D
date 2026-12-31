@@ -17,7 +17,13 @@ export const POPULATION_MIXES = Object.freeze({
   mix_docks: { name: "Dock workers", ids: ["dock_worker","marina_fisher","mechanic_bob","sailor_girl"] },
   mix_tourists: { name: "Coastal tourists", ids: ["heavy_tourist","resort_sunhat","beach_surfer","tropical_dad","lucia_casual"] },
 });
-export const POPULATION_PRESETS = NPC_PRESETS.filter(p => !p.storyline && !p.id.startsWith("police_") && !p.id.startsWith("hooker_"));
+// These adult studio/venue looks are available for hand-authored nightlife
+// placements only; do not inject them into the ordinary street roster.
+const nightlifeLooks=["fishnet_clubber","goth_baddie","y2k_party","miami_glam","rave_girl",
+  "landmark_neon_dancer","landmark_neon_satin","landmark_marea_dancer","landmark_velvet_guest","landmark_jade_guest","landmark_rose_barmaid",
+  "casino_dress_velvet_emerald","casino_dress_velvet_ruby","casino_dress_deco_gold","casino_dress_wrap_amethyst"];
+export const POPULATION_PRESETS = [...NPC_PRESETS,...nightlifeLooks.map(id=>NPC_PRESETS_BY_ID[id]).filter(Boolean)]
+  .filter(p => !p.storyline && !p.id.startsWith("police_") && !p.id.startsWith("hooker_"));
 const humanIds = new Set(POPULATION_PRESETS.map(p=>p.id));
 export const isWildlife = id => Object.hasOwn(WILDLIFE,id);
 export const isPopulationHuman = id => humanIds.has(id) || Object.hasOwn(POPULATION_MIXES,id);
@@ -27,12 +33,14 @@ export const populationCellKey=(x,z)=>Math.floor(x/POPULATION_CELL)+","+Math.flo
 export const populationCellCenter=key=>key.split(",").map(n=>(Number(n)+.5)*POPULATION_CELL);
 export const activePopulationSchedule=(schedule,night)=>schedule==="always" || schedule===(night?"night":"day");
 const schedules=new Set(["always","day","night"]);
-const behaviors=new Set(["stand","wander"]);
+const behaviors=new Set(["stand","wander","sit","chat","smoke"]);
+const basicBehaviors=new Set(["stand","wander"]);
 const validCoord=n=>Number.isFinite(n)&&Math.abs(n)<=3200;
 const cleanKey=key=>/^-?\d{1,3},-?\d{1,3}$/.test(key)&&key.split(",").every(n=>Math.abs(+n)<=200&&String(+n)===n);
 const validPreset=(id,layer)=>typeof id==="string"&&(layer==="wildlife"?isWildlife(id):layer==="humans"?isPopulationHuman(id):isPopulationHuman(id)||isWildlife(id));
 function validStyle(v,layer){
-  return v && typeof v==="object" && validPreset(v.preset,layer) && schedules.has(v.schedule) && behaviors.has(v.behavior);
+  return v && typeof v==="object" && validPreset(v.preset,layer) && schedules.has(v.schedule) &&
+    (layer || isWildlife(v.preset) ? basicBehaviors.has(v.behavior) : behaviors.has(v.behavior));
 }
 export function normalizePopulation(raw){
   if(!raw||typeof raw!=="object")return null;

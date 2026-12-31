@@ -15,7 +15,7 @@ function acceptLanguage(req) {
 }
 
 export function createStaticRoutes({
-  root, config, activeVersion, productionRelease, gameAssetRoot, localDev,
+  root, config, activeVersion, productionRelease, gameAssetRoot, localDev, allowMissionReset,
   storyWorkshop, reviewMap, liveViceKeyStory, docksidePlaytest, wakeUpBroke,
   getStoryError, storyArrivalRegion, isDirectLocalRequest, resolvePublicOrigin, releaseAssets, gameBundles = new Map(), missionStudio = false, allowLocalPlaytestControls = false, translationSnapshot = () => "",
 }) {
@@ -138,9 +138,11 @@ export function createStaticRoutes({
         lang: acceptLanguage(req),
         ...(productionRelease ? { release: productionRelease } : {}),
         ...(relPath === "/admin.html" ? { localAdmin: isDirectLocalRequest(req, srv) } : {}),
+        ...(relPath === "/admin.html" && localDev && config.devMode && !config.trustProxy && process.env.NODE_ENV !== "production" && isDirectLocalRequest(req, srv) ? { localUserDeletion: true } : {}),
         ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}),
         ...(config.metaPixelId ? { metaPixelId: config.metaPixelId } : {}),
         ...(localDev ? { localDev: true, branch: localDev.checkout.branch } : {}),
+        ...(relPath === "/game.html" && allowMissionReset?.(req, srv, url) ? { missionResetLabel: "Reset mission (dev)" } : {}),
         ...(reviewMap && !liveViceKeyStory ? { readOnlyMap: true } : {}),
         ...(missionStudio && isDirectLocalRequest(req, srv) ? { missionStudio: true, ...(localDev.missionStudioMount ? { missionStudioMount: localDev.missionStudioMount } : {}) } : {}),
         ...(liveViceKeyStory && !getStoryError() ? { liveViceKeyStory: true, storyArrivalRegion: storyArrivalRegion } : {}),

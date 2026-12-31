@@ -1007,13 +1007,16 @@
       margin-top: 20px;
     }
 
-    .settings-control label {
+    .settings-control label,
+    .settings-distance-status {
       display: flex;
       justify-content: space-between;
       gap: 12px;
       color: #eef2f6;
       font-size: 12px;
     }
+
+    .settings-distance-status[hidden] { display: none; }
 
     .settings-control output {
       color: #f6c667;
@@ -2640,6 +2643,10 @@
             </select>
             <p class="settings-graphics-hint" id="visualPolishHint">Press Alt+V anytime to flip between Enhanced and Classic on the same frame.</p>
           </div>
+          <div class="settings-control">
+            <label for="nightReflections">Night reflections <output id="nightReflectionsValue" for="nightReflections"></output></label>
+            <input id="nightReflections" type="range" min="0" max="100" step="1" />
+          </div>
           <label class="settings-toggle" for="hdCarsToggle">
             <span>HD cars (detailed models up close)</span>
             <input id="hdCarsToggle" type="checkbox" checked />
@@ -2648,9 +2655,13 @@
           <div class="settings-control">
             <label for="drawDistance"><span id="drawDistanceLabel">Draw distance</span> <output id="drawDistanceValue"></output></label>
             <input id="drawDistance" type="range" min="0" max="4" step="1" value="2" />
+            <div class="settings-distance-status" id="autoDistanceStatus" hidden>
+              <span id="currentDrawDistanceLabel">Current draw distance</span>
+              <output id="currentDrawDistanceValue" aria-live="polite"></output>
+            </div>
           </div>
           <label class="settings-toggle" for="autoDrawDistance">
-            <span>Auto-adjust draw distance <span id="autoDistanceStatus"></span></span>
+            <span>Auto-adjust draw distance</span>
             <input id="autoDrawDistance" type="checkbox" />
           </label>
           <div class="settings-control">
@@ -2662,11 +2673,13 @@
             <p class="settings-graphics-hint" id="graphicsFrameTargetHint">Guides auto-adjustment; does not cap FPS. Try 30 on slower devices, or use Low quality and shorter draw distance manually.</p>
           </div>
           <h4 class="settings-subheading">Camera</h4>
-          <div id="mobileCameraSettings" class="settings-control" hidden>
+          <div class="settings-control">
             <label class="settings-toggle" for="mobileAutoFollow">
               <span>Auto-follow camera on foot</span>
               <input id="mobileAutoFollow" type="checkbox" checked />
             </label>
+          </div>
+          <div id="mobileCameraSettings" class="settings-control" hidden>
             <div class="mobile-camera-buttons">
               <button id="mobileGyro" type="button" aria-pressed="false"
                 aria-label="Enable gyro camera">Gyro off</button>
@@ -2681,20 +2694,24 @@
           <div class="settings-control">
             <label for="drivingCameraPosition">Driving camera distance <output
                 id="drivingCameraPositionValue"></output></label>
-            <input id="drivingCameraPosition" type="range" min="1" max="30" step="0.5" value="10.5" />
+            <input id="drivingCameraPosition" type="range" min="4" max="14" step="0.5" value="7.5" />
+          </div>
+          <div class="settings-control">
+            <label for="bicycleCameraPosition">Bicycle camera distance <output id="bicycleCameraPositionValue"></output></label>
+            <input id="bicycleCameraPosition" type="range" min="3.5" max="14" step="0.5" value="5" />
           </div>
           <div class="settings-control">
             <label for="drivingCameraTilt">Driving camera tilt <output id="drivingCameraTiltValue"></output></label>
-            <input id="drivingCameraTilt" type="range" min="8" max="45" step="1" value="18" />
+            <input id="drivingCameraTilt" type="range" min="8" max="45" step="1" value="13" />
           </div>
           <div class="settings-control">
             <label for="walkingCameraPosition">Walking camera distance <output
                 id="walkingCameraPositionValue"></output></label>
-            <input id="walkingCameraPosition" type="range" min="3.5" max="16" step="0.5" value="6.2" />
+            <input id="walkingCameraPosition" type="range" min="2.5" max="8" step="0.1" value="3.2" />
           </div>
           <div class="settings-control">
             <label for="walkingCameraTilt">On-foot camera tilt <output id="walkingCameraTiltValue"></output></label>
-            <input id="walkingCameraTilt" type="range" min="8" max="45" step="1" value="21" />
+            <input id="walkingCameraTilt" type="range" min="8" max="45" step="1" value="10" />
           </div>
           <h4 class="settings-subheading">HUD</h4>
           <label class="settings-toggle" for="hudToggleMinimap">
@@ -2751,7 +2768,6 @@
         <div class="debugger-cell">
           <span class="debugger-label">Set time</span>
           <select id="worldTimeSelect" aria-label="Set world time">
-            <option value="server" selected>Follow server</option>
             <option value="0">12:00 AM</option>
             <option value="0.25">6:00 AM</option>
             <option value="0.4583333333">11:00 AM</option>
