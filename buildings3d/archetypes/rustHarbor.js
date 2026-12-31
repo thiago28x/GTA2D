@@ -8,6 +8,13 @@ import { harborFinish } from "../harbor-finishes.js";
 import { fitSignType, harborSignColors, paintHarborSign } from "../sign-lettering.js";
 
 const exteriorDetails = new Map([
+  [HARBOR_ASSETS.tenement, detailTenement],
+  [HARBOR_ASSETS.surplus, detailSurplus],
+  [HARBOR_ASSETS.parts, detailParts],
+  [HARBOR_ASSETS.pawn, detailPawn],
+  [HARBOR_ASSETS.gate, detailGate],
+  [HARBOR_ASSETS.customs, detailCustoms],
+  [HARBOR_ASSETS.drydock, detailDrydock],
   [HARBOR_ASSETS.duplex, detailDuplex],
   [HARBOR_ASSETS.market, detailMarket],
   [HARBOR_ASSETS.diner, detailDiner],
@@ -141,7 +148,7 @@ export function buildHarborAsset(spec, seed = 1) {
       for(let z=-d/2+2;z<d/2;z+=4)
         box(side*(w/2+.12),h*.75,z,.24,.78,2.8,GLASS);
     }
-    for(let j=0;j<4;j++) {
+    if(spec!==HARBOR_ASSETS.drydock) for(let j=0;j<4;j++) {
       const z=-d/2+(j+.5)*d/4;
       box(0,h+.10+j%2*.30,z,w+.65,.35,d/4+.2,STEEL);
       box(0,h+.41+j%2*.30,z,w*.71,.20,.74,"#677e78");
@@ -173,7 +180,10 @@ export function buildHarborAsset(spec, seed = 1) {
     box(0,h*.5,0,w,h,d,color);
     box(0,h,0,w+.55,.35,d+.61,STEEL);
     box(0,h-.8,d/2+.16,w+.1,.55,.33,color);
-    for(const x of [-w*.32,-w*.08,w*.30]) sill(x,1.67,d/2,Math.min(2.5,w*.19),1.66);
+    if(spec===HARBOR_ASSETS.gate){
+      sill(-1.31,1.67,d/2,2.09,1.66);
+      sill(2.09,1.67,d/2,.96,1.66);
+    }else for(const x of [-w*.32,-w*.08,w*.30]) sill(x,1.67,d/2,Math.min(2.5,w*.19),1.66);
     box(w*.12,1.20,d/2+.14,1.1,2.4,.24,DARK);
     box(0,2.78,d/2+.49,w+.19,.17,1.14,STEEL);
     const mount=spec.signMount;
@@ -935,22 +945,48 @@ export function buildHarborAsset(spec, seed = 1) {
     }
   } else if (kind==="frame"){
     const step=3.17, floors=Math.floor(h/step);
+    // The hoist stays against the solid core side as the decks step back.
+    const phase=(seed>>>0)%3, side=seed%2?1:-1, rust="#9c624b";
     for(let floor=0;floor<floors;floor++){
-      const y=floor*step, partial=floor>=floors-2;
-      box(partial?-w*.18:0,y+.19,0,partial?w*.64:w,.37,d,color);
+      const y=floor*step, partial=floor>=floors-1-phase;
+      const inset=floor===floors-1 && phase===2;
+      const width=inset?w*.38:partial?w*.69:w;
+      const center=side*(width-w)/2;
+      box(center,y+.19,0,width,.37,d,color);
       for(const x of [-w*.43,-w*.14,w*.16,w*.43])for(const z of [-d*.41,0,d*.41]){
-        if(partial && x>w*.17)continue;
+        if(Math.abs(x-center)>width/2)continue;
         box(x,y+1.55,z,.58,3.10,.58,CONCRETE);
-        if(floor===floors-1 || (partial&&x>w*.14))for(const dx of [-.19,.19])
+        if(floor===floors-1 || (floor===floors-2-phase && x*side>w*.19))for(const dx of [-.19,.19])
           beam([x+dx,y+3,z-.16],[x+dx,y+4.2,z-.16],.047,"#774834");
       }
       if(floor<3) {
         box(-w*.43,y+1.51,0,.22,2.44,d*.75,"#9c624b");
         for(let j=0;j<3;j++)box(-w*.28+j*w*.29,y+.86,-d*.42,2.2,1.51,.17,"#9c624b");
       }
-      if(floor>0 && !partial)box(0,y+.84,d*.5,w-.4,.14,.12,LINE);
+      if(floor>0){
+        box(center,y+.98,d*.5,width-.4,.14,.12,LINE);
+        for(let x=.42;x<width;x+=3.65)box(center-width/2+x,y+.69,d*.5,.09,.71,.09,rust);
+      }
+      // Temporary diagonal braces and a mesh-clad hoist tower.
+      const hx=-side*w*.31, z=d/2+.42;
+      for(const dir of [-1,1])box(hx+dir*1.21,y+1.6,z,.19,3.23,.65,rust);
+      beam([hx-1.21,y,z+.31],[hx+1.21,y+step,z+.31],.13,LINE);
+      beam([hx+1.21,y,z+.31],[hx-1.21,y+step,z+.31],.13,LINE);
+      if(floor===4+phase){
+        box(hx,y+1.28,z,2.29,2.41,1.57,LINE);
+        box(hx,y+1.47,z+.79,1.86,1.47,.14,STEEL);
+        for(let i=-2;i<=2;i++)box(hx+i*.34,y+1.47,z+.89,.07,1.48,.07,LINE);
+      }
+      if(floor>1 && !partial && floor%2===phase%2){
+        box(side*5.39,y+.44,d/2+.96,6.7,.16,2.13,rust);
+        for(const x of [2.43,8.36])beam([side*x,y+.44,d/2+1.95],[side*x,y-1.64,d/2],.15,STEEL);
+        box(side*5.39,y+1.04,d/2+1.94,6.7,1.08,.12,LINE);
+      }
     }
-    box(-w*.14,h*.41,0,3.3,h*.82,3.6,"#766b5c");
+    const core=-side*w*.25;
+    box(core,h*.52,0,4.38,h*1.04,4.72,"#766b5c");
+    box(core,h*1.04,0,4.86,.42,5.17,CONCRETE);
+    for(const dx of [-1.6,0,1.6])box(core+dx,h*1.04+.73,1.93,.11,1.46,.11,rust);
   } else if (kind==="crane"){
     const boom=56, left=-16, right=40, base=1.5, top=h-3;
     box(0,.22,0,w,.44,d,CONCRETE);
@@ -1887,4 +1923,275 @@ function detailDuplex({batches,box,beam,w,d,h,color,seed,STEEL,DARK,WHITE,CONCRE
   }
   box(w/8,1.62,front+.30,.84,1.06,.06,STEEL);
   box(w/8,1.62,front+.34,.07,1.06,.05,WHITE);
+}
+
+// The dock's clear-span vault has a glazed crown and exposed steel ribs.
+function detailDrydock({batches,box,beam,w,d,h,color}) {
+  const arch=(i,z,r=0)=>[Math.sin(i*Math.PI/16)*(w/2+r),h+Math.cos(i*Math.PI/16)*(6+r),z];
+  for(let i=-8;i<8;i++){
+    const z=d/2;
+    harborFace(batches,Math.abs(i+.5)<2?GLASS:"#677e78",
+      arch(i,z),arch(i+1,z),arch(i+1,-z),arch(i,-z));
+    for(const side of [-1,1]){
+      const a=arch(i,z*side), b=arch(i+1,z*side);
+      const center=[0,h,z*side];
+      harborFace(batches,color,center,side===1?b:a,side===1?a:b);
+      beam(a,b,.31,STEEL);
+    }
+    for(const rib of [-.25,0,.25])beam(arch(i,rib*d),arch(i+1,rib*d),.23,STEEL);
+  }
+  for(let i=-2;i<=2;i++)beam(arch(i,d/2),arch(i,-d/2),.24,STEEL);
+  for(let i=-5;i<=5;i++){
+    const height=4.3-Math.abs(i)*.42;
+    box(i*1.76,h+.42+height/2,d/2+.04,1.51,height,.13,GLASS);
+  }
+  box(0,h+.3,d/2+.12,20,.23,.44,LINE);
+  for(const side of [-1,1]){
+    for(const z of [-12,-7,0,7,12]){
+      const x=side*(w/2+.22);
+      box(x,h/2,z,.48,h,.48,STEEL);
+      beam([x,6,z],[x,9,z+1.84],.21,LINE);
+    }
+    box(side*8.5,5.28,d/2+.92,16.62,.25,2.24,STEEL);
+    box(side*8.5,5.31,d/2+2.04,16.66,.18,.11,LINE);
+    for(const x of [1,15.9])beam([x*side,5.35,d/2+1.9],[x*side,7.32,d/2],.15,STEEL);
+  }
+}
+
+// Customs: a stepped harbour clock tower set between low masonry wings.
+function detailCustoms({batches,box,beam,w,d,h,color}) {
+  const z=d/2;
+  for(const side of [-1,1]){
+    for(const x of [2.875,5.75,8.625,11.22]){
+      box(side*x,h*.5,z+.16,.46,h,.44,CONCRETE);
+      box(side*x,h-.26,z+.19,.64,.52,.54,WHITE);
+    }
+    for(const u of [-4.5,0,4.5]){
+      box(side*(w/2+.04),6.42,u,.16,8.74,2.74,GLASS);
+      for(const y of [3.1,6.12,9.14])box(side*(w/2+.1),y,u,.25,.33,2.86,WHITE);
+    }
+    box(side*7.4,h+.54,z-.73,8.28,.54,1.61,color);
+    box(side*7.4,h+.89,z-.73,8.38,.17,1.69,WHITE);
+    box(side*2.49,7.12,z+.39,.43,14.24,.89,WHITE);
+    box(side*2.49,1.04,z+.47,.71,2.08,1.1,STEEL);
+  }
+  box(0,2.69,z+.61,5.72,.24,1.97,STEEL);
+  box(0,2.82,z+.61,5.82,.11,2.02,WHITE);
+  box(0,9.73,z+.22,4.44,11.5,.54,color);
+  for(const x of [-1.39,0,1.39]){
+    box(x,7.55,z+.52,1.03,6.56,.12,GLASS);
+    for(const y of [6.1,9.12])box(x,y,z+.6,1.1,.19,.14,LINE);
+  }
+  for(let i=0;i<3;i++){
+    const span=6.7-i*1.22, y=h+.89+i*1.38;
+    box(0,y,z-2.41,span,1.55,5.75-i*.16,color);
+    box(0,y+.74,z-2.41,span+.22,.2,5.9-i*.16,WHITE);
+  }
+  const dial=(i,r)=>[Math.sin(i*Math.PI/6)*r,13.24+Math.cos(i*Math.PI/6)*r,z+.68];
+  for(let i=0;i<12;i++){
+    harborFace(batches,WHITE,dial(0,0),dial(i+1,1.56),dial(i,1.56));
+    beam(dial(i,1.56),dial(i+1,1.56),.14,STEEL);
+    beam(dial(i,1.19),dial(i,1.42),.09,DARK);
+  }
+  for(const i of [10,2])beam([0,13.24,z+.74],dial(i,i===10?.81:1.11),.12,DARK);
+}
+
+// A flared observation cabin and a cantilevered visor over the security desk.
+function detailGate({batches,box,beam,w,d,h}) {
+  const ring=(y,a,b)=>[[-a,y,b],[a,y,b],[a+.27,y,b-.44],[a+.27,y,-b],[-a,y,-b],[-a-.27,y,b-.44]];
+  const base=ring(h+.17,1.83,1.42),top=ring(h+1.52,2.25,1.8);
+  for(let i=0;i<6;i++){
+    const j=(i+1)%6;
+    harborFace(batches,GLASS,base[i],base[j],top[j],top[i]);
+    harborFace(batches,STEEL,[0,h+1.52,0],top[i],top[j]);
+    beam(base[i],top[i],.13,STEEL);
+    beam(top[i],top[j],.24,WHITE);
+  }
+  for(const side of [-1,1]){
+    beam([side*.67,h+.17,1.42],[side*.85,h+1.52,1.8],.09,STEEL);
+    box(side*w/2,1.68,0,.12,1.56,d-.69,GLASS);
+    box(side*w/2,2.58,0,.6,.15,d-.12,STEEL);
+    for(const z of [-1.97,0,1.97])box(side*w/2,1.68,z,.2,1.74,.16,STEEL);
+    box(side*2.63,2.96,d/2+.42,.48,.27,1.4,AMBER);
+  }
+  box(0,h+.21,0,w+.62,.12,d+.66,WHITE);
+  box(0,2.75,d/2+1.05,w+.2,.12,.12,AMBER);
+}
+
+// Deadbolt's folded canopy rises to a cut-glass diamond above the corner.
+function detailPawn({box,beam,batches,w,d,h,STEEL,DARK,WHITE,GLASS,AMBER}) {
+  const z=d/2, edge=w/2, violet="#685480", cx=-3.43;
+  const left=-edge-.14, right=edge+.14;
+  const high=h+2.18, low=h+.41, back=-z+.04;
+  const a=[left,high,z+.24], b=[right,low,z+.24], c=[right,low,back], e=[left,high,back];
+  harborFace(batches,violet,a,b,c,e);
+  harborFace(batches,DARK,[left,h+.15,z+.24],[right,h+.15,z+.24],b,a);
+  harborFace(batches,STEEL,[right,h+.15,back],[left,h+.15,back],e,c);
+  harborFace(batches,violet,[left,h+.15,back],[left,h+.15,z+.24],a,e);
+  harborFace(batches,violet,[right,h+.15,z+.24],[right,h+.15,back],c,b);
+  beam(a,b,.18,AMBER);
+  beam(a,e,.18,AMBER);
+  for(let i=0;i<3;i++){
+    const x0=-.85+i*.33, x1=right-2.2*i;
+    beam([x0,h+.44+i*.31,z+.28],[x1,h+.44+i*.31,z+.28],.08,violet);
+  }
+  // The front facets fan out from a raised point. The back is enclosed too.
+  const contour=[[-1.92,0], [0,-1.62], [1.92,0], [1.17,.97],[-1.17,.97]];
+  const gem=(i,depth)=>[cx+contour[i][0],h+2.02+contour[i][1],z+depth];
+  for(let i=0;i<5;i++){
+    const j=(i+1)%5;
+    harborFace(batches,[violet,AMBER,WHITE,AMBER,STEEL][i],gem(i,.63),gem(j,.63),[cx-.31,h+2.22,z+1.07]);
+    harborFace(batches,STEEL,gem(i,.63),gem(i,-.09),gem(j,-.09),gem(j,.63));
+    harborFace(batches,violet,gem(j,-.09),gem(i,-.09),[cx,h+2,z-.09]);
+    beam(gem(i,.67),gem(j,.67),.105,WHITE);
+  }
+  for(const s of [-1,1]){
+    box(s*(edge-.38),2.66,z+.15,.65,5.32,.42,violet);
+    box(s*(edge-.38),2.65,z+.38,.11,4.88,.065,AMBER);
+    box(s*edge,2.17,0,.17,2.64,d-.86,GLASS);
+    for(let j=-2;j<=2;j++){
+      const y=2.17, x=s*(edge+.13);
+      beam([x,y-1.32,j*1.16-.58],[x,y+1.32,j*1.16+.58],.11,STEEL);
+      beam([x,y+1.32,j*1.16-.58],[x,y-1.32,j*1.16+.58],.11,STEEL);
+    }
+    box(s*edge,3.58,0,.41,.18,d-.5,violet);
+  }
+  box(0,2.86,z+1.06,w+.26,.19,.11,AMBER);
+  box(w*.12,1.49,z+.27,.83,1.52,.07,GLASS);
+  for(const x of [-w*.32,-w*.08,w*.30]){
+    box(x,.43,z+.12,2.48,.74,.38,violet);
+    for(const dx of [-.8,-.4,.4,.8])box(x+dx,1.67,z+.23,.045,1.68,.06,STEEL);
+  }
+}
+
+// Gasket & Sons. Three north-light roof bays, inspection shutters and a steel cog.
+function detailParts({box,beam,batches,w,d,h,color,STEEL,DARK,WHITE,GLASS,AMBER}) {
+  const z=d/2, edge=w/2, y=h+.16;
+  for(let i=0;i<3;i++){
+    const x=-edge+i*w/3, end=x+w/3, top=y+1.88;
+    const front=z+.23, back=-z-.23;
+    const a=[x,y,front], b=[end,y,front], c=[end,top,front];
+    const u=[x,y,back], v=[end,y,back], t=[end,top,back];
+    harborFace(batches,color,a,b,c);
+    harborFace(batches,color,t,v,u);
+    harborFace(batches,STEEL,a,c,t,u);
+    harborFace(batches,GLASS,b,v,t,c);
+    beam(a,c,.17,WHITE);
+    beam(c,t,.19,AMBER);
+    for(let n=-2;n<=2;n++) box(end,y+.92,n*2,.13,1.84,.12,STEEL);
+    box(end-.12,h-.79,z+.11,.16,1.6,.21,DARK);
+  }
+  // Open cog, with a hub and three radial spokes.
+  const x=4.55, cy=h+1.62;
+  const point=(i,r)=>[x+r*Math.cos(i*Math.PI/6),cy+r*Math.sin(i*Math.PI/6),z+.47];
+  for(let i=0;i<12;i++){
+    beam(point(i,.96),point(i+1,.96),.31,AMBER);
+    beam(point(i,1.02),point(i,1.36),.31,AMBER);
+    if(i%4===0)beam(point(i,.1),point(i,.92),.15,STEEL);
+  }
+  box(x,cy,z+.47,.41,.41,.38,WHITE);
+  box(x,cy-.69,z+.24,.25,1.39,.33,STEEL);
+  for(const s of [-1,1]){
+    const wall=s*edge;
+    for(const p of [-1.9,1.9]){
+      box(wall,1.84,p,.24,3.68,3.36,DARK);
+      box(wall+s*.13,1.74,p,.07,3.31,3.12,STEEL);
+      box(wall+s*.18,2.6,p,.06,.51,3.03,GLASS);
+      for(let i=0;i<5;i++)box(wall+s*.17,.39+i*.43,p,.07,.06,3.11,color);
+      box(wall,3.75,p,.54,.19,3.46,AMBER);
+    }
+    box(wall-s*.36,2.55,z+.15,.52,5.1,.4,DARK);
+    for(let i=0;i<4;i++)box(wall-s*.36,.41+i*.42,z+.37,.5,.17,.06,AMBER);
+  }
+  box(0,2.82,z+1.06,w+.26,.22,.13,color);
+  box(w*.12,1.47,z+.28,.86,1.55,.06,GLASS);
+  box(w*.12,1.05,z+.34,.94,.08,.06,WHITE);
+}
+
+// Salvage hall. A ribbed boathouse vault spans a half-moon fanlight.
+function detailSurplus({box,beam,batches,w,d,h,STEEL,DARK,WHITE,GLASS,AMBER}) {
+  const z=d/2, sea="#48726e", edge=w/2, y=h+.16;
+  const arch=(i,depth)=>[Math.sin(i*Math.PI/16)*(edge+.13),y+Math.cos(i*Math.PI/16)*2.93,depth];
+  const front=z+.25, back=-z-.24;
+  for(let i=-8;i<8;i++){
+    const a=arch(i,front), b=arch(i+1,front), c=arch(i+1,back), e=arch(i,back);
+    harborFace(batches,sea,a,b,c,e);
+    harborFace(batches,GLASS,[0,y,front],b,a);
+    harborFace(batches,STEEL,[0,y,back],e,c);
+    beam(a,b,.19,WHITE);
+    if(i%2===0){
+      beam(a,e,.105,STEEL);
+      beam(arch(i,front+.03),[0,y,front+.03],.115,WHITE);
+    }
+  }
+  box(0,y,z+.26,w+.33,.16,.19,WHITE);
+  // Anchor on the fanlight, with the flukes turned back toward the stock.
+  const anchor=(x,t)=>[x,y+t,z+.54];
+  box(0,y+1.22,z+.38,.14,1.76,.33,DARK);
+  beam(anchor(0,.32),anchor(0,2.22),.17,AMBER);
+  beam(anchor(-.68,1.73),anchor(.68,1.73),.16,AMBER);
+  for(const s of [-1,1]){
+    beam(anchor(0,.31),anchor(s*.88,.68),.17,AMBER);
+    beam(anchor(s*.88,.66),anchor(s*1.1,1.16),.17,AMBER);
+    beam(anchor(s*1.1,1.15),anchor(s*.72,1.04),.15,AMBER);
+    beam(anchor(0,2.02),anchor(s*.24,2.27),.12,AMBER);
+    beam(anchor(s*.24,2.27),anchor(0,2.52),.12,AMBER);
+    const x=s*edge;
+    box(x,2.42,0,.21,1.85,d-.58,GLASS);
+    for(let j=-2;j<=2;j++)box(x,2.55,j*2,.43,5.1,.24,sea);
+    for(const t of [1.48,3.38])box(x,t,0,.48,.16,d-.4,WHITE);
+    box(x-s*.33,1.33,z+.12,.57,2.66,.44,sea);
+    for(let j=0;j<3;j++)box(x-s*.33,.75+j*.25,z+.12,.62,.11,.48,WHITE);
+  }
+  box(0,2.78,z+1.06,w+.26,.18,.14,WHITE);
+  box(0,2.94,z+.51,w+.27,.16,1.15,sea);
+  box(w*.12,1.5,z+.27,.85,1.51,.07,GLASS);
+}
+
+// Switchyard's iron escape runs along the gable, leaving the shopfront clear.
+function detailTenement({box,beam,w,d,h,color}) {
+  const z=d/2, edge=w/2;
+  for(const side of [-1,1]){
+    for(const x of [2.99,5.78]){
+      box(side*x,4.54,z+.07,.36,8.98,.32,color);
+      box(side*x,8.92,z+.12,.56,.39,.54,WHITE);
+    }
+    for(const bay of [-3,0,3]){
+      for(const y of [1.89,4.91,7.57]){
+        box(side*(edge+.04),y,bay,.12,1.62,1.42,GLASS);
+        box(side*(edge+.11),y,bay,.08,1.63,.08,STEEL);
+        box(side*(edge+.09),y-.85,bay,.24,.14,1.66,WHITE);
+      }
+    }
+    box(side*(edge-.14),h+.45,0,.31,.42,d,color);
+    box(side*(edge-.14),h+.72,0,.46,.14,d,CONCRETE);
+    box(0,h+.47,side*(z-.09),w,.55,.36,color);
+    box(0,h+.82,side*(z-.09),w+.12,.16,.46,WHITE);
+  }
+  // A staggered crown over the entry hides the central mechanical unit.
+  for(let i=0;i<3;i++){
+    const width=6.22-i*1.38;
+    box(.42,h+1.09+i*.44,z-.18,width,.51,.64,color);
+    box(.42,h+1.36+i*.44,z-.18,width+.12,.11,.77,CONCRETE);
+  }
+  for(const x of [-4.62,4.62]){
+    box(x,h+.98,-2.9,.89,1.42,1.25,color);
+    box(x,h+1.76,-2.9,1.08,.17,1.43,CONCRETE);
+  }
+  for(const x of [.58,2.42])box(x,1.31,z+.2,.24,2.62,.53,CONCRETE);
+  box(1.5,2.68,z+.49,2.64,.21,1.13,STEEL);
+  box(1.5,1.51,z+.31,.88,1.45,.08,GLASS);
+  // Landings and two alternating flights, entirely above street level.
+  for(let level=0;level<3;level++){
+    const y=3.44+2.96*level;
+    box(edge+.55,y,0,1.21,.13,7.64,DARK);
+    box(edge+1.12,y+.94,0,.09,.09,7.64,STEEL);
+    for(let i=-3;i<=3;i++)box(edge+1.12,y+.48,i*1.24,.07,.97,.07,STEEL);
+    if(level===2)break;
+    const dir=level?1:-1;
+    for(const offset of [.15,1.02]){
+      beam([edge+offset,y,-2.47*dir],[edge+offset,y+2.96,2.47*dir],.13,STEEL);
+    }
+    for(let i=1;i<11;i++)box(edge+.58,y+i*2.96/11,dir*(i/11-.5)*4.94,.96,.1,.39,STEEL);
+  }
 }
