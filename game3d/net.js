@@ -439,6 +439,7 @@ export class NetClient {
           prev.right !== input.right || prev.sprint !== input.sprint || prev.brake !== input.brake ||
           Boolean(prev.roadAssist) !== Boolean(input.roadAssist) ||
           Boolean(prev.serviceBrake) !== Boolean(input.serviceBrake) ||
+          Boolean(prev.mapStop) !== Boolean(input.mapStop) ||
           (prev.moveX === undefined) !== (input.moveX === undefined) ||
           (prev.throttle === undefined) !== (input.throttle === undefined) ||
           prev.mobileAccelScale !== input.mobileAccelScale ||
@@ -491,6 +492,7 @@ export class NetClient {
       } : {}),
       ...(input.moveX !== undefined ? { moveX: input.moveX, moveY: input.moveY } : {}),
       ...(input.serviceBrake ? { serviceBrake: true } : {}),
+      ...(input.mapStop ? { mapStop: true } : {}),
       up: Boolean(input.up),
       down: Boolean(input.down),
       left: Boolean(input.left),

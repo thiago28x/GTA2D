@@ -101,7 +101,7 @@ export function wireNumber(value) {
 }
 
 const MOVEMENT_NUMBERS = ["seq", "dt", "azimuth", "throttle", "steer", "turret", "moveX", "moveY", "mobileAccelScale"];
-const MOVEMENT_FLAGS = ["up", "down", "left", "right", "brake", "sprint", "jump", "horn", "serviceBrake", "roadAssist"];
+const MOVEMENT_FLAGS = ["up", "down", "left", "right", "brake", "sprint", "jump", "horn", "serviceBrake", "roadAssist", "mapStop"];
 const isWireNumberType = value => typeof value === "number" || typeof value === "string";
 const isWireFlagType = value => typeof value === "boolean" || isWireNumberType(value);
 const wireFlag = value => isWireFlagType(value) && Boolean(value);
@@ -141,6 +141,7 @@ export function sanitizeInput(raw) {
       moveY: Math.max(-1, Math.min(1, raw.moveY)),
     } : {}),
     ...(wireFlag(raw?.serviceBrake) ? { serviceBrake: true } : {}),
+    ...(raw?.mapStop === true ? { mapStop: true } : {}),
     up: wireFlag(raw?.up),
     down: wireFlag(raw?.down),
     left: wireFlag(raw?.left),

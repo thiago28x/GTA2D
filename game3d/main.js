@@ -6094,7 +6094,10 @@ function tick(now) {
     ? touchWalkInput(input, touchStick, touchSprintHeld) : input;
   let vehicleControls = input;
   let guideRoad = false;
-  if (activeVehicle) {
+  if (activeVehicle && islandMap.open && usesTouchRoadControls(activeVehicle.spec)) {
+    vehicleControls = { mapStop: true };
+    if (roadAssistState.car) Object.assign(roadAssistState, createTouchRoadState());
+  } else if (activeVehicle) {
     if ((!isTouchDevice || touchMode === "road") && usesTouchRoadControls(activeVehicle.spec)) {
       const braking = input.brake || (isTouchDevice ? touchPedals.brake : input.down);
       const normalDrive = touchOwner === "game" && !interiorState && !handoffScene &&

@@ -570,9 +570,12 @@ export function stepVehicle(state, input, dt, colliders = [], spec = DEFAULT_VEH
   }
 
   const sinking = Boolean(state.sinking || state.state === "sinking");
+  // Stop before integrating the average speed, preserving external collision impulses.
+  const mapStop = !sinking && input?.mapStop === true;
+  if (mapStop) state.speed = 0;
   const startSpeed = state.speed;
   const startHeading = state.heading;
-  const serviceBrake = !sinking && input?.serviceBrake === true;
+  const serviceBrake = mapStop || (!sinking && input?.serviceBrake === true);
   const throttle = sinking || serviceBrake ? 0 : vehicleThrottle(input);
   const steer = sinking ? 0 : vehicleSteer(input);
 
