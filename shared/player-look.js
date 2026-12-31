@@ -19,7 +19,7 @@ export function collectionOutfit(id) {
 
 export const SKIN_TONES = ["#f5cba7", "#e8b48a", "#d69a6c", "#b87a50", "#8d5636", "#5e3824"];
 export const HAIR_COLORS = ["#241f29", "#5c3b24", "#9e6835", "#dec268", "#a8442a", "#c9ced6", "#d95b8f", "#2eb8a6"];
-export const TOP_COLORS = ["#f2f0e6", "#2eb8a6", "#e85d52", "#f2c144", "#4688d9", "#8e63c9", "#54a852", "#f28b50", "#e66ca4", "#3d4c66", "#23252d", "#f0644a"];
+export const TOP_COLORS = ["#f2f0e6", "#2eb8a6", "#e85d52", "#f2c144", "#4688d9", "#8e63c9", "#54a852", "#f28b50", "#e66ca4", "#3d4c66", "#23252d", "#f0644a", "#10d8ce"];
 export const BOTTOM_COLORS = ["#3f618c", "#d8c49a", "#2f3542", "#597ea8", "#b85c48", "#4e6e58", "#c79b6b", "#e66ca4", "#f2f0e6", "#23252d"];
 
 export const HAIR_STYLES = [
@@ -33,7 +33,17 @@ export const TOP_STYLES = [
   ["openShirt", "Open shirt"], ["longsleeve", "Long sleeve"], ["jacket", "Jacket"],
   ["striped", "Striped"], ["dress", "Dress"], ["cropTop", "Crop top"],
   ["sundress", "Sundress"], ["bikiniTop", "Bikini top"], ["shirtless", "Shirtless"],
+  // Append only. Saved looks use numeric style indexes.
+  ["hibiscus", "Hibiscus"], ["sunsetPalm", "Sunset palms"],
 ];
+
+export function defaultTopColor(preset, style) {
+  if (!style || preset.topStyle === style) return preset.topColor;
+  if (style === "hawaiian") return "#10d8ce";
+  if (style === "hibiscus") return "#3d4c66";
+  if (style === "sunsetPalm") return "#f28b50";
+  return preset.topColor;
+}
 
 export const BOTTOM_STYLES = [
   ["shorts", "Shorts"], ["pants", "Pants"], ["skirt", "Skirt"], ["swim", "Swimwear"],
@@ -120,11 +130,11 @@ export function resolveLookConfig(value, presetsById) {
   for (const [field] of ALL_FIELDS) {
     if (decoded[field] !== null) config[field] = decoded[field];
   }
-  // Pattern/undershirt follow an overridden top color so the change shows
-  // on hawaiian/striped/open shirts too.
-  if (decoded.topColor !== null) {
-    config.patternColor = decoded.topColor;
-    config.undershirtColor = decoded.topColor;
+  if (decoded.topColor === null) config.topColor = defaultTopColor(preset, decoded.topStyle);
+  // A newly selected print should not inherit another garment's accent.
+  if (decoded.topColor !== null || (decoded.topStyle === "hawaiian" && preset.topStyle !== "hawaiian")) {
+    config.patternColor = config.topColor;
+    config.undershirtColor = config.topColor;
   }
   // A purchased look has a unique authored palette/style; cosmetic swatches
   // remain free but cannot produce this protected outfit id.

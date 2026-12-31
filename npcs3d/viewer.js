@@ -293,6 +293,8 @@ function fillSelect(selectEl, items, labels = {}) {
 const TOP_LABELS = {
   tshirt: "Camiseta (Manga Curta)",
   tank: "Regata (Braços Pele)",
+  hibiscus: "Hibisco",
+  sunsetPalm: "Palmeiras ao pôr do sol",
   hawaiian: "Havaiana (Estampada)",
   openShirt: "Camisa Aberta",
   longsleeve: "Manga Longa",

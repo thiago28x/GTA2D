@@ -261,7 +261,7 @@ export function generateRandomNpcConfig(seed = Date.now()) {
   const rng = makeRng(seed);
   const body = pick(NPC_BODY_ORDER, rng);
   const skin = pick(NPC_PALETTES.skin, rng);
-  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["cropTop", "bikiniTop", "sundress", "turnoutCoat", "clubCorset", "laceDress", "halter", "leopardDress", "raveSuit", "leatherVest"].includes(t)), rng);
+  const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["hibiscus", "sunsetPalm", "cropTop", "bikiniTop", "sundress", "turnoutCoat", "clubCorset", "laceDress", "halter", "leopardDress", "raveSuit", "leatherVest"].includes(t)), rng);
   const topColor = topStyle === "police" ? "#3b5880" : pick(NPC_PALETTES.top, rng);
   let patternColor = pick(NPC_PALETTES.top, rng);
   if (patternColor === topColor) patternColor = "#f2f0e6";

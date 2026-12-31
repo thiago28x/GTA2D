@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
 
+Printed shirts, 2026-12-31. Tropical torso faces use twice the texel resolution per axis and a shared 12x14 sleeve print per palette. This increases atlas memory for printed shirts. Materials remain cached without extra geometry or per-frame painting. Sleeve reuse checked. Hardware timing and visual review pending.
+
 ## Aircraft exits, 2026-12-31
 
 Goose and Mustank tail gear now use short struts in an independently visible group, hidden above 0.3 m altitude. The existing vehicle transform updates visibility without scene traversal. This preserves the tail wheel as an independent batching boundary and may add a draw per affected vehicle. Hardware timing and owner visual review are pending.

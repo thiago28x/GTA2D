@@ -82,6 +82,8 @@ export const NPC_TOP_STYLES = [
   "tshirt",
   "tank",
   "hawaiian",
+  "hibiscus",
+  "sunsetPalm",
   "openShirt",
   "longsleeve",
   "jacket",

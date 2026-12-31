@@ -20,6 +20,7 @@ import {
   getFashionFabricMaterial,
   getHeadMaterials,
   getLimbMaterial,
+  getPrintedSleeve,
   getTorsoMaterials,
   shadeHex,
 } from "./textures.js";
@@ -130,7 +131,7 @@ export function buildNpc(configOrId = {}, options = {}) {
   const torsoMats = getTorsoMaterials(config, debugPlaceholder);
   const headMats = getHeadMaterials(config, debugPlaceholder);
   const skinMat = createCachedSolidMaterial(slots.skin);
-  const upperArmMat = getLimbMaterial(slots.upperArm);
+  const upperArmMat = (!debugPlaceholder && getPrintedSleeve(config)) || getLimbMaterial(slots.upperArm);
   const sleeveTape = !debugPlaceholder && config.topStyle === "turnoutCoat" ? config.patternColor : null;
   const legTape = !debugPlaceholder && config.bottomStyle === "turnoutPants" &&
     config.topStyle !== "dress" && config.topStyle !== "sundress" ? config.patternColor : null;

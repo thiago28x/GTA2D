@@ -92,17 +92,17 @@ export function createCachedSolidMaterial(hex) {
  *   W = belt / hem accent
  */
 const TORSO_FRONT_TEMPLATE = [
-  "BBKKKKKKBBBB",
-  "BHBKKKKBHHBB",
-  "BBPBCCBBBPBB",
-  "BBBBCCBBBBBB",
-  "BPPBCCBBPPBB",
-  "BBBBCCBBBBBB",
-  "BBPBCCBBPBDB",
-  "BBBBCCBBBBDB",
-  "BPPBCCBBPPDB",
-  "BBBBCCBBBBDB",
-  "DDDBCCDDDDDD",
+  "BBBKKKKKKBBB",
+  "BBHHKKKKHHBB",
+  "BBPBBCCBBPBB",
+  "BBBBBCCBBBBB",
+  "BPPBBCCBBPPB",
+  "BBBBBCCBBBBB",
+  "BBPBBCCBBPDB",
+  "BBBBBCCBBBDB",
+  "BPPBBCCBBPPB",
+  "BBBBBCCBBBDB",
+  "DDDBBCCBBDDD",
   "WWWWWWWWWWWW",
 ];
 
@@ -136,7 +136,128 @@ const TORSO_SIDE_TEMPLATE = [
   "WWWWWWWW",
 ];
 
+// Stamps are authored at twice the normal torso resolution so individual
+// leaflets survive at character-picker scale. Only paint on cache misses.
+const FROND = [
+  "    #  # ",
+  "  # # ## ",
+  "  # ### #",
+  "#  ### ##",
+  " ## # #  ",
+  "  #####  ",
+  "   #   ##",
+  "  # ##   ",
+  " #    #  ",
+];
+const BLOOM = ["  ## ", "#### ", "##+##", " ####", " ##  "];
+const HIBISCUS = [
+  "  ###  # ",
+  "  ### ++ ",
+  "## ### + ",
+  "#####+ ##",
+  " ##+++###",
+  "  ### ## ",
+  " ### ### ",
+  " ##  ##  ",
+];
+const PALM = [
+  " ##   ## ",
+  "   # #  #",
+  " ####### ",
+  "##  #  ##",
+  "#  ## # #",
+  "  # #  # ",
+  "    #    ",
+  "   ##    ",
+  "   #     ",
+  "   #     ",
+];
+function isPrint(style) {
+  return style === "hawaiian" || style === "hibiscus" || style === "sunsetPalm";
+}
+
+function printAccent({topStyle, topColor, patternColor}) {
+  return topStyle === "hawaiian" && patternColor !== topColor ? patternColor : null;
+}
+
+function drawPrint(config, w, h, front) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const {topStyle: style, topColor: base} = config;
+  const {r,g,b} = hexToRgb(base);
+  const light = (r*3 + g*6 + b) > 1350;
+  const shade = shadeHex(base, -.21);
+  const fold = shadeHex(base, .13);
+  const leaf = light ? "#07529b" : "#61e9cc";
+  const mint = light ? "#98f6cf" : "#3cb6ac";
+  const flower = printAccent(config) || (r+g+b > 645 ? "#ff5864" : "#fff6c9");
+  function rect(color,x,y,width,height) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x,y,width,height);
+  }
+  function stamp(rows,x,y,ink,center,flip) {
+    for (let j=0;j<rows.length;j++) {
+      const row=rows[j];
+      for (let i=0;i<row.length;i++) {
+        if (row[i] !== " ") rect(row[i] === "+" ? center : ink, x+(flip ? row.length-1-i : i),y+j,1,1);
+      }
+    }
+  }
+  rect(base,0,0,w,h);
+  for (let y=-2, row=0;y<h;y+=11,row++) {
+    for (let x=(row%2 ? -6 : 0);x<w;x+=12) {
+      if (style === "sunsetPalm") {
+        rect("#ffe492",x+2,y+3,5,3);
+        rect("#ffe492",x+3,y+2,3,5);
+        rect("#fe7462",x,y+9,12,1);
+        stamp(PALM,x+2,y+1,light ? "#283553" : "#72e2c8",null,row%2);
+      } else if (style === "hibiscus") {
+        stamp(FROND,x+5,y+1,mint,null,true);
+        stamp(HIBISCUS,x,y+2,r>200 && g<135 ? "#fff4d0" : "#ff596b","#ffda55",row%2);
+      } else {
+        stamp(FROND,x-3,y+4,mint,null,row%2===0);
+        stamp(FROND,x+3,y,leaf,null,row%2);
+        stamp(BLOOM,x+1,y+5,flower,"#ffab39",row%2);
+      }
+    }
+  }
+  rect(shade,0,h-1,w,1);
+  if (front) {
+    const mid=w/2;
+    for (let y=6;y<h-1;y++) {
+      rect(shade,mid-1,y,2,1);
+      if (y%5===3) rect("#fff6d2",mid-1,y,2,1);
+    }
+    // Mirror both lapels around the gap between the two center texels.
+    const lining = hasContouredBodice(config) ? "#fff6df" : config.skin;
+    for (let y=0;y<6;y++) {
+      const half=6-y;
+      rect(lining,mid-half,y,2*half,1);
+      const width=Math.min(3,6-y);
+      for (const x of [mid-half-width,mid+half]) {
+        rect(fold,x,y,width,1);
+        rect(shade,x===mid+half ? x : x+width-1,y,1,1);
+      }
+    }
+  }
+  return finalizePixelTexture(canvas);
+}
+
+export function getPrintedSleeve(config) {
+  if (!isPrint(config.topStyle)) return null;
+  const key = ["print", config.topStyle, config.topColor, printAccent(config)].join("|");
+  if (!_materialCache.has(key)) {
+    storeNpcPaint(key,new THREE.MeshLambertMaterial({map:drawPrint(config,12,14,false)}));
+  }
+  return _materialCache.get(key);
+}
+
 function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
+  if (!debugPlaceholder && isPrint(config.topStyle)) {
+    return drawPrint(config,template[0].length*2,template.length*2,isFront);
+  }
   const h = template.length;
   const w = template[0].length;
   const canvas = document.createElement("canvas");
@@ -161,12 +282,10 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
     debugPlaceholder ||
     style === "openShirt" ||
     style === "jacket" ||
-    style === "hawaiian" ||
     style === "police";
 
   const hasPattern =
     debugPlaceholder ||
-    style === "hawaiian" ||
     style === "striped" ||
     style === "police" ||
     style === "sundress";
@@ -332,6 +451,7 @@ function drawTorsoCanvas(template, config, debugPlaceholder, isFront) {
  * Returns the 6-face material array for BoxGeometry (+X, -X, +Y, -Y, +Z front, -Z back).
  */
 export function getTorsoMaterials(config, debugPlaceholder = false) {
+  const printed = !debugPlaceholder && isPrint(config.topStyle);
   const key = [
     "torso",
     debugPlaceholder ? "dbg" : "real",
@@ -340,8 +460,8 @@ export function getTorsoMaterials(config, debugPlaceholder = false) {
     hasContouredBodice(config) ? "contoured-" + config.body : "none",
     config.skin,
     config.topColor,
-    config.patternColor,
-    config.undershirtColor,
+    printed ? printAccent(config) : config.patternColor,
+    printed ? null : config.undershirtColor,
   ].join("|");
 
   if (_materialCache.has(key)) return _materialCache.get(key);

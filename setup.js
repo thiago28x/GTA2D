@@ -7,7 +7,7 @@ import { PLAYER_MESH_IDS, isValidMesh } from "./data/player-meshes.js";
 import { COLLECTING_ITEMS } from "./shared/collecting-items.js";
 import {
   SKIN_TONES, HAIR_COLORS, TOP_COLORS, BOTTOM_COLORS, HAIR_STYLES, TOP_STYLES, BOTTOM_STYLES,
-  decodePlayerLook, encodePlayerLook, resolveLookConfig, collectionOutfit,
+  decodePlayerLook, encodePlayerLook, resolveLookConfig, collectionOutfit, defaultTopColor,
 } from "./shared/player-look.js";
 
 import { entryLanguage, entryTranslator, entryUrl, translateEntryPage } from "./shared/entry-i18n.js";
@@ -185,9 +185,14 @@ window.addEventListener("pageshow",event=>{
   lastPaint=-Infinity;markPreviewDirty();
 });
 
+function presetValue(field) {
+  const preset = presets[selectedIdx];
+  return field === "topColor" && preset ? defaultTopColor(preset, overrides.topStyle) : preset?.[field];
+}
+
 function effective(field) {
   const outfit=collectionOutfit(overrides.outfitId);
-  return outfit?.[field] ?? overrides[field] ?? presets[selectedIdx]?.[field];
+  return outfit?.[field] ?? overrides[field] ?? presetValue(field);
 }
 
 function refreshControls() {
@@ -276,7 +281,7 @@ function swatchRow(parent, label, field, colors) {
     btn.setAttribute("aria-label", `${label} ${color}`);
     btn.addEventListener("click", () => {
       if(field==="topColor"||field==="bottomColor")overrides.outfitId=null;
-      overrides[field] = color === presets[selectedIdx][field] ? null : color;
+      overrides[field] = color === presetValue(field) ? null : color;
       select(selectedIdx);
     });
     row.appendChild(btn);
@@ -299,7 +304,7 @@ function stepperRow(parent, label, field, options) {
     const cur = ids.indexOf(effective(field));
     const next=ids[cur<0?(dir<0?ids.length-1:0):(cur+dir+ids.length)%ids.length];
     if(field==="topStyle"||field==="bottomStyle")overrides.outfitId=null;
-    overrides[field] = next === presets[selectedIdx][field] ? null : next;
+    overrides[field] = next === presetValue(field) ? null : next;
     select(selectedIdx);
   };
   const prev = document.createElement("button");
@@ -330,7 +335,11 @@ if(wardrobeMode&&ownedOutfitIds.size){
 swatchRow(panels.hair, t("skin"), "skin", SKIN_TONES);
 swatchRow(panels.hair, t("hairColor"), "hairColor", HAIR_COLORS);
 stepperRow(panels.hair, t("hairStyle"), "hair", HAIR_STYLES);
-stepperRow(panels.outfit, t("outfit"), "topStyle", TOP_STYLES);
+// Group the prints in the picker without reordering saved look indexes.
+const shirtOptions = TOP_STYLES.filter(([id]) => id !== "hibiscus" && id !== "sunsetPalm");
+shirtOptions.splice(shirtOptions.findIndex(([id]) => id === "hawaiian") + 1, 0,
+  ...TOP_STYLES.filter(([id]) => id === "hibiscus" || id === "sunsetPalm"));
+stepperRow(panels.outfit, t("outfit"), "topStyle", shirtOptions);
 stepperRow(panels.outfit, t("bottomStyle"), "bottomStyle", BOTTOM_STYLES);
 swatchRow(panels.outfit, t("topColor"), "topColor", TOP_COLORS);
 swatchRow(panels.outfit, t("bottomColor"), "bottomColor", BOTTOM_COLORS);
@@ -366,7 +375,7 @@ function cyclePartColor(part) {
   const [field, colors, panel] = spec;
   const next = colors[(colors.indexOf(effective(field)) + 1) % colors.length];
   if(field==="topColor"||field==="bottomColor")overrides.outfitId=null;
-  overrides[field] = next === presets[selectedIdx][field] ? null : next;
+  overrides[field] = next === presetValue(field) ? null : next;
   showPanel(panel);
   select(selectedIdx);
 }

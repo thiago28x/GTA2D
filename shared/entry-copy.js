@@ -57,6 +57,8 @@ export const ENTRY_COPY = {
     "none": ["Bald", "Sem cabelo", "Sin pelo", "Calvo"],
     "tshirt": ["Tee", "Camiseta", "Camiseta", "Maglietta"],
     "tank": ["Tank", "Regata", "Camiseta sin mangas", "Canottiera"],
+    "hibiscus": ["Hibiscus", "Hibisco", "Hibisco", "Ibisco"],
+    "sunsetPalm": ["Sunset palms", "Palmeiras ao pôr do sol", "Palmeras al atardecer", "Palme al tramonto"],
     "hawaiian": ["Hawaiian", "Camisa havaiana", "Camisa hawaiana", "Camicia hawaiana"],
     "openShirt": ["Open shirt", "Camisa aberta", "Camisa abierta", "Camicia aperta"],
     "longsleeve": ["Long sleeve", "Manga comprida", "Manga larga", "Maniche lunghe"],
