@@ -2,15 +2,36 @@ import { describe, expect, test } from "bun:test";
 import { PRESETS } from "../../buildings3d/recipes.js";
 import { getApproxBuildingSize } from "../../shared/island-layout.js";
 import { getIslandBoundsZ, getMainRoadZ } from "../../shared/island-math.js";
+import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import {
   DEFAULT_PLAYER_SPEC,
   canPlayerMoveTo,
   findSafeVehicleExitPoint,
   getCameraRelativeMoveDir,
   stepPlayerOnFoot,
+  vehicleObstacle,
 } from "../../shared/player-physics.js";
 
 describe("On-foot player physics", () => {
+  test("walk across the helipad beside parked skids and under a departing helicopter", () => {
+    const heli = { x: -6, z: getMainRoadZ(-6), heading: Math.PI / 2, spec: getVehicleSpec("helicopter") };
+    const cross = (side, altitude) => {
+      const state = { x: heli.x - 3.5, z: heli.z + side, vx: 0, vz: 0, heading: 0, speed: 0, animPhase: 0 };
+      const vehicleObstacles = [vehicleObstacle({ ...heli, altitude })];
+      for (let i = 0; i < 32; i++) stepPlayerOnFoot(state, { right: true }, .05, { azimuth: 0, vehicleObstacles });
+      return state.x - heli.x;
+    };
+    expect(cross(1.2, 0)).toBeGreaterThan(3);
+    expect(cross(-1.2, 0)).toBeGreaterThan(3);
+    expect(cross(0, 0)).toBeLessThan(-2);
+    expect(cross(0, 5)).toBeGreaterThan(3);
+    const parked = [vehicleObstacle(heli)];
+    const walk = (forward, side) => canPlayerMoveTo(heli.x + forward, heli.z + side, [], parked);
+    expect(walk(0, 0)).toBe(false);
+    expect(walk(.5, .55)).toBe(false);
+    expect(walk(2, 0)).toBe(true);
+  });
+
   test("getCameraRelativeMoveDir maps WASD intuitively for isometric and cardinal camera azimuths", () => {
     const north = getCameraRelativeMoveDir({ up: true }, 0);
     expect(north.moving).toBe(true);

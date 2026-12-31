@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex narrowed helicopter foot collision to the airframe and cleared it overhead. Helipad crossing, movement and safe exit tests passed.
 - [x] Codex cleaned up Caravan seams. Vice Key Solo pier views, metallic paint separation and propeller pivot checked.
 - [x] Codex added island map stop for road vehicles in prediction and room simulation. Two movement-sync tests passed.
 - [x] Codex added marked helipads. Vice Key Solo and editor toggle, serialization, undo and redo checked.
@@ -72,6 +73,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — Magnolia Landing exterior steps, porch collision and mesh cleanup.
 - Codex — animated teardrop fire tips and embers. Solo day/night and 3 fixture tests passed.
 - Codex — Magnolia Landing walkable ground floor linked to its Vice Key exterior. Chrome Solo entry, rooms and exit reviewed. Three focused tests passed.
 - Codex — removed five legacy low-poly mansion presets/mesh builder; retained all other mansions and named estates. Three focused catalog/listing tests pass. In-game capture blocked: browser automation host unavailable.
