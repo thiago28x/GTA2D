@@ -296,3 +296,7 @@ The High session drifted substantially over time. No speedup claim. Before edits
 ## 2026-12-31 · Beach walker wardrobe
 
 Six additional beach styles reuse existing rigs and materials. Resolve colors at rig creation from the stable companion or actor ID, with twelve possible palettes per added style to bound paint combinations. The existing atlas lease and disposal path is unchanged. Hats, bags and sarongs can add geometry and paint variants can reduce texture reuse. No changes to visitor counts, movement, snapshot size in fields or rendering settings. Vice Key daytime spawn inspection found all six styles and multiple skin and outfit colors per style. Renderer rebuild and identity tests passed. Hardware frame time and memory impact remain unmeasured.
+
+## 2026-12-31 Teardrop campsite
+
+Static trim, tent panels and logs add geometry. String bulbs share four glow materials and flames share two. Firelight uses the existing glow scan and two-slot landmark pool. Nearby fixtures compete by distance. Fire is excluded from selection before dusk and the daylight source group remains disabled. No per-camper point light or extra scene traversal. Vice Key Solo showed hidden flames and zero fire intensity at noon, visible flames and warm spill at midnight. Three fixture tests passed. Hardware frame time and memory impact remain unmeasured.
