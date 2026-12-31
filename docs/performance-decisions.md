@@ -334,3 +334,7 @@ Flush glazing, paint and control surfaces share the airframe skin. Batch the pro
 ## 2026-12-31 Magnolia exterior footing
 
 The porch and pool terrace use the existing baked mesh and indexed building parts. Removed the hidden stock porch slab. Added local collision boxes for the treads, landing, terrace, pool, columns, beds and tree. On elevated outdoor moves only, a candidate check distinguishes oversized steps from railed decks. No runtime mesh queries. Three focused tests passed including synthetic ray comparisons on the stairs. Hardware timings and in-game visuals unmeasured.
+
+## 2026-12-31 Magnolia interior doorway
+
+Residential entry surrounds reuse the existing header box for full backing. Split trim and Magnolia glazing add static geometry within the wall batches. No new materials or frame updates. Mesh coverage and door face depth passed a ray test. Hardware timings unmeasured.

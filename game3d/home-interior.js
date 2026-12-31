@@ -6,7 +6,7 @@ import { buildJakeProp, buildJakeLining } from "./jake-stilt-props.js";
 import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildNightlifeFurniture } from "./landmark-nightlife-furniture.js";
 import { estateFurniture, estateWindow } from "./estate-interior-details.js";
-import { magnoliaMarble, magnoliaSash } from "./magnolia-interior-details.js";
+import { magnoliaEntry, magnoliaMarble, magnoliaSash } from "./magnolia-interior-details.js";
 import { buildHomeFurniture } from "./home-furniture.js";
 import { buildServiceFurniture } from "./service-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
@@ -340,9 +340,14 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
     return;
   }
   const frontHeight=Math.min(low,hi);
+  const gap=garage?(Number(w.garageDoor?.width)||length-.1):Math.min(1,length-.08);
   lower.box(length+.026,frontHeight,thickness,0,frontHeight/2,0,painted);
-  lower.box(length+.032,.038,thickness+.032,0,frontHeight-.006,0,frame);
-  lower.box(length+.015,.10,thickness+.044,0,.066,0,garage?"#575b58":frame);
+  // Stop the chair rail and skirting at the jambs.
+  const trimWidth=door?(length-gap)/2:length;
+  if(trimWidth>.04)for(const u of door?[-(length+gap)/4,(length+gap)/4]:[0]){
+    lower.box(trimWidth+.032,.038,thickness+.032,u,frontHeight-.006,0,frame);
+    lower.box(trimWidth+.015,.10,thickness+.044,u,.066,0,garage?"#575b58":frame);
+  }
   if(!stilt&&!screens&&!garage&&!door){
     lower.box(length,.30,.018,0,.247,inward*(thickness*.5+.008),isUtility?"#5d6266":accent);
     lower.box(length,.039,.022,0,.414,inward*(thickness*.5+.014),frame);
@@ -372,9 +377,8 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
     if(!outer)buildJakeLining(lower,{...lining,face:-lining.face,inward:-inward,y0:.035,y1:frontHeight-.029});
   }
   if(garage||door) {
-    const gap=garage?(Number(w.garageDoor?.width)||length-.1):Math.min(1,length-.08);
     const inset=w.slider?"#546f70":garage?"#465652":"#654334";
-    lower.box(gap-.07,frontHeight-.06,thickness+.022,0,frontHeight/2,0,w.slider?"#7c9996":garage?"#a5aca3":"#9b694a");
+    lower.box(gap-.07,door?frontHeight:frontHeight-.06,thickness+.022,0,frontHeight/2,0,w.slider?"#7c9996":garage?"#a5aca3":"#9b694a");
     lower.box(gap+.04,.05,thickness+.10,0,.08,0,inset);
     for(const side of [-1,1])lower.box(.075,frontHeight,thickness+.085,side*gap/2,frontHeight/2,0,inset);
     if(garage){
@@ -396,11 +400,14 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
     }
     upper.box(length,.037,.040,0,1.33,0,"#798f84");
   }else if(garage||door) {
-    const gap=garage?(Number(w.garageDoor?.width)||length-.1):Math.min(1,length-.08);
     const maxY=Math.min(garage?(Number(w.doorHeight??w.garageDoor?.height)||2.04):2.02,hi-.04);
-    upper.box(length,hi-maxY,thickness,0,(hi+maxY)/2,0,painted);
+    // The leaf is narrower than the authored wall bay. Back the full surround.
+    const backingBottom=garage?maxY:frontHeight;
+    upper.box(length,hi-backingBottom,thickness,0,(hi+backingBottom)/2,0,painted);
+    if(style.style==="magnolia"&&w.entryDoor)
+      magnoliaEntry(upper,gap,maxY,thickness,inward);
     const railColor=w.slider?"#688887":garage?"#475854":"#623e37";
-    upper.box(gap-.065,maxY-frontHeight,thickness+.017,0,(maxY+frontHeight)/2,0,w.slider?"#7c9996":garage?"#a0aaa5":"#9b694a");
+    upper.box(gap-.065,maxY-frontHeight,thickness+(garage?.017:.022),0,(maxY+frontHeight)/2,0,w.slider?"#7c9996":garage?"#a0aaa5":"#9b694a");
     for(const side of [-1,1])upper.box(.075,maxY-frontHeight,thickness+.085,side*gap/2,(maxY+frontHeight)/2,0,railColor);
     upper.box(gap+.083,.077,thickness+.09,0,maxY,0,railColor);
     if(garage){

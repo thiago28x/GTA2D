@@ -65,6 +65,21 @@ export function magnoliaMarble(x,z) {
   return Math.abs(u-Math.round(u))+Math.abs(v-Math.round(v))<.21?.36:1;
 }
 
+export function magnoliaEntry(b,gap,head,thickness,inward) {
+  const pane=(x,y,w,h)=>{
+    const face=inward*thickness/2;
+    b.box(w+.10,h+.10,.046,x,y,face+inward*.018,ivory);
+    b.box(w,h,.024,x,y,face+inward*.046,"#52757a");
+    for(const s of [-1,1]){
+      const vertical=w>h;
+      b.box(vertical?.035:w,vertical?h:.035,.025,
+        x+(vertical?s*w/6:0),y+(vertical?0:s*h/6),face+inward*.06,ivory);
+    }
+  };
+  for(const side of [-1,1])pane(side*(gap/2+.32),head-.68,.29,1.13);
+  pane(0,head+.25,gap+.94,.23);
+}
+
 export function magnoliaSash(b,x,width,face,inward,fanlight) {
   const at=(w,h,x0,y,depth,color)=>b.box(w,h,.045,x+x0,y,face+inward*depth,color);
   at(width+.18,1.74,0,1.62,.01,ivory);

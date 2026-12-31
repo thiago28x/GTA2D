@@ -73,6 +73,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — Magnolia interior door surround and trim fixed. Mesh ray test passed.
 - Codex — Magnolia Landing exterior steps, door elevation and garden collision fixed. Three focused tests passed including mesh heights at two scales.
 - [x] Codex furnished Maravilla, Tidelens and Aurelia. Room cutaways also cover Magnolia. Three connectivity tests passed and four Solo interiors checked. Map placement unchanged.
 - Codex — animated teardrop fire tips and embers. Solo day/night and 3 fixture tests passed.
