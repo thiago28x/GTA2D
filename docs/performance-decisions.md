@@ -320,3 +320,7 @@ Reused the rigid vertex-color batch helper independently for the airframe and ea
 ## 2026-12-31 Generated helipads
 
 Generated helicopter parking now requests a square area, subject to existing site clipping. The larger reservation can affect adjacent generated parking and foliage. As with other hidden parking, hiding its pavement retains the reservation and spawn validation. Each visible helipad uses a separate graded cap with local UVs and one 256 px texture shared per ground layer, created on demand and disposed with the layer. No extra decal geometry or frame loop. Checked Vice Key Solo and editor visibility history. Hardware costs unmeasured.
+
+## 2026-12-31 Caravan seaplane
+
+Flush glazing, paint and control surfaces share the airframe skin. Batch the propeller separately and reserve a second airframe material for custom finishes. The parked Vice Key Solo vehicle went from 23 meshes and 1,280 triangles to 7 meshes and 1,666 triangles. Checked pier views, white metallic material separation and the propeller axis and speed. No extra textures or frame logic. Hardware timings and memory unmeasured.

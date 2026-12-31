@@ -969,73 +969,138 @@ function buildHelicopter(body, rotors) {
 
 // ---------------------------------------------------------------- seaplane
 
-function buildSeaplane(body, rotors, color = null) {
+function buildSeaplane(body, { rotors, color, finish }) {
   const white = color || "#f0ece2";
   const teal = color ? shadeHex(color, -0.18) : "#17808a";
+  const control = "#d8d2c4";
 
-  // Fuselage + teal cheatline + cabin glass
-  profile(body, [
-    [1.88, 0.82], [1.78, 1.06], [1.2, 1.2], [0.78, 1.4], [-0.12, 1.4],
-    [-0.8, 1.2], [-1.95, 1.14], [-2.02, 0.98], [-1.2, 0.8], [0.2, 0.64], [1.5, 0.62],
-  ], 0.74, white, { taper: 0.18, crown: 0.05 });
-  profile(body, [[1.84, 0.86], [0.6, 0.94], [-1.9, 1.02], [-1.94, 0.92], [0.4, 0.78], [1.7, 0.74]], 0.77, teal, { taper: 0.12, crown: 0 });
-  profile(body, [[1.06, 1.16], [0.78, 1.38], [0.34, 1.38], [0.34, 1.14]], 0.78, GLASS, { taper: 0.2, crown: 0.03 });
-  for (const s of [-1, 1]) {
-    box(body, 0.34, 0.26, 0.03, GLASS, -0.02, 1.24, s * 0.38);
-    box(body, 0.3, 0.24, 0.03, GLASS, -0.48, 1.22, s * 0.37);
-    tube(body, 1.55, 0.72, s * 0.3, 1.32, 0.6, s * 0.34, 0.03, "#3a4048"); // exhaust
+  // Keep the Caravan's profile breaks. Windows and stripe share the skin
+  // so neither can poke through the sloping roof, cowling or tail.
+  // x, half width, crown, sill, stripe top, stripe bottom, belly
+  const stations = [
+    [1.90,.245,.97,.924,.88,.835,.80],
+    [1.82,.325,1.115,1.02,.87,.76,.74],
+    [1.42,.36,1.20,1.09,.89,.75,.62],
+    [1.20,.37,1.25,1.13,.90,.755,.625],
+    [1.08,.37,1.30,1.135,.91,.76,.627],
+    [ .78,.37,1.45,1.135,.93,.77,.63],
+    [ .34,.37,1.45,1.12,.95,.785,.638],
+    [ .15,.37,1.45,1.11,.955,.795,.646],
+    [-.19,.37,1.43,1.11,.965,.815,.685],
+    [-.33,.37,1.39,1.10,.97,.825,.70],
+    [-.63,.365,1.30,1.09,.98,.845,.735],
+    [-.80,.36,1.25,1.08,.985,.855,.755],
+    [-1.20,.35,1.23,1.075,1,.88,.80],
+    [-1.95,.33,1.19,1.065,1.02,.976,.965],
+    [-2.02,.31,1.045,1.03,1.015,.995,.98],
+  ];
+  const rings = stations.map(([x,w,top,sill,hi,lo,base]) => {
+    const half = [[w*.64,top-(top-sill)*.06],[w*.855,top-(top-sill)*.22],
+      [w*.965,sill],[w,hi],[w*.99,lo],[w*.87,base+(lo-base)*.18]];
+    return [[x,top,0], ...half.map(([z,y]) => [x,y,z]), [x,base,0],
+      ...half.reverse().map(([z,y]) => [x,y,-z])];
+  });
+  aircraftSkin(body,"Caravan fuselage",rings,(i,k) => {
+    const panel = Math.min(k,13-k);
+    if (i < 2 || panel === 4) return teal;
+    if (i === 4 && panel < 2) return panel ? "#315166" : "#42667b";
+    if (panel === 2 && (i === 4 || i === 5 || i === 7 || i === 9)) return GLASS;
+    return white;
+  });
+  tube(body,...rings[4][0],...rings[5][0],.014,white);
+  for (const s of [-1,1]) {
+    const edge = (i,k) => rings[i][s > 0 ? k : 14-k];
+    tube(body,...edge(4,2),...edge(5,2),.013,white);
+    tube(body,1.55,.74,s*.295,1.32,.60,s*.34,.03,"#3a4048");
   }
-  // Cowling + spinner + 3-blade prop
-  profile(body, [[1.9, 0.8], [1.82, 1.08], [1.42, 1.16], [1.42, 0.66]], 0.68, teal, { taper: 0.2, crown: 0.04 });
+
+  // One closed blade per station around the existing X-axis pivot.
+  cylX(body,.105,.09,STEEL,1.932,.92,0);
   const prop = new THREE.Group();
-  prop.position.set(1.98, 0.92, 0);
+  prop.position.set(1.98,.92,0);
   body.add(prop);
-  for (let i = 0; i < 3; i++) {
-    const blade = new THREE.Group();
-    blade.rotation.x = (i / 3) * Math.PI * 2 + 0.4;
-    prop.add(blade);
-    box(blade, 0.04, 0.78, 0.15, "#2b2f36", 0, 0.42, 0);
-    box(blade, 0.045, 0.16, 0.16, "#f2b705", 0, 0.74, 0);
+  for (let i=0; i<3; i++) {
+    const angle = i * Math.PI * 2/3 + .4;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const blade = [[.03,.038],[.24,.075],[.66,.075],[.79,.068],[.82,.044]].map(([r,w]) =>
+      [[.022,0],[.012,w],[-.012,w],[-.022,0],[-.012,-w],[.012,-w]]
+        .map(([x,z]) => [x,r*c-z*s,r*s+z*c]));
+    aircraftSkin(prop,"Propeller blade",blade,j => j >= 2 ? "#f2b705" : "#2b2f36");
   }
-  const spinnerGeo = new THREE.ConeGeometry(0.11, 0.3, 10);
-  spinnerGeo.rotateZ(-Math.PI / 2);
-  addMesh(prop, spinnerGeo, mat(teal), 0.1, 0, 0);
+  const spinnerGeo = new THREE.ConeGeometry(.11,.3,10);
+  spinnerGeo.rotateZ(-Math.PI/2);
+  addMesh(prop,spinnerGeo,mat(teal),.1,0,0);
   rotors.push({ group: prop, axis: "x", speed: 26 });
 
-  // High wing with dihedral, teal tips, lift struts
-  for (const s of [-1, 1]) {
-    const wing = box(body, 0.82, 0.09, 2.35, white, 0.32, 1.52, s * 1.18, s * -0.055, 0, 0);
-    box(body, 0.82, 0.095, 0.42, teal, 0.32, 1.585, s * 2.18, s * -0.055, 0, 0);
-    box(body, 0.3, 0.02, 1.9, "#d8d2c4", 0.08, 1.575, s * 1.25, s * -0.055, 0, 0); // aileron
-    tube(body, 0.62, 0.72, s * 0.3, 0.5, 1.46, s * 1.3, 0.028, STEEL);
-    tube(body, 0.05, 0.72, s * 0.3, 0.18, 1.46, s * 1.3, 0.028, STEEL);
+  // Continuous high wing with the original dihedral, flush ailerons and
+  // a short bevel along the leading edge and squared tips.
+  const spans = [-2.39,-2.34,-1.97,-.4,.4,1.97,2.34,2.39];
+  const wing = spans.map(z => {
+    const y = 1.487 + Math.max(0,Math.abs(z)-.4)*.052;
+    const bevel = Math.abs(z) === 2.39 ? .035 : 0;
+    return [[.73-bevel,0],[.676-bevel,.045],[.23,.045],[.216,.045],
+      [-.09+bevel,.028],[-.09+bevel,-.025],[.23,-.045],[.676-bevel,-.045]]
+      .map(([x,h]) => [x,y+h,z]);
+  });
+  aircraftSkin(body,"Caravan high wing",wing,(i,k) => {
+    if (i < 2 || i > 4) return teal;
+    if (i !== 3 && k === 2) return teal;
+    if (i !== 3 && k === 3) return control;
+    return white;
+  },true);
+  for (const s of [-1,1]) {
+    tube(body,.62,.72,s*.30,.50,1.52,s*1.3,.028,STEEL);
+    tube(body,.05,.72,s*.30,.18,1.52,s*1.3,.028,STEEL);
   }
-  box(body, 0.86, 0.1, 0.8, white, 0.32, 1.5, 0); // center section
 
-  // Tail: fin + rudder stripe + stabilizer
-  profile(body, [[-1.62, 1.12], [-1.86, 1.72], [-2.08, 1.72], [-2.04, 1.05]], 0.1, teal, { taper: 0 });
-  profile(body, [[-1.95, 1.68], [-2.08, 1.68], [-2.05, 1.1], [-1.96, 1.12]], 0.12, white, { taper: 0 });
-  box(body, 0.5, 0.06, 1.75, white, -1.88, 1.1, 0);
-  box(body, 0.5, 0.065, 0.3, teal, -1.88, 1.1, 0.74);
-  box(body, 0.5, 0.065, 0.3, teal, -1.88, 1.1, -0.74);
+  // Rudder and stabilizer tips share edges with their fixed panels.
+  heroAirfoil(body,"Caravan fin",[[1.05,-1.65,-2.04,0,.055],
+    [1.68,-1.845,-2.08,0,.052],[1.72,-1.86,-2.08,0,.05]],1,
+    (i,k) => i === 0 && (k === 2 || k === 3) ? white : teal,true);
+  heroAirfoil(body,"Caravan stabilizer",[-.89,-.59,.59,.89].map(z =>
+    [z,-1.63,-2.13,1.10,.035]),1,i => i === 1 ? white : teal);
 
-  // Twin floats on cross-braced struts
-  for (const s of [-1, 1]) {
-    const z = s * 0.58;
-    profile(body, [
-      [1.62, 0.3], [1.5, 0.44], [0.9, 0.48], [-0.95, 0.46], [-1.18, 0.34],
-      [-0.7, 0.2], [0.2, 0.14], [1.15, 0.18],
-    ], 0.32, white, { z, taper: 0.15, crown: 0.02 });
-    profile(body, [[1.56, 0.34], [0.4, 0.4], [-1.05, 0.38], [-0.9, 0.3], [0.8, 0.26]], 0.35, teal, { z, taper: 0.1, crown: 0 });
-    tube(body, 0.95, 0.46, z, 0.72, 0.68, s * 0.26, 0.028, STEEL);
-    tube(body, 0.35, 0.46, z, 0.72, 0.68, s * 0.26, 0.028, STEEL);
-    tube(body, -0.55, 0.46, z, -0.3, 0.7, s * 0.24, 0.028, STEEL);
-    tube(body, 0.05, 0.46, z, -0.3, 0.7, s * 0.24, 0.028, STEEL);
-    if (s === 1) { // spreader bars between the floats (once, not per side)
-      tube(body, 0.65, 0.5, z, 0.65, 0.5, -z, 0.024, STEEL);
-      tube(body, -0.3, 0.5, z, -0.3, 0.5, -z, 0.024, STEEL);
+  // Match the old float deck, keel and spread. The stripe follows the
+  // chines all the way around the bows without a second overlapping hull.
+  const floats = [
+    [1.62,.09,.322,.313,.30,.289],[1.50,.15,.46,.345,.315,.27],
+    [1.15,.16,.485,.365,.28,.18],[.90,.16,.50,.38,.26,.17],
+    [.20,.16,.49,.40,.275,.14],[-.70,.16,.482,.385,.295,.20],
+    [-.95,.155,.48,.38,.31,.278],[-1.18,.105,.36,.35,.339,.328],
+  ];
+  for (const s of [-1,1]) {
+    const z = s*.58;
+    const hull = floats.map(([x,w,top,hi,lo,base]) => [
+      [x,top,z-w*.78],[x,top,z+w*.78],[x,hi,z+w],[x,lo,z+w],
+      [x,base+.25*(lo-base),z+w*.73],[x,base,z],[x,base+.25*(lo-base),z-w*.73],
+      [x,lo,z-w],[x,hi,z-w],
+    ]);
+    aircraftSkin(body,"Caravan pontoon",hull,(_,k) => k === 2 || k === 7 ? teal : white);
+    tube(body,.95,.46,z,.72,.68,s*.26,.028,STEEL);
+    tube(body,.35,.46,z,.72,.68,s*.26,.028,STEEL);
+    tube(body,-.55,.46,z,-.30,.74,s*.24,.028,STEEL);
+    tube(body,.05,.46,z,-.30,.74,s*.24,.028,STEEL);
+    box(body,.2,.185,.03,teal,-1.16,.2525,z);
+  }
+  for (const x of [.65,-.3]) tube(body,x,.49,.58,x,.49,-.58,.024,STEEL);
+  batchRigidParts(body,"Caravan airframe");
+  batchRigidParts(prop,"Caravan propeller");
+
+  // Non-stock finishes use a separate paint material. Keep the glass,
+  // stripes and hardware on the vertex-colored material even for white paint.
+  if (color && finish && finish !== "stock") {
+    const shell = body.children.find(child => child.isMesh);
+    const geo = shell.geometry, colors = geo.attributes.color;
+    const paint = [], trim = [], tint = new THREE.Color();
+    const base = new THREE.Color(color).getHex();
+    for (let i=0; i<colors.count; i+=3) {
+      const indices = tint.fromBufferAttribute(colors,i).getHex() === base ? paint : trim;
+      indices.push(i,i+1,i+2);
     }
-    box(body, 0.2, 0.16, 0.03, teal, -1.16, 0.24, z); // water rudder
+    geo.setIndex(trim.concat(paint));
+    geo.addGroup(0,trim.length,0);
+    geo.addGroup(trim.length,paint.length,1);
+    shell.material = [shell.material,mat(color)];
   }
 }
 
@@ -2487,7 +2552,7 @@ const BUILDERS = {
   sandBuggy: (body, ctx) => buildSandBuggy(body, ctx.wheels, ctx.textures),
   bicycle: (body, ctx) => buildBicycle(body, ctx.wheels, ctx),
   helicopter: (body, ctx) => buildHelicopter(body, ctx.rotors),
-  seaplane: (body, ctx) => buildSeaplane(body, ctx.rotors, ctx.color),
+  seaplane: buildSeaplane,
   jetSki: buildJetSki,
   speedboat: buildSpeedboat,
   sailboat: buildSailboat,
@@ -2561,6 +2626,7 @@ export function buildSpecialVehicle(id, options = {}) {
     bodyGroup.traverse(mesh => {
       if (!mesh.isMesh) return;
       const swap = mat => {
+        if (entry.id === "seaplane" && mat.vertexColors) return mat;
         if (!mat?.color || mat.transparent || mat.map || mat.isMeshPhysicalMaterial
             || mat.color.getHex() !== baseColor.getHex()) return mat;
         if (!coated.has(mat)) coated.set(mat, new THREE.MeshPhysicalMaterial({
