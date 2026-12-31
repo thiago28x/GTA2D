@@ -960,7 +960,10 @@ export class NightLighting {
       const glow = mat.userData.nightGlow;
       if (glow.flame) {
         mat.visible = fireFactor > 0;
-        mat.emissiveIntensity = mat.visible ? fireFactor * glow.intensity * (1 + 0.09 * Math.sin(this.time * 9 + glow.seed)) : 0;
+        if (mat.visible) {
+          glow.time.value = this.time;
+          mat.color.setScalar(fireFactor * (2.8 + .2 * Math.sin(this.time * 9)));
+        }
         continue;
       }
       let factor = 1;

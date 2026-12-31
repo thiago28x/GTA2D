@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createCampfireFX } from "./campfire.js";
 import { CAMPFIRE } from "../../shared/vice-key-landmark-lights.js";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 // Outdoor parking is added from the shared placed-trailer geometry.
@@ -550,10 +551,9 @@ function containerHome(g, detail, metal, prop, v) {
   prop("stringLights", () => stringLights(detail, V(-4.1, 3.05, 2.75), V(3.1, 3.05, 2.75), 0.4));
 }
 
-function campGlow(color, intensity, flame = false) {
+function campGlow(color, intensity) {
   const mat = createPixelMaterial(color, { emissive: color, emissiveIntensity: 0 });
-  mat.userData.nightGlow = { intensity, flame, seed: intensity };
-  mat.visible = !flame;
+  mat.userData.nightGlow = { intensity };
   return mat;
 }
 
@@ -627,12 +627,9 @@ function firePit(g) {
       cyl(g,.055,.055,.012,cut,x+side*.17,.33,z+end*.36,7,Math.PI/2);
     }
   }
-  const orange = campGlow("#ff5916", 2.4, true), gold = campGlow("#ffbd37", 3, true);
-  for (const [dx, dz, h, lean, mat] of [[-.16,0,.48,.3,orange],[.04,-.06,.73,-.18,orange],
-    [.18,.05,.41,-.35,orange],[-.06,.13,.45,.18,gold],[.09,-.19,.35,-.26,gold]]) {
-    const flame = cyl(g, 0, .15, h, mat, x+dx, .29+h/2, z+dz, 6, 0, lean);
-    flame.castShadow = flame.receiveShadow = false;
-  }
+  const flames = createCampfireFX();
+  flames.position.set(x, .29, z);
+  g.add(flames);
 }
 
 function teardropCamp(g, detail, metal, prop, v) {

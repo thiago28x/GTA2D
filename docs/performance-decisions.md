@@ -304,3 +304,7 @@ Static trim, tent panels and logs add geometry. String bulbs share four glow mat
 ## 2026-12-31 · Retired low-poly mansions
 
 Removed the Mediterranean, Colonial, Spanish Revival, Modern Glass and Mega Palace presets and their unused legacy geometry builder. The mansion archetype now calls the existing luxury-estate builder directly; Maravilla, Magnolia, Casa del Azulejo, Tidelens and Aurelia retain their meshes, palettes and disposal path. No frame-loop or quality-setting changes. Three focused catalog/listing checks pass. Actual in-game screenshot verification is blocked by the unavailable browser automation host. Hardware performance is unmeasured; no performance improvement claimed. Historical non-Vice-Key maps and generation scripts still refer to retired preset IDs and need an authored replacement pass before reuse.
+
+## 2026-12-31 Teardrop fire animation
+
+One vertex-colored mesh replaces the two batched flame materials. Five tapered flames and ten sparks use fixed buffers with vertex motion driven by the existing night clock. No additional point lights, particle simulation loop or per-frame buffer uploads. The shader adds vertex math and a program variant. Solo noon and midnight captures confirmed daylight suppression and animated flames with visible embers. No hardware timing measurements.
