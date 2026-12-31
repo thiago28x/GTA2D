@@ -7,6 +7,7 @@ import { WildlifeRenderer } from "./wildlife-renderer.js";
 import { isWildlife } from "../shared/population-authoring.js";
 import { renderNpcFall, clearNpcFall } from "./npc-fall.js";
 import { NpcHeartParticles } from "./npc-heart-particles.js";
+import { beachPedestrianLook } from "../npcs3d/presets.js";
 import { NpcAtlasCache } from "./npc-atlas-cache.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
@@ -201,7 +202,8 @@ export class NpcRenderer {
         // Reuse only ordinary immutable preset paint atlases. Companion/
         // articulated actors keep their fully private texture path.
         const atlasCache = !articulated && !npc.companionId && !npc.companionName && !npc.displayName && !npc.npcId && !npc.name && typeof npc.presetId === "string" ? this.atlasCache : null;
-        const built = buildWorldNpc(npc.presetId,{outfitId,articulated,atlasCache});
+        const look = beachPedestrianLook(npc.presetId, npc.companionId || npc.id);
+        const built = buildWorldNpc(look,{outfitId,articulated,atlasCache});
         if (dance) built.group.name = npc.id;
         built.group.position.set(npc.x, floor + NPC_FLOOR_OFFSET, npc.z);
         built.group.rotation.y = npc.heading;

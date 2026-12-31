@@ -1,3 +1,4 @@
+import { BEACH_WALKERS } from "../shared/beach-walkers.js";
 import { AMBIENT_LIFE_HEARING, AMBIENT_LIFE_LINE_EVENT, ambientLineText } from "../shared/ambient-life-lines.js";
 import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
@@ -2326,7 +2327,7 @@ function nearestAmbientNpc(maxDist = NPC_SPEECH_PRIMARY_RADIUS) {
   return best;
 }
 
-const BEACH_GIRL_PRESETS = new Set(["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"]);
+const BEACH_GIRL_PRESETS = new Set(BEACH_WALKERS);
 
 let lastStreetNpcId = null, lastStreetLine = null;
 let pendingStreetTalk = null;

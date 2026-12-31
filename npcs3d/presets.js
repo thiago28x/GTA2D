@@ -1,3 +1,4 @@
+import { BEACH_FASHION } from "../shared/beach-walkers.js";
 import {
   NPC_BEARDS,
   NPC_BODY_ORDER,
@@ -166,7 +167,7 @@ export const NPC_PRESETS = [
   { id: "bouncer_club", name: "Club Bouncer", body: "heavy", skin: "#5e3824", topStyle: "tshirt", topColor: "#282a30", patternColor: "#282a30", undershirtColor: "#282a30", bottomStyle: "pants", bottomColor: "#222832", shoesColor: "#161a20", hair: "none", hairColor: "#14141c", beard: "stubble", hat: "none", hatColor: "#303645", glasses: "sunglasses" },
 ];
 
-// Studio-only looks remain out of the regular crowd, player and storyline rosters.
+// Extended looks remain out of the regular crowd, player and storyline rosters.
 export const NPC_STUDIO_PRESETS = [
   ...NPC_PRESETS,
   ...CASINO_NPC_PRESETS,
@@ -233,6 +234,27 @@ export function normalizeNpcConfig(raw = {}) {
   if (!NPC_GLASSES.includes(merged.glasses)) merged.glasses = "none";
   if (!NPC_BEARDS.includes(merged.beard)) merged.beard = "none";
   return merged;
+}
+
+// Resolve only on rig creation. A finite set of colorways keeps cached paint
+// bounded even as visitors respawn. The wire adds "town_" to local actor IDs.
+export function beachPedestrianLook(presetId, actorId) {
+  const styleIndex = BEACH_FASHION.indexOf(presetId);
+  if (styleIndex < 0 || !actorId) return presetId;
+  const preset = NPC_PRESETS_BY_ID[presetId];
+  const key = String(actorId).replace(/^town_/, "") + "/" + presetId;
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+  const variant = (hash >>> 0) % 12;
+  const rng = makeRng(Math.imul(variant + 1 + 12 * styleIndex, 0x9e3779b1));
+  const topColor = pick(NPC_PALETTES.top, rng);
+  const bottomColor = preset.bottomStyle === "bikiniBottom" ? topColor : pick(NPC_PALETTES.bottom, rng);
+  return {
+    ...preset, skin: NPC_PALETTES.skin[variant % NPC_PALETTES.skin.length],
+    hairColor: pick(NPC_PALETTES.hair, rng), hatColor: pick(NPC_PALETTES.hat, rng),
+    topColor, bottomColor, patternColor: topColor, shoesColor: pick(NPC_PALETTES.shoes, rng),
+    handbagColor: preset.handbagColor ? (preset.handbagColor === preset.topColor ? topColor : bottomColor) : null,
+  };
 }
 
 export function generateRandomNpcConfig(seed = Date.now()) {

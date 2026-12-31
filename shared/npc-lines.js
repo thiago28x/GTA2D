@@ -1,3 +1,4 @@
+import { BEACH_WALKERS } from "./beach-walkers.js";
 /**
  * Ambient NPC talk lines — first peek of the dating/interaction system.
  * Every NPC type gets its own little voice. Press E near anyone and they
@@ -320,7 +321,7 @@ const LINES = {
 };
 
 const TYPE_BY_PRESET = {
-  bikini_coral: "bikini", bikini_turquesa: "bikini", bikini_vermelho: "bikini", bikini_lilas: "bikini",
+  ...Object.fromEntries(BEACH_WALKERS.map(id => [id, "bikini"])),
   musa_dia: "glam", garota_cidade: "glam", diva_noite: "glam", neon_club: "glam",
   modelo_fashion: "glam", shorts_casa: "glam", lucia_casual: "glam", coral_breeze: "glam",
   sailor_girl: "glam", barista_girl: "waitress", diner_waitress: "waitress",

@@ -10,7 +10,7 @@ const { fashionFabricColor } = await import("./fashion-patterns.js");
 const ids = ["goth_baddie","y2k_party","miami_glam","rave_girl","biker_babe","pool_party_diva",
   "mango_cabana", "lagoon_sprinter", "orchid_tide", "cherry_surf", "midnight_marina"];
 
-test("new fashion looks have distinctive rig accessories and stay studio-only", () => {
+test("new fashion looks have distinctive rig accessories and stay out of the general roster", () => {
   const fixture = installNpcPixelCanvas(THREE);
   try {
     const labels = JSON.parse(fs.readFileSync(new URL("./preset-names.pt-BR.json",import.meta.url),"utf8")).names;
