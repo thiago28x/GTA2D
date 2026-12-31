@@ -8,6 +8,7 @@ import { harborFinish } from "../harbor-finishes.js";
 import { fitSignType, harborSignColors, paintHarborSign } from "../sign-lettering.js";
 
 const exteriorDetails = new Map([
+  [HARBOR_ASSETS.duplex, detailDuplex],
   [HARBOR_ASSETS.market, detailMarket],
   [HARBOR_ASSETS.diner, detailDiner],
   [HARBOR_ASSETS.foundry, detailFoundry],
@@ -160,12 +161,10 @@ export function buildHarborAsset(spec, seed = 1) {
       }
       box(0,y+1.18,0,w+.28,.18,d+.3,CONCRETE);
     }
-    box(0,h+.11,0,w+.36,.38,d+.36,DARK);
     if(kind==="duplex") {
-      beam([-w/2,h+.15,0],[w/2,h+.15,0],.42,STEEL);
-      for(let j=0;j<4;j++) box(0,h+.20+(1.5-Math.abs(j-1.5))*.22,(j-1.5)*d/4,w+.6,.32,d/4+.24,STEEL);
       for(const x of [-w*.25,w*.25]) box(x,.2,d/2+.42,2.5,.4,1.1,CONCRETE);
     } else {
+      box(0,h+.11,0,w+.36,.38,d+.36,DARK);
       for (let j=-1;j<=1;j++) box(j*w*.23,h+.55,0,1.45,.9,1.35,STEEL);
       box(w*.27,h+.65,-d*.26,1.1,1.1,1.12,CONCRETE);
       label(spec.sign,0,Math.min(3.35,h*.46),d/2+.27,Math.min(7,w*.52),.92);
@@ -1238,7 +1237,7 @@ export function buildHarborAsset(spec, seed = 1) {
     box(w*.37,1.19,0,4.4,1.9,3.5,STEEL); box(w*.37,2.39,0,3.4,.52,2.6,GLASS);
   }
   const detail = exteriorDetails.get(spec);
-  if (detail) detail({box, beam, cyl, w, d, h, color, seed, STEEL, DARK, WHITE, GLASS, AMBER, CONCRETE, LINE});
+  if (detail) detail({batches, box, beam, cyl, w, d, h, color, seed, STEEL, DARK, WHITE, GLASS, AMBER, CONCRETE, LINE});
 
   const wallStyle=({brick:"brick",duplex:"brick",shop:"brick",prison:"brick",shed:"metal",
     panel:"concrete",frame:"concrete",wall:"concrete",cooling:"concrete",reactor:"concrete",
@@ -1808,4 +1807,84 @@ function detailMarket({box,beam,w,d,h,color,STEEL,DARK,WHITE,GLASS,AMBER}) {
   }
   box(0,h+1.4,0,w*.74,.21,3.78,WHITE);
   box(0,h+1.56,0,w*.72,.14,3.55,STEEL);
+}
+
+// Counterclockwise planar triangle or quad, in the same flat batches as boxes.
+function harborFace(batches,paint,a,b,c,d) {
+  if (!batches.has(paint)) batches.set(paint,{p:[],n:[]});
+  const {p,n}=batches.get(paint);
+  const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
+  const vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
+  const x=uy*vz-uz*vy, y=uz*vx-ux*vz, z=ux*vy-uy*vx;
+  const length=Math.hypot(x,y,z);
+  if (!length) return;
+  p.push(...a,...b,...c);
+  if (d) p.push(...a,...c,...d);
+  for (let i=0;i<(d?6:3);i++) n.push(x/length,y/length,z/length);
+}
+
+// Three workers' cottages: saltbox, paired gables, and a sawtooth clerestory.
+function detailDuplex({batches,box,beam,w,d,h,color,seed,STEEL,DARK,WHITE,CONCRETE}) {
+  const style=(seed>>>0)%3, edge=w/2, front=d/2;
+  const ridge=seed%2 ? -w*.18 : w*.18;
+  const profile=style===0 ? [[-edge,.16],[ridge,2.22],[edge,.16]]
+    : style===1 ? [[-edge,.16],[-w*.25,1.83],[0,.27],[w*.25,1.83],[edge,.16]]
+    : [[-edge,.16],[0,1.98],[0,.32],[edge,.16]];
+  const roof=style===1 ? DARK : STEEL;
+  const eave=front+.36;
+  for(let i=1;i<profile.length;i++) {
+    const [x,l]=profile[i-1], [u,r]=profile[i];
+    if (x===u) {
+      box(x,h+(l+r)/2,0,.12,l-r,d,STEEL);
+      for (const side of [-1,1]) box(x+side*.04,h+(l+r)/2,0,.09,l-r-.23,d-.24,DARK);
+      for (const z of [-2,0,2]) box(x,h+(l+r)/2,z,.2,l-r,.09,WHITE);
+      continue;
+    }
+    const y=h+l, v=h+r;
+    harborFace(batches,color,[x,h,front],[u,h,front],[u,v,front],[x,y,front]);
+    harborFace(batches,color,[x,y,-front],[u,v,-front],[u,h,-front],[x,h,-front]);
+    // Extend the slope through the eaves so the gable meets the soffit.
+    const slope=(r-l)/(u-x);
+    const a=x===-edge ? x-.25 : x;
+    const b=u===edge || (style===2 && u===0) ? u+.25 : u;
+    const low=y+(a-x)*slope, high=v+(b-u)*slope;
+    harborFace(batches,roof,[a,low+.18,eave],[b,high+.18,eave],[b,high+.18,-eave],[a,low+.18,-eave]);
+    harborFace(batches,DARK,[a,low,-eave],[b,high,-eave],[b,high,eave],[a,low,eave]);
+    for (const z of [eave,-eave]) {
+      const left=[a,low,z], right=[b,high,z], topL=[a,low+.18,z], topR=[b,high+.18,z];
+      if (z>0) harborFace(batches,WHITE,left,right,topR,topL);
+      else harborFace(batches,WHITE,topL,topR,right,left);
+    }
+    if (a<x) box(a,low+.09,0,.10,.18,eave*2,WHITE);
+    if (b>u) box(b,high+.09,0,.10,.18,eave*2,WHITE);
+  }
+  for (const side of [-1,1]) {
+    box(side*edge,h+.07,0,.08,.18,d-.02,color);
+    const x=side*w*.25;
+    // Narrow knee braces cantilever the porch shades clear of the paths.
+    const span=style===0 && x*ridge>0 ? 4.95 : style===1 ? 4.35 : 3.4;
+    box(x,2.92,front+.55,span,.13,1.04,roof);
+    box(x,2.90,front+1.06,span+.06,.14,.085,WHITE);
+    for (const end of [-1,1]) {
+      const px=x+end*1.07;
+      beam([px,2.55,front],[px,2.86,front+.87],.095,STEEL);
+    }
+    box(side*edge,1.87,0,.15,1.49,2.38,CONCRETE);
+    box(side*(edge+.08),1.87,0,.08,1.22,2.16,DARK);
+    box(side*(edge+.13),1.87,0,.075,1.24,.09,WHITE);
+    if (style===1) {
+      box(x,h+.52,front+.02,1.02,.61,.12,DARK);
+      for(const y of [.37,.52,.67]) box(x,h+y,front+.104,1.08,.055,.09,WHITE);
+    }
+  }
+  if (style===0) {
+    box(ridge,h+.83,front+.05,1.9,.82,.16,DARK);
+    box(ridge,h+.83,front+.16,.11,.85,.09,WHITE);
+    box(ridge,h+.39,front+.14,2.16,.11,.29,WHITE);
+  } else if (style===2) {
+    box(w*.32,h+.78,-1.6,.91,1.49,.95,CONCRETE);
+    box(w*.32,h+1.56,-1.6,1.09,.15,1.13,DARK);
+  }
+  box(w/8,1.62,front+.30,.84,1.06,.06,STEEL);
+  box(w/8,1.62,front+.34,.07,1.06,.05,WHITE);
 }

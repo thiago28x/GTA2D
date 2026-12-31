@@ -187,10 +187,36 @@ export function buildTinwaterTrailer(spec, seed) {
   // Existing yard/porch dimensions and no interior changes.
   end(root,2.75,.37,1.34,cement,-w*.19,.18,d*.5+.48);
   end(root,2.25,.17,1.12,cement,-w*.19,.39,d*.5+.34);
-  for(const x of [-w*.39,-w*.06]) end(root,.12,2.88,.12,dark,x,1.80,d*.5+1.52);
-  const canopy=end(root,w*.37,.14,1.98,tape,-w*.228,3.26,d*.5+1.01);
-  canopy.rotation.x=.095;
-  end(root,w*.37,.20,.10,pale,-w*.228,3.09,d*.5+1.96);
+  for(const x of [-w*.39,-w*.06]) end(root,.12,2.69,.12,dark,x,1.705,d*.5+1.52);
+  // Three owner-built porch profiles, all within the old canopy projection.
+  const porch=-w*.228, face=d*.5, style=variant%3;
+  const width=w*.37;
+  if(style===0){
+    // A shallow screened sunroom beside the door, with a rolled metal cap.
+    const x=porch+.93;
+    end(root,2.06,1.62,1.38,siding,x,1.03,face+.68);
+    end(root,2.04,1.23,1.35,dark,x,2.45,face+.68);
+    for(const dx of [-.99,-.33,.33,.99])end(root,.073,1.3,.10,pale,x+dx,2.46,face+1.38);
+    end(root,2.13,.09,1.49,tape,x,1.86,face+.70);
+    trailerShell(root,[[porch-width/2,3,3.39,1.02],[x-.9,3,3.43,1.02],
+      [x-.66,3,3.86,1.02],[x+1.26,3,3.86,1.02]],face+.98,tape,roof);
+  }else if(style===1){
+    // Two pitched pieces meet above the entry like a small fishing shack.
+    for(const side of [-1,1]){
+      end(root,width*.54,.15,2.02,tape,porch+side*width*.25,3.39,face+.99).rotation.z=-side*.32;
+      end(root,width*.54,.17,.12,pale,porch+side*width*.25,3.38,face+2).rotation.z=-side*.32;
+    }
+    end(root,width,.14,.13,dark,porch,3.02,face+1.53);
+    end(root,.12,.73,.12,pale,porch,3.39,face+1.53);
+  }else{
+    end(root,width,.14,1.98,tape,porch,3.26,face+1.01).rotation.x=.095;
+    end(root,width,.20,.10,pale,porch,3.09,face+1.96);
+    for(let i=0;i<5;i++)end(detail,.44,.05,1.98,pale,porch+(i-2)*.91,3.35,face+1.01).rotation.x=.095;
+    // Salvaged clerestory over the living room.
+    end(root,5.6,.64,2.1,dark,-1.4,4.43,0);
+    for(const x of [-4,-2.7,-1.4,-.1,1.2])end(root,.10,.65,2.19,pale,x,4.43,0);
+    end(root,5.96,.14,2.45,roof,-1.4,4.81,0);
+  }
   const ac=end(root,1.05,.38,.96,cement,w*.22,4.19,-d*.26);
   ac.rotation.y=.035;
   for(let i=0;i<5;i++) end(detail,.72,.035,.035,dark,w*.22,4.09+i*.047,-d*.26+.494);
