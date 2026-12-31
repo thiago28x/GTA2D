@@ -1,9 +1,11 @@
+import { isPlaneVehicle } from "../shared/seaplane-physics.js";
 import { padHeight } from "./ground-pads.js";
 import * as THREE from "three";
 import { createEjection } from "../shared/ejection.js";
 import { renderEjection } from "./ejection.js";
 import { buildNpc, generateRandomNpcConfig, normalizeNpcConfig } from "../npcs3d/index.js";
 import {
+  beginAircraftFall, stepAircraftFall,
   DEFAULT_PLAYER_SPEC,
   findSafeVehicleExitPoint,
   isPlayerInWater,
@@ -150,7 +152,7 @@ export class UserPlayer {
   }
 
   jump() {
-    if (this.isInVehicle || this.isSwimming || this.isJumping || this.eject) return false;
+    if (this.animState === "falling" || this.isInVehicle || this.isSwimming || this.isJumping || this.eject) return false;
     this.isJumping = true;
     this.jumpVy = 6.2;
     return true;
@@ -412,13 +414,13 @@ export class UserPlayer {
   }
 
   findNearbyVehicle(vehicles = []) {
-    if (this.isInVehicle) return null;
+    if (this.isInVehicle || this.animState === "falling") return null;
     let closest = null;
     let closestDist = Infinity;
 
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
-      if (!v || v.sinking || v.netState === VEHICLE_STATE.SINKING) continue;
+      if (!v || v.altitude > 0 || v.targetAltitude > 0 || v.sinking || v.netState === VEHICLE_STATE.SINKING) continue;
       const dist = Math.hypot(this.x - v.x, this.z - v.z);
       if (dist <= this._getEnterRadius(v) && dist < closestDist) {
         closestDist = dist;
@@ -622,6 +624,10 @@ export class UserPlayer {
 
   enterVehicle(vehicle, { animate = false, onComplete = null } = {}) {
     if (!vehicle || this.isInVehicle) return false;
+    if (isPlaneVehicle(vehicle.spec) && !vehicle.targetAltitude) {
+      vehicle.altitude = 0;
+      vehicle.flightPhase = "water";
+    }
     this.eject = null;
     this.mode = "vehicle";
     this.vehicle = vehicle;
@@ -765,8 +771,15 @@ export class UserPlayer {
     this.animPhase = 0;
     this.rainTimer = 0;
     this.group.visible = true;
+    const falling = animate && !wasEntering && beginAircraftFall(this, prevVehicle);
+    if (falling) {
+      this.eject = null;
+      this.isJumping = false;
+      this.jumpY = this.jumpVy = 0;
+      this.y = this._getTargetY();
+    }
     this.npc.setPose(this.animState, 0);
-    if (animate && (!wasEntering || prevVehicle?.damage?.exploded)) {
+    if (!falling && animate && (!wasEntering || prevVehicle?.damage?.exploded)) {
       this._startEject(prevVehicle, spot, inWater, prevSpeed);
     }
     this.syncTransform();
@@ -808,6 +821,13 @@ export class UserPlayer {
       };
     }
 
+    if (this.animState === "falling") {
+      stepAircraftFall(this, dt, this.map);
+      this.y = this._getTargetY();
+      this.npc.setPose(this.animState, this.animPhase);
+      this.syncTransform();
+      return { mode: this.mode, nearbyVehicle: null };
+    }
     if (this.eject && this.eject.t < this.eject.cfg.lockInput) input = {};
 
     const vehicleObstacles = this.interiorMode ? [] : nearbyObstacles(this.x, this.z, vehicles);
@@ -915,6 +935,12 @@ export class UserPlayer {
 
   reconcileOnFoot(serverSelf, pendingInputs = [], colliders = [], vehicles = []) {
     if (this.isInVehicle) return;
+    if (serverSelf.animState === "falling") {
+      this.x = serverSelf.x;
+      this.z = serverSelf.z;
+      return;
+    }
+    if (this.animState === "falling") return;
     const vehicleObstacles = nearbyObstacles(serverSelf.x, serverSelf.z, vehicles);
     const sim = {
       mode: serverSelf.mode || this.mode,

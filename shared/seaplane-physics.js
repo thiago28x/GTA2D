@@ -77,6 +77,9 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
     surface === "amphibian" || (surface === "land") === onLand;
   const clampedDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
   if (!Number.isFinite(state.altitude)) state.altitude = 0;
+  // A stale cruise phase must never lift a plane off the surface.
+  // Takeoff legitimately starts with one step at zero altitude.
+  if (state.altitude <= 0 && state.flightPhase !== "takeoff") state.flightPhase = "water";
   if (!state.flightPhase) {
     state.flightPhase = state.altitude > 0.05 ? "cruise" : "water";
   }
@@ -113,6 +116,7 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
   const radius = spec.radius ?? 2.0;
 
   let phase = state.flightPhase;
+  let inWater = false;
   const wasAirborne = phase !== "water" || state.altitude > 0.05;
 
   // 1. Speed & phase transitions
@@ -253,7 +257,10 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
     state.altitude = 0;
     if (!canUseSurface(isOnLandOrBridge(nextX, nextZ, radius * 0.65, map))) {
       collided = true;
-      crashed = true;
+      // A land plane touching water enters the normal sinking lifecycle.
+      inWater = !isWaterCapableVehicle(spec) && !isOnLandOrBridge(nextX, nextZ, 0, map);
+      crashed = !inWater;
+      if (inWater) phase = "water";
       impactSpeed = Math.abs(state.speed);
       hitNx = -fwdX;
       hitNz = -fwdZ;
@@ -315,6 +322,7 @@ export function stepPlane(state, input, dt, colliders = [], spec = {}, map = nul
     collided,
     crashed,
     landed,
+    inWater,
     impactSpeed,
     normalX: hitNx,
     normalZ: hitNz,

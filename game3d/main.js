@@ -3075,7 +3075,10 @@ const net = new NetClient({
     worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders, regionMap, (v) => {
       damageVfx.triggerWaterSplash(v.x, v.z, Math.max(1.0, Math.min(1.6, Math.abs(v.speed || 0) / 10)));
       playVehicleSound("splash", Math.max(0.8, Math.min(1.4, Math.abs(v.speed || 0) / 12)));
-    }, msg.tick, receivedAt);
+    }, msg.tick, receivedAt, (v) => {
+      damageVfx.triggerExplosion(v.targetX, v.targetZ, 10);
+      playVehicleSound("explosion", 1.2);
+    });
     npcManager.syncDrivers(player.vehicle?.id);
     if (tracked && tracked === (player.vehicle ?? player)) {
       // Measure only the displacement applied by reconciliation, excluding
@@ -6290,6 +6293,7 @@ function tick(now) {
   if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,walk.azimuth,movementDt,player.speed > 0);
   }
+  const wasFalling = player.animState === "falling";
   const playerState = crossingDoor ? null : player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
     azimuth: walk.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
@@ -6297,6 +6301,10 @@ function tick(now) {
     vehicles: interiorState ? [] : worldVehicles.list,
     enterable: interiorState ? (isHomeInterior(interiorState.type) ? (interiorWorld?.vehicles ?? []) : []) : allVehicles,
   });
+  if (wasFalling && player.isSwimming) {
+    damageVfx.triggerWaterSplash(player.x, player.z, 0.75);
+    playVehicleSound("splash", 0.75);
+  }
   tryAutoEnterOwnedGarage();
   const districtPosition = player.isInVehicle && player.vehicle ? player.vehicle : player;
   updateDistrictHud(districtPosition.x, districtPosition.z, now);
@@ -6718,7 +6726,7 @@ function tick(now) {
     worldClock.textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   }
   const vehicleSpeed = player.isInVehicle && player.vehicle ? player.vehicle.speed : 0;
-  const targetY = interiorState ? player.y : hasTerrainGrade(regionMap)
+  const targetY = interiorState || player.animState === "falling" ? player.y : hasTerrainGrade(regionMap)
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
   const storyCinematic = wakeIntro?.playing || travisCinematics?.playing;

@@ -16,7 +16,7 @@ export function replayDriving(v, serverState, pendingInputs, vehicles, colliders
     altitude: serverState.y ?? 0,
     flightPhase: v.spec?.id === "helicopter"
       ? ((serverState.y ?? 0) > 0 ? "airborne" : "grounded")
-      : (serverState.y ?? 0) > 0.05 ? (v.flightPhase || "cruise") : "water",
+      : serverState.fp || ((serverState.y ?? 0) > 0 ? (v.flightPhase || "cruise") : "water"),
     rotorSpool: (serverState.y ?? 0) > 0.05 ? 1 : (v.rotorSpool ?? 0),
     bumpVx: serverState.bx ?? 0,
     bumpVz: serverState.bz ?? 0,

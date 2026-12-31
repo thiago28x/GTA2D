@@ -22,7 +22,7 @@ import { createPlayerInteractions } from "./player-interactions.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { isVehicleInWater, stepVehicle } from "./vehicle-physics.js";
 import { isWaterCapableVehicle } from "./seaplane-physics.js";
-import { isPlayerInWater, stepPlayerOnFoot } from "./player-physics.js";
+import { stepAircraftFall, isPlayerInWater, stepPlayerOnFoot } from "./player-physics.js";
 import { recoverPlayer } from "./player-recovery.js";
 import { roadFurnitureColliders } from "./road-furniture.js";
 import { StaticColliderGrid } from "./island-layout.js";
@@ -1197,7 +1197,6 @@ export class GameRoom {
     if (res.ok) {
       this.companions.driverExit(player, car);
       if (car?.retireDepotCab || car?.retireMissionEscort) this.vehicles.removeVehicle(car.netId);
-      player.elevY = 0;
       resetMovement(player);
       this.grid.upsert(player.id, player.x, player.z);
     }
@@ -1410,6 +1409,11 @@ export class GameRoom {
   }
 
   advanceOnFoot(player, dt) {
+    if (player.animState === "falling") {
+      resetMovement(player);
+      stepAircraftFall(player, dt, this.map);
+      return;
+    }
     let colliders, vehicleObs;
     advanceInputs(player, dt, (input, seconds) => {
       if (input.jump && !player.jumpHeld && player.mode === PLAYER_MODE.ON_FOOT &&

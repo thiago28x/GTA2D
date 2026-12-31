@@ -385,7 +385,7 @@ export class DrivableVehicle {
     if (this.sinkTimer < 0.25) {
       this.groundY = this.baseGroundY + (waterSurfaceY - this.baseGroundY) * plungeT;
     } else {
-      this.groundY = waterSurfaceY - sinkT * 2.2;
+      this.groundY = waterSurfaceY - sinkT * (this.spec.category === "aircraft" ? 5 : 2.2);
     }
     this.group.rotation.x = sinkT * 0.32;
     this.group.rotation.z = Math.sin(this.sinkTimer * 2.6) * 0.08 + sinkT * 0.12;

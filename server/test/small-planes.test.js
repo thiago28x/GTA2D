@@ -19,7 +19,7 @@ function runUntil(state, spec, input, steps = 60) {
   let res = {};
   for (let i = 0; i < steps; i++) {
     res = stepVehicle(state, input, 0.05, [], spec, MAP);
-    if (res.landed || res.crashed) break;
+    if (res.landed || res.crashed || res.inWater) break;
   }
   return res;
 }
@@ -49,12 +49,15 @@ describe("small planes", () => {
     expect(state.altitude).toBeCloseTo(SEAPLANE_CRUISE_ALTITUDE, 4);
   });
 
-  it("land plane lands on land, crashes on water", () => {
+  it("land plane lands on land and enters water on splashdown", () => {
     const spec = getVehicleSpec("mustang");
     const onLand = landingState(0, 0);
     expect(runUntil(onLand, spec, { down: true }).landed).toBe(true);
     const onWater = landingState(41.8, 110);
-    expect(runUntil(onWater, spec, { down: true }).crashed).toBe(true);
+    const splash = runUntil(onWater, spec, { down: true });
+    expect(splash.inWater).toBe(true);
+    expect(splash.crashed).toBe(false);
+    expect(onWater.altitude).toBe(0);
   });
 
   it("amphibian Goose lands on both surfaces", () => {

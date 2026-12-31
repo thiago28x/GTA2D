@@ -11,8 +11,8 @@ import {
   stepVehicle,
   VEHICLE_SINK_DURATION,
 } from "./vehicle-physics.js";
-import { isWaterCapableVehicle, SEAPLANE_RESPAWN_DELAY } from "./seaplane-physics.js";
-import { DEFAULT_PLAYER_SPEC, findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "./player-physics.js";
+import { isPlaneVehicle, isWaterCapableVehicle, SEAPLANE_RESPAWN_DELAY } from "./seaplane-physics.js";
+import { beginAircraftFall, DEFAULT_PLAYER_SPEC, findSafeVehicleExitPoint, isPlayerInWater, vehicleObstacle } from "./player-physics.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
 import { AFTERHOURS_UPGRADE_BY_ID, extractGaragesFromMap } from "./vehicle-ownership.js";
 import { listProperties } from "./property-catalog.js";
@@ -302,6 +302,10 @@ export class VehicleRegistry {
     }
 
     v.state = VEHICLE_STATE.WRECKED;
+    if (v.modelId === "helicopter") {
+      v.fallAngle = 1.28;
+      v.dropSpeed = 0;
+    }
     v.speed = 0;
     v.altitude = 0;
     v.flightPhase = "water";
@@ -462,6 +466,8 @@ export class VehicleRegistry {
       return { ok: false, code: "TOO_FAR" };
     }
 
+    if (player.animState === "falling" || v.altitude > 0) return { ok: false, code: "TOO_FAR" };
+    if (isPlaneVehicle(v.spec)) v.flightPhase = "water";
     // Transition: PARKED | TRAFFIC | COASTING -> DRIVEN
     v.state = VEHICLE_STATE.DRIVEN;
     v.driverId = player.id;
@@ -533,7 +539,7 @@ export class VehicleRegistry {
         } else {
           v.abandoned = true;
         }
-        v.state = Math.abs(v.speed) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
+        v.state = v.altitude > 0 || Math.abs(v.speed) > 0.35 ? VEHICLE_STATE.COASTING : VEHICLE_STATE.PARKED;
         v.idleTimer = 0;
         v.dirtyTick = tick;
       }
@@ -549,6 +555,8 @@ export class VehicleRegistry {
     player.vz = 0;
     player.speed = 0;
     player.animState = inWater ? "swim_idle" : "idle";
+    player.elevY = 0;
+    beginAircraftFall(player, v);
     player.dirtyCheckpoint = true;
 
     return { ok: true, vehicle: v || null };
@@ -812,6 +820,10 @@ export class VehicleRegistry {
       if (v.state !== VEHICLE_STATE.COASTING) continue;
       const colliders = this.colliderGrid ? this.colliderGrid.query(v.x, v.z, 8) : [];
       const res = stepVehicle(v, IDLE_INPUT, dt, colliders, v.spec, this.map);
+      if (res?.inWater && !isWaterCapableVehicle(v.spec)) {
+        this.startSinking(v, tick, playersMap);
+        continue;
+      }
       if (res?.crashed) {
         this.destroyVehicle(v, tick, playersMap);
         continue;
@@ -921,6 +933,7 @@ export class VehicleRegistry {
       h: round3(v.heading),
       s: round2(v.speed),
       y: v.altitude ? round2(v.altitude) : undefined,
+      fp: v.flightPhase !== "water" && isPlaneVehicle(v.spec) ? v.flightPhase : undefined,
       // The hot snapshot is the starting point for replaying unacknowledged inputs.
       df: v.driftFactor ? round3(v.driftFactor) : undefined,
       dl: v.driftFactor ? round3(v.heading - v.velHeading) : undefined,

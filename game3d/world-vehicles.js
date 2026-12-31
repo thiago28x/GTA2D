@@ -7,7 +7,7 @@ import { VehicleCloseups } from "./vehicle-closeups.js";
 import { replayDriving } from "./vehicle-prediction.js";
 import { RemoteVehicleClock, shortestAngleDiff, updateRemoteVehiclePose } from "./remote-vehicle-motion.js";
 import { canMoveTo, isTwoWheeler } from "../shared/vehicle-physics.js";
-import { isWaterCapableVehicle } from "../shared/seaplane-physics.js";
+import { isPlaneVehicle, isWaterCapableVehicle } from "../shared/seaplane-physics.js";
 import { createDamageState, repairVehicle } from "../shared/vehicle-damage.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
@@ -180,7 +180,7 @@ export class WorldVehiclesManager {
     if (changed) this._rebuildList();
   }
 
-  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map, onWaterSplash = null, tick = null, receivedAt = performance.now()) {
+  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map, onWaterSplash = null, tick = null, receivedAt = performance.now(), onHeliCrash = null) {
     const motionSampleAt = this.motionClock.observe(tick, receivedAt);
     let driven;
     for (let i = 0; i < vehiclesList.length; i++) {
@@ -208,7 +208,12 @@ export class WorldVehiclesManager {
         // Extrapolation and replay start from the snapshot, not the smoothed mesh.
         restoreHandbrakeDrift(v, sv.df, sv.dl, sv.h);
       }
+      const wasFlying = v.targetAltitude > 0 || v.altitude > 0;
       v.targetAltitude = sv.y ?? 0;
+      if (sv.n !== localDrivenNetId && !v.targetAltitude && v.flightPhase !== "water" && isPlaneVehicle(v.spec)) {
+        v.flightPhase = "water";
+        if (v.bodyGroup) v.bodyGroup.rotation.x = v.bodyGroup.rotation.z = 0;
+      }
 
       v.targetBumpX = sv.bx ?? 0;
       v.targetBumpZ = sv.bz ?? 0;
@@ -231,6 +236,7 @@ export class WorldVehiclesManager {
         v.targetBumpX = 0;
         v.targetBumpZ = 0;
         if (!v.damage?.exploded) {
+          if (v.carId === "helicopter" && wasFlying) onHeliCrash?.(v);
           v.damage.exploded = true;
           v.damage.stage = "wrecked";
           v.damage.hp = 0;
@@ -262,6 +268,11 @@ export class WorldVehiclesManager {
       return;
     }
 
+    // Vertical divergence can happen even with identical horizontal positions.
+    if (isPlaneVehicle(v.spec)) {
+      v.flightPhase = sim.flightPhase;
+      v.altitude = sim.altitude;
+    }
     const errDist = Math.hypot(sim.x - v.x, sim.z - v.z);
     if (errDist >= 3.0) {
       v.x = sim.x;
@@ -305,10 +316,11 @@ export class WorldVehiclesManager {
       if (v.bumpTip) v.advanceBumpTip(dt);
       updateRemoteVehiclePose(v, localDrivenNetId ? v.contactTarget : null, alpha, now);
       v.altitude = prevAlt + ((v.targetAltitude || 0) - prevAlt) * alpha;
+      if (!v.targetAltitude && v.altitude < 0.05) v.altitude = 0;
       v.fallAngle = prevFall + ((v.targetFallAngle || 0) - prevFall) * alpha;
       v.bounceY = prevBounce + ((v.targetBounceY || 0) - prevBounce) * alpha;
 
-      if (v.rotors?.length > 0 && !v.damage?.exploded && (v.netState === VEHICLE_STATE.DRIVEN || Math.abs(v.speed) > 0.2)) {
+      if (v.rotors?.length > 0 && !v.damage?.exploded && (v.netState === VEHICLE_STATE.DRIVEN || v.altitude > 0 || Math.abs(v.speed) > 0.2)) {
         const spinScale = (v.altitude || 0) > 0.05 ? 1.0 : Math.min(1, 0.25 + Math.abs(v.speed) / 14);
         for (let rIdx = 0; rIdx < v.rotors.length; rIdx++) {
           const r = v.rotors[rIdx];

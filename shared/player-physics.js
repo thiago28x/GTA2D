@@ -472,10 +472,30 @@ export function stepPlayerOnFoot(
   return { collided, moving: state.speed > 0.25 };
 }
 
-/**
- * Finds a clear, walkable spot next to a vehicle's doors (or bumpers as fallback)
- * for spawning on foot or exiting a car.
- */
+export function beginAircraftFall(player, vehicle) {
+  if (vehicle?.spec?.category !== "aircraft" || !(vehicle.altitude > 0)) return false;
+  player.animState = "falling";
+  player.animPhase = 0;
+  player.mode = PLAYER_MODE.ON_FOOT;
+  player.elevY = vehicle.altitude;
+  player.fallSpeed = 0;
+  return true;
+}
+
+// The safe exit point is the landing site. Advance gravity on elapsed time,
+// independently of input packets, so an idle pilot still reaches the surface.
+export function stepAircraftFall(player, dt, map) {
+  player.elevY = Math.max(0, player.elevY - (player.fallSpeed + 8 * dt) * dt);
+  player.fallSpeed += 16 * dt;
+  player.animPhase += 9 * dt;
+  if (player.elevY > 0) return;
+  const swimming = isPlayerInWater(player.x, player.z, undefined, map);
+  player.mode = swimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
+  player.animState = swimming ? "swim_idle" : "idle";
+  player.animPhase = player.fallSpeed = 0;
+}
+
+/** Find a walkable spot next to the doors or bumpers. */
 export function findSafeVehicleExitPoint(
   vehicle,
   colliders = [],

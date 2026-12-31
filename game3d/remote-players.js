@@ -131,6 +131,7 @@ export class RemotePlayersManager {
       } else {
         entry.mode = p.m || PLAYER_MODE.ON_FOOT;
         entry.vehicleId = p.v || 0;
+        if (p.a === "falling" && entry.animState !== "falling") entry.elevY = p.y || 0;
         entry.animState = p.a || "idle";
         entry.targetX = p.x;
         entry.targetZ = p.z;
@@ -235,7 +236,9 @@ export class RemotePlayersManager {
         entry.npc.group.visible = !inVehicle;
         if (!inVehicle) {
           entry.npc.group.rotation.y = entry.heading;
-          if (entry.animState === "run") {
+          if (entry.animState === "falling") {
+            entry.animPhase += dt * 9;
+          } else if (entry.animState === "run") {
             entry.animPhase = (entry.animPhase + dt * 11) % (Math.PI * 2);
           } else if (entry.animState === "walk") {
             entry.animPhase = (entry.animPhase + dt * 9.75) % (Math.PI * 2);

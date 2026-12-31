@@ -119,7 +119,14 @@ export function stepHelicopter(state, input, dt, colliders = [], spec = {}, map 
   let landed = false;
   let crashed = false;
   let impactSpeed = 0;
-  if (exploded) {
+  const abandoned = wasAirborne && state.state === "coasting";
+  if (abandoned) {
+    const rate = state.dropSpeed || 0;
+    state.altitude = Math.max(0, state.altitude - (rate + 5 * clampedDt) * clampedDt);
+    state.dropSpeed = rate + 10 * clampedDt;
+    state.heading += Math.min(3, state.dropSpeed * 0.22) * clampedDt;
+    state.fallAngle = Math.min(0.72, state.dropSpeed * 0.055);
+  } else if (exploded) {
     // Dead engine: drop out of the sky.
     state.altitude = Math.max(0, state.altitude - 9 * clampedDt);
   } else if (ascend && lift > 0) {
@@ -139,7 +146,11 @@ export function stepHelicopter(state, input, dt, colliders = [], spec = {}, map 
     state.altitude = 0;
     if (wasAirborne) {
       landed = true;
-      if (!exploded && horizontalSpeed >= HELI_CRASH_LANDING_SPEED) {
+      if (abandoned) {
+        impactSpeed = Math.hypot(horizontalSpeed, state.dropSpeed);
+        crashed = true;
+        state.dropSpeed = 0;
+      } else if (!exploded && horizontalSpeed >= HELI_CRASH_LANDING_SPEED) {
         crashed = true;
         impactSpeed = horizontalSpeed;
       } else if (horizontalSpeed >= HELI_HARD_LANDING_SPEED) {
@@ -266,6 +277,9 @@ export function stepHelicopter(state, input, dt, colliders = [], spec = {}, map 
     }
   }
 
+  if (crashed && state.altitude <= 0 && !isOnLandOrBridge(nextX, nextZ, 0, map)) {
+    crashed = false;
+  }
   if (crashed) {
     state.altitude = 0;
     state.velX = 0;

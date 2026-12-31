@@ -880,6 +880,21 @@ export function buildNpc(configOrId = {}, options = {}) {
       return;
     }
 
+    if (state === "falling") {
+      const kick = Math.sin(phase), reach = Math.cos(phase * 1.3);
+      bodyPivot.rotation.set(0.32 + kick * 0.09, 0, reach * 0.14);
+      headPivot.rotation.x = 0.24;
+      leftArmPivot.rotation.set(-0.42 + kick * 0.32, 0, 2.05 + reach * 0.42);
+      rightArmPivot.rotation.set(-0.42 - kick * 0.32, 0, -2.05 + reach * 0.42);
+      leftLegPivot.rotation.set(-0.22 + kick * 0.52, 0, 0.32);
+      rightLegPivot.rotation.set(-0.22 - kick * 0.52, 0, -0.32);
+      if (parts.leftKnee) {
+        parts.leftKnee.rotation.x = 0.56 - kick * 0.32;
+        parts.rightKnee.rotation.x = 0.56 + kick * 0.32;
+      }
+      return;
+    }
+
     if (state === "swim_idle") {
       const bob = Math.sin(phase * 1.4) * 0.045;
       bodyPivot.position.y = hipY + bob;

@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
 
+## Aircraft exits, 2026-12-31
+
+Falling uses the existing player skeleton, elevation and animation fields. Abandoned helicopters use the existing coasting simulation, rotor transforms, roll and impact effects. Fixed-wing replay receives flight phase during flight so a water landing clears cruise even at zero horizontal error. No new meshes or lights. Three room scenarios covered simulation and takeoff replay. Visual review and hardware timings remain unmeasured.
+
 ## Mansion interiors, 2026-12-31
 
 Maravilla, Tidelens and Aurelia build and cache each plan on first use. Furniture meshes stay in the indoor renderer and use the existing baked lighting. No new real-time lights or Map 1 placements. These homes and Magnolia now batch each full-height wall with its fittings. Independent cutaways add draws for partitions that previously shared a low wall mesh. The renderer computes room adjacency once at build time and checks the camera segment against the occupied space's panels on updates. Other homes retain their existing cutaways.
