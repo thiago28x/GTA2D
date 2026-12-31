@@ -1,3 +1,4 @@
+import { isOnLandOrBridge } from "../shared/island-math.js";
 import { restoreHandbrakeDrift } from "../shared/handbrake-drift.js";
 import * as THREE from "three";
 import { buildRoadCar } from "../cars3d/builders.js";
@@ -207,6 +208,13 @@ export class WorldVehiclesManager {
       if (sv.n !== localDrivenNetId && (sv.df || v.driftFactor)) {
         // Extrapolation and replay start from the snapshot, not the smoothed mesh.
         restoreHandbrakeDrift(v, sv.df, sv.dl, sv.h);
+      }
+      // A floating plane never enters SINKING. Use consecutive server heights
+      // so residual mesh interpolation cannot retrigger the touchdown sound.
+      if (v.targetAltitude > 0 && !sv.y && isPlaneVehicle(v.spec) &&
+          isWaterCapableVehicle(v.spec) && sv.st !== VEHICLE_STATE.WRECKED &&
+          !isOnLandOrBridge(sv.x, sv.z, 0, map)) {
+        onWaterSplash?.(v);
       }
       const wasFlying = v.targetAltitude > 0 || v.altitude > 0;
       v.targetAltitude = sv.y ?? 0;

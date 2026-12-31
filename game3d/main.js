@@ -986,8 +986,7 @@ const npcRenderer = new NpcRenderer(outdoorEffects, regionMap, {
     const distance = Math.hypot(npc.x - player.x, npc.z - player.z);
     damageVfx.triggerWaterSplash(npc.x, npc.z, .85, .58);
     if (distance < 22) {
-      sfxNoise({ dur: .24, vol: .095 * (1 - distance / 22) ** 2,
-        filterType: "bandpass", freq: 1080, freqEnd: 320, q: .8 });
+      playWaterSplash("small", 0.8 * (1 - distance / 22) ** 2);
     }
     sfxNpcVoice({ cue: "overboard", npcId: npc.id, presetId: npc.presetId }, distance);
   },
@@ -3074,7 +3073,8 @@ const net = new NetClient({
       ? player.vehicle.netId : 0;
     worldVehicles.applySnapshot(msg.vehicles, drivenNetId, pendingInputs, world.colliders, regionMap, (v) => {
       damageVfx.triggerWaterSplash(v.x, v.z, Math.max(1.0, Math.min(1.6, Math.abs(v.speed || 0) / 10)));
-      playVehicleSound("splash", Math.max(0.8, Math.min(1.4, Math.abs(v.speed || 0) / 12)));
+      const distance = Math.hypot(v.x - player.x, v.z - player.z);
+      playWaterSplash("sea", Math.max(0, 1 - distance / 65) ** 2);
     }, msg.tick, receivedAt, (v) => {
       damageVfx.triggerExplosion(v.targetX, v.targetZ, 10);
       playVehicleSound("explosion", 1.2);
@@ -3486,6 +3486,9 @@ function toggleVehicleInteraction() {
     const wasEntering = player.isEnteringVehicle;
     lastUsedVehicle = player.vehicle;
     player.exitVehicle(world.colliders, worldVehicles.list);
+    if (!wasEntering && player.isSwimming && isWaterCapableVehicle(lastUsedVehicle.spec)) {
+      playWaterSplash("small");
+    }
     pendingVehicleActionUntil = 0;
     expectedVehicleMode = null;
     net.sendVehicleExit();
@@ -4640,16 +4643,36 @@ installUiClickSounds(sfxUiClick, {
       el.classList?.contains("weapon-wheel-slot")) && !el.disabled),
 });
 
+const splashSamples = new Map();
+async function playWaterSplash(size, volume = 1) {
+  if (volume <= 0 || sfxVolume <= 0 || isTabInactive()) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  let sample = splashSamples.get(size);
+  if (!sample) {
+    const url = new URL("../assets/music/sfx/" + size + "-water-splash.wav", import.meta.url);
+    sample = fetch(url).then(response => response.arrayBuffer()).then(bytes => ctx.decodeAudioData(bytes));
+    splashSamples.set(size, sample);
+  }
+  try {
+    const buffer = await sample;
+    if (isTabInactive() || sfxVolume <= 0) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain).connect(sfxMaster);
+    source.start();
+  } catch {
+    splashSamples.delete(size);
+  }
+}
+
 let lastWaveSplashSfxAt = 0;
 function playVehicleSound(kind = "bump", intensity = 1.0) {
   if (kind === "explosion") {
     sfxNoise({ dur: 0.65, vol: Math.min(0.32, 0.24 * intensity), freq: 520, freqEnd: 75 });
     sfxTone({ type: "sine", f0: 110, f1: 28, dur: 0.45, vol: 0.22 });
-    return;
-  }
-  if (kind === "splash") {
-    sfxNoise({ dur: 0.48, vol: Math.min(0.28, 0.16 + 0.08 * intensity), filterType: "bandpass", freq: 920, freqEnd: 260, q: 0.8 });
-    sfxTone({ type: "sine", f0: 150, f1: 48, dur: 0.26, vol: Math.min(0.2, 0.12 * intensity) });
     return;
   }
   if (kind === "waveSplash") {
@@ -6217,7 +6240,7 @@ function tick(now) {
       activeVehicle.startSinking();
       const splashIntensity = Math.max(1.0, Math.min(1.6, Math.abs(activeVehicle.speed) / 10));
       damageVfx.triggerWaterSplash(activeVehicle.x, activeVehicle.z, splashIntensity);
-      playVehicleSound("splash", splashIntensity);
+      playWaterSplash("sea", Math.min(1, splashIntensity * 0.8));
       player.exitVehicle(world.colliders, worldVehicles.list);
       net.sendVehicleExit();
       sfxHornStop();
@@ -6293,7 +6316,7 @@ function tick(now) {
   if (interiorState?.cast && !crossingDoor) {
     net.recordInteriorInput(footInput,walk.azimuth,movementDt,player.speed > 0);
   }
-  const wasFalling = player.animState === "falling";
+  const wasOnFoot = !player.isInVehicle && !player.isSwimming && !interiorState;
   const playerState = crossingDoor ? null : player.update(movementDt, player.isInVehicle ? activeInput : footInput, {
     azimuth: walk.azimuth,
     colliders: interiorState?.obstacles ?? world.colliders,
@@ -6301,9 +6324,9 @@ function tick(now) {
     vehicles: interiorState ? [] : worldVehicles.list,
     enterable: interiorState ? (isHomeInterior(interiorState.type) ? (interiorWorld?.vehicles ?? []) : []) : allVehicles,
   });
-  if (wasFalling && player.isSwimming) {
+  if (wasOnFoot && player.isSwimming) {
     damageVfx.triggerWaterSplash(player.x, player.z, 0.75);
-    playVehicleSound("splash", 0.75);
+    playWaterSplash("small");
   }
   tryAutoEnterOwnedGarage();
   const districtPosition = player.isInVehicle && player.vehicle ? player.vehicle : player;
