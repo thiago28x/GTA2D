@@ -778,11 +778,19 @@ export function validateIslandMap(raw, expectedRegionId = null) {
 
 // Non-game tools retain the authored fallback. A running game must not join a
 // real room against a surrogate island if the map could not be loaded.
-export async function fetchRegionMap(regionId = DEFAULT_REGION_ID, { request, strict = false } = {}) {
+export async function fetchRegionMap(regionId = DEFAULT_REGION_ID, { request, fallbackRequest, strict = false } = {}) {
   const id = Object.hasOwn(REGIONS_BY_ID, regionId) ? regionId : DEFAULT_REGION_ID;
   const raw = await (request ?? requestRegionMap(id));
   const check = raw ? validateIslandMap(raw, id) : null;
   if (check?.ok) return check.map;
-  if (strict) throw new Error(`Could not load authored map for ${id}.`);
+  if (fallbackRequest) {
+    const fallbackRaw = await fallbackRequest();
+    const fallbackCheck = fallbackRaw ? validateIslandMap(fallbackRaw, id) : null;
+    if (fallbackCheck?.ok) return fallbackCheck.map;
+  }
+  if (strict) {
+    const reason = check?.errors?.[0] ? ` (${check.errors[0]})` : "";
+    throw new Error(`Could not load authored map for ${id}.${reason}`);
+  }
   return createDefaultIslandMap(id);
 }

@@ -29,6 +29,8 @@ export const BOOT_COPY = [
   ["This playtest is open in another tab.","Este teste já está aberto em outra aba.","Esta prueba ya está abierta en otra pestaña.","Questo playtest è aperto in un'altra scheda."],
   ["Refresh to reconnect the local playtest.","Atualize a página pra reconectar ao teste local.","Recarga la página para reconectar con la prueba local.","Aggiorna per riconnetterti al playtest locale."],
   ["Could not rejoin the local playtest. Refresh to try again.","Não deu pra voltar ao teste local. Atualize pra tentar de novo.","No se pudo volver a la prueba local. Recarga para volver a intentarlo.","Impossibile rientrare nel playtest locale. Aggiorna per riprovare."],
+  ["Retry","Tentar de novo","Reintentar","Riprova"],
+  ["Back to lobby","Voltar ao lobby","Volver al lobby","Torna alla lobby"],
   ["Ready","Pronto","Listo","Pronto"],
 ];
 

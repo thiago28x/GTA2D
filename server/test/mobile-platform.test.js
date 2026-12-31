@@ -4,7 +4,12 @@ import { corsHeaders } from "../http/util.js";
 import { createStore } from "../db/store.js";
 import { createAuthService } from "../auth/auth-service.js";
 import { createAuthRoutes } from "../http/auth-routes.js";
+import { createClientErrorRoutes, createClientErrorStore } from "../http/client-error-routes.js";
 import { isAllowedStaticPath } from "../http/static-policy.js";
+import { requestBundledRegionMap } from "../../shared/region-map-request.js";
+import { fetchRegionMap } from "../../shared/island-map-schema.js";
+import { formatClientErrorSummary, reportClientError } from "../../shared/client-error-reporter.js";
+import { resolve } from "node:path";
 import {
   NATIVE_FCM_TOKEN_STORAGE_KEY,
   cleanupNativePushOnLogout,
@@ -434,4 +439,124 @@ test("waifu-app asks Android notification permission only on settings click, sub
     globalThis.fetch = savedGlobals.fetch;
     globalThis.localStorage = savedGlobals.localStorage;
   }
+});
+
+test("requestBundledRegionMap uses /api/region-map first and falls back to local bundled JSON on CORS/404 failure", async () => {
+  const seen = [];
+  const remoteMap = { regionId: "vice-key-1", source: "remote" };
+  const localMap = { regionId: "vice-key-1", source: "local" };
+
+  const fromRemote = await requestBundledRegionMap("vice-key-1", {
+    apiUrl: "https://turbovice.online",
+    request: async (url) => {
+      seen.push(String(url));
+      return { ok: true, json: async () => remoteMap };
+    },
+  });
+  expect(fromRemote).toEqual(remoteMap);
+  expect(seen[0]).toBe("https://turbovice.online/api/region-map/vice-key-1");
+
+  const seenFallback = [];
+  const fromLocal = await requestBundledRegionMap("vice-key-1", {
+    apiUrl: "https://turbovice.online",
+    request: async (url) => {
+      const href = String(url);
+      seenFallback.push(href);
+      if (href.startsWith("https://turbovice.online/")) throw new TypeError("CORS blocked");
+      return { ok: true, json: async () => localMap };
+    },
+  });
+  expect(fromLocal).toEqual(localMap);
+  expect(seenFallback).toHaveLength(2);
+  expect(seenFallback[0]).toBe("https://turbovice.online/api/region-map/vice-key-1");
+  expect(seenFallback[1].endsWith("/data/island-maps/vice-key-1.json")).toBe(true);
+
+  // If a newer remote map fails validation against an older APK catalog, fetchRegionMap falls back to local bundled map.
+  const validLocal = await Bun.file(resolve(import.meta.dir, "../../data/island-maps/vice-key-1.json")).json();
+  const recovered = await fetchRegionMap("vice-key-1", {
+    request: Promise.resolve({ ...validLocal, objects: [{ id: "future-1", assetType: "house:future_unshipped", x: 0, z: 0 }] }),
+    fallbackRequest: async () => validLocal,
+    strict: true,
+  });
+  expect(recovered.regionId).toBe("vice-key-1");
+});
+
+test("GET /api/region-map/:id serves CORS JSON and POST /api/client-errors scrubs secrets and stores telemetry", async () => {
+  const logged = [];
+  const errorStore = createClientErrorStore({ maxEntries: 5, logger: (line) => logged.push(line) });
+  const handle = createClientErrorRoutes({
+    auth: { authenticate: async (tok) => (tok === "valid-jwt" ? { id: "p-1", username: "Tester" } : null) },
+    errorStore,
+    mapsDir: resolve(import.meta.dir, "../../data/island-maps"),
+  });
+  const cfg = loadConfig({ CORS_ORIGINS: "https://turbovice.online" });
+
+  const mapReq = new Request("https://turbovice.online/api/region-map/vice-key-1", {
+    headers: { origin: CAPACITOR_ANDROID_ORIGIN },
+  });
+  const mapRes = await handle(mapReq, new URL(mapReq.url), corsHeaders(mapReq, cfg), "127.0.0.1");
+  expect(mapRes.status).toBe(200);
+  expect(mapRes.headers.get("Access-Control-Allow-Origin")).toBe(CAPACITOR_ANDROID_ORIGIN);
+  const mapBody = await mapRes.json();
+  expect(mapBody.regionId).toBe("vice-key-1");
+
+  const badMapReq = new Request("https://turbovice.online/api/region-map/not-a-region");
+  const badMapRes = await handle(badMapReq, new URL(badMapReq.url), corsHeaders(badMapReq, cfg), "127.0.0.1");
+  expect(badMapRes.status).toBe(404);
+
+  const errReq = new Request("https://turbovice.online/api/client-errors", {
+    method: "POST",
+    headers: {
+      origin: CAPACITOR_ANDROID_ORIGIN,
+      authorization: "Bearer valid-jwt",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      kind: "boot",
+      platform: "android",
+      appVersion: "1.0.2",
+      stage: "38% · Loading Vice Keys...",
+      message: "Failed fetching https://turbovice.online/ws?token=supersecret123&ticket=abc",
+      stack: "Error: Authorization Bearer secret.jwt.token",
+    }),
+  });
+  const errRes = await handle(errReq, new URL(errReq.url), corsHeaders(errReq, cfg), "127.0.0.1");
+  expect(errRes.status).toBe(200);
+  expect(errRes.headers.get("Access-Control-Allow-Origin")).toBe(CAPACITOR_ANDROID_ORIGIN);
+  const receipt = await errRes.json();
+  expect(receipt.ok).toBe(true);
+  expect(receipt.id).toMatch(/^CE-[A-F0-9]{6}$/);
+
+  const summary = errorStore.summary();
+  expect(summary.total).toBe(1);
+  expect(summary.byPlatform.android).toBe(1);
+  expect(summary.errors[0].username).toBe("Tester");
+  expect(summary.errors[0].message).not.toContain("supersecret123");
+  expect(summary.errors[0].message).not.toContain("ticket=abc");
+  expect(summary.errors[0].stack).not.toContain("secret.jwt.token");
+  expect(logged).toHaveLength(1);
+
+  const sentBodies = [];
+  const mockView = {
+    location: { origin: "https://localhost", pathname: "/game.html" },
+    navigator: { onLine: true, userAgent: "AndroidWebView/120" },
+    Capacitor: { isNativePlatform: () => true, getPlatform: () => "android" },
+    __GAME_CONFIG__: { platform: "android", apiUrl: "https://turbovice.online", appVersion: "1.0.2" },
+    document: {
+      getElementById: (id) => (id === "loadingPercent" ? { textContent: "38%" } : null),
+    },
+    fetch: async (_url, init) => {
+      sentBodies.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ ok: true, id: "CE-ABCDEF" }), { status: 200 });
+    },
+  };
+  const boom = new Error("Could not load authored map for vice-key-1.");
+  const first = await reportClientError("boot", boom, { source: "game-boot" }, mockView);
+  const duplicate = await reportClientError("boot", boom, { source: "game-boot" }, mockView);
+  expect(first).toEqual({ id: "CE-ABCDEF" });
+  expect(duplicate).toBeNull();
+  expect(sentBodies).toHaveLength(1);
+  expect(formatClientErrorSummary(boom, { reportId: first.id, view: mockView })).toBe(
+    "ERR [38%]: Could not load authored map for vice-key-1. (android · 1.0.2 · CE-ABCDEF)",
+  );
 });

@@ -74,6 +74,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — cars.html all-vehicles overview hides test track, scenery and crash wall; explicit track view and selected vehicles retain them. Syntax and diff checks pass; visual review pending.
 - Codex — teardrop sleeper interior linked. Map doors, cabin routes and browser mesh lifecycle passed. Owner visual review pending.
 - Codex — Magnolia interior door surround and trim fixed. Mesh ray test passed.
 - Codex — Magnolia Landing exterior steps, door elevation and garden collision fixed. Rear pool and its collision removed. Porch and footprint tests passed.
@@ -110,6 +111,6 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Seaplane descent braking (OpenCode): `shared/seaplane-physics.js` airborne braking now uses full `brakeDecel` in takeoff/cruise/landing, Space brake works airborne, landing coast-down and braking sink rate strengthened; takeoff/landing thresholds and 8 m/s touchdown floor unchanged. 36 focused plane tests pass (seaplane/small-planes/mangrove-sawgrass/offshore-limit/ambient/helicopter).
 
-- Android APK / Play Store v1 & Phase 5 FCM Push (Gemini): zero-IAP Play Store v1 AAB ready on `dev`, plus Phase 5 Android FCM Push implemented (`030_waifu_push_fcm.sql`, `fcm-subscribe`/`fcm-unsubscribe`, FCM HTTP v1 dispatch + `UNREGISTERED` cleanup in `server/services/waifu-push.js`, `@capacitor/push-notifications` + contextual `POST_NOTIFICATIONS` + tap deep-linking) and Firebase `turbovice-54c7c` wired locally (`google-services.json` + `.secrets/` gitignored). 21/21 focused waifu/FCM/mobile tests and `processDebugGoogleServices` APK build (33.73 MB) pass. **Pending:** real-device FCM smoke test, production `WAIFU_FCM_*` env vars, and Play Console `POST_NOTIFICATIONS` declaration before uploading a new `.aab`.
+- Android APK / Play Store v1 & Phase 5–6 (Gemini): fixed 38% bundled AAB map-load CORS failure (`GET /api/region-map/:id` + local bundled map fallback on CORS/404/schema mismatch + bundled `assets/music/sfx/`), added release-build error telemetry (`POST /api/client-errors`, `GET /admin/client-errors`, `admin.html` Client errors card, on-screen diagnostic code + Retry/Lobby buttons), plus Phase 5 FCM Push wired locally (`turbovice-54c7c`, gitignored). **Pending:** rebuild & upload bumped AAB (`versionCode 3` / `1.0.2`), deploy `dev` -> `main` for `/api/client-errors` & `/api/region-map/:id`, real-device FCM smoke test, production `WAIFU_FCM_*` env vars, and Play Console `POST_NOTIFICATIONS` declaration.
 
 - Editor semantic search (OpenCode): `3a2f0b0d` added a small curated `assetType`-keyed tag table in `shared/asset-search-tags.js` for 12 uniquely named venues (e.g. barber/hair/salon, mod shop/tuning); wired into both asset palette and Find Object with tokenized matching + generic-label row meta, no map renames. 35 editor tests pass, 0 fail. Committed on local `dev` (not pushed).

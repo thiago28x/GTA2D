@@ -35,6 +35,7 @@ import {
 } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { fetchRegionMap } from "../shared/island-map-schema.js";
+import { requestRegionMap } from "../shared/region-map-request.js";
 import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
@@ -159,7 +160,7 @@ import { npcLabelForPreset, pickNpcLine } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, syncNamedNpcNameTags, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
-import { isInteriorEnterable } from "../shared/platform-runtime.js";
+import { isBundledCapacitorOrigin, isInteriorEnterable } from "../shared/platform-runtime.js";
 import { createGarageUI } from "./garage-ui.js";
 import { createCollectorGarageUI } from "./collector-garage-ui.js";
 import { extractCustomsFromMap, extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
@@ -466,6 +467,7 @@ const inWakeUpBroke = inDocksidePlaytest && (gameConfig.wakeUpBroke === true || 
 setLoadProgress(38, "Loading ${name}...", { name: activeRegion.name });
 const baseRegionMap = await fetchRegionMap(activeRegionId, {
   request: window.__GAME_MAP_LOADING__,
+  fallbackRequest: isBundledCapacitorOrigin() ? () => requestRegionMap(activeRegionId) : undefined,
   strict: true,
 });
 const regionMap = inLiveViceKeyStory ? withTravisOpeningAssets(baseRegionMap) : baseRegionMap;

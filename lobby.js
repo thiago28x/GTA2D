@@ -8,6 +8,9 @@ import { createLobbyDispatch, isLobbyAdmission, regionUnlocked, islandCardKey, f
 import { getAutoJoinRegion } from "./shared/auto-join.js";
 import { createStandaloneUiClickPlayer, installUiClickSounds } from "./game3d/ui-sfx.js";
 import { cleanupNativePushOnLogout, consumeNativePendingWaifuNpc, getNativePushPlugin, isFeatureEnabled, WAIFU_TARGET_STORAGE_KEY } from "./shared/platform-runtime.js";
+import { installClientErrorHandlers } from "./shared/client-error-reporter.js";
+
+installClientErrorHandlers({ source: "lobby" });
 
 // Every lobby button and menu clicks, same sounds as in game.
 installUiClickSounds(createStandaloneUiClickPlayer());

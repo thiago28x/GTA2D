@@ -171,6 +171,48 @@
       font-variant-numeric: tabular-nums;
     }
 
+    #loadingErrorDetail {
+      margin-top: 12px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(15, 10, 30, 0.55);
+      border: 1px solid rgba(255, 107, 157, 0.35);
+      color: #ffd3e3;
+      font-size: 11px;
+      line-height: 1.4;
+      word-break: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #loadingErrorActions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    #loadingErrorActions[hidden],
+    #loadingErrorDetail[hidden] {
+      display: none;
+    }
+
+    #loadingErrorActions button {
+      padding: 9px 18px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 143, 224, 0.45);
+      background: rgba(255, 119, 208, 0.2);
+      color: #fff;
+      font: 600 12px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    #loadingErrorActions button#loadingLobbyBtn {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(201, 168, 232, 0.3);
+      color: #d9c4ee;
+    }
+
     #pursuit {
       text-align: right;
       pointer-events: none;
@@ -2290,6 +2332,11 @@
       <div class="loading-meta">
         <span id="loadingStatus">Starting up...</span>
         <span id="loadingPercent">0%</span>
+      </div>
+      <div id="loadingErrorDetail" hidden></div>
+      <div id="loadingErrorActions" hidden>
+        <button id="loadingRetryBtn" type="button">Retry</button>
+        <button id="loadingLobbyBtn" type="button">Back to lobby</button>
       </div>
       <button id="loadingFullscreen" type="button" hidden>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
