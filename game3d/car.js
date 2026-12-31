@@ -415,6 +415,8 @@ export class DrivableVehicle {
   }
 
   syncTransform() {
+    const tailGear = this.bodyGroup?.userData?.retractableTailGear;
+    if (tailGear) tailGear.visible = (this.altitude || 0) <= 0.3;
     const waterCapable = isWaterCapableVehicle(this.spec);
     const terrainGraded = hasTerrainGrade(this.map);
     const graded = terrainGraded && !this.sinking && !waterCapable && (this.altitude || 0) < .10;

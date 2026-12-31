@@ -328,6 +328,7 @@ export function batchNpcBody({ group, parts }, {atlasCache=null}={}) {
 export function batchVehicleBody(model) {
   if (!model.bodyGroup) return;
   const boundaries = new Set();
+  if (model.bodyGroup.userData?.retractableTailGear) boundaries.add(model.bodyGroup.userData.retractableTailGear);
   for (const wheel of model.wheels ?? []) {
     boundaries.add(wheel.pivot);
     boundaries.add(wheel.mesh);

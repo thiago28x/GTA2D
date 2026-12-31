@@ -4,6 +4,8 @@ Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), espec
 
 ## Aircraft exits, 2026-12-31
 
+Goose and Mustank tail gear now use short struts in an independently visible group, hidden above 0.3 m altitude. The existing vehicle transform updates visibility without scene traversal. This preserves the tail wheel as an independent batching boundary and may add a draw per affected vehicle. Hardware timing and owner visual review are pending.
+
 Falling uses the existing player skeleton, elevation and animation fields. Abandoned helicopters use the existing coasting simulation, rotor transforms, roll and impact effects. Fixed-wing replay receives flight phase during flight so a water landing clears cruise even at zero horizontal error. No new meshes or lights. Three room scenarios covered simulation and takeoff replay. Visual review and hardware timings remain unmeasured.
 
 ## Mansion interiors, 2026-12-31

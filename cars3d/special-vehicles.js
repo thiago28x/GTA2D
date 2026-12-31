@@ -1538,8 +1538,11 @@ function buildGoose(body, ctx) {
     [1.76,-1.75,-2.17,0,0.045], [1.84,-1.87,-2.10,0,0.024],
   ], 1, (i,k) => i===2 ? orange : k===2 || k===3 ? teal : cream, true);
   box(body,0.20,0.045,0.07,STEEL, 1.74,1.085,0);
-  tube(body, -1.95,0.95,0, -1.98,0.12,0, 0.026,STEEL);
-  planeWheel(body, ctx, -1.98, 0, 0.11, 0.09);
+  const tailGear = new THREE.Group();
+  body.add(tailGear);
+  body.userData.retractableTailGear = tailGear;
+  tube(tailGear, -1.95,0.95,0, -1.98,0.76,0, 0.026,STEEL);
+  planeWheel(tailGear, ctx, -1.98, 0, 0.11, 0.09).position.y = 0.68;
 }
 
 function buildMustang(body, ctx) {
@@ -1625,8 +1628,11 @@ function buildMustang(body, ctx) {
     [0.97,-0.98,-2.06,0,0.055],[1.18,-1.45,-2.10,0,0.051],
     [1.47,-1.61,-2.10,0,0.041],[1.54,-1.75,-2.03,0,0.021],
   ], 1, (i,k) => i===2 || k===2 || k===3 ? red : silver, true);
-  tube(body,-1.82,0.8,0,-1.86,0.12,0,0.026,STEEL);
-  planeWheel(body,ctx,-1.86,0,0.11,0.09);
+  const tailGear = new THREE.Group();
+  body.add(tailGear);
+  body.userData.retractableTailGear = tailGear;
+  tube(tailGear,-1.82,0.8,0,-1.86,0.62,0,0.026,STEEL);
+  planeWheel(tailGear,ctx,-1.86,0,0.11,0.09).position.y = 0.54;
 }
 
 function buildBonanza(body, ctx) {
