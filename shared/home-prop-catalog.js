@@ -199,6 +199,6 @@ export function mountHomeFixture(p,walls,localCutaway=false) {
   const {w,x,z,nx,nz}=best;
   const outer=w.kind!=="partition", offset=(outer?.145:.115)/2+p.d/2+.012;
   return {...p,x:x+nx*offset,z:z+nz*offset,heading:Math.atan2(nx,nz),
-    y:outer?Math.min(mountY,w.height-p.h-.09):Math.min(mountY,1-p.h-.06),
+    y:outer||localCutaway?Math.min(mountY,w.height-p.h-.09):Math.min(mountY,1-p.h-.06),
     ...(localCutaway?{mountWall:w}:outer?{cutawayFixture:{normalX:-nx,normalZ:-nz}}:{})};
 }

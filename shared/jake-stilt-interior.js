@@ -57,7 +57,7 @@ for(const prop of props){
 export const JAKE_STILT_INTERIOR = Object.freeze({
   label:"Jake Blue Stilt · Upstairs", width:shell.width, depth:shell.depth,
   centerX:0, centerZ:0, wallHeight:shell.wallHeight,
-  previewElevation:.90,previewAzimuth:.28,style:"jakeStilt", floors,walls,props,colliders,
+  previewElevation:.90,previewAzimuth:.28,style:"jakeStilt",localCutaway:true, floors,walls,props,colliders,
   palette:{wall:"#537980",accent:"#64736a",wood:"#806449",trim:"#9a8b6f",textile:"#5f9697"},
   spawn:{x:entry.x,z:halfD-.77,heading:pi},exit:{x:entry.x,z:halfD-.24,radius:.84},
 });

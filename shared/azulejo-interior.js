@@ -17,7 +17,7 @@ const clay="#b16b50", ivory="#ebdfc3", cobalt="#346394", oldBlue="#263f69";
 const clayTiles={ceramic:true};
 const floor=(l,r,n,s,role,finish,room,color)=>({
   x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n,polygon:[[l,n],[r,n],[r,s],[l,s]],
-  role,finish,room,...(color?{color}:{}),
+  role,finish,room,space:(role==="main"&&room!=="bathroom")||role==="porch" ? "living" : room,...(color?{color}:{}),
 });
 
 // Nonoverlapping ground-floor zones: tower, loggia and garage own their
@@ -194,7 +194,7 @@ const colliders=[
 ];
 
 export const AZULEJO_INTERIOR = Object.freeze({
-  label:"Casa del Azulejo",style:"azulejo",
+  label:"Casa del Azulejo",style:"azulejo",localCutaway:true,
   width:g.r-interiorX(b.l), depth:Math.max(p.s,g.s)-a.n, centerX:(interiorX(b.l)+g.r)/2, centerZ:(a.n+Math.max(p.s,g.s))/2,
   wallHeight:H, previewAzimuth:.16, previewElevation:1.02,
   palette:{wall:"#ecdec2",trim:"#f3e4c6",wood:"#815139",accent:cobalt,textile:"#bb805c",

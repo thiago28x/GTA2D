@@ -74,6 +74,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — room cutaways extended to 14 fixed homes. Campers unchanged. Three focused tests passed and five Solo layouts reviewed.
 - Codex — Impaled low-poly body, glazing and grille rebuilt. Browser bundle passed; owner in-game review pending. Hardware performance unmeasured.
 - Codex — cars.html all-vehicles overview hides test track, scenery and crash wall; explicit track view and selected vehicles retain them. Syntax and diff checks pass; visual review pending.
 - Codex — teardrop sleeper interior linked. Map doors, cabin routes and browser mesh lifecycle passed. Owner visual review pending.

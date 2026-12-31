@@ -495,6 +495,10 @@ export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entri
   const {portals}=geometry;
   const walls=roomWallWindows(geometry.walls,def.rooms);
   const floors=labelRooms(geometry.floors,def.rooms);
+  // Finish polygons can split one open living space into several pieces.
+  for(const f of floors){
+    f.space=f.room==="kitchen"||f.role==="main"&&!f.room ? "living" : f.room??f.role;
+  }
   const garagePortal=garage?portals.find(pt=>pt.role==="garage"):null;
   const props=[...def.props.map(prop),...(def.plants??housePlants[preset]??[]).map(prop),...(garage?garageProps(garage,garagePortal):[])];
   const garageMats = garage ? props.filter(p => p.type === "garageMat").map(p => ({
@@ -522,7 +526,7 @@ export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entri
   const frame=bounds(floors.flatMap(p=>p.polygon));
   return [preset,Object.freeze({
     label:def.label,width:frame.w,depth:frame.d,centerX:frame.x,centerZ:frame.z,
-    wallHeight:2.52,previewAzimuth:.25,previewElevation:def.layout ? .87 : .94,
+    localCutaway:true,wallHeight:2.52,previewAzimuth:.25,previewElevation:def.layout ? .87 : .94,
     floors,walls,portals,props,palette:def.palette,colliders,
     ...(def.rooms?{rooms:def.rooms,storage:floors.filter(f=>f.room==="storage").map(f=>({x:f.x,z:f.z,w:f.w,d:f.d,polygon:f.polygon}))}:{}),
     spawn,exit,exteriorEntry,garageBays:garage?suburbanGarageBays(garage).length:0,
