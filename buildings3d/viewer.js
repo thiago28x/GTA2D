@@ -1072,6 +1072,12 @@ function installFurniturePreview(plan,editMeshes,visit=preview.interior) {
     furnishingActorOrigins.set(entry.actor.furnitureId,{entry,x:entry.actor.x,z:entry.actor.z});
 }
 const layoutEditor=createInteriorFurnitureEditor({canvas,renderer,tr,
+  topView(){
+    setFollow(false);
+    renderer.azimuth=0;
+    renderer.elevation=Math.PI/2-.001;
+    fitRoom();
+  },
   rebuild(plan,editMeshes){
     if(!preview.interior||room.type!==plan.furnitureLayoutId)return;
     held.clear();setFollow(false);menu.close();previewTalk=null;visitPrompt.hidden=true;

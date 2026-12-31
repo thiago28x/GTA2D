@@ -18,27 +18,26 @@ const extents=spec=>{
 };
 const overlaps=(a,b)=>a[0]<b[2]-.012&&a[2]>b[0]+.012&&a[1]<b[3]-.012&&a[3]>b[1]+.012;
 const box=(x,z,hw,hd)=>[x-hw,z-hd,x+hw,z+hd];
-export function canPlaceInteriorFurniture(plan,id,offset,offsets) {
+// Compile once on pointer-down. Neither walls nor other pieces change during
+// a drag. The server independently checks the drop against its latest file.
+export function furniturePlacementCheck(plan,id,offsets) {
   const original=plan.furnitureSource?.find(p=>p.editId===id);
-  if(!original||!validFurnitureOffset(offset))return false;
-  if(sameFurnitureOffset(offset,EMPTY_FURNITURE_OFFSET))return true;
-  const spec=homePropSpec(original),[hw,hd]=extents(spec),x=spec.x+offset[0],z=spec.z+offset[1];
+  if(!id||!original)return ()=>false;
+  const spec=homePropSpec(original),[hw,hd]=extents(spec);
   const floor=[{minX:-plan.width/2,minZ:-plan.depth/2,maxX:plan.width/2,maxZ:plan.depth/2},
     ...(plan.floorExtensions??[])];
-  const onFloor=(x,z)=>floor.some(f=>x>=f.minX+.007&&x<=f.maxX-.007&&z>=f.minZ+.007&&z<=f.maxZ-.007);
-  if(!onFloor(x,z)||![-hw,hw].every(dx=>[-hd,hd].every(dz=>onFloor(x+dx,z+dz))))return false;
-  const bounds=box(x,z,hw,hd);
+  // Adjacent floor patches share an edge. Only actual walls need clearance.
+  const onFloor=(x,z)=>floor.some(f=>x>=f.minX&&x<=f.maxX&&z>=f.minZ&&z<=f.maxZ);
   const old=box(spec.x,spec.z,hw,hd);
   // Keep the main entry and the staff doorway traversable.
   const keepClear=[box(plan.exit.x,plan.exit.z,Math.min(.38,plan.entryWidth/2),.36),
     ...(plan.swingDoors??[]).map(d=>box(d.x,d.z,d.w/2-.08,.36))];
-  if(keepClear.some(r=>overlaps(bounds,r)))return false;
-  const anchors=(spec.editAnchors??[]).map(([ax,az])=>box(x+ax,z+az,.19,.18));
-  if(anchors.some(a=>!onFloor(a[0],a[1])||!onFloor(a[2],a[3])||keepClear.some(r=>overlaps(a,r))))return false;
+  const anchorClear=[...keepClear];
   for(const w of plan.walls) {
     if(w.collision===false||w.elevation)continue;
     const r=[Math.min(w.x1,w.x2)-.045,Math.min(w.z1,w.z2)-.045,Math.max(w.x1,w.x2)+.045,Math.max(w.z1,w.z2)+.045];
-    if((overlaps(bounds,r)&&!overlaps(old,r))||anchors.some(a=>overlaps(a,r)))return false;
+    if(!overlaps(old,r))keepClear.push(r);
+    anchorClear.push(r);
   }
   if(spec.solid)for(const p of plan.furnitureSource){
     if(p===original)continue;
@@ -47,7 +46,24 @@ export function canPlaceInteriorFurniture(plan,id,offset,offsets) {
     const [dx,dz]=furnitureOffset(plan.furnitureLayoutId,p.editId,offsets);
     const [a,b]=extents(other);
     const otherBounds=box(other.x+dx,other.z+dz,a,b);
-    if((overlaps(bounds,otherBounds)&&!overlaps(old,box(other.x,other.z,a,b)))||anchors.some(a=>overlaps(a,otherBounds)))return false;
+    if(!overlaps(old,box(other.x,other.z,a,b)))keepClear.push(otherBounds);
+    anchorClear.push(otherBounds);
+    for(const [ax,az] of other.editAnchors??[])keepClear.push(box(other.x+dx+ax,other.z+dz+az,.19,.18));
   }
-  return true;
+  return offset=>{
+    if(!validFurnitureOffset(offset))return false;
+    const x=spec.x+offset[0],z=spec.z+offset[1];
+    if(!onFloor(x,z)||!onFloor(x-hw,z-hd)||!onFloor(x-hw,z+hd)||
+        !onFloor(x+hw,z-hd)||!onFloor(x+hw,z+hd))return false;
+    const bounds=box(x,z,hw,hd);
+    if(keepClear.some(r=>overlaps(bounds,r)))return false;
+    for(const [ax,az] of spec.editAnchors??[]){
+      const a=box(x+ax,z+az,.19,.18);
+      if(!onFloor(a[0],a[1])||!onFloor(a[2],a[3])||anchorClear.some(r=>overlaps(a,r)))return false;
+    }
+    return true;
+  };
+}
+export function canPlaceInteriorFurniture(plan,id,offset,offsets) {
+  return furniturePlacementCheck(plan,id,offsets)(offset);
 }

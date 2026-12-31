@@ -5,8 +5,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex fixed Model Editor furniture autosave for Definitely Yours, Dayboat, Aster Coast Museum and Laurel Bay Outfitters. Chrome drag, lost response, undo/redo and reload passed with isolated data. Bun save/collision test passed. Reload open games after edits.
 - [x] Codex detailed ten Rust Harbor exteriors. Matched Chrome mesh renders and two sign tests passed. In-map review pending.
-- [x] Model Editor Move furniture: Definitely Yours, Dayboat, Aster Coast Museum and Laurel Bay Outfitters. Drop autosaves shared offsets, undo/reset available. Reload game after edits (restart local server if not watching). No game run/tests; owner review pending.
 - [x] Codex centered shirt openings and added three tropical prints. Three pixel and saved-look checks passed. Owner visual review pending.
 - [x] Codex refined all seven watercraft. Stock and custom mesh builds and disposal passed. Owner in-game review pending.
 - [x] Codex narrowed helicopter foot collision to the airframe and cleared it overhead. Helipad crossing, movement and safe exit tests passed.

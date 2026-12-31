@@ -221,6 +221,11 @@
     .interior-mode .building-only { display: none; }
     #interiorFurnitureEditor [hidden], #interiorFurnitureEditor[hidden] { display: none; }
     #interiorFurnitureControls select { width: 100%; }
+    #interiorFurnitureControls { display: grid; gap: 7px; margin-top: 8px; }
+    #interiorFurnitureEditor { order: -1; }
+    #interiorFurnitureEditor button { line-height: 1.3; }
+    #interiorFurnitureStatus:empty { display: none; }
+    #interiorFurnitureStatus { margin-top: 6px; }
     #interiorFurnitureStatus { min-height: 1.3em; color: #86edb6; }
     #interiorFurnitureStatus[data-error="true"] { color: #ffaa9b; }
     #editInteriorFurniture[aria-pressed="true"] { border-color: #86edb6; color: #86edb6; }
@@ -335,13 +340,15 @@
         <p id="interiorFurnitureHint"></p>
         <select id="interiorFurnitureSelection"></select>
         <div class="btn-grid">
-          <button type="button" id="undoInteriorFurniture">Undo last move</button>
+          <button type="button" id="undoInteriorFurniture">Undo</button>
+          <button type="button" id="redoInteriorFurniture">Redo</button>
+          <button type="button" id="topInteriorFurniture">Top view</button>
           <button type="button" id="resetInteriorFurniture">Reset selected</button>
-          <button type="button" id="retryInteriorFurniture" hidden>Retry save</button>
-          <button type="button" id="discardInteriorFurniture" hidden>Discard unsaved move</button>
         </div>
       </div>
       <p id="interiorFurnitureStatus" role="status" aria-live="polite"></p>
+      <button type="button" id="retryInteriorFurniture" hidden>Retry save</button>
+      <button type="button" id="discardInteriorFurniture" hidden>Discard unsaved move</button>
     </div>
 
     <div class="section furniture-only">

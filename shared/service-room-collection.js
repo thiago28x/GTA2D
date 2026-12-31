@@ -20,8 +20,8 @@ export const collectionMuseumRoom=serviceRoom({
     p('collectionPanel',-5.72,2.1,q,{y:1.3,w:1.7,d:.06,h:.72,variant:'heritage'}),
     p('collectionPanel',5.72,2.1,-q,{y:1.3,w:1.7,d:.06,h:.72,variant:'wildlife'}),
     p('entryBench',-3.18,4.0,pi,{editId:'south-west-bench',w:2.2,d:.45}),p('entryBench',3.18,4.0,pi,{editId:'south-east-bench',w:2.2,d:.45}),
-    p('plant',-5.35,3.72,0,{w:.55,d:.55,h:1.03}),p('plant',5.35,3.72,0,{w:.55,d:.55,h:1.03}),
-    p('plant',-5.35,-3.92,0,{w:.55,d:.55,h:1.03}),p('plant',5.35,-3.92,0,{w:.55,d:.55,h:1.03}),
+    p('plant',-5.35,3.72,0,{editId:'south-west-plant',w:.55,d:.55,h:1.03}),p('plant',5.35,3.72,0,{editId:'south-east-plant',w:.55,d:.55,h:1.03}),
+    p('plant',-5.35,-3.92,0,{editId:'north-west-plant',w:.55,d:.55,h:1.03}),p('plant',5.35,-3.92,0,{editId:'north-east-plant',w:.55,d:.55,h:1.03}),
     p('wallSconce',-5.72,-1.90,q,{y:2.25}),p('wallSconce',5.72,-1.90,-q,{y:2.25}),...lights(11.7,8.8),
   ],
   signs:[
@@ -176,7 +176,7 @@ export const fishMarketRoom=serviceRoom({
     // Leave a full walk-around between these trays and the cashier's corner.
     p('fishCrates',-3.31,-.18,q,{editId:'fish-trays-north',w:.83,d:.62,h:.66}),p('fishCrates',-3.31,.94,q,{editId:'fish-trays-south',w:.83,d:.62,h:.66}),
     p('steelShelf',3.35,.75,-q,{editId:'shop-rack',w:1.42,d:.44,h:1.72,color:'#78948a'}),
-    p('utilitySink',.63,-2.48,0,{w:.75,d:.48,h:1.22}),
+    p('utilitySink',.63,-2.48,0,{editId:'sink',w:.75,d:.48,h:1.22}),
     p('plant',3.20,2.33,0,{editId:'plant',w:.47,d:.47,h:.85}),
     p('entryBench',-3.10,2.38,pi,{editId:'entry-bench',w:.94,d:.34}),
     p('collectionPanel',3.61,0,-q,{y:1.78,w:1.42,d:.06,h:.62,variant:'wildlife'}),...lights(7.5,5.8),

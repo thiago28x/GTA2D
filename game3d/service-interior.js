@@ -399,7 +399,9 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
     mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);group.add(mesh);return mesh;
   };
-  const groundProps=props.filter(o=>o.level!=="mezzanine");
+  // Movable pieces would leave a baked shadow behind while dragging.
+  // Closing the tool rebuilds the regular floor at the final positions.
+  const groundProps=props.filter(o=>o.level!=="mezzanine"&&!(editMeshes&&o.editId));
   const groundTexture=floorTexture(plan,p,groundProps,groundLights,
     {walls:groundWalls,baseFinish:landmark?landmarkTheme(plan).finish:"concrete"});
   if(plan.floorProfile){

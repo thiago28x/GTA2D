@@ -372,3 +372,7 @@ Replaced the solid cabin silhouette with a separate hardtop and cached fitted gl
 ## 2026-12-31 Rust Harbor exterior detail
 
 Ten Map 3 models use the existing static finish batches. No new light sources, textures or update loops. Matched isolated Chrome WebGL daylight renders against 57057732, seed 17, 1200×900 per view. Added triangles per model ranged from 912 (slab) to 2,100 (point block). Seven retained their main-pass draw counts. Diner added one draw, club and market two each for additional paint finishes. These are isolated mesh costs before city batching. No Map 1 geometry changed. Full street frame times, memory, load and hardware GPU impact remain unmeasured.
+
+## 2026-12-31 Model Editor furniture
+
+The editor prepares placement bounds once per drag and updates individual meshes until editing ends. Movable pieces skip baked floor shadows during editing to avoid stale marks. Done restores regular batching and contact shadows at the new positions. No gameplay frame changes. Chromium drag, queued save recovery and reload checked with an isolated layout. Hardware timing and visual review pending.
