@@ -73,7 +73,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
-- Codex — Magnolia Landing exterior steps, porch collision and mesh cleanup.
+- Codex — Magnolia Landing exterior steps, door elevation and garden collision fixed. Three focused tests passed including mesh heights at two scales.
 - Codex — animated teardrop fire tips and embers. Solo day/night and 3 fixture tests passed.
 - Codex — Magnolia Landing walkable ground floor linked to its Vice Key exterior. Chrome Solo entry, rooms and exit reviewed. Three focused tests passed.
 - Codex — removed five legacy low-poly mansion presets/mesh builder; retained all other mansions and named estates. Three focused catalog/listing tests pass. In-game capture blocked: browser automation host unavailable.

@@ -194,13 +194,24 @@ function tryPlayerMoveTo(
   { allowWater = false, map = null, interior = false, elevY = 0, jumpY = 0, fromX, fromZ } = {}
 ) {
   const curElev = Number.isFinite(elevY) ? elevY : 0;
-  const isElevated = curElev > PLATFORM_STEP_UP;
+  let isElevated = curElev > PLATFORM_STEP_UP;
   // Private-room movement sends walk inputs, not jump height. Do not let
   // a local jump bypass a mezzanine rail that the server still considers solid.
   const isJumpingOverRail = !interior && jumpY > 0.25;
   let platformElev = null;
 
   const candidates = staticColliderCandidates(colliders, x, z, radius);
+  // A scaled stoop can exceed the deck threshold. Its walls still apply.
+  if (isElevated && !interior) {
+    for (let i = 0; i < (candidates?.length ?? colliders.length); i++) {
+      const c = colliders[candidates ? candidates[i] : i];
+      if (c.walkY != null && Math.abs(c.walkY-curElev) < .001 &&
+          Math.abs((fromX ?? x)-c.x) <= c.halfW+radius && Math.abs((fromZ ?? z)-c.z) <= c.halfD+radius) {
+        isElevated = false;
+        break;
+      }
+    }
+  }
   for (let i = 0; i < (candidates?.length ?? colliders.length); i++) {
     const c = colliders[candidates ? candidates[i] : i];
     if (c.platform) {
@@ -214,21 +225,17 @@ function tryPlayerMoveTo(
       }
       if (isElevated) continue;
     }
-    if (c.walkY != null) {
-      // Sample the highest tread under the feet. Keep testing walls and columns.
-      const sin = Math.sin(c.rotY), cos = Math.cos(c.rotY);
-      const dx = x - c.x, dz = z - c.z;
-      if (Math.abs(dx*cos - dz*sin) <= c.body.halfW && Math.abs(dx*sin + dz*cos) <= c.body.halfD) {
-        platformElev = Math.max(platformElev ?? 0, c.walkY);
-      }
-      continue;
-    }
     if (isElevated) continue;
     if (c.body) {
       const sin = Math.sin(c.rotY), cos = Math.cos(c.rotY);
       const dx = x - c.x, dz = z - c.z;
       const ox = Math.max(0, Math.abs(dx*cos - dz*sin) - c.body.halfW);
       const oz = Math.max(0, Math.abs(dx*sin + dz*cos - c.body.offsetZ) - c.body.halfD);
+      if (c.walkY != null) {
+        // Use the highest tread underfoot, keeping solid wall and column checks.
+        if (!ox && !oz) platformElev = Math.max(platformElev ?? 0, c.walkY);
+        continue;
+      }
       if (ox*ox + oz*oz < radius*radius || (!ox && !oz)) return { ok: false, elevY: curElev };
       continue;
     }

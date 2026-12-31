@@ -344,7 +344,8 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
     const entry = travis ? TRAVIS_MOTORHOME_ENTRY : anchor.presetKey === GULFSTREAM_PRESET ? GULFSTREAM_ENTRY : interiorRoom(anchor.presetKey).exteriorEntry;
     const modelScale = scale * (travis ? TRAVIS_MOTORHOME_SCALE : 1);
     const lateral = entry.x * modelScale;
-    const dist = (entry.approachZ ?? entry.z) * modelScale + (travis ? Math.min(pad,.72) : pad);
+    const approachPad = travis ? Math.min(pad,.72) : entry.elevY ? pad * modelScale : pad;
+    const dist = (entry.approachZ ?? entry.z) * modelScale + approachPad;
     return {
       x: anchor.x + Math.sin(rotY) * dist + Math.cos(rotY) * lateral,
       z: anchor.z + Math.cos(rotY) * dist - Math.sin(rotY) * lateral,
@@ -394,6 +395,7 @@ export function deriveDoors(buildingAnchors = []) {
     const type = interiorTypeForAnchor(anchor);
     if (!type) continue;
     const point = doorPointForAnchor(anchor);
+    const entryY = isHomeInterior(type) && interiorRoom(type).exteriorEntry?.elevY;
     const facing = (anchor.rotY || 0) + (isServiceInterior(type) ? serviceDoorLocal(type,anchor)?.yaw ?? 0 : 0);
     doors.push({
       doorId: `door:${anchor.id}`,
@@ -402,6 +404,7 @@ export function deriveDoors(buildingAnchors = []) {
       label: INTERIOR_TYPES[type].label,
       x: point.x,
       z: point.z,
+      ...(entryY ? {elevY:entryY * (anchor.scale || 1)} : {}),
       ...(anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0
         ? {elevY:anchor.platformFloorY, enterRadius:1.35} : {}),
       // Heading that faces the building from the doorstep / faces the street.

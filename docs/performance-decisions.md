@@ -324,3 +324,7 @@ Generated helicopter parking now requests a square area, subject to existing sit
 ## 2026-12-31 Caravan seaplane
 
 Flush glazing, paint and control surfaces share the airframe skin. Batch the propeller separately and reserve a second airframe material for custom finishes. The parked Vice Key Solo vehicle went from 23 meshes and 1,280 triangles to 7 meshes and 1,666 triangles. Checked pier views, white metallic material separation and the propeller axis and speed. No extra textures or frame logic. Hardware timings and memory unmeasured.
+
+## 2026-12-31 Magnolia exterior footing
+
+The porch and pool terrace use the existing baked mesh and indexed building parts. Removed the hidden stock porch slab. Added local collision boxes for the treads, landing, terrace, pool, columns, beds and tree. On elevated outdoor moves only, a candidate check distinguishes oversized steps from railed decks. No runtime mesh queries. Three focused tests passed including synthetic ray comparisons on the stairs. Hardware timings and in-game visuals unmeasured.

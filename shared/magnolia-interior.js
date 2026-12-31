@@ -170,7 +170,7 @@ export const MAGNOLIA_INTERIOR = Object.freeze({
     floorWood:"#b57d55",floorTile:"#decdb1"},
   floors,walls,props,colliders:homePlanColliders(walls,props),
   rooms:floors.map(({room})=>({role:room})),
-  exteriorEntry:{x:main.x,z:main.z+main.d/2},
+  exteriorEntry:{x:main.x,z:main.z+main.d/2,elevY:spec.landing.top},
   spawn:{x:0,z:front-1.45,heading:Math.PI},exit:{x:0,z:front-.27,radius:.91},
   garageBays:bays.length,garageMats:mats,garageSpawn:{x:side+.58,z:passage,heading:q},
 });

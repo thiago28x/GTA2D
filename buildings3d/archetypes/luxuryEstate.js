@@ -62,7 +62,9 @@ export function buildLuxuryEstate(recipe, textures) {
     local.position.set(x,baseY,z);
     local.name = role === "garage" ? "Attached two-bay garage" : role;
     root.add(local);
-    if (role === "porch") box(local,w,.15,d,0,.075,0,slabMat);
+    if (role === "porch") {
+      if (!spec.landing) box(local,w,.15,d,0,.075,0,slabMat);
+    }
     else if (role === "garage") buildGarageShellAndInterior(local, { w, d, h, slab: 0, wallMat: wingWall, bays: luxuryGarageParts(spec) });
     else if (!open) box(local,w,h,d,0,h/2,0,role==="main" ? wall : wingWall);
     const sides = role === "main" ? wall : wingWall;
