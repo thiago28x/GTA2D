@@ -68,6 +68,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — teardrop camper geometry and pooled night fire, inspecting isolated views and Solo.
+- Codex ? grouped Cottage, Farmhouse and Coastal Bungalow under Small Homes in building, editor and interior catalogs; catalog check passed. Browser verification blocked by missing `three` dependency; pull blocked by concurrent edits.
 - Codex — navigation routes hide within 8 m or the objective radius; manual waypoints clear on arrival. Four focused navigation/map checks pass; in-game check pending.
 - Codex — local admin user deletion handles PostgreSQL owned records and preserves ledger entries; direct local development only. Disposable PostgreSQL, account, mobile and remote-admin tests: 9 pass; no production deployment.
 - Codex ? tree brushes allow overlapping crowns with 2 m trunk clearance; drag dabs retry open ground. Editor foliage and coastal tests: 16 pass; browser check pending.

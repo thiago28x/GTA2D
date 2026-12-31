@@ -50,6 +50,23 @@ const MUSIC_TRACKS = {
     title: "Rusty Anchor",
     src: new URL("../assets/music/interior/rusty-anchor/Rusty Anchor.m4a", import.meta.url).href,
   },
+  clubMarea: {
+    id: "club-marea-melodia-romantica",
+    title: "Melodia Romantica",
+    src: new URL("../assets/music/interior/marea-club-puerto-rico/puerto-rico-MelodiaRomantica.m4a", import.meta.url).href,
+  },
+  aquarium: [
+    {
+      id: "aquarium-jungle-bass",
+      title: "Jungle Bass",
+      src: new URL("../assets/music/jungle-bass.m4a", import.meta.url).href,
+    },
+    {
+      id: "aquarium",
+      title: "Aquarium",
+      src: new URL("../assets/music/aquarium.m4a", import.meta.url).href,
+    },
+  ],
   casino: [
     {
       id: "casino-1",
@@ -142,7 +159,7 @@ export function createMusicController({
   translate = text => text, getStorage = () => localStorage,
   now = () => performance.now(), onError = error => console.warn("Could not play background music.", error),
 } = {}) {
-  const indexes = { morning: 0, day: 0, night: 0, beach: 0, casino: 0 }, heard = new Set();
+  const indexes = { morning: 0, day: 0, night: 0, beach: 0, casino: 0, aquarium: 0 }, heard = new Set();
   const reported = new Set();
   const deckTracks = new WeakMap(), savedTimes = new Map();
   const isBeach = id => (tracks.beach ?? []).some(item => item.id === id);
@@ -166,6 +183,17 @@ export function createMusicController({
     } else if (interiorType === "tikiBar") {
       track = tracks.saltyParrot;
       nextStation = "tikiBar";
+    } else if (interiorType === "clubMarea" && tracks.clubMarea) {
+      track = tracks.clubMarea;
+      nextStation = "clubMarea";
+    } else if ((interiorType === "deepEndAquarium" || interiorType === "tidalWaveMall") && tracks.aquarium?.length) {
+      const choices = tracks.aquarium;
+      if (station !== "aquarium") {
+        if (heard.has("aquarium")) indexes.aquarium = (indexes.aquarium + 1) % choices.length;
+        heard.add("aquarium");
+      }
+      track = choices[indexes.aquarium];
+      nextStation = "aquarium";
     } else if (interiorType === "luckyTideCasino") {
       const choices = tracks.casino;
       if (station !== "casino") {

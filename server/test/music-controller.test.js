@@ -304,3 +304,38 @@ test("re-entering a water vehicle resumes the beach track from where it left off
   music.update(0.55, undefined, 12000, true);
   expect(b.currentTime).toBe(87.25);
 });
+
+test("Club Marea Social plays only puerto-rico-MelodiaRomantica.m4a inside the interior", async () => {
+  const f = setup({ tracks: undefined });
+  f.music.unlock(0.55, "clubMarea");
+  const [a] = f.decks;
+  expect(f.caption.value).toBe("Melodia Romantica");
+  expect(a.loop).toBe(true);
+  expect(a.src).toContain("puerto-rico-MelodiaRomantica.m4a");
+  a.calls[0].allow();
+  await Promise.resolve();
+  f.music.update(0.95, "clubMarea");
+  expect(f.caption.value).toBe("Melodia Romantica");
+  expect(a.calls).toHaveLength(1);
+  expect(f.decks[1].calls).toHaveLength(0);
+});
+
+test("both aquarium interiors alternate between jungle-bass.m4a and aquarium.m4a", async () => {
+  const f = setup({ tracks: undefined });
+  f.music.unlock(0.55, "deepEndAquarium");
+  const [a, b] = f.decks;
+  expect(f.caption.value).toBe("Jungle Bass");
+  expect(a.src).toContain("jungle-bass.m4a");
+  a.calls[0].allow();
+  await Promise.resolve();
+
+  f.music.update(0.55);
+  b.calls[0].allow();
+  await Promise.resolve();
+  f.time(3000);
+  f.music.update(0.55);
+
+  f.music.update(0.55, "tidalWaveMall", 3000);
+  expect(f.caption.value).toBe("Aquarium");
+  expect(a.src).toContain("aquarium.m4a");
+});

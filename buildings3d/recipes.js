@@ -524,6 +524,7 @@ export const BUILDING_CATEGORIES = [
 ];
 
 export const BAR_CATALOG_CATEGORY = Object.freeze({ id: "bars", label: "Bars" });
+export const SMALL_HOMES_CATALOG_CATEGORY = Object.freeze({ id: "smallHomes", label: "Small Homes" });
 export const POORS_CATALOG_CATEGORY = Object.freeze({ id: "poors", label: "Poors" });
 
 export function buildingCatalogCategory(preset) {
@@ -533,7 +534,7 @@ export function buildingCatalogCategory(preset) {
 }
 
 export const BUILDING_CATALOG_CATEGORIES = BUILDING_CATEGORIES.flatMap(category => {
-  if (category.id === "family") return [POORS_CATALOG_CATEGORY, category];
+  if (category.id === "family") return [POORS_CATALOG_CATEGORY, SMALL_HOMES_CATALOG_CATEGORY, category];
   if (category.id === "stilt" || category.id === "trailer") return [];
   if (category.id === "commercial") return [category, BAR_CATALOG_CATEGORY];
   return [category];
@@ -645,6 +646,7 @@ export const PRESETS = {
   ref6: {
     archetype: "bungalow",
     category: "family",
+    catalogCategory: SMALL_HOMES_CATALOG_CATEGORY.id,
     label: "Coastal Bungalow",
     seed: 606,
     palette: PALETTES.ref6Coastal,
@@ -688,6 +690,7 @@ export const PRESETS = {
   ref1: {
     archetype: "porchCottage",
     category: "family",
+    catalogCategory: SMALL_HOMES_CATALOG_CATEGORY.id,
     label: "Cottage",
     seed: 101,
     palette: PALETTES.ref1BlueCottage,
@@ -1426,6 +1429,7 @@ export const PRESETS = {
   ref4: {
     archetype: "porchCottage",
     category: "family",
+    catalogCategory: SMALL_HOMES_CATALOG_CATEGORY.id,
     label: "Farmhouse",
     seed: 404,
     palette: PALETTES.ref4Farmhouse,
