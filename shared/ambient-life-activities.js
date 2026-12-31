@@ -16,6 +16,7 @@ export const AMBIENT_ACTIVITIES = Object.freeze({
   snack: rule("snack", [10, 18], [.27, .9], 7),
   gossip: rule("gossip", [9, 17], [.28, .92], 6, null, true),
   danceoff: rule("danceoff", [8, 14], late, 8, "social", true),
+  smoke: rule("smoke", [12, 24], late, 1),
   fish: rule("fish", [17, 30], [.19, .85], 10, "water"),
   birdwatch: rule("birdwatch", [10, 18], [.18, .68], 6),
   netmend: rule("netmend", [10, 18], broadDay, 9, "work"),
@@ -118,5 +119,5 @@ export function ambientHourAllowed(activity, worldTime) {
 // These gestures require two-bone hand contact. Other standing ambient
 // poses retain the ordinary lightweight street rig.
 export function ambientPrecisionHands(pose){
-  return pose==="life:sunblock"||pose==="life:lunchbox";
+  return pose==="life:sunblock"||pose==="life:lunchbox"||pose==="life:smoke";
 }

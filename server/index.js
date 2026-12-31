@@ -1524,6 +1524,10 @@ export async function createGameServer(overrides = {}) {
           if (ws.data.allowMissionReset) targetRoom.resetMissionForPlaytest(playerId, msg);
           return;
         }
+        if (msg.type === C2S.DEV_WORLD_TIME) {
+          if (ws.data.allowMissionReset) roomRegistry.setWorldTime(msg.worldTime);
+          return;
+        }
         if (dispatchActiveRoomAction(targetRoom, playerId, msg, config.devMode)) return;
         if (msg.type === C2S.PING) {
           ws.send(encodeMessage({ type: S2C.PONG, t: msg.t, serverTime: Date.now() }));

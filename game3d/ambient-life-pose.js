@@ -78,6 +78,22 @@ function item(built,id,addSceneryProp,role) {
       lid.position.set(0,.155,.028);root.add(lid);
       right.add(root);return root;
     }
+    case "smoke": {
+      // A tiny cigarette held in the right hand, with an ember and two
+      // low-cost translucent wisps. Only active smoking poses create it.
+      root.add(ambientColoredBoxes([
+        [.022,.03,.06,.021,.021,.107,"#f1e9d5"],
+        [.022,.03,.012,.022,.022,.035,"#ac7a4d"],
+        [.022,.03,.118,.025,.025,.019,"#e66b36"],
+      ]));
+      const puffs=[];
+      for(let i=0;i<2;i++){
+        const puff=new THREE.Mesh(new THREE.BoxGeometry(.055,.055,.055),
+          new THREE.MeshBasicMaterial({color:"#bfcbd2",transparent:true,opacity:0,depthWrite:false}));
+        root.add(puff);puffs.push(puff);
+      }
+      root.userData.puffs=puffs;right.add(root);return root;
+    }
     case "clipboard":
       root.add(ambientColoredBoxes([
         [0,.103,.088,.275,.35,.041,"#956947"],
@@ -264,6 +280,18 @@ export function applyAmbientLifePose(entry,npc,addSceneryProp=createNpcFishingRo
       }
       head.rotation.set((-.14*sip+.22*Math.sin(t*7.4)*chuckle)*amount,inward*(.32+.31*talk)*amount,-.16*chuckle*amount);
       h.rotation.z=-inward*.045*talk*amount;
+      break;
+    }
+    case "smoke":{
+      const inhale=pulse(t,8.8,1.1,4.0), exhale=pulse(t,8.8,4.1,6.8);
+      arm(r,-.34-1.03*inhale,.22*inhale,-.13-.16*inhale);
+      arm(l,-.12,.04,.15);head.rotation.x=(-.11*inhale+.07*other)*amount;
+      if(built.parts.rightElbow)built.parts.rightElbow.rotation.x=(-.25-.98*inhale)*amount;
+      if(prop?.userData.puffs)for(const [i,puff] of prop.userData.puffs.entries()){
+        const age=Math.max(0,Math.min(1,(t%8.8-4.1-i*.38)/2.7));
+        puff.position.set(.022+age*.08,.03+age*.25,.13+age*.06);
+        puff.scale.setScalar(.7+age*1.6);puff.material.opacity=exhale*(1-age)*.29;
+      }
       break;
     }
     case "gossip":{

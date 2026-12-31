@@ -127,11 +127,28 @@ function collectionCast(type){
     heading:v.heading??0,routine:"wait",seat:0,
   }));
 }
-export function interiorCast(type) {
+// Late-night guests occupy unused, real bar stools. These are anonymous
+// ambient extras, not additional contacts, vendors, or mission characters.
+const nightBarSeats=Object.freeze({
+  bar:[["Mara","fishnet_clubber",-1.3,SHOP_COUNTER.stoolZ],["Nina","miami_glam",1.3,SHOP_COUNTER.stoolZ]],
+  tikiBar:[["Vivi","y2k_party",1.32,-.52],["Lia","bikini_coral",-2.65,-1.08]],
+  neonBar:[["Mila","goth_baddie",-3.27,-2.07],["Rae","rave_girl",.95,-2.07]],
+  fishBar:[["Ivy","sailor_girl",-3.45,-1.21],["Ana","lucia_casual",.96,-1.21]],
+});
+function lateBarGuests(type){
+  const rows=nightBarSeats[type]??[];
+  return rows.map(([name,presetId,x,z],i)=>{
+    const fit=legacySeat(type,.89,"sip");
+    return {id:type+"/late/"+i,name,presetId,role:"Guest",ambientOnly:true,vendor:false,
+      routine:"sip",x,z,heading:Math.PI,seat:fit.height,fit,serving:residentServing(type,"sip")};
+  });
+}
+
+export function interiorCast(type,{night=false} = {}) {
   // Residential rooms are explorable but do not create storefront vendors.
   if (isHomeInterior(type) || type === "pelicanBank") return [];
   if (type==="luckyTideCasino") return [...casinoGuestCast(interiorRoom(type).mezzanine.y),...collectionCast(type)];
-  if (isLandmarkActorType(type)) return landmarkGuestCast(type,interiorRoom(type));
+  if (isLandmarkActorType(type)) return landmarkGuestCast(type,interiorRoom(type),{night});
   if (isServiceInterior(type)) return collectionCast(type);
   const [name,presetId,role,greeting] = hosts[type];
   const cashier = type === "gatorGals" ? GATOR_GALS_ROOM.cashier : SHOP_COUNTER.cashier;
@@ -154,7 +171,7 @@ export function interiorCast(type) {
   }),
     ...(dancers[type] ?? []).map(([name,presetId,dance,x,z,heading],i) =>
       ({id:type+"/dancer/"+i,name,...character(presetId),routine:"dance",dance,x,z,heading,seat:0,
-        vendor:false,role:"Guest"})),...collectionCast(type)];
+        vendor:false,role:"Guest"})),...(night?lateBarGuests(type):[]),...collectionCast(type)];
 }
 
 export function guestLines(type, actor, count) {

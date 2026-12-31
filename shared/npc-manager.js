@@ -1,4 +1,5 @@
 import { roomAmbientHabitats } from "./ambient-life-habitats.js";
+import { nearestAmbientBench, BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
 import { createAmbientLife } from "./ambient-life.js";
 import { createFixedNpcTrafficCandidates } from "./npc-traffic-candidates.js";
 import { staticColliderCursor } from "./static-collider-index.js";
@@ -21,6 +22,7 @@ import {
   pickNightWorkerLine,
 } from "./night-workers.js";
 import { VEHICLE_STATE } from "./protocol.js";
+import { canPlayerMoveTo } from "./player-physics.js";
 import { isPoliceVehicle } from "./vehicle-catalog.js";
 import { pickDriverPreset } from "./driver-profiles.js";
 import { createEjection } from "./ejection.js";
@@ -1354,6 +1356,7 @@ export class NpcManager {
     colliders = [],
     drivableVehicles = [],
     onRiderLaunch = null,
+    authoredPopulationEnabled = true,
     seed = 2027,
     map = null,
   } = {}) {
@@ -1374,8 +1377,14 @@ export class NpcManager {
     this._shelvedDaytimeNpcs = [];
     this.beachVacancies = [];
     this._seq = 0;
-    this.authoredPopulation = normalizePopulation(map?.population);
+    this.authoredPopulation = authoredPopulationEnabled ? normalizePopulation(map?.population) : null;
     this.authoredPlan = planPopulation(this.authoredPopulation,(x,z,preset)=>this.populationSite(x,z,preset));
+    // Resolve a seated anchor once against its actual model seat. Anchors
+    // are placed on the clear approach, never inside the furniture collider.
+    for(const spec of this.authoredPlan.people)if(spec.behavior==="sit"){
+      const station=nearestAmbientBench(this.map,spec);
+      if(station&&Math.hypot(spec.x-station.front.x,spec.z-station.front.z)<=.65)spec.seat=station;
+    }
     this.authoredActors = new Map();
     this.wildlife = [];
     this.authoredNight = null;
@@ -1421,7 +1430,12 @@ export class NpcManager {
 
     // Authored people take priority within the existing civilian cap. A user
     // may explicitly place people even with the automatic road limit at zero.
-    if(this.authoredPopulation) strollers=Math.min(strollers,Math.max(0,pedestrianSettings(this.map?.pedestrians,this.map?.roads?.paths).limit-this.authoredPlan.people.length));
+    if(this.authoredPopulation){
+      // The venue crowd comes out after dark, when the existing streets
+      // already shelve 70% of civilian walkers. Do not drain daytime streets.
+      const reserve=this.authoredPlan.people.filter(p=>!(p.id.startsWith("anchor:nightlife-")&&p.schedule==="night")).length;
+      strollers=Math.min(strollers,Math.max(0,pedestrianSettings(this.map?.pedestrians,this.map?.roads?.paths).limit-reserve));
+    }
     // Space walkers by sidewalk length, independent of how densely curves are sampled.
     const { nodes, authored, spawnNodes, weightedLength } = this.network;
     if (authored && !spawnNodes.length) return this.npcs;
@@ -1562,8 +1576,11 @@ export class NpcManager {
 
   populationSite(x,z,preset) {
     if(!(preset==="wildlife_alligator"||isOnLandOrBridge(x,z,.4,this.map)))return false;
-    const radius=isWildlife(preset) ? .75 : .45;
-    const p=resolveNpcCollisions(x,z,this.colliders,radius);
+    // Human placements use the real oriented building body, rather than
+    // the generic pedestrian's conservative whole-lot AABB. This is what
+    // lets an authored actor use a real porch or clear venue apron.
+    if(!isWildlife(preset))return canPlayerMoveTo(x,z,this.colliders,[],.45,.35,{map:this.map});
+    const p=resolveNpcCollisions(x,z,this.colliders,.75);
     return Math.hypot(p.x-x,p.z-z)<.08;
   }
 
@@ -1592,22 +1609,56 @@ export class NpcManager {
       npc.heading=spec.heading;
       npc.authoredPopulation=spec;
       npc.routineState={wait:1.5};
+      if(!animal && spec.seat){
+        npc.x=spec.seat.seat.x;npc.z=spec.seat.seat.z;npc.heading=spec.seat.heading;
+        npc.pose="life:breaktime.seated";npc.animPhase=BENCH_SETTLE_SECONDS+this.rng()*7;
+        npc.routineState.seated=true;
+      }else if(!animal&&spec.behavior==="chat")npc.pose="life:gossip";
+      else if(!animal&&spec.behavior==="smoke")npc.pose="life:smoke";
       if(animal)this.wildlife.push(npc);
       this.authoredActors.set(spec.id,npc);
     }
+  }
+
+  moveAuthoredToward(npc,x,z,dt){
+    const dx=x-npc.x,dz=z-npc.z,d=Math.hypot(dx,dz);
+    if(d<.03)return;
+    const step=Math.min(d,dt*1.05),px=npc.x+dx/d*step,pz=npc.z+dz/d*step;
+    if(!this.populationSite(px,pz,npc.presetId))return;
+    npc.x=px;npc.z=pz;npc.heading=lerpAngle(npc.heading,Math.atan2(dx,dz),Math.min(1,dt*8));
   }
 
   stepAuthored(npc,dt,animal=false){
     const spec=npc.authoredPopulation;
     if(!spec)return;
     const st=npc.routineState, b=spec.bounds;
-    const stand=spec.behavior==="stand";
+    if(!animal&&spec.behavior==="sit"&&spec.seat){
+      const station=spec.seat, seat=station.seat;
+      if(st.seated&&Math.hypot(npc.x-seat.x,npc.z-seat.z)>.22){st.seated=false;st.settle=0;}
+      if(st.seated){npc.heading=station.heading;npc.pose="life:breaktime.seated";npc.animPhase+=dt;return;}
+      if(!st.settle&&Math.hypot(npc.x-spec.x,npc.z-spec.z)>.18){
+        this.moveAuthoredToward(npc,spec.x,spec.z,dt);npc.pose="walk";npc.animPhase+=dt*3;return;
+      }
+      st.settle=Math.min(BENCH_SETTLE_SECONDS,(st.settle??0)+dt);
+      const t=st.settle/BENCH_SETTLE_SECONDS, blend=t*t*(3-2*t);
+      npc.x=station.front.x+(seat.x-station.front.x)*blend;
+      npc.z=station.front.z+(seat.z-station.front.z)*blend;
+      npc.heading=station.heading;npc.pose="life:breaktime.seated";npc.animPhase=st.settle;
+      st.seated=t>=1;return;
+    }
+    const stand=spec.behavior!=="wander";
     // Return toward the anchor after a normal human dodge/panic reaction.
     if(stand){
       if(!animal&&Math.hypot(npc.x-spec.x,npc.z-spec.z)>.18){
-        moveNpcToward(npc,spec.x,spec.z,1.1,dt,this.colliders,.12,this.map);npc.pose="walk";
-      }else{npc.heading=spec.heading;npc.pose="idle";}
-      npc.animPhase+=dt*3;return;
+        this.moveAuthoredToward(npc,spec.x,spec.z,dt);npc.pose="walk";
+      }else{
+        npc.heading=spec.heading;
+        if(!animal&&spec.behavior==="chat"){
+          npc.pose=Math.floor((npc.animPhase+spec.heading*2)/5)%2?"life:gossip.listen":"life:gossip";
+        }else if(!animal&&spec.behavior==="smoke")npc.pose="life:smoke";
+        else npc.pose="idle";
+      }
+      npc.animPhase+=dt*(npc.pose.startsWith("life:")?1:3);return;
     }
     st.wait=Math.max(0,(st.wait??0)-dt);
     if(st.wait>0){npc.pose="idle";npc.animPhase+=dt;return;}

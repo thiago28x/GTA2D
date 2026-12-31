@@ -148,7 +148,6 @@ export const GAME_UI_COPY = [
   ["Branch","Ramo","Rama","Ramo"],
   ["Set time","Ajustar hora","Ajustar hora","Imposta l'ora"],
   ["Set world time","Ajustar hora do mundo","Ajustar hora del mundo","Imposta l'ora del mondo"],
-  ["Follow server","Seguir o servidor","Seguir el servidor","Segui il server"],
   ["8:47 PM · Sunset","20:47 · Pôr do sol","20:47 · Atardecer","20:47 · Tramonto"],
   ["4:03 AM · Sunrise","04:03 · Nascer do sol","04:03 · Amanecer","04:03 · Alba"],
   ["Camera & tools","Câmera e ferramentas","Cámara y herramientas","Camera e strumenti"],

@@ -56,6 +56,7 @@ export class NetClient {
     onChatControl,
     onPlayerEvent,
     onServerVersion,
+    onWorldClock,
     onProtocolMismatch,
     onStatusChange,
     onAuthClosed,
@@ -89,6 +90,7 @@ export class NetClient {
     this.onChatHistory = onChatHistory || (() => {});
     this.onPlayerEvent = onPlayerEvent || (() => {});
     this.onServerVersion = onServerVersion || (() => {});
+    this.onWorldClock = onWorldClock || (() => {});
     this.onProtocolMismatch = onProtocolMismatch || (() => {});
     this.onStatusChange = onStatusChange || (() => {});
 
@@ -345,6 +347,8 @@ export class NetClient {
         this.onPlayerEvent(msg);
       } else if (msg.type === S2C.SERVER_VERSION) {
         this.onServerVersion(msg);
+      } else if (msg.type === S2C.WORLD_CLOCK) {
+        this.onWorldClock(msg);
       }
     });
 
@@ -561,6 +565,12 @@ export class NetClient {
     if (!this.isOnline) return false;
     this.unsentInput = null;
     this.ws.send(encodeMessage({ type: C2S.DEV_SPAWN_CAR }));
+    return true;
+  }
+
+  sendDevWorldTime(worldTime) {
+    if (!this.isOnline) return false;
+    this.ws.send(encodeMessage({ type: C2S.DEV_WORLD_TIME, worldTime }));
     return true;
   }
 

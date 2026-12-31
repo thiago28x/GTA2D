@@ -2,6 +2,14 @@
 
 Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
 
+## Vice Key ground finish, 2026-12-30
+
+First art-only pass reuses the existing 32/64 px sidewalk, plaza, parking and asphalt canvases in Map 1. User observed rapid shimmering at overlapping road junctions with contrasting curb vertex gradients. The revised pass keeps the existing vertex buffers and assigns matching asphalt colors across road ribbons, openings and end caps. It also enables trilinear minification and mipmaps only on the four small paving canvases to reduce texel crawl (under 10 KiB additional RGBA mip storage). No mesh/draw count, texture base resolution, shader, shadow pass, collider, or frame-update code changes. The initial canvas painting is one-time work. Hardware timing and manual motion review remain unmeasured; do not treat this as a verified performance gain or screen-space proof.
+
+Map 1 intersection polish: derive faded crosswalk and incoming stop-bar paint from eligible ground-level sidewalk junction arms, preferably narrower side roads. Assemble all paint as one opaque static geometry, not one mesh per stripe, at positive clearance above the graded asphalt. Rounded sidewalk cut stations reuse the original strips and leave uncut sections, driveway openings and bridges alone. Tint the existing vertical curb face via vertex colors and use consistent world-space sidewalk UVs; no coplanar extra gutter decals. A small additional vertex buffer/geometry cost and one paint draw; GPU impact unmeasured. No map or simulation changes, no other regions affected. Manual visual review pending.
+
+Curb follow-up: trimming a sidewalk exposed terrain in the clipped corner margins. Add one opaque world-space asphalt backing mesh over those margins, slightly below the main asphalt top and above terrain. It follows the existing drape and uses the same material/color; no physics footprint edits or extra shadow pass. One additional batch, hardware impact unmeasured. Rendered five Map 1 intersections with matching actual Solo cameras at 11:00, High/2 px. First revision left two small green wedges at skewed corners; extended their backing and rerendered all five. No exposed grass at the rounded curb cutaways in these checked views. Not a hardware performance benchmark or a map-wide motion proof.
+
 ## Dockside van doors, 2026-12-30
 
 The mission adds a temporary rear-door presentation only during a crate handoff. It does not alter shared vehicle buffers, ordinary traffic models, simulation or quality settings; its small geometries and materials are disposed when closed or when the selected van changes. The existing solid shell remains behind a dark opening panel, so this is a shallow visual treatment rather than a modeled cargo interior. Focused mission animation checks cover opening, reset and disposal. Hardware render timings and manual in-game visual review are unmeasured; no performance improvement is claimed.
@@ -279,3 +287,8 @@ Chrome 159, Windows RTX 2050 ANGLE D3D11, local Solo Vice Key at midnight, camer
 | High Max 265 m | 21.37 to 15.82 | 27.90 to 20.80 | 77.40 to 47.50 | 103.40 to 53.00 |
 
 The High session drifted substantially over time. No speedup claim. Before edits on 8fe22593 with concurrent local changes, the initial closer camera without the added car measured 21.03 ms High and 22.03 ms Balanced GPU medians. An early candidate run had a 789 ms frame p99 during settling. Use the within-session comparison above for steady-state cost. First-use stalls, mobile performance, memory and cold/warm startup deltas remain unisolated. Reviewed both venues and settings in Solo.
+
+
+## Vice Key nightlife population, 2026-12-30
+
+58 authored nightlife anchors across seven venues, 13 active by day; scheduled nighttime anchors do not consume the daytime pedestrian budget. Keep the existing global population cap and nighttime ordinary pedestrian reduction. Reuse embedded seating and existing pose/prop pipelines; four new ordinary benches, one seated visitor per venue, seven smoking guests at night. Do not enable authored population in the local traffic-only NPC manager: the room owns authored pedestrians and wildlife, and rendering both managers created duplicate overlapping actors. Actual game captures at 14:00 and 22:00 confirmed one rendered authoritative actor per venue seat and no local authored duplicates. Four small venue interiors add two guests each after dark; three larger venue casts retain their existing counts. No new global lights or measured GPU/frame-time claim.

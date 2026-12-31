@@ -271,6 +271,7 @@ const statsOut = document.getElementById("statsOut");
 const netStatus = document.getElementById("netStatus");
 const worldClock = document.getElementById("worldClock");
 const worldTimeSelect = document.getElementById("worldTimeSelect");
+if (worldTimeSelect) worldTimeSelect.selectedIndex = -1;
 const controlsHint = document.getElementById("controlsHint");
 const mapNameOut = document.getElementById("map-name");
 const interactPrompt = document.getElementById("interactPrompt");
@@ -892,6 +893,7 @@ setLoadProgress(80, "Waking the locals...");
 await nextFrame();
 const npcManager = new NpcManager({
   // Only seated traffic riders live locally. The room owns pedestrians.
+  authoredPopulationEnabled: false,
   pois: [],
   colliders: world.colliders,
   drivableVehicles: worldVehicles.list,
@@ -2950,6 +2952,12 @@ const net = new NetClient({
   },
   onServerVersion(msg) {
     versionBanner.observe(msg.serverRelease);
+  },
+  onWorldClock(msg) {
+    if (msg.worldClock) {
+      dayNight.setManualOverride(null);
+      dayNight.syncServerClock(msg.worldClock);
+    }
   },
   onProtocolMismatch(msg) {
     versionBanner.show(msg.serverRelease);
@@ -5546,9 +5554,12 @@ debuggerOverlay.addEventListener("change", (e) => {
 });
 
 worldTimeSelect.addEventListener("change", () => {
-  const selectedTime = worldTimeSelect.value;
-  if (selectedTime === "server") dayNight.setManualOverride(null);
-  else dayNight.setManualOverride(Number(selectedTime));
+  const selectedTime = Number(worldTimeSelect.value);
+  if (!Number.isFinite(selectedTime)) return;
+  dayNight.setManualOverride(null);
+  if (!net.sendDevWorldTime(selectedTime)) {
+    dayNight.setWorldTime(selectedTime);
+  }
 });
 
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
