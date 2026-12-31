@@ -7,7 +7,8 @@ const { installNpcPixelCanvas } = await import("../scripts/test-fixtures/npc-pix
 const { buildNpc } = await import("./builders.js");
 const { NPC_PRESETS, NPC_STUDIO_PRESETS, generateRandomNpcConfig } = await import("./presets.js");
 const { fashionFabricColor } = await import("./fashion-patterns.js");
-const ids = ["goth_baddie","y2k_party","miami_glam","rave_girl","biker_babe","pool_party_diva"];
+const ids = ["goth_baddie","y2k_party","miami_glam","rave_girl","biker_babe","pool_party_diva",
+  "mango_cabana", "lagoon_sprinter", "orchid_tide", "cherry_surf", "midnight_marina"];
 
 test("new fashion looks have distinctive rig accessories and stay studio-only", () => {
   const fixture = installNpcPixelCanvas(THREE);
@@ -93,7 +94,7 @@ test("every opted-in adult female preset shares the covered round shape and orig
   const fixture=installNpcPixelCanvas(THREE);
   try {
     const eligible=NPC_STUDIO_PRESETS.filter(p=>p.bustShape==="contoured");
-    assert.equal(eligible.length,32);
+    for (const id of ids) assert.ok(eligible.some(p => p.id === id), id);
     for(const preset of eligible){
       const npc=buildNpc(preset.id,{articulated:true});
       const mesh=npc.group.getObjectByName("ContouredBodice");

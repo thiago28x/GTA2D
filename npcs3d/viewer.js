@@ -371,6 +371,7 @@ fillSelect(els.selHat, NPC_HATS, HAT_LABELS);
 fillSelect(els.selGlasses, NPC_GLASSES, GLASSES_LABELS);
 
 // Preset selector (all townspeople)
+document.getElementById("presetTitle").textContent = `Cidadãos (${NPC_STUDIO_PRESETS.length} Presets)`;
 NPC_STUDIO_PRESETS.forEach((p, idx) => {
   const opt = document.createElement("option");
   opt.value = String(idx);
