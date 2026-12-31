@@ -2,10 +2,10 @@
    Right: vitals / utility actions / weapon readout. Center: queued notices over
    world space. Bottom: thumb controls and a clear dialogue lane between them. */
 body.th-game.touch-device {
-  --touch-left: max(var(--hud-edge), env(safe-area-inset-left));
-  --touch-right: max(var(--hud-edge), env(safe-area-inset-right));
-  --touch-top: max(var(--hud-edge), env(safe-area-inset-top));
-  --touch-bottom: max(var(--hud-edge), env(safe-area-inset-bottom));
+  --touch-left: max(var(--hud-edge, 10px), env(safe-area-inset-left));
+  --touch-right: max(var(--hud-edge, 10px), env(safe-area-inset-right));
+  --touch-top: max(var(--hud-edge, 10px), env(safe-area-inset-top));
+  --touch-bottom: max(var(--hud-edge, 10px), env(safe-area-inset-bottom));
   --touch-map-width: clamp(108px, 23vw, 216px);
   --touch-rail-width: clamp(150px, 25vw, 204px);
   --touch-stick-size: clamp(78px, 28dvh, 112px);

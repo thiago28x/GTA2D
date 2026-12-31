@@ -90,6 +90,12 @@ async function walkFiles(dir) {
 
 function injectGameConfig(html, gameConfig, isGamePage) {
   let out = html;
+  // Strip web CDN/nginx version prefixes (e.g. /v4/css/theme.css -> css/theme.css)
+  // because mobile/www/ serves unprefixed local static files from https://localhost.
+  out = out.replace(
+    /\b(href|src)=["']\/v\d+\/((?:assets|buildings3d|cars3d|css|data|game3d|js|npcs3d|shared)\/[^"']+)["']/g,
+    '$1="$2"',
+  );
   if (isGamePage) {
     out = useGameBundle(out, "", "bundle");
   }
