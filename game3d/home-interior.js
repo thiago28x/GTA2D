@@ -316,13 +316,14 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
   const x=(w.x1+w.x2)/2,z=(w.z1+w.z2)/2;
   const n=[-dz/length,dx/length];
   const inward=w.inside??(polys.some(f=>contains(f.poly,x+n[0]*.11,z+n[1]*.11))?1:-1);
-  const low=outer?(style.style==="travisTrailer"?.44:.65):1.00, hi=w.height??style.wallHeight;
+  const camper=style.style==="teardrop";
+  const trailer=camper||style.style==="travisTrailer";
+  const low=outer?(trailer?.44:.65):1.00, hi=w.height??style.wallHeight;
   const p={x,z,heading:ang},lower=base.api(p);
   const frame=style.trim,wall=w.color??style.wall,accent=style.accent,rail="#53443d";
-  const trailer=style.style==="travisTrailer";
   const stilt=style.style==="jakeStilt";
   const screens=w.kind==="screen",garage=Boolean(w.garageDoor),door=Boolean(w.entryDoor||w.door);
-  const pane=Boolean(w.window)&&length>1.05;
+  const pane=Boolean(w.window)&&length>(camper?.78:1.05);
   const thickness=outer?.145:.115;
   const isUtility=w.role==="garage"||w.role==="carport";
   const painted=(garage||isUtility)?"#969b8e":screens?"#8c9c87":wall;
@@ -457,7 +458,7 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
         }
       }
     }
-    if(trailer&&length>1.40&&z<-.95){
+    if(trailer&&!camper&&length>1.40&&z<-.95){
       const nearStove=x>.5;
       const surface=inward*(thickness*.5+.024);
       if(nearStove){
@@ -522,7 +523,15 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
         upper.box(fw+.18,.069,.135,wx,fy-.43,layer+inward*.034,frameTint);
         upper.box(.045,.79,.077,wx,fy,layer+inward*.018,frameTint);
         upper.box(fw-.05,.044,.078,wx,fy-.043,layer+inward*.024,frameTint);
-        if(trailer){
+        if(camper){
+          const face=layer+inward*.09;
+          upper.box(fw+.17,.04,.04,wx,fy+.42,face,style.wood);
+          for(const side of [-1,1])for(let i=0;i<4;i++){
+            const u=wx+side*(fw*.5+.025-i*.04);
+            upper.box(.045,.715,.04,u,fy+.05,face+inward*(i%2)*.018,i%2?style.textile:"#e98168");
+            upper.box(.046,.057,.05,u,fy-.1,face+inward*.025,style.trim);
+          }
+        }else if(trailer){
           const why=layer+inward*.069;
           upper.box(fw+.04,.065,.060,wx,fy+.43,why,"#7c5334");
           for(let i=0;i<9;i++){

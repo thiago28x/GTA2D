@@ -5,6 +5,7 @@ import { SERVICE_INTERIORS, isServiceInterior } from "./service-interiors.js";
 import { SERVICE_EXTERIOR_LINKS, serviceExteriorType, serviceDoorLocal } from "./service-exterior-entries.js";
 import { PELICAN_BANK, PELICAN_BANK_ROOM } from "./pelican-bank.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
+import { TEARDROP_INTERIOR, TEARDROP_PRESET } from "./teardrop-interior.js";
 import { GULFSTREAM_ENTRY, GULFSTREAM_INTERIOR, GULFSTREAM_PRESET } from "./gulfstream-interior.js";
 import { estatePlans } from "./estate-interiors.js";
 import { MAGNOLIA_INTERIOR, MAGNOLIA_PRESET } from "./magnolia-interior.js";
@@ -84,11 +85,12 @@ const estates = {
 };
 
 export function isHomeInterior(type) {
-  return Object.hasOwn(estates,type) || type === GULFSTREAM_PRESET || type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
+  return Object.hasOwn(estates,type) || type === TEARDROP_PRESET || type === GULFSTREAM_PRESET || type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
 }
 
 export function interiorRoom(type) {
   if (Object.hasOwn(estates,type)) return estates[type].room;
+  if (type === TEARDROP_PRESET) return TEARDROP_INTERIOR;
   if (type === GULFSTREAM_PRESET) return GULFSTREAM_INTERIOR;
   if (type === JAKE_STILT_PRESET) return JAKE_STILT_INTERIOR;
   if (type === TRAVIS_MOTORHOME_PRESET) return TRAVIS_INTERIOR;
@@ -160,6 +162,7 @@ export const INTERIOR_TYPES = Object.freeze({
   ...homeTypes,
   ...Object.fromEntries(Object.entries(estates).map(([type,{label}])=>[type,
     Object.freeze({label,kind:"home",premiumHome:true,transactions:Object.freeze({})})])),
+  [TEARDROP_PRESET]: Object.freeze({label:TEARDROP_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [GULFSTREAM_PRESET]: Object.freeze({label:GULFSTREAM_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
   [TRAVIS_MOTORHOME_PRESET]: Object.freeze({label:TRAVIS_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
@@ -291,6 +294,7 @@ export function interiorTypeForAnchor(anchor) {
   if(service) return service;
   if (anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0) return JAKE_STILT_PRESET;
   if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
+  if (anchor.presetKey === TEARDROP_PRESET) return TEARDROP_PRESET;
   if (anchor.presetKey === GULFSTREAM_PRESET) return GULFSTREAM_PRESET;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;

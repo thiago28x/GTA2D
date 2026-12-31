@@ -344,3 +344,7 @@ Magnolia exterior follow-up (2026-12-31). Removed the built-in rear pool, border
 ## 2026-12-31 Watercraft finish
 
 Baked rigid trim into vertex colors at build time, preserving mapped decals and splitting custom finish faces. Airboat and yacht details stay within existing batches. Stock body mesh counts from buildCar were 1 standard ski, 4 Wake Complaint, 2 speedboat, 2 sailboat, 4 airboat and 15 per yacht. Checked finite attributes and disposal with stock and custom colors using Three r187 and stub canvas drawing. No changes to simulation, visibility or frame updates. In-game appearance, Map 1 hardware timing and memory impact unmeasured.
+
+## 2026-12-31 Teardrop cabin
+
+The teardrop uses the existing residential room builder, wall cutaways and baked lamp bounce. Quilt, cabinetry and radio details share the furniture batch. Only the floor plan and collision data are needed before room construction. Browser build, finite attributes, cutaway switching and disposal checked. No additional frame loop or real lights. In-game appearance and hardware timings unmeasured.
