@@ -150,7 +150,7 @@ for(let i=0;i<4;i++) place("rail","siding-rail-"+i,114+i*25.5,35.5,0,.98);
 for(const [i,x,z,r,s] of [[1,134,47,0,1.28],[2,156,61,E,.96],[3,183,72,0,.53],[4,187,48,0,1.19],[5,146,93,0,1.05],[6,113,94,0,.72]]) place("fence","mill-fence-"+i,x,z,r,s);
 for(const [i,x,z] of [[1,114,49],[2,176,53],[3,153,81],[4,229,49],[5,280,-61]]) place("mast","mill-lights-"+i,x,z,0,.92);
 place("beacon","little-hook-signal",80,120,0,.72);
-for(const [i,x,z] of [[1,68,101],[2,78,106],[3,81,97],[4,95,116],[5,101,109],[6,257,71],[7,268,65],[8,271,55],[9,-282,38],[10,-271,57],[11,-269,23],[12,-271,-39],[13,-260,-60]]) prop(i<6?"bush":"leafy","breakwater-scrub-"+i,x,z,.7+i%3*.20,i+30);
+for(const [i,x,z] of [[1,68,101],[2,78,106],[3,81,97],[4,95,116],[5,101,109],[6,257,71],[7,268,65],[8,271,55],[9,-282,38],[10,-271,57],[11,-269,23],[12,-271,-39],[13,-260,-60]]) prop(i<6?"bush":"rust-shore-pine","breakwater-scrub-"+i,x,z,.7+i%3*.20,i+30);
 
 // Hand-placed working vehicles. These use normal vehicle-registry spawns,
 // not decorative shell meshes; they can be driven in the usual way.
@@ -326,7 +326,9 @@ for (const [j,cx,cz,n,sx,sz] of [[1,-334,186,14,43,11],[2,-280,181,10,31,10],[3,
   [16,-263,383,4,8,7],[17,-322,249,3,4,6],[18,181,321,4,6,6]]) {
   for(let i=0;i<n;i++) {
     const t=i*2.399963, rr=Math.sqrt((i+.5)/n);
-    prop(i%4===0?"bush":"leafy","south-green-"+j+"-"+i,cx+Math.cos(t)*rr*sx,cz+Math.sin(t)*rr*sz,.75+i%5*.14,j*51+i);
+    const grove = ["rust-black-spruce","rust-blue-spruce","rust-balsam-fir","rust-tamarack"];
+    const tree = i%3===0 ? "leafy" : grove[(j+(i%5===0 ? 1 : 0))%grove.length];
+    prop(i%4===0?"bush":tree,"south-green-"+j+"-"+i,cx+Math.cos(t)*rr*sx,cz+Math.sin(t)*rr*sz,.75+i%5*.14,j*51+i);
   }
 }
 

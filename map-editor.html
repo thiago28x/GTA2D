@@ -1086,6 +1086,7 @@ import {
   pruneUnrenderedProceduralHouseEditorResources, retainProceduralHouseEditorResources,
   releaseProceduralHouseEditorResources,
 } from "./buildings3d/generator.js";
+import { HARBOR_CONIFERS } from "./shared/rust-harbor.js";
 import { ASSETS, ASSET_PALETTE, assetByType, createAssetObject, placedAssetRecipe } from "./game3d/editor-assets.js";
 import { addPlacedTrailerParking } from "./game3d/trailer-parking-view.js";
 import { isTrailerParkingTarget, trailerParkingLocal, validTrailerParking } from "./shared/trailer-parking.js";
@@ -4604,7 +4605,7 @@ const newPalmAssets = ASSETS.flatMap(({ items }) => items)
   .filter(({ category, type }) => category === "foliage" && type.startsWith("foliage:palm-"));
 const palmBrushTypes = newPalmAssets.length ? newPalmAssets.map(({ type }) => type) : ["palm"];
 const mixedTreeBrushTypes = [...palmBrushTypes, "leafy", "poinciana",
-  "mangrove-tree", "rust-oak", "rust-poplar"].filter((type) => assetByType.has(type));
+  "mangrove-tree", "rust-oak", "rust-poplar", ...Object.keys(HARBOR_CONIFERS)].filter((type) => assetByType.has(type));
 const isPalmAsset = (type) => type === "palm" || type === "foliage:palm" || type?.startsWith("foliage:palm-");
 const isBrushFoliage = (rec) => rec.source === "default"
   ? rec.id.startsWith("foliage-")

@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex added five Rust Harbor conifers. Map 3 and mesh reuse passed. Registry test also fails on 9f375391 for Pelican Strip mansion_spanish. Owner visual review pending.
 - [x] Codex fixed Model Editor furniture autosave for Definitely Yours, Dayboat, Aster Coast Museum and Laurel Bay Outfitters. Chrome drag, lost response, undo/redo and reload passed with isolated data. Bun save/collision test passed. Reload open games after edits.
 - [x] Codex revised 39 exterior models through b3795ec6. 49 Chrome comparisons and 3 collision/sign tests passed. Street and hardware review pending.
 - [x] Codex detailed ten Rust Harbor exteriors. Matched Chrome mesh renders and two sign tests passed. In-map review pending.
