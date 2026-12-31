@@ -316,3 +316,7 @@ The shared door registry now includes Magnolia’s ground plan and collision dat
 ## 2026-12-31 Belle 206
 
 Reused the rigid vertex-color batch helper independently for the airframe and each spinning group. At the parked Vice Key Solo spawn, the vehicle subtree went from 17 meshes and 1,132 triangles to 7 meshes and 3,254 triangles. More geometry for the shaped cabin, hardware and rotor detail. No extra textures, lights or per-frame logic. Checked four in-game views. Hardware timings and memory deltas unmeasured.
+
+## 2026-12-31 Generated helipads
+
+Generated helicopter parking now requests a square area, subject to existing site clipping. The larger reservation can affect adjacent generated parking and foliage. As with other hidden parking, hiding its pavement retains the reservation and spawn validation. Each visible helipad uses a separate graded cap with local UVs and one 256 px texture shared per ground layer, created on demand and disposed with the layer. No extra decal geometry or frame loop. Checked Vice Key Solo and editor visibility history. Hardware costs unmeasured.
