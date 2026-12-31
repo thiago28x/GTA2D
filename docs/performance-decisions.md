@@ -348,3 +348,7 @@ Baked rigid trim into vertex colors at build time, preserving mapped decals and 
 ## 2026-12-31 Teardrop cabin
 
 The teardrop uses the existing residential room builder, wall cutaways and baked lamp bounce. Quilt, cabinetry and radio details share the furniture batch. Only the floor plan and collision data are needed before room construction. Browser build, finite attributes, cutaway switching and disposal checked. No additional frame loop or real lights. In-game appearance and hardware timings unmeasured.
+
+## 2026-12-31 Impaled lowrider
+
+Replaced the solid cabin silhouette with a separate hardtop and cached fitted glazing, and refined the grille and lamps. Additional static detail adds meshes and geometry; there are no new textures, lights or frame updates. Browser bundle build passed. In-game appearance, hardware timing and memory impact remain unmeasured.

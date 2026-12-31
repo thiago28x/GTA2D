@@ -2525,23 +2525,33 @@ function buildLowrider(body, ctx) {
       const ring = addMesh(w.pivot, new THREE.TorusGeometry(0.17, 0.035, 6, 16), mat("#f2efe6"), 0, 0, s * 0.1);
     }
   }
-  const shell = profile(body, [[1.92, 0.34], [1.86, 0.62], [1.15, 0.72], [0.68, 1.02], [-0.55, 1.04], [-1.25, 0.76], [-1.88, 0.7], [-1.92, 0.34], [0.6, 0.26]], 1.58, magenta, { taper: 0.18, crown: 0.04 });
-  addFittedCabGlass(body, "lowriderRear", shell, [
-    { axis:"x", side:-1, lower:[-.60,.60,.80], upper:[-.54,.54,.97] },
+  profile(body, [[1.92, 0.30], [1.92, 0.60], [1.65, 0.68], [0.95, 0.70], [-1.25, 0.70], [-1.87, 0.66], [-1.92, 0.32], [-1.65, 0.25], [1.65, 0.25]], 1.58, magenta, { taper: 0.04, crown: 0.015 });
+  // The hardtop is a separate low, long cabin, with glass fitted to its skin.
+  const cabin = profile(body, [[1.02, 0.68], [0.58, 1.03], [-0.50, 1.03], [-1.02, 0.68]], 1.48, magenta, { taper: 0.14, crown: 0.025 });
+  addFittedCabGlass(body, "lowriderCabV2", cabin, [
+    { axis:"x", side:1, lower:[-.55,.55,.72], upper:[-.48,.48,.98] },
+    { axis:"x", side:-1, lower:[-.55,.55,.72], upper:[-.48,.48,.98] },
+    ...[-1, 1].flatMap(side => [
+      { axis:"z", side, lower:[.08,.92,.72], upper:[.08,.55,.98] },
+      { axis:"z", side, lower:[-.91,-.02,.72], upper:[-.47,-.02,.98] },
+    ]),
   ]);
-  profile(body, [[0.72, 0.97], [0.6, 1.06], [-0.52, 1.07], [-0.72, 0.98]], 1.42, "#2b1420", { taper: 0.2, crown: 0.04 }); // vinyl roof cap
-  profile(body, [[0.95, 0.76], [0.62, 0.98], [0.1, 0.99], [0.1, 0.76]], 1.64, GLASS, { taper: 0.18 });
-  profile(body, [[-0.02, 0.76], [-0.02, 0.99], [-0.48, 1.0], [-0.92, 0.76]], 1.64, GLASS, { taper: 0.18 });
+  profile(body, [[0.62, 1.02], [0.55, 1.07], [-0.49, 1.07], [-0.56, 1.02]], 1.32, "#2b1420", { taper: 0.08, crown: 0.015 });
   for (const s of [-1, 1]) {
     box(body, 3.6, 0.05, 0.03, "#e8b93c", 0, 0.58, s * 0.81); // gold pinstripe
     box(body, 3.6, 0.035, 0.03, CHROME, 0, 0.42, s * 0.81);
-    cylX(body, 0.08, 0.08, "#ffe9a8", 1.9, 0.52, s * 0.55, 10);
-    box(body, 0.06, 0.09, 0.4, "#e52b2b", -1.93, 0.56, s * 0.45);
+    for (const z of [0.43, 0.62]) {
+      cylX(body, 0.085, 0.06, CHROME, 1.94, 0.53, s * z, 10);
+      cylX(body, 0.064, 0.07, "#ffe9c4", 1.98, 0.53, s * z, 10);
+    }
+    for (const z of [0.32, 0.49, 0.66]) cylX(body, 0.055, 0.05, "#d9232f", -1.95, 0.53, s * z, 10);
+    box(body, 0.13, 0.025, 0.025, CHROME, -0.12, 0.69, s * 0.79);
     // Chrome side exhaust pipes
     tube(body, 0.9, 0.3, s * 0.82, -1.5, 0.3, s * 0.82, 0.035, CHROME);
   }
-  box(body, 0.14, 0.3, 1.1, CHROME, 1.93, 0.46, 0);
-  box(body, 0.16, 0.15, 1.64, CHROME, 1.92, 0.28, 0);
+  box(body, 0.06, 0.17, 0.68, "#242b30", 1.94, 0.52, 0);
+  for (const y of [0.47, 0.51, 0.55, 0.59]) box(body, 0.07, 0.012, 0.68, CHROME, 1.98, y, 0);
+  box(body, 0.13, 0.09, 1.64, CHROME, 1.94, 0.32, 0);
   box(body, 0.16, 0.15, 1.64, CHROME, -1.94, 0.3, 0);
   // Continental spare on the rear
   const spareTex = createWheelTexture("#e8b93c");
