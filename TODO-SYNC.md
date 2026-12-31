@@ -6,6 +6,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Next / blockers
 - [x] Codex fixed Model Editor furniture autosave for Definitely Yours, Dayboat, Aster Coast Museum and Laurel Bay Outfitters. Chrome drag, lost response, undo/redo and reload passed with isolated data. Bun save/collision test passed. Reload open games after edits.
+- [x] Codex revised 39 exterior models through b3795ec6. 49 Chrome comparisons and 3 collision/sign tests passed. Street and hardware review pending.
 - [x] Codex detailed ten Rust Harbor exteriors. Matched Chrome mesh renders and two sign tests passed. In-map review pending.
 - [x] Codex centered shirt openings and added three tropical prints. Three pixel and saved-look checks passed. Owner visual review pending.
 - [x] Codex refined all seven watercraft. Stock and custom mesh builds and disposal passed. Owner in-game review pending.
