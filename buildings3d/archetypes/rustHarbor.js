@@ -1,3 +1,4 @@
+import { HARBOR_ASSETS } from "../../shared/rust-harbor.js";
 import { INDUSTRIAL_FENCE, forEachIndustrialFenceWire } from "../../shared/industrial-mesh-fence.js";
 import { HARBOR_BENCH_SEAT } from "../../shared/ambient-furniture-data.js";
 import { buildTinwaterTrailer } from "./mobileHome.js";
@@ -5,6 +6,19 @@ import { harborMascot } from "../harbor-mascots.js";
 import * as THREE from "three";
 import { harborFinish } from "../harbor-finishes.js";
 import { fitSignType, harborSignColors, paintHarborSign } from "../sign-lettering.js";
+
+const exteriorDetails = new Map([
+  [HARBOR_ASSETS.market, detailMarket],
+  [HARBOR_ASSETS.diner, detailDiner],
+  [HARBOR_ASSETS.foundry, detailFoundry],
+  [HARBOR_ASSETS.loft, detailLoft],
+  [HARBOR_ASSETS.club, detailClub],
+  [HARBOR_ASSETS.highrise, detailHighrise],
+  [HARBOR_ASSETS.prison, detailPrison],
+  [HARBOR_ASSETS.intake, detailIntake],
+  [HARBOR_ASSETS.fuel, detailFuel],
+  [HARBOR_ASSETS.panel, detailPanel],
+]);
 
 const STEEL = "#414c4c", DARK = "#292f32", CONCRETE = "#88877c";
 const GLASS = "#324f54", AMBER = "#e9b969", LINE = "#c4a86a", WHITE = "#e5d8bb";
@@ -1223,6 +1237,9 @@ export function buildHarborAsset(spec, seed = 1) {
     for(let i=0;i<16;i++) box((rng()-.5)*w*.77,.83+rng()*.55,(rng()-.5)*d*.65,1+rng()*3,.45+rng(),1.45,colors[i%colors.length]);
     box(w*.37,1.19,0,4.4,1.9,3.5,STEEL); box(w*.37,2.39,0,3.4,.52,2.6,GLASS);
   }
+  const detail = exteriorDetails.get(spec);
+  if (detail) detail({box, beam, cyl, w, d, h, color, seed, STEEL, DARK, WHITE, GLASS, AMBER, CONCRETE, LINE});
+
   const wallStyle=({brick:"brick",duplex:"brick",shop:"brick",prison:"brick",shed:"metal",
     panel:"concrete",frame:"concrete",wall:"concrete",cooling:"concrete",reactor:"concrete",
     depot:"brick",cornerhall:"brick",taproom:"brick",stepshop:"brick",lookout:"concrete",
@@ -1280,4 +1297,515 @@ export function buildHarborAsset(spec, seed = 1) {
     mesh.castShadow=!spec.flat;mesh.receiveShadow=true;group.add(mesh);
   }
   return group;
+}
+
+// Harrow's paired stair cores carry their balcony colors up to the lift rooms.
+// Stay within the existing balcony projection and antenna height.
+function detailPanel({box,beam,w,d,h,seed,STEEL,DARK,GLASS,AMBER,CONCRETE}) {
+  const teal = "#627775", oxide = "#8e6753";
+  const accent = seed % 2 ? teal : oxide;
+  const bays = Math.round(w/3);
+  for (let bay=2; bay<bays; bay+=5) {
+    const x = w*((bay+.5)/bays-.5);
+    const paint = bay%6<3 ? teal : oxide;
+    for (const face of [-1,1]) {
+      const z = offset => face*(d/2+offset);
+      // The original stair windows and front door project through this infill.
+      box(x,h/2,z(.06),2.52,h,.12,paint);
+      for (const side of [-1,1]) {
+        box(x+side*1.17,h/2,z(.26),.19,h,.56,CONCRETE);
+        box(x+side*.35,1.48,z(.28),.56,1.39,.06,GLASS);
+      }
+      box(x,2.61,z(.86),2.55,.17,.34,STEEL);
+      box(x,2.6,z(1.04),1.93,.075,.04,AMBER);
+      box(x,h-.32,z(.34),2.64,.47,.72,paint);
+    }
+    // Put the lift housings behind the antenna masts and existing vent row.
+    box(x,h+1.04,3.85,3.75,1.56,3.65,CONCRETE);
+    box(x,h+1.82,3.85,4.08,.2,3.99,STEEL);
+    box(x,h+1.12,5.7,2.73,.81,.1,DARK);
+    for (const dy of [-.18,.18]) box(x,h+1.12+dy,5.79,2.77,.09,.19,paint);
+  }
+  for (const side of [-1,1]) {
+    box(0,h+.51,side*(d/2-.05),w,.49,.26,CONCRETE);
+    box(side*(w/2-.085),h+.51,0,.26,.49,d-.4,CONCRETE);
+    // Relief on the otherwise windowless gables echoes the port's chevrons.
+    const x = offset => side*(w/2+offset);
+    box(x(.056),h/2,0,.13,h-.12,5.6,accent);
+    for (const s of [-1,1]) {
+      box(x(.11),h/2,s*3.06,.25,h,.28,STEEL);
+      for (const level of [5.9,8.9,11.9]) {
+        beam([x(.16+s*.012),level,0],[x(.16+s*.012),level+1.69,s*2.48],.4,CONCRETE);
+      }
+    }
+    box(x(.14),2.02,0,.19,2.48,3.45,DARK);
+    for (let i=0;i<5;i++) box(x(.24),1.16+i*.42,0,.14,.21,3.26,STEEL);
+  }
+}
+
+// Point blocks share the slab's oxidized balcony paints and port chevrons.
+// The long gables have glazed galleries flanking a ribbed service shaft.
+function detailHighrise({box,beam,w,d,h,seed,STEEL,DARK,GLASS,AMBER,CONCRETE}) {
+  const teal = "#627775", rust = "#8e6753";
+  const accent = seed % 2 ? teal : rust;
+  const floors = Math.floor(h/2.9);
+  const stair = w*(2.5/Math.round(w/3)-.5);
+  for (const side of [-1,1]) {
+    const x = offset => side*(w/2+offset);
+    const z = offset => side*(d/2+offset);
+    box(x(.06),h/2,0,.14,h,4.84,accent);
+    for (const sign of [-1,1]) {
+      box(x(.13),h/2,sign*2.53,.29,h,.29,STEEL);
+      box(x(.11),h/2,sign*6.88,.25,h,.26,CONCRETE);
+      for (let floor=0; floor<floors; floor++) {
+        const y = 1.63+floor*2.84;
+        const glass = (floor+side*sign+seed)%7===0 ? AMBER : GLASS;
+        box(x(.045),y,sign*4.7,.11,1.44,3.72,glass);
+        box(x(.13),y,sign*4.7,.09,1.49,.13,STEEL);
+        box(x(.145),y-.81,sign*4.7,.31,.19,4.23,CONCRETE);
+      }
+      for (const y of [18,20.4,22.8]) {
+        beam([x(.18),y,0],[x(.18),y+1.6,sign*2.05],.38,CONCRETE);
+      }
+      // Keep the original narrow stair windows exposed between the fins.
+      box(stair+sign*1.08,h/2,z(.29),.28,h,.61,teal);
+      box(stair+sign*.35,1.44,z(.28),.56,1.51,.06,GLASS);
+      box(stair+sign*.1,1.1,z(.33),.045,.37,.05,STEEL);
+    }
+    box(stair,h/2,z(.06),1.92,h,.13,STEEL);
+    box(stair,2.58,z(.92),2.53,.24,.29,teal);
+    box(stair,2.58,z(1.075),2.08,.08,.045,AMBER);
+    box(0,h-.56,z(.23),w+.32,.38,.48,accent);
+    box(x(.07),h-.56,0,.38,.38,d-.04,accent);
+    box(0,h+.51,z(-.09),w,.48,.22,CONCRETE);
+    box(x(-.1),h+.51,0,.22,.48,d-.41,CONCRETE);
+  }
+
+  // Stepped lift overrun forward of the existing vent bank and aerials.
+  box(stair,h+1.14,4.1,5.7,1.74,4.6,CONCRETE);
+  box(stair,h+2.07,4.1,6.14,.21,5,STEEL);
+  box(stair,h+2.28,4.1,4.45,.23,3.49,accent);
+  box(stair,h+1.22,6.43,4.55,1.04,.11,DARK);
+  for (const y of [.9,1.22,1.54]) box(stair,h+y,6.55,4.61,.11,.19,teal);
+}
+
+// The converted boiler works keeps its riveted tank and factory glazing.
+function detailLoft({box,beam,cyl,w,d,h,color,STEEL,DARK,WHITE,GLASS,CONCRETE}) {
+  const front=d/2;
+  for (const side of [-1,1]) {
+    const edge=side*w/2;
+    for (const z of [-3.85,0,3.85]) {
+      box(edge,6.6,z,.18,11.7,2.6,STEEL);
+      for (let j=0;j<4;j++) {
+        const y=1.9+j*3.02;
+        box(edge+side*.09,y,z,.07,1.94,2.32,GLASS);
+        box(edge+side*.14,y+.37,z,.05,.09,2.34,DARK);
+      }
+      box(edge+side*.15,6.6,z,.07,11.68,.1,DARK);
+    }
+    box(0,h+.49,side*(front-.12),w,.42,.32,color);
+    box(0,h+.74,side*(front-.12),w+.16,.13,.47,CONCRETE);
+    box(edge-side*.16,h+.49,0,.32,.42,d-.56,color);
+    box(edge-side*.16,h+.74,0,.47,.13,d-.7,CONCRETE);
+  }
+
+  // Paired bays with projecting piers and limestone capitals.
+  for (const x of [-8.68,-3,3,8.68]) {
+    box(x,7.19,front+.09,.54,13.16,.31,color);
+    box(x,13.68,front+.14,.83,.35,.45,CONCRETE);
+    box(x,13.91,front+.14,.94,.12,.5,WHITE);
+  }
+  box(0,h+.93,front-.09,6.58,.65,.47,color);
+  box(0,h+1.29,front-.09,6.87,.14,.58,WHITE);
+  for (let j=-2;j<=2;j++) box(j*.68,h+.97,front+.16,.34,.4,.12,CONCRETE);
+
+  box(1.5,1.36,front+.3,.93,1.88,.06,GLASS);
+  box(1.5,1.36,front+.35,.07,1.91,.07,STEEL);
+  box(1.5,2.65,front+.58,2.72,.18,1.23,STEEL);
+  box(1.5,2.67,front+1.2,2.76,.1,.07,WHITE);
+  for (const x of [.48,2.52]) beam([x,2.04,front],[x,2.58,front+1.04],.09,DARK);
+
+  const x=-5.4,z=-3.4;
+  for (const side of [-1,1]) {
+    for (const end of [-1,1]) box(x+side, h+1,z+end,.17,1.44,.17,STEEL);
+    beam([x+side,h+.32,z+1],[x-side,h+1.61,z+1],.1,DARK);
+    beam([x+1,h+.32,z+side],[x+1,h+1.61,z-side],.1,DARK);
+  }
+  box(x,h+1.71,z,3.3,.21,3.3,STEEL);
+  cyl(x,h+3.14,z,3,2.7,CONCRETE);
+  for (const y of [2,3.14,4.28]) cyl(x,h+y,z,3.09,.11,DARK);
+  cyl(x,h+4.55,z,3.32,.2,STEEL);
+}
+
+// Morrow's street entrance, with a glazed control gallery above the intake desk.
+function detailIntake({box, beam, w, d, h, STEEL, DARK, GLASS, CONCRETE}) {
+  const front = d / 2;
+  const stone = "#79766d";
+
+  // Keep the original lettering plane clear between the canopy and gallery.
+  box(0, 3.13, front + .84, 8.4, .35, 1.78, stone);
+  box(0, 3.32, front + .84, 8.56, .10, 1.87, STEEL);
+  box(0, 3.06, front + 1.74, 8.14, .09, .06, DARK);
+  for (const side of [-1, 1]) {
+    const x = side * 2.48;
+    box(x, 1.48, front + .30, .68, 2.96, .72, CONCRETE);
+    beam([x, 2.12, front + .58], [x, 2.98, front + 1.49], .15, STEEL);
+    box(side * .97, 1.43, front + .43, 1.82, 2.79, .10, STEEL);
+    box(side * .97, 1.94, front + .49, 1.32, .56, .05, DARK);
+    box(side * .97, 1.94, front + .53, 1.13, .39, .04, GLASS);
+    box(side * .23, 1.21, front + .55, .09, .43, .13, stone);
+
+    // Paired full-height buttresses and deep returns frame the window bays.
+    for (const offset of [6.4, 12.8, w / 2 - .34]) {
+      const px = side * offset;
+      box(px, h / 2, front + .22, .66, h, .58, stone);
+      box(px, 1.1, front + .28, .85, 2.2, .69, CONCRETE);
+      box(px, h - .28, front + .27, .87, .48, .69, STEEL);
+    }
+    for (const y of [3.18, 6.06, 8.92]) {
+      box(side * 11.3, y, front + .11, 9.4, .32, .38, stone);
+      box(side * (w / 2 + .08), y, 0, .28, .32, d + .25, stone);
+    }
+    // Louver stacks on the otherwise solid end elevations.
+    for (const z of [-4.7, 4.7]) {
+      box(side * (w / 2 + .07), 7.53, z, .16, 1.82, 3.4, DARK);
+      for (let i = 0; i < 4; i++) {
+        box(side * (w / 2 + .19), 6.94 + i * .41, z, .21, .15, 3.58, STEEL);
+      }
+    }
+  }
+
+  // Wrap the gallery glass around both ends and give the roof a stepped profile.
+  box(0, 5.99, front + .51, 13.7, .57, 1.23, stone);
+  box(0, 6.35, front + .53, 13.9, .15, 1.31, DARK);
+  box(0, 7.37, front + .49, 13.25, 1.92, 1.06, GLASS);
+  for (let i = -5; i <= 5; i++) {
+    box(i * 1.32, 7.37, front + 1.04, .13, 1.93, .17, STEEL);
+  }
+  box(0, 8.49, front + .63, 14.13, .34, 1.39, STEEL);
+  box(0, 9.47, front + .32, 13.23, 1.61, .76, CONCRETE);
+  box(0, h + .69, front - 1.65, 13.23, .83, 4.7, CONCRETE);
+  box(0, h + 1.18, front - 1.65, 13.64, .21, 5.09, STEEL);
+
+  // Recessed grilles on the stock roof plant.
+  for (const x of [-w * .27, 0, w * .30]) {
+    box(x, h + .77, -.85, 1.28, .06, 1.92, DARK);
+    for (let i = -2; i <= 2; i++) {
+      box(x, h + .82, -.85 + .34 * i, 1.32, .06, .14, STEEL);
+    }
+  }
+}
+
+// The cell ranges sit between two enclosed stair cores. The upper patrol
+// gallery overlooks both yards, with the original plant behind it.
+function detailPrison({box, w, d, h, STEEL, GLASS, CONCRETE}) {
+  const stone = "#79766d";
+  const bay = w / Math.round(w / 3.3);
+  for (const side of [-1, 1]) {
+    const front = d / 2;
+    for (let i = 0; i < 5; i++) {
+      const y = 3.06 + 2.84 * i;
+      box(0, y, side * (front + .11), w, .26, .36, stone);
+      box(side * (w / 2 + .08), y, 0, .24, .26, d, stone);
+    }
+    // Tie the ribs to every third joint between cell windows.
+    for (const k of [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5]) {
+      const x = k * bay;
+      box(x, h / 2, side * (front + .12), .51, h, .68, CONCRETE);
+      box(x, 1.13, side * (front + .16), .79, 2.26, .87, stone);
+      box(x, h - .31, side * (front + .17), .75, .63, .8, STEEL);
+    }
+
+    const end = w / 2;
+    box(side * (end - 1.58), h / 2 + .94, 0, 4, h + 1.88, 5.3, CONCRETE);
+    box(side * (end + .46), h / 2 + .74, 0, .14, h - .25, 2.88, GLASS);
+    for (const z of [-1.49, 0, 1.49]) {
+      box(side * (end + .55), h / 2 + .74, z, .26, h - .22, .19, STEEL);
+    }
+    for (let i = 0; i < 6; i++) {
+      box(side * (end + .54), 1.1 + i * 2.84, 0, .37, .62, 3.24, stone);
+    }
+    box(side * (end - 1.58), h + 2, 0, 4.57, .3, 5.86, STEEL);
+    for (const z of [-5.55, 5.55]) {
+      box(side * (end + .08), 12.93, z, .18, 1.69, 3.73, STEEL);
+      for (let i = -1; i <= 1; i++) {
+        box(side * (end + .23), 12.93 + i * .46, z, .24, .17, 3.91, stone);
+      }
+    }
+
+    const z = side * (front - 1.68);
+    const span = 3 * bay;
+    box(0, h + .62, z, span, .69, 4.19, CONCRETE);
+    box(0, h + 1.55, z, span - .32, 1.2, 3.92, GLASS);
+    for (let i = -3; i <= 3; i++) {
+      box(i * (span - .39) / 6, h + 1.55, z + side * 1.96, .15, 1.2, .15, STEEL);
+    }
+    box(0, h + 2.28, z, span + .54, .28, 4.62, STEEL);
+    box(0, h + 2.49, z, span - .16, .16, 3.96, stone);
+  }
+}
+
+// Black Kettle's furnace vents and riveted loading gallery share the shed finishes.
+function detailFoundry({box,beam,w,d,h,color,STEEL,DARK,GLASS,AMBER,CONCRETE,LINE}) {
+  const front=d/2;
+  // Glazed roof monitors follow the two raised strips of the stepped roof.
+  for(const z of [-d/8,3*d/8]) {
+    box(0,h+.89,z,w*.74,.66,2.66,color);
+    box(0,h+1.75,z,w*.73,1.1,2.44,GLASS);
+    for(let i=-4;i<=4;i++) box(i*w*.09,h+1.76,z,.22,1.15,2.6,STEEL);
+    box(0,h+2.34,z,w*.76,.27,3.05,DARK);
+    box(0,h+2.51,z,w*.75,.11,2.92,"#677e78");
+  }
+  for(const side of [-1,1]) {
+    // Paired flues with brass collars, shadowed mouths and slab rain caps.
+    const x=side*(w/2-2.7), z=-d*.29;
+    box(x,h+.92,z,3.74,1.34,6.8,CONCRETE);
+    for(const offset of [-1.58,1.58]) {
+      const f=z+offset;
+      box(x,h+3.6,f,2.18,4.2,2.18,color);
+      for(const y of [2,4.95]) box(x,h+y,f,2.32,.27,2.32,LINE);
+      box(x,h+5.91,f,1.94,.51,1.94,DARK);
+      box(x,h+6.23,f,2.66,.22,2.66,STEEL);
+    }
+    // The side truss fits beneath the stock window ribbon.
+    const edge=side*(w/2+.19);
+    for(const y of [2.1,7.7]) box(edge,y,0,.36,.38,d,STEEL);
+    for(let j=0;j<4;j++) {
+      const start=-front+j*d/4;
+      beam([edge,2.1,start],[edge,7.7,start+d/8],.26,LINE);
+      beam([edge,7.7,start+d/8],[edge,2.1,start+d/4],.26,LINE);
+    }
+    box(side*7.72,h-.96,front+.22,.28,1.86,.22,LINE);
+    box(side*7.72,h-.96,front+.35,.15,1.42,.08,AMBER);
+  }
+
+  // Continuous loading canopy with a trussed fascia and suspended outer lip.
+  box(0,5.14,front+.91,w+.12,.28,2.12,STEEL);
+  box(0,5.16,front+2,w+.18,.2,.14,LINE);
+  box(0,6.63,front+.21,w,.31,.43,DARK);
+  const bays=Math.round(w/8);
+  for(let i=0;i<=bays;i++) {
+    const x=w*(i/bays-.5);
+    beam([x,6.64,front+.28],[x,5.21,front+1.91],.15,STEEL);
+    if(i===bays) break;
+    const mid=x+w/(2*bays);
+    for(const side of [-1,1]) {
+      beam([mid,6.63,front+.24],[mid+side*w/(2*bays),5.25,front+.24],.16,LINE);
+    }
+  }
+}
+
+// Burnoff's enamel fascia, folded steel supports and roof-scale bolt all
+// share the station's existing paint batches, including the pump housings.
+function detailFuel({box,beam,w,d,h,STEEL,DARK,WHITE,GLASS,CONCRETE,LINE}) {
+  const z=d/2+7.1, red="#a2533a", orange="#d06d40";
+
+  // A stepped crown and a pair of racing stripes wrap the forecourt.
+  box(0,4.73,z,20.18,.12,8.42,WHITE);
+  box(0,4.85,z,19.92,.16,8.14,red);
+  box(0,4.94,z,19.55,.08,7.79,CONCRETE);
+  for(const s of [-1,1]){
+    box(s*10,4.52,z,.14,.34,8.18,orange);
+    box(s*10.02,4.29,z,.16,.12,8.35,WHITE);
+    box(0,4.29,z+s*4.13,20.06,.12,.17,WHITE);
+    box(s*6,5,z,6.95,.06,.51,red);
+    box(s*6,5,z+.49,6.95,.06,.17,WHITE);
+    for(let i=0;i<3;i++){
+      const x=s*(8.9-i*.39);
+      beam([x,4.37,z+4.22],[x+s*.18,4.66,z+4.22],.11,WHITE);
+    }
+    for(const x of [-3.8,3.8]) {
+      box(x,4.16,z+s*2.25,2.5,.13,.63,DARK);
+      box(x,4.08,z+s*2.25,2.21,.07,.42,WHITE);
+    }
+  }
+  box(0,5,z,4.51,.08,4.51,red);
+  beam([1.37,5.08,z-1.79],[-.89,5.08,z],.44,WHITE);
+  box(0,5.09,z,1.88,.45,.46,WHITE);
+  beam([.89,5.08,z],[-1.37,5.08,z+1.79],.44,WHITE);
+
+  for(const x of [-7.6,0,7.6]){
+    box(x,1.6,z,.47,3.13,.47,red);
+    box(x,2.8,z,.49,.31,.49,WHITE);
+    box(x,4.08,z,.36,.29,7.96,DARK);
+    for(const side of [-1,1]){
+      beam([x,2.95,z],[x,4.12,z+side*2.28],.21,orange);
+      const p=z+side*.83;
+      box(x,.39,p,.86,.28,.71,DARK);
+      box(x,1.48,p,.85,.18,.66,WHITE);
+      box(x,.81,p+.30,.51,.08,.05,LINE);
+      // Hanging rubber hose, on the same side as the stock nozzle.
+      beam([x-.38,1.39,p],[x-.68,.57,p],.067,DARK);
+      beam([x-.68,.57,p],[x-.43,.53,p],.067,DARK);
+    }
+  }
+
+  // Match the pylon to the canopy and carry the trim onto the shop.
+  const post=z+4.4;
+  box(-10.5,6.86,post,3.65,.13,.63,WHITE);
+  box(-10.5,5.29,post,3.55,.19,.61,orange);
+  for(const y of [1,4.77]) box(-10.5,y,post,.63,.31,.58,red);
+  box(0,h+.23,0,w+.36,.15,d+.4,WHITE);
+  box(0,2.8,d/2+1.08,w+.25,.23,.12,red);
+  box(w*.12,1.41,d/2+.27,.86,1.73,.05,GLASS);
+  box(w*.12+.32,1.13,d/2+.33,.07,.51,.09,WHITE);
+  for(const s of [-1,1]){
+    box(s*w/2,3.8,0,.12,.55,d,red);
+    box(s*w/2,3.43,0,.14,.16,d,WHITE);
+    box(s*(w/2-.19),1.37,d/2+.09,.35,2.73,.24,STEEL);
+    const x=s*4.52;
+    box(x,h+.59,-1,2.65,.68,1.86,CONCRETE);
+    box(x,h+.95,-1,2.76,.12,1.97,WHITE);
+    for(let i=0;i<4;i++) box(x,h+.41+i*.12,-.05,2.29,.07,.07,STEEL);
+  }
+}
+
+// Low Tide's Deco marquee follows the existing shop canopy and sign plane.
+function detailClub({box,beam,w,d,h,color,STEEL,DARK,WHITE,GLASS,AMBER}) {
+  const z=d/2, edge=w/2, rose="#f2a9db";
+  const door=w*.12;
+  box(door,1.5,z+.27,.86,1.42,.045,GLASS);
+  box(door-.31,1.18,z+.32,.06,.54,.08,AMBER);
+  for(const side of [-1,1]) {
+    box(door+side*.62,1.29,z+.17,.14,2.58,.36,WHITE);
+    // Corner fins project past the canopy ends only above the eaves.
+    const x=side*(edge-.48);
+    box(x,1.33,z+.16,.74,2.66,.34,DARK);
+    box(x,1.49,z+.35,.18,1.78,.065,AMBER);
+    box(x,4.88,z+.19,.82,4.02,.56,DARK);
+    for(let i=-1;i<=1;i++) {
+      const height=3.64-.53*Math.abs(i);
+      box(x+i*.22,3.08+height/2,z+.51,.105,height,.09,i?rose:AMBER);
+    }
+    // Side gallery with paired transoms and a continuous projecting eyebrow.
+    const wall=side*edge;
+    box(wall,4.08,0,.21,1.76,d-.84,DARK);
+    for(let i=-2;i<=2;i++) {
+      const bay=i*1.78;
+      box(wall+side*.11,4.08,bay,.08,1.4,1.59,GLASS);
+      box(wall+side*.18,4.39,bay,.085,.075,1.61,AMBER);
+      box(wall+side*.105,2.19,bay-.86,.24,4.38,.14,STEEL);
+    }
+    box(wall,4.99,0,.66,.15,d-.48,STEEL);
+    box(wall+side*.34,4.99,0,.055,.08,d-.47,rose);
+    box(wall, h+.23,0,.36,.16,d+.32,color);
+  }
+
+  box(0,2.8,z+1.07,w+.24,.34,.12,DARK);
+  for(const y of [2.7,2.90]) box(0,y,z+1.15,w+.25,.055,.05,rose);
+  box(0,h-.68,z+.17,w*.85,1.46,.34,DARK);
+  for(const y of [h-1.38,h+.02]) box(0,y,z+.36,w*.85,.072,.065,AMBER);
+
+  // A setting sun reflected between two runs of folded-metal waves.
+  box(0,4,z+.06,12.25,1.94,.16,DARK);
+  for(let i=-4;i<=4;i++){
+    const angle=i*Math.PI/8;
+    beam([.49*Math.sin(angle),3.94+.49*Math.cos(angle),z+.24],
+         [.91*Math.sin(angle),3.94+.91*Math.cos(angle),z+.24],.105,AMBER);
+  }
+  for(let i=0;i<3;i++) box(0,3.86-i*.24,z+.22,2.26-i*.56,.09,.12,rose);
+  for(const side of [-1,1]) for(let i=0;i<6;i++){
+    const x=1.22+i*.8;
+    for(const y of [3.78,4.19]){
+      beam([side*x,y+(i%2)*.33,z+.25],[side*(x+.8),y+((i+1)%2)*.33,z+.25],.095,rose);
+    }
+  }
+  for(let i=0;i<3;i++){
+    box(0,h+.28+i*.27,z-.24,8-i*2,.27,.97,DARK);
+    box(0,h+.31+i*.27,z+.27,7.86-i*2,.09,.08,i===1?AMBER:rose);
+  }
+}
+
+// Night Shift's enamel coffee cup sits on a stepped, streamlined roofline.
+function detailDiner({box,beam,cyl,w,d,h,color,STEEL,DARK,WHITE,GLASS,AMBER,CONCRETE}) {
+  const front=d/2, side=w/2;
+  box(0,h+.22,0,w+.64,.12,d+.7,WHITE);
+  box(0,h+.35,0,w+.26,.15,d+.22,color);
+  box(0,h+.44,0,w-.36,.06,d-.36,STEEL);
+  box(0,2.94,front+.48,w+.36,.16,1.24,WHITE);
+  box(0,3.07,front+.47,w+.22,.10,1.16,color);
+  box(0,2.78,front+1.07,w+.18,.07,.05,AMBER);
+  const door=w*.12;
+  box(door,1.48,front+.27,.88,1.54,.05,GLASS);
+  box(door,1.04,front+.32,.96,.09,.06,WHITE);
+  for (const sign of [-1,1]) {
+    const x=side*sign;
+    const span=side-sign*door-.56, mid=x-sign*span/2;
+    box(mid,.32,front+.04,span,.62,.14,STEEL);
+    box(mid,.65,front+.09,span,.12,.18,WHITE);
+    box(x,1.65,0,.14,1.98,d-.62,STEEL);
+    for (let bay=-2;bay<=2;bay++) {
+      box(x+sign*.09,1.69,bay*1.4,.08,1.63,1.3,bay===-1?AMBER:GLASS);
+    }
+    box(x+sign*.14,2.13,0,.06,.08,7,WHITE);
+    box(x,2.84,0,.47,.23,d+.03,WHITE);
+    box(x,.68,0,.38,.14,d+.02,WHITE);
+    for (const y of [3.68,4.07,4.46]) {
+      box(x,y,0,.16,.10,d,WHITE);
+      box(sign*(side-.68),y,front+.19,1.24,.10,.33,WHITE);
+    }
+    cyl(sign*(side-.23),1.39,front+.21,.38,2.72,WHITE);
+    // Paired extractor stacks above the kitchen.
+    cyl(sign*4.93,h+.78,-1.83,.85,.67,CONCRETE);
+    cyl(sign*4.93,h+1.15,-1.83,.76,.18,DARK);
+    cyl(sign*4.93,h+1.31,-1.83,1.06,.17,WHITE);
+  }
+
+  const z=front-1.29, y=h+.64;
+  cyl(0,y-.09,z,2.62,.18,WHITE);
+  cyl(0,y+.54,z,1.82,1.1,WHITE);
+  cyl(0,y+.26,z,1.86,.13,color);
+  cyl(0,y+1.12,z,1.97,.16,WHITE);
+  cyl(0,y+1.21,z,1.67,.04,DARK);
+  beam([.85,y+.93,z],[1.48,y+.93,z],.18,WHITE);
+  beam([1.48,y+.93,z],[1.48,y+.5,z],.18,WHITE);
+  beam([1.48,y+.5,z],[.85,y+.17,z],.18,WHITE);
+  for (const x of [-.42,0,.42]) {
+    beam([x,y+1.21,z],[x-.16,y+1.59,z],.10,AMBER);
+    beam([x-.16,y+1.59,z],[x+.04,y+2.02,z],.10,AMBER);
+  }
+}
+
+// Harrow's canvas valance, pendant lanterns and raised market hall skylight.
+function detailMarket({box,beam,w,d,h,color,STEEL,DARK,WHITE,GLASS,AMBER}) {
+  const face=d/2, coral="#c94e39";
+  const pitch=w/29;
+  for(let i=-14;i<=14;i++) {
+    const x=i*pitch, paint=i%2 ? WHITE : coral;
+    beam([x,3.95,face+.08],[x,3.12,face+1.13],pitch,paint);
+    box(x,2.97,face+1.335,pitch,.35,.09,paint);
+  }
+  box(0,4.27,face+.19,w+.12,.14,.49,STEEL);
+  box(0,h+.22,0,w+.28,.11,d+.32,coral);
+  box(0,h+.31,0,w+.1,.09,d+.12,DARK);
+  box(w*.12,1.53,face+.26,.83,1.42,.055,GLASS);
+  box(w*.12-.34,1.16,face+.32,.07,.53,.08,WHITE);
+
+  for(const side of [-1,1]) {
+    const edge=side*w/2;
+    box(edge,2.85,face,.47,5.7,.58,STEEL);
+    box(edge,4.98,face+.31,.28,1.17,.13,AMBER);
+    box(edge,3.14,0,.23,1.58,d-.9,DARK);
+    for(let i=-2;i<=2;i++) {
+      const z=i*1.8;
+      box(edge+side*.12,3.14,z,.09,1.27,1.62,GLASS);
+      box(edge+side*.17,3.49,z,.05,.09,1.62,AMBER);
+    }
+    box(edge,4.04,0,.82,.19,d-.38,coral);
+    box(edge,2.33,0,.52,.13,d-.5,WHITE);
+  }
+
+  for(const x of [-7.55,-3.4,.56,3.34,7.55]) {
+    box(x,2.69,face+.78,.07,.12,.07,STEEL);
+    box(x,2.46,face+.78,.42,.44,.42,coral);
+    box(x,2.46,face+.78,.46,.30,.46,AMBER);
+    box(x,2.20,face+.78,.12,.10,.12,DARK);
+  }
+
+  box(0,h+.83,0,w*.69,1.02,3.14,color);
+  for(const side of [-1,1]) {
+    for(let i=-3;i<=3;i++) box(i*1.61,h+.86,side*1.58,1.47,.67,.09,GLASS);
+  }
+  box(0,h+1.4,0,w*.74,.21,3.78,WHITE);
+  box(0,h+1.56,0,w*.72,.14,3.55,STEEL);
 }

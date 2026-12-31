@@ -368,3 +368,7 @@ The teardrop uses the existing residential room builder, wall cutaways and baked
 ## 2026-12-31 Impaled lowrider
 
 Replaced the solid cabin silhouette with a separate hardtop and cached fitted glazing, and refined the grille and lamps. Additional static detail adds meshes and geometry; there are no new textures, lights or frame updates. Browser bundle build passed. In-game appearance, hardware timing and memory impact remain unmeasured.
+
+## 2026-12-31 Rust Harbor exterior detail
+
+Ten Map 3 models use the existing static finish batches. No new light sources, textures or update loops. Matched isolated Chrome WebGL daylight renders against 57057732, seed 17, 1200×900 per view. Added triangles per model ranged from 912 (slab) to 2,100 (point block). Seven retained their main-pass draw counts. Diner added one draw, club and market two each for additional paint finishes. These are isolated mesh costs before city batching. No Map 1 geometry changed. Full street frame times, memory, load and hardware GPU impact remain unmeasured.
