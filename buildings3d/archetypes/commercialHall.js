@@ -10,7 +10,7 @@ import {
   createWoodPlankTexture,
   createPixelMaterial,
 } from "../textures.js";
-import { createWorldBox, createGableRoof, createLeanToRoof } from "../geometry.js";
+import { createWorldBox, createWorldPolygonPrism, createGableRoof, createLeanToRoof } from "../geometry.js";
 import { buildShopParking } from "../shop-exterior.js";
 import { hasEnterableSign, GROCERY_SIGN_NAMES, DINER_SIGN_NAMES, BARBER_SIGN_NAMES, SURF_SIGN_NAMES } from "../../shared/interiors.js";
 import { createVariationRng } from "../variations.js";
@@ -36,6 +36,170 @@ const SHOP_NEON = {
   HARDWARE: "#ff9e2e", MARINA: "#2dd4bf", BAIT: "#2dd4bf", MARKET: "#ffd34d",
 };
 
+// Street-facing sections, ordered left to right. A short, level service deck
+// behind the profile carries the editor's removable vents and compressors.
+function shopSection(theme, seed, height) {
+  const variant = (seed >>> 0) % 3;
+  const hand = seed & 1 ? 1 : -1;
+  switch (theme) {
+    case "diner": {
+      // Streamliner: a shallow barrel vault with a long horizontal crown.
+      const crown = [.34, .52, .18][variant];
+      const shoulder = crown + (1 - crown) * .7;
+      const rise = height * (.87 + variant * .09);
+      return [[-1,.14],[-.96,rise*.48],[-shoulder,rise*.82],[-crown,rise],
+        [crown,rise],[shoulder,rise*.82],[.96,rise*.48],[1,.14]];
+    }
+    case "grocery": {
+      // Produce halls have adjoining pitched bays with a taller central nave.
+      const bays = variant === 0 ? 2 : 3;
+      const points = [[-1,.16]];
+      for (let i=0; i<bays; i++) {
+        const high = bays===3 ? i===1 : i===(seed&1);
+        points.push([(2*i+1)/bays-1, height*(high ? 1.14 : variant===2 ? .62 : .81)],
+          [2*(i+1)/bays-1,.16]);
+      }
+      return points;
+    }
+    case "barber": {
+      // Stepped Deco crown, with the tower offset on narrow corner salons.
+      const x = variant === 0 ? 0 : hand * (.13 + variant * .1);
+      return [[-1,.13],[x-.55,.13],[x-.55,.53],[x-.32,.53],[x-.32,1.11],
+        [x+.32,1.11],[x+.32,.53],[x+.55,.53],[x+.55,.13],[1,.13]];
+    }
+    case "surf": {
+      // Swept wave face, curling back under the high lip.
+      const crest = height*(1.07+variant*.16);
+      const wave = [[-1,.47],[-.68,.16],[-.36,.12],[.02,.33],[.39,crest*.61],
+        [.58,crest*.91],[.84,crest],[1,crest*.94],[.82,crest*.76],[.78,.52],[1,.28]];
+      return hand>0 ? wave : wave.reverse().map(([x,y])=>[-x,y]);
+    }
+    case "hardware": {
+      const teeth = variant === 1 ? 4 : 3;
+      const points = [[-1,.16]];
+      for (let i=1; i<=teeth; i++) {
+        const x = i*2/teeth-1;
+        points.push([x-.12,height],[x,.16]);
+      }
+      return points;
+    }
+    case "auto sales":
+      return [[-1,1.48],[-.55,.72],[.12,.17],[.52,.27],[1,1.05]];
+    default:
+      return null;
+  }
+}
+
+function buildShopCrown(root, section, w, d, y, roof, trim, accent, wall, glass, theme) {
+  const rear = -d/2 + 1.46, front = d/2;
+  const profile = section.map(([x,h])=>[x*w/2,h]);
+  // Rotate a world-scale textured prism so the extrusion runs along Z.
+  function sweep(points, start, end, material) {
+    const mesh = createWorldPolygonPrism(points.map(([x,h])=>[x,-h]),end-start,material);
+    mesh.rotation.x = Math.PI/2;
+    mesh.position.set(0,y,start);
+    root.add(mesh);
+  }
+  // Miter the bends so vertical steps and the returning lip stay watertight.
+  const normals = profile.slice(1).map(([x,h],i)=>{
+    const dx=x-profile[i][0], dy=h-profile[i][1], length=Math.hypot(dx,dy);
+    return [-dy/length,dx/length];
+  });
+  const miters = profile.map((_,i)=>{
+    const a=normals[i-1] ?? normals[0], b=normals[i] ?? a;
+    const scale=1/(1+a[0]*b[0]+a[1]*b[1]);
+    return [(a[0]+b[0])*scale,(a[1]+b[1])*scale];
+  });
+  const offsetCurve = amount => profile.map(([x,h],i)=>
+    [x+miters[i][0]*amount,h+miters[i][1]*amount]);
+  function ribbon(offset, thickness, start, end, material) {
+    const top = offsetCurve(offset+thickness);
+    const bottom = offsetCurve(offset).reverse();
+    sweep([...top,...bottom],start,end,material);
+  }
+  sweep([[-w/2,-.02], ...profile, [w/2,-.02]],rear,front,wall);
+  ribbon(0,.14,rear-.1,front+.26,roof);
+  ribbon(-.08,.26,front+.26,front+.34,trim);
+  ribbon(.015,.07,front+.34,front+.37,accent);
+
+  function piece(x,cy,z,width,height,depth,mat) {
+    const mesh = createWorldBox(width,height,depth,mat);
+    mesh.position.set(x,cy,z);
+    root.add(mesh);
+    return mesh;
+  }
+  if (theme==="diner") {
+    for(const z of [rear+.44, (rear+front)/2, front-.52]) {
+      ribbon(.14,.055,z,z+.1,trim);
+    }
+    // Chrome belts wrap the side elevations above the diner windows.
+    for (const side of [-1,1]) {
+      for (const h of [.51,.72]) piece(side*w/2,y-h,0,.11,.08,d+.09,accent);
+      piece(side*(w/2-.09),1.17,front,.28,2.06,.24,trim);
+    }
+  } else if (theme==="barber") {
+    const center = (profile[4][0]+profile[5][0])/2;
+    for (let i=-1; i<=1; i++) {
+      const height=.99-Math.abs(i)*.34;
+      piece(center+i*.31,y+1.16+height/2,front-.31,.16,height,.47,accent);
+    }
+    for (const side of [-1,1]) {
+      piece(side*(w/2-.11),y/2,front,.31,y,.28,trim);
+      piece(side*(w/2-.11),y/2,front+.15,.095,y-.3,.044,accent);
+    }
+  } else if (theme==="auto sales") {
+    // The showroom's high ribbon windows follow the underside of the wings.
+    for (let i=-4;i<=4;i++) piece(i*w/9,y-.72,front,w/9-.064,.56,.14,glass);
+    for (const side of [-1,1]) {
+      for (let i=-2;i<=2;i++) piece(side*w/2,y-.72,i*d/5,.16,.56,d/5-.062,glass);
+      piece(side*(w/2-.2),1.69,front,.26,3.12,.33,trim).rotation.z=-side*.13;
+    }
+  } else if (theme==="hardware") {
+    for (let i=1;i<profile.length;i+=2) {
+      const x=profile[i][0]-.25;
+      piece(x,y+.56,front,.83,.64,.11,glass);
+      for(const h of [.4,.57,.74]) piece(x,y+h,front+.085,.86,.073,.13,trim);
+    }
+  } else if (theme==="surf") {
+    for (const side of [-1,1]) {
+      for (let i=0;i<3;i++) {
+        piece(side*w/2,y-.52-i*.13,0,.14,.069,d+.06,i===1?trim:accent);
+      }
+    }
+  }
+}
+
+function shopMarquee(theme,w,d,paint,trim,neon,bulbs) {
+  const group = new THREE.Group();
+  const edge = w/2+.18;
+  const curved = theme==="diner";
+  const cut = curved ? .77 : theme==="surf" ? 1.36 : theme==="auto sales" ? .92 : .23;
+  const span = edge-cut;
+  // Diner corners wrap around to the side windows. The surf shop has a
+  // swept-back port wing and a shorter starboard wing.
+  const outline = curved
+    ? [[-edge,-d*.46],[-w/2+.03,-d*.46],[-w/2+.03,-.75],
+       [w/2-.03,-.75],[w/2-.03,-d*.46],[edge,-d*.46],[edge,-.06],[edge-.1,.32],[span+.38,.61],
+       [span,.71],[-span,.71],[-span-.38,.61],[-edge+.1,.32],[-edge,-.06]]
+    : [[-edge,-.77],[edge,-.77],[edge,theme==="surf"?.38:.18],[span,.71],[-span,.71],[-edge,theme==="surf"?-.58:.18]];
+  const fascia = createWorldPolygonPrism(outline,.17,trim);
+  const top = createWorldPolygonPrism(outline,.074,paint);
+  top.position.y=.17;
+  group.add(fascia,top);
+  if(theme==="grocery") {
+    const count=Math.round(span/.58);
+    const pitch=span*2/count;
+    for(let i=0;i<count;i++) {
+      const stripe=createWorldBox(pitch*.48,.028,1.46,trim);
+      stripe.position.set(-span+(i+.5)*pitch,.25,-.03);
+      group.add(stripe);
+    }
+  }
+  addNeonStrip(group,neon,span*2,.064,.05,0,.097,.73);
+  addBulbRow(group,bulbs,[-span,.003,.63],[span,.003,.63],Math.round(span/.22),{r:.05});
+  return group;
+}
+
 /**
  * Archetype: Larger Commercial Store / Warehouse / Waterfront Boat-Shed
  * - variant "boatShed": Wide coastal marina / boat-shed with large bay doors,
@@ -59,6 +223,9 @@ export function buildCommercialHall(recipe, textures) {
   const roofH = (cfg.roofHeight || (isBoatShed ? 1.75 : 1.35)) + roofRise;
   const parapetH = 0.38 + roofRise;
   const slabH = 0.16;
+  const theme = cfg.theme ?? cfg.signText?.toLowerCase();
+  const section = cfg.variant === "commercial" && shopSection(theme,recipe.seed,roofH);
+  const deckY = slabH + wallH + parapetH;
 
   if (isSevenEleven) {
     const wallMat = createPixelMaterial(pal.wall || "#e8edf0");
@@ -267,20 +434,28 @@ export function buildCommercialHall(recipe, textures) {
     root.add(mooredBoat);
   } else {
     // Wide commercial store / diner / market
-    const roofType = cfg.flatRoof ? "flat" : "gable";
-    if (roofType === "flat") {
+    const awningMat = createPixelMaterial(pal.awning || "#e06d26");
+    if (section || cfg.flatRoof) {
       // Parapet commercial roof with rooftop HVAC units
       const parapet = createWorldBox(w + 0.36, parapetH, d + 0.36, trimMat);
       parapet.position.y = slabH + wallH + parapetH * 0.5;
       root.add(parapet);
 
-      const roofCap = createWorldBox(w + 0.08, 0.18, d + 0.08, roofMat);
-      roofCap.position.y = slabH + wallH + parapetH - 0.12;
-      root.add(roofCap);
+      if (section) {
+        buildShopCrown(root, section, w, d, deckY, roofMat, trimMat, awningMat, wallMat, bayDoorMat, theme);
+        // A continuous shelf supports the two feet of variable-width signs.
+        const shelf = createWorldBox(w+.32,.15,.74,trimMat);
+        shelf.position.set(0,deckY-.09,d*.5+.41);
+        root.add(shelf);
+      } else {
+        const roofCap = createWorldBox(w + 0.08, 0.18, d + 0.08, roofMat);
+        roofCap.position.y = deckY - 0.12;
+        root.add(roofCap);
+      }
 
-      for (const hx of [-w * 0.24, w * 0.22]) {
+      if (cfg.flatRoof) for (const hx of [-w * 0.24, w * 0.22]) {
         const hvac = createWorldBox(1.15, 0.62, 1.05, createPixelMaterial("#cfd6dc"));
-        hvac.position.set(hx, slabH + wallH + parapetH + 0.24, -d * 0.12);
+        hvac.position.set(hx, deckY + 0.24, section ? -d*.5+.68 : -d * 0.12);
         hvac.userData.buildingProp = hx < 0 ? "hvac:0" : "hvac:1";
         root.add(hvac);
       }
@@ -302,27 +477,31 @@ export function buildCommercialHall(recipe, textures) {
     }
 
     // Wide front storefront awning canopy
-    const awning = createLeanToRoof({
+    const awningTrim = createPixelMaterial(pal.awningTrim || pal.roofTrim || "#2c3240");
+    const awning = section ? shopMarquee(theme,w,d,awningMat,awningTrim,neonMat,bulbMat) : createLeanToRoof({
       width: w + 0.4,
       depth: 1.35,
       slopeDrop: 0.36,
       thickness: 0.1,
-      roofMaterial: createPixelMaterial(pal.awning || "#e06d26"),
-      trimMaterial: createPixelMaterial(pal.awningTrim || pal.roofTrim || "#2c3240"),
+      roofMaterial: awningMat,
+      trimMaterial: awningTrim,
     });
     awning.position.set(0, slabH + wallH * 0.68, d * 0.5 + 0.72);
+    if (section) awning.position.y = Math.max(awning.position.y,slabH+2.12);
     awning.userData.buildingProp = "awning";
     root.add(awning);
     // Neon strip + warm bulb row along the awning front edge, and a
     // neon header line over the storefront windows/door.
-    const awnEdgeY = slabH + wallH * 0.68 - 0.2;
-    addNeonStrip(root, neonMat, w + 0.44, 0.06, 0.06, 0, awnEdgeY + 0.06, d * 0.5 + 1.42);
-    addBulbRow(
-      root, bulbMat,
-      [-w / 2 - 0.05, awnEdgeY - 0.1, d * 0.5 + 1.4],
-      [w / 2 + 0.05, awnEdgeY - 0.1, d * 0.5 + 1.4],
-      Math.round(w / 0.44), { r: 0.05 }
-    );
+    if (!section) {
+      const awnEdgeY = slabH + wallH * 0.68 - 0.2;
+      addNeonStrip(root, neonMat, w + 0.44, 0.06, 0.06, 0, awnEdgeY + 0.06, d * 0.5 + 1.42);
+      addBulbRow(
+        root, bulbMat,
+        [-w / 2 - 0.05, awnEdgeY - 0.1, d * 0.5 + 1.4],
+        [w / 2 + 0.05, awnEdgeY - 0.1, d * 0.5 + 1.4],
+        Math.round(w / 0.44), { r: 0.05 }
+      );
+    }
     addNeonStrip(root, neonMat, w * 0.82, 0.055, 0.055, w * 0.05, slabH + 2.02, d * 0.5 + 0.07);
 
     // Storefront double door & large display windows
@@ -405,7 +584,7 @@ export function buildCommercialHall(recipe, textures) {
   const labelBackground = isHarborLabel ? "#211f26" : pal.signBg || "#f2c144";
   const labelInk = isHarborLabel ? "#ffefcb" : pal.signText || "#241d29";
   const labelGlow = isHarborLabel ? (signWord === "NET & LINE" ? "#ffd28b" : "#bff9ee") : neonColor;
-  const roofPeakY = !isBoatShed && cfg.flatRoof ? slabH + wallH + parapetH - 0.02 : slabH + wallH + roofH;
+  const roofPeakY = section ? deckY : !isBoatShed && cfg.flatRoof ? deckY - 0.02 : slabH + wallH + roofH;
   if (showSign && !isHarborLabel) {
     // Keep all venue, lighting and panel-size rules tied to the original sign.
     const text = recipe.shopSignText ?? signWord;
@@ -422,7 +601,8 @@ export function buildCommercialHall(recipe, textures) {
     });
     // Flat-roof signs read from the street without the parapet masking their lower edge.
     const flatSign = !isBoatShed && cfg.flatRoof;
-    sign.group.position.set(0, roofPeakY + (flatSign ? 0.08 : 0.02),
+    if (section) sign.group.position.set(0,deckY,d*.5+.57);
+    else sign.group.position.set(0, roofPeakY + (flatSign ? 0.08 : 0.02),
       flatSign ? d * 0.5 + 0.12 : d * (isBoatShed ? 0.24 : 0.28));
     root.add(sign.group);
   }
@@ -445,7 +625,8 @@ export function buildCommercialHall(recipe, textures) {
   if ((recipe.seed || 1) <= 1 || propRng() < 0.82) {
     const vent = createRoofVent();
     const ventSide = (recipe.seed || 1) <= 1 || propRng() < 0.5 ? 1 : -1;
-    vent.position.set(ventSide * w * 0.28, roofPeakY - 0.15, -d * 0.22);
+    if (section) vent.position.set(ventSide*w*.39,deckY-.04,-d*.5+.65);
+    else vent.position.set(ventSide * w * 0.28, roofPeakY - 0.15, -d * 0.22);
     vent.userData.buildingProp = "vent";
     root.add(vent);
   }

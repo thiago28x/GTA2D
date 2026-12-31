@@ -1,3 +1,4 @@
+import {MANGROVE_ASSETS as bay} from "../../shared/mangrove-assets.js";
 import * as THREE from "three";
 import {createPixelMaterial,createWoodPlankTexture} from "../textures.js";
 import {buildMangroveSign} from "../mangrove-signage.js";
@@ -38,25 +39,22 @@ export function buildMangroveAsset(spec,seed=1){
       for(const x of [-w*.414,w*.414])for(const z of [-d*.41,d*.41])b(x,floor*.45,z,.28,floor,d*.05,neutral);
     }else b(0,floor*.5,0,w+.17,floor,d+.2,neutral);
     b(0,floor+wall/2,0,w,wall,d,plank);
-    // Gable infill so the attic triangle is not open at both ends.
-    const gable=createGableEndWalls(w-.02,d-.02,(h-.54+Math.sin(.24)*d*.29-(floor+wall))*.92,plank);
-    gable.position.y=floor+wall;g.add(gable);
     b(0,floor+.12,0,w+.25,.24,d+.25,spec.premium?"#e4e0c9":trim);
-    // Narrow roof strips let the painted tin grain read in the chase camera.
-    for(const side of [-1,1]){
-      const cover=d*.58;
-      const roof=b(0,h-.54,side*cover*.49,w+.63,.28,cover,roofMat);
-      roof.rotation.x=side*.24;
-      b(0,h-.92,side*(face+.17),w+.55,.22,.18,spec.band??navy);
+    if(home){
+      bayCottageRoof(g,b,spec,seed,floor+wall,plank);
+    }else{
+      marketRoof(g,b,cy,spec,seed,floor+wall);
     }
-    for(let i=0;i<7;i++){
-      const x=-w*.456+i*w*.151;
-      for(const side of [-1,1]){const seam=b(x,h-.38,side*d*.269,.073,.16,d*.54,tin);seam.rotation.x=side*.24;}
-    }
-    for(const x of spec.compactShop||spec.compactHome?[-w*.26]:[-w*.31,w*.31]){
+    // Keep the glazing clear of the off-center door and its approach.
+    const windows=spec.compactShop||spec.compactHome?[-w*.26]:home?[-w*.32,-w*.03]:[-w*.31,w*.31];
+    for(const x of windows){
       b(x,2.03,face+.06,w*(spec.premium?.24:.18),spec.premium?1.46:.96,.16,trim);
       b(x,2.03,face+.16,w*(spec.premium?.207:.145),spec.premium?1.13:.68,.11,navy);
       b(x,2.03,face+.22,.068,.74,.05,trim);
+      if(home){
+        const width=w*(spec.premium?.24:.18);
+        for(const side of [-1,1]) b(x+side*(width/2+.075),2.03,face+.09,.14,spec.premium?1.46:.96,.18,spec.band??navy);
+      }
     }
     if(shed){
       for(const x of [-w*.19,w*.19]){
@@ -72,7 +70,7 @@ export function buildMangroveAsset(spec,seed=1){
         b(w*.20,.48,face+.25,1.02,.10,.48,plank);
         b(w*.20,.14,face+.52,1.13,.19,.38,neutral);
         b(w*.20,.32,face+.35,1.04,.15,.36,neutral);
-        const overhang=b(-.05,2.40,face+.22,w*.90,.105,.65,spec.band);
+        const overhang=b(-.05,2.57,face+.22,w*.90,.105,.65,spec.band);
         overhang.rotation.x=.12;
         b(-w*.36,.52,face+.19,.30,.28,.28,"#9d7353");
         cy(-w*.36,.72,face+.19,.27,.18,"#758351");
@@ -114,8 +112,8 @@ export function buildMangroveAsset(spec,seed=1){
         cy(x,floor+.57,face+1.25,.56,.35,"#828f66");
       }
       if(home){
-        for(let i=-2;i<=2;i++) b(i*w*.13,floor+.50,face+1.02,.081,.63,.095,"#e0d7b7");
-        b(0,floor+.79,face+1.03,w*.67,.084,.106,"#e0d7b7");
+        for(let i=-3;i<=0;i++) b(i*w*.105,floor+.50,face+1.02,.081,.63,.095,trim);
+        b(-w*.16,floor+.79,face+1.03,w*.42,.084,.106,trim);
       }
     }
     if(spec.sign){
@@ -193,4 +191,150 @@ export function buildMangroveAsset(spec,seed=1){
     add(flat,plank,0,.031,0,1,1,1,true,false);
   }
   return g;
+}
+
+// Rotate a solid gable to face the water. Continuous tin slopes share the
+// same unit boxes and paints as the rest of the waterfront.
+function bayCottageRoof(group,b,spec,seed,eave,plank){
+  const {w,d,compactHome}=spec;
+  const variant=((seed^(seed>>>4))>>>0)%3;
+  const accent=spec.band??(variant===1?tin:navy);
+  const front=d/2;
+  function peak(x,width,reach,rise,base,depth,overhang,finish){
+    const z=front+reach-depth/2;
+    const attic=createGableEndWalls(depth,width,rise,plank);
+    attic.rotation.y=Math.PI/2;
+    attic.position.set(x,base,z);
+    group.add(attic);
+    const pitch=Math.atan2(rise,width/2);
+    const run=width/2+overhang;
+    const y=base+rise+.08-run*Math.tan(pitch)/2;
+    for(const side of [-1,1]){
+      const cx=x+side*run/2;
+      b(cx,y,z,run/Math.cos(pitch)+.045,.17,depth+.42,finish).rotation.z=-side*pitch;
+      b(cx,y,front+reach+.21,run/Math.cos(pitch)+.06,.20,.10,trim).rotation.z=-side*pitch;
+    }
+    b(x,base+rise+.17,z,.17,.12,depth+.47,accent);
+    for(let i=0;i<3;i++) b(x,base+rise*(.29+i*.15),front+reach+.025,width*(.29-.056*i),.07,.08,dark);
+  }
+  if(variant===0 && !compactHome){
+    // A projecting half-gable and a lower sleeping wing share a valley.
+    const left=w*.44;
+    peak((left-w)/2,left,.98,1.68,eave+.27,d+.98,.14,roofMat);
+    b((left-w)/2,eave+.13,.49,left,.28,d+.98,plank);
+    peak(left/2,w-left,0,1.27,eave,d,.12,tin);
+    b((left-w)/2,eave+.07,front+1,left,.12,.14,trim);
+  }else if(variant===1 || (compactHome && variant===0)){
+    // Deep front gable with a braced truss over the porch.
+    const rise=compactHome?1:1.85;
+    peak(0,w,0,rise,eave,d,.24,roofMat);
+    b(0,eave+.03,front+.09,w+.22,.14,.14,trim);
+    for(const side of [-1,1]){
+      const run=.18*w, lift=rise*.55;
+      b(side*w*.26,eave+lift/2,front+.10,Math.hypot(run,lift),.10,.10,trim).rotation.z=side*Math.atan2(lift,run);
+    }
+    if(!compactHome) for(const side of [-1,1]){
+      for(let j=1;j<=3;j++){
+        const x=side*w*j/8;
+        b(x,eave+rise*(1-j/4)+.18,0,.055,.06,d+.37,tin);
+      }
+    }
+  }else{
+    // A ventilated ridge lantern runs across the house like a boathouse.
+    const rise=d*.16, run=d/2+.24, pitch=Math.atan(.32);
+    const attic=createGableEndWalls(w-.02,d-.02,rise,plank);
+    attic.position.y=eave;group.add(attic);
+    const y=eave+rise+.08-run*.16;
+    for(const side of [-1,1]){
+      b(0,y,side*run/2,w+.52,.17,run/Math.cos(pitch)+.045,roofMat).rotation.x=side*pitch;
+      b(0,eave,side*(front+.23),w+.54,.18,.12,trim);
+      for(let i=-2;i<=2;i++) b(i*w*.185,y+.10,side*run/2,.065,.065,run/Math.cos(pitch),tin).rotation.x=side*pitch;
+    }
+    const top=eave+rise;
+    b(0,top+.17,0,w*.67,.56,d*.24,plank);
+    b(0,top+.49,0,w*.69,.26,d*.25,navy);
+    for(let i=-2;i<=2;i++) b(i*w*.15,top+.49,0,.076,.28,d*.26,trim);
+    b(0,top+.69,0,w*.74,.15,d*.32,spec.band??tin);
+  }
+}
+
+// Waterfront roof sections, in fractions of the shop width and metres above
+// the eaves. Each run can project independently over the loading doors.
+const marketRoofs=new Map([
+  [bay.coop,      [[0,.2],[.26,2.5],[.52,.38],[.76,2.1],[1,.2]]],
+  [bay.outboard,  [[0,.15],[.35,1.9],[.35,.38],[.68,1.9],[.68,.38],[1,1.9]]],
+  [bay.supply,    [[0,.12],[.22,1.52],[.34,1.52],[.34,.86],[1,.12]]],
+  [bay.bait,      [[0,.14],[.32,1.97],[.65,.14],[1,.74]]],
+  [bay.chowder,   [[0,.15],[.17,1],[.71,1],[.83,.2],[1,.2]]],
+  [bay.storefront,[[0,.18],[.6,.18],[.6,1.24],[.79,1.86],[1,1.24]]],
+  [bay.waterline, [[0,.2],[.13,1.36],[.31,2.01],[.5,2.22],[.69,2.01],[.87,1.36],[1,.2]]],
+  [bay.tideglass, [[0,.16],[.57,2.14],[.57,.46],[1,1.4]]],
+  [bay.laundry,   [[0,.17],[.24,1.55],[.48,.2],[1,.2]]],
+  [bay.gallery,   [[0,1.41],[.36,.19],[1,1.95]]],
+  [bay.couture,   [[0,.2],[.33,.25],[.51,.43],[.68,.85],[.84,1.51],[1,1.84]]],
+  [bay.mender,    [[0,.12],[.28,1.12],[.59,.12],[1,.12]]],
+  [bay.weaver,    [[0,.99],[.41,.12],[1,1.34]]],
+  [bay.bindery,   [[0,.13],[.5,1.19],[1,.13]]],
+]);
+
+function marketRoof(group,b,cy,spec,seed,eave){
+  const {w,d,band,compactShop}=spec;
+  const front=d/2;
+  const section=marketRoofs.get(spec)??marketRoofs.get(bay.bindery);
+  // Mirror adjacent workshops and offset their peaks without moving the door.
+  const flip=(compactShop||spec===bay.bait||spec===bay.couture) && seed%2!==0;
+  const profile=section.map(([u,y])=>[(flip?.5-u:u-.5)*w,y]);
+  if(flip)profile.reverse();
+  const shape=new THREE.Shape();
+  shape.moveTo(-w/2,0);
+  for(const [x,y] of profile)shape.lineTo(x,y);
+  shape.lineTo(w/2,0);
+  shape.closePath();
+  const attic=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false}),painted(band));
+  attic.position.set(0,eave,-front);
+  attic.castShadow=attic.receiveShadow=true;
+  group.add(attic);
+  const oyster=spec===bay.waterline;
+  for(let i=1;i<profile.length;i++){
+    const [x0,y0]=profile[i-1],[x1,y1]=profile[i];
+    const span=x1-x0, lift=y1-y0;
+    if(!span){
+      // Recessed north lights between the repair shed's sawtooth ridges.
+      const y=eave+(y0+y1)/2;
+      b(x0,y,0,.09,Math.abs(lift)*.73,d*.94,navy);
+      for(const z of [-.32,0,.32])b(x0,y,z*d,.12,Math.abs(lift)*.78,.08,trim);
+      continue;
+    }
+    const x=(x0+x1)/2,y=eave+(y0+y1)/2+.08;
+    const angle=Math.atan2(lift,span),length=Math.hypot(span,lift)+.105;
+    const reach=spec.kind==="netshed"?.31:spec===bay.tideglass?.18:compactShop?.48:oyster?1.18-Math.abs(x)*.17:i===1?.84:.42;
+    const finish=spec.premium ? (i%2?tin:painted(band)) : roofMat;
+    b(x,y,(reach-.19)/2,length,.18,d+reach+.19,finish).rotation.z=angle;
+    b(x,y,front+reach,length+.02,.22,.10,trim).rotation.z=angle;
+    if(i>1 && profile[i-2][0]!==x0)b(x0,eave+y0+.18,0,.105,.09,d+.34,band);
+  }
+
+  if(spec===bay.chowder){
+    // A ferry wheelhouse and two raked funnels above the galley.
+    b(-w*.12,eave+1.47,0,w*.36,.61,d*.42,navy);
+    for(let i=-2;i<=2;i++)b(w*(-.12+i*.082),eave+1.47,0,.09,.67,d*.44,trim);
+    b(-w*.12,eave+1.86,0,w*.4,.19,d*.5,trim);
+    for(const x of [w*.13,w*.24]){
+      cy(x,eave+1.77,0,.75,1.44,band).rotation.z=-.21;
+      cy(x+.14,eave+2.42,0,.83,.24,dark).rotation.z=-.21;
+    }
+  }else if(spec===bay.waterline || spec===bay.bait || spec===bay.coop){
+    // A brass-rimmed porthole centered under the highest rib.
+    const [x,rise]=profile.reduce((a,p)=>p[1]>a[1]?p:a);
+    const y=eave+rise*.5;
+    cy(x,y,front+.05,.96,.14,quiet).rotation.x=Math.PI/2;
+    cy(x,y,front+.13,.72,.10,navy).rotation.x=Math.PI/2;
+    b(x,y,front+.19,.06,.79,.05,trim);
+    b(x,y,front+.19,.79,.06,.05,trim);
+  }else if(spec===bay.laundry){
+    for(const x of [.14,.31]){
+      cy(w*x,eave+.92,0,.63,1.26,tin);
+      cy(w*x,eave+1.56,0,.75,.17,trim);
+    }
+  }
 }

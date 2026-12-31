@@ -64,6 +64,9 @@ export function buildStiltHouse(recipe, textures) {
   root.userData.supportSize = [w, d];
   const wallH = cfg.wallHeight;
   const roofH = cfg.roofHeight;
+  // Detailed and named homes retain their authored roof and antenna anchors.
+  const coastalProfile = !recipe.details?.roofAntenna && !recipe.npcProperty && !recipe.exteriorLook;
+  const roofStyle = (recipe.seed >>> 0) % 3;
 
   const wallTex = isBayou || isJake
     ? createWoodPlankTexture(pal.wall, recipe.seed + 11)
@@ -160,6 +163,27 @@ export function buildStiltHouse(recipe, textures) {
     });
     roof.position.set(0, floorY + wallH, 0);
     root.add(roof);
+
+    if (coastalProfile) {
+      // A raised, glazed ridge lantern over the living room. Leave the west
+      // end clear for the existing vent. The skirt sinks into both slopes.
+      const span = w * (.42 + roofStyle * .075);
+      const x = w * .14, y = floorY + wallH + roofH;
+      const sash = createWorldBox(span, 1.04, 1.34, createPixelMaterial("#365963"));
+      sash.position.set(x, y + .12, 0);
+      root.add(sash);
+      for (let i = 0; i <= 4; i++) {
+        const rib = createWorldBox(.09, .99, 1.40, railMat);
+        rib.position.set(x + (i - 2) * (span - .06) / 4, y + .16, 0);
+        root.add(rib);
+      }
+      const cap = createHipRoof({
+        width: span, depth: 1.35, ridgeHeight: .43 + roofStyle * .08,
+        overhang: .2, fasciaHeight: .1, roofMaterial: roofMat, trimMaterial: railMat,
+      });
+      cap.position.set(x, y + .62, 0);
+      root.add(cap);
+    }
 
     const shutterMat = createPixelMaterial(pal.shutter || "#9aa39b");
     const addShutterWindow = (x, y, z, ry = 0, hasAC = false) => {
@@ -429,21 +453,39 @@ export function buildStiltHouse(recipe, textures) {
       root.add(vent);
     }
   } else if (isBayou) {
-    // Ref #3: Corrugated silver gable roof with rusty patches
+    // The front gable turns across the rusty wing, revealing the timber truss.
+    const bayouRise = coastalProfile ? roofH * (1.03 + roofStyle * .12) : roofH;
     const mainRoof = createGableRoof({
       width: w,
       depth: d,
-      ridgeHeight: roofH,
+      ridgeHeight: bayouRise,
       overhangX: 0.32,
       overhangZ: 0.34,
       thickness: 0.14,
       roofMaterial: roofMat,
       trimMaterial: roofTrimMat,
       gableWallMaterial: wallMat,
-      ridgeAxis: "x",
+      ridgeAxis: coastalProfile ? "z" : "x",
     });
     mainRoof.position.set(0, floorY + wallH, 0);
     root.add(mainRoof);
+
+    if (coastalProfile) {
+      const y = floorY + wallH;
+      const tie = createWorldBox(w, .13, .14, stiltMat);
+      tie.position.set(0, y, d * .5 + .04);
+      root.add(tie);
+      for (const side of [-1, 1]) {
+        const run = w * .24, rise = bayouRise * .49;
+        const strut = createWorldBox(Math.hypot(run, rise), .105, .10, railMat);
+        strut.rotation.z = side * Math.atan2(rise, run);
+        strut.position.set(side * run * .5, y + rise * .5, d * .5 + .06);
+        root.add(strut);
+      }
+      const post = createWorldBox(.14, bayouRise, .13, stiltMat);
+      post.position.set(0, y + bayouRise * .5, d * .5 + .045);
+      root.add(post);
+    }
 
     // Secondary rusty-brown back-right addition (Ref #3) — random prop,
     // present on ~60% of placed copies (see bayouAdditionForSeed).
@@ -553,11 +595,11 @@ export function buildStiltHouse(recipe, textures) {
     // Roof vents
     if (f.roofVent) {
       const v1 = createRoofVent();
-      v1.position.set(-0.6, floorY + wallH + roofH * 0.65, 0.55);
+      v1.position.set(-0.6, floorY + wallH + (coastalProfile ? bayouRise * (1 - 1.2 / w) : roofH * 0.65), 0.55);
       v1.userData.buildingProp = "v1";
       root.add(v1);
       const v2 = createRoofVent();
-      v2.position.set(1.2, floorY + wallH + roofH * 0.85, -0.35);
+      v2.position.set(1.2, floorY + wallH + (coastalProfile ? bayouRise * (1 - 2.4 / w) : roofH * 0.85), -0.35);
       v2.userData.buildingProp = "v2";
       root.add(v2);
     }
@@ -609,7 +651,7 @@ export function buildStiltHouse(recipe, textures) {
 
     // Front-right cantilevered brown wooden bump-out room with silver corrugated awning (Ref #2!)
     const bumpW = 1.55;
-    const bumpH = wallH * 0.78;
+    const bumpH = wallH * (coastalProfile ? 1.04 + roofStyle * .08 : .78);
     const bumpD = 1.15;
     const bumpWoodTex = createWoodPlankTexture(pal.bumpWood || "#a5693c", recipe.seed + 55);
     const bumpRoofTex = createCorrugatedTexture("#c9ced1", recipe.seed + 66);
@@ -627,7 +669,12 @@ export function buildStiltHouse(recipe, textures) {
       root.add(bPost);
     }
 
-    const bumpRoof = createLeanToRoof({
+    // Carry the projecting window bay up through the eave as a lookout.
+    const bumpRoof = coastalProfile ? createHipRoof({
+      width: bumpW, depth: bumpD, ridgeHeight: .72 + roofStyle * .11,
+      overhang: .16, fasciaHeight: .11, roofMaterial: createPixelMaterial(bumpRoofTex),
+      trimMaterial: railMat,
+    }) : createLeanToRoof({
       width: bumpW + 0.35,
       depth: bumpD + 0.35,
       slopeDrop: 0.28,
@@ -640,6 +687,16 @@ export function buildStiltHouse(recipe, textures) {
     });
     bumpRoof.position.set(w * 0.22, floorY + bumpH, d * 0.5 + bumpD * 0.5);
     root.add(bumpRoof);
+    if (coastalProfile) {
+      const sill = createWorldBox(bumpW + .09, .09, bumpD + .08, railMat);
+      sill.position.set(w * .22, floorY + bumpH * .52 - .43, d * .5 + bumpD * .45);
+      root.add(sill);
+      for (const side of [-1, 1]) {
+        const jamb = createWorldBox(.1, bumpH, .1, railMat);
+        jamb.position.set(w * .22 + side * (bumpW - .06) / 2, floorY + bumpH / 2, d * .5 + bumpD * .95);
+        root.add(jamb);
+      }
+    }
 
     const bumpWin = createWindow({ width: 0.66, height: 0.66, hasAC: false });
     bumpWin.position.set(w * 0.22, floorY + bumpH * 0.52, d * 0.5 + bumpD * 0.95);
