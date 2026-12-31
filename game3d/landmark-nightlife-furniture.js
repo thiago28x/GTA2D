@@ -188,7 +188,8 @@ export function buildNightlifeFurniture(type,b,p){
     }
     case "nightBottleWall":{
       B(w,.072,d,0,.036,0,black);
-      B(w,h,d*.78,0,h/2,-d*.085,shade(color,-34));
+      // Recess the backboard behind the bottles in the open display.
+      B(w,h,d*(p.openShelves ? .15 : .78),0,h/2,-d*(p.openShelves ? .40 : .085),shade(color,-34));
       for(const s of [-1,1])B(.07,h,d,s*(w/2-.04),h/2,0,wood);
       B(w,.085,d,0,h-.05,0,brass);
       const rows=4,ns=Math.max(6,Math.floor(w/.18));

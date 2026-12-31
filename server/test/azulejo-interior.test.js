@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { AZULEJO_INTERIOR as plan, AZULEJO_PRESET as type } from "../../shared/azulejo-interior.js";
 import { MAGNOLIA_INTERIOR, MAGNOLIA_PRESET } from "../../shared/magnolia-interior.js";
 import { homeTelevisionAt } from "../../shared/home-tv.js";
+import { PRESETS } from "../../buildings3d/recipes.js";
 import { spec } from "../../shared/estate-azulejo.js";
-import { luxuryEstateFootprint, luxuryGarageParts } from "../../shared/luxury-estates.js";
+import { luxuryEstateFootprint, luxuryEstateSpec, luxuryGarageParts } from "../../shared/luxury-estates.js";
 import { authoredBuildingAnchor } from "../../shared/island-layout.js";
 import { canLinkInteriorType, deriveDoors, interiorRoom, interiorTypeForAnchor } from "../../shared/interiors.js";
 import { createVisit } from "../../shared/interior-service.js";
@@ -70,7 +71,7 @@ function checkGroundFloor(type,plan) {
   }
   expect(outside).toBeNull();
   expect(rooms).toEqual(new Set(plan.floors.map(f=>f.room)));
-  expect(exit && wardrobe && garageArrival).toBe(true);
+  expect({exit,wardrobe,garageArrival}).toEqual({exit:true,wardrobe:true,garageArrival:true});
   if(plan.props.some(p=>p.type==="mediaConsole"))expect(tv).toBe(true);
   expect(interactionAt(type,cast,plan.exit)?.kind).toBe("exit");
   for(const p of plan.props){
@@ -83,3 +84,24 @@ test("Casa del Azulejo connects both entrances, furnishings and exit",()=>checkG
 test("Magnolia Landing connects both entrances, furnishings and exit",()=>{
   checkGroundFloor(MAGNOLIA_PRESET,MAGNOLIA_INTERIOR);
 });
+
+for (const type of ["mansion_maravilla","mansion_tidelens","mansion_aurelia"]) {
+  test(`${type}: exterior entry, connected rooms and two-bay garage`,()=>{
+    const plan=interiorRoom(type);
+    const spec=luxuryEstateSpec(PRESETS[type]);
+    const anchor=authoredBuildingAnchor({id:"estate-qa",source:"added",category:"building",
+      assetType:"house:"+type,pos:[12,0,-8],rotY:.74,scale:1.12,seed:17});
+    const [door]=deriveDoors([anchor]);
+    expect(door.type).toBe(type);
+    expect(interiorTypeForAnchor({...anchor,interior:{enabled:false}})).toBeNull();
+    const outside=luxuryEstateFootprint(spec).parts.map(p=>({...p,rotY:p.heading}));
+    expect(canPlayerMoveTo(plan.exteriorEntry.x,plan.exteriorEntry.z+1.15,outside,[],undefined,undefined,{interior:true})).toBe(true);
+    expect(plan.garageMats).toHaveLength(luxuryGarageParts(spec).length);
+    const leaves=plan.walls.filter(w=>w.garageDoor);
+    for(const [i,mat] of plan.garageMats.entries()){
+      expect((leaves[i].x1+leaves[i].x2)/2).toBeCloseTo(mat.x);
+      expect(leaves[i].z1).toBeGreaterThan(mat.z+mat.d/2);
+    }
+    checkGroundFloor(type,plan);
+  });
+}

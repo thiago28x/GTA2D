@@ -5,6 +5,7 @@ import {buildAquariumJungleFurniture} from "./aquarium-jungle-furniture.js";
 import { buildJakeProp, buildJakeLining } from "./jake-stilt-props.js";
 import { buildTrailerProp } from "./travis-interior-props.js";
 import { buildNightlifeFurniture } from "./landmark-nightlife-furniture.js";
+import { estateFurniture, estateWindow } from "./estate-interior-details.js";
 import { magnoliaMarble, magnoliaSash } from "./magnolia-interior-details.js";
 import { buildHomeFurniture } from "./home-furniture.js";
 import { buildServiceFurniture } from "./service-furniture.js";
@@ -190,6 +191,32 @@ function floorSample(f,x,z) {
     const gouge=mod(x+z*.13,1.83)<.019&&noise(xx,zz)>.46;
     return (gouge?.45:line?.60:oldCheck?.86:1.07)-grime-darkStain+(n-.5)*.09;
   }
+  if(f.finish==="cottoStar"){
+    const dx=Math.abs(mod(x,.61)-.305),dz=Math.abs(mod(z,.61)-.305);
+    if(Math.max(dx,dz)>.285)return .56;
+    if(dx+dz<.109||Math.max(dx,dz)<.084)return .42;
+    return dx+dz>.46?.70:1+(n-.5)*.055;
+  }
+  if(f.finish==="lensStone"){
+    const stripe=mod(u,1.22);
+    if(stripe<.024||mod(v,.81)<.022)return .68;
+    return .98+.04*Math.sin(z*6+x*3)+(n-.5)*.049;
+  }
+  if(f.finish==="parquet"){
+    const row=Math.floor(v/.82),along=u+(row%2?v:-v);
+    const joint=Math.abs(mod(along,.33)-.165);
+    const shade=.85+.22*noise(row,Math.floor(along/.33+.5));
+    return mod(v,.82)<.04?.68:shade*(.74+.26*Math.min(1,joint/.058));
+  }
+  if(f.finish==="deco"){
+    const edge=2.1-Math.abs(x),r=Math.hypot(x,z-1.8);
+    if(edge<.23||edge>.31&&edge<.39)return .25;
+    if(r<1.64){
+      if(r<.29||r>1.46)return .32;
+      return Math.cos(16*Math.atan2(z-1.8,x))>(r-.9)*.88?.43:1.1;
+    }
+    return mod(z,.94)<.028||mod(x+.47,.94)<.028?.71:1;
+  }
   if(f.finish==="magnoliaMarble")return magnoliaMarble(x,z)+(n-.5)*.046;
   if(f.finish==="saltwood"){
     // World-aligned grain continues across the two interior floor zones.
@@ -356,8 +383,8 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
     }
   }
   if(hi<=frontHeight+.045)return;
-  if(!outer&&!w.fullHeight)return;
-  const high=new Batch(lights,walls),upper=high.api(p),span=hi-frontHeight;
+  if(!outer&&!w.fullHeight&&!style.localCutaway)return;
+  const high=style.localCutaway?base:new Batch(lights,walls),upper=high.api(p),span=hi-frontHeight;
   if(screens){
     // Screen cloth is suggested by the tinted sash and mosquito strips rather
     // than a big smoky overlay, which would hide the garden-room furniture.
@@ -445,11 +472,13 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
       }
     }
     if(pane){
-      const candidates=length>4.35?[-.26,.26,0]:[0,-.17,.17];
+      const candidates=length>4.35
+        ? (style.localCutaway ? [-.26,.26,-.32,.32,0] : [-.26,.26,0])
+        : [0,-.17,.17];
       const fw=w.privacyWindow?Math.min(.86,length*.47):trailer&&w.role==="windshield"?length*.84:Math.min(1.50,length*.52),fy=Math.min(w.privacyWindow?1.87:1.57,hi-.50);
       const layer=inward*(thickness*.5+.016),selected=[];
       const blockers=props.filter(p=>(p.h>1.12&&p.solid&&["kitchenRun","fridge","bookshelf","shower","garageRack","workbench","wardrobe","storageShelf","vanity"].includes(p.type))||
-        (p.cutawayFixture&&["artwork","wallSconce"].includes(p.type)));
+        ((p.cutawayFixture||p.mountWall)&&["artwork","wallSconce"].includes(p.type)));
       for(const k of candidates) {
         const wx=k*length;
         if(selected.length>=(length>6.3?2:1))break;
@@ -457,11 +486,16 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
         const [vx,vz]=toWorld(p,wx,.22*inward);
         const obstructed=blockers.some(o=>{
           const a=o.heading??0,c=Math.cos(a),s=Math.sin(a),dx=vx-o.x,dz=vz-o.z;
-          return Math.abs(c*dx-s*dz)<o.w/2+fw*.42&&Math.abs(s*dx+c*dz)<o.d/2+.27;
+          const reach=o.mountWall ? fw/2+(style.style==="maravilla" ? .3 : .18) : fw*.42;
+          return Math.abs(c*dx-s*dz)<o.w/2+reach&&Math.abs(s*dx+c*dz)<o.d/2+.27;
         });
         if(!obstructed)selected.push(wx);
       }
       for(const wx of selected){
+        if(!isUtility&&!w.privacyWindow&&["tidelens","aurelia","maravilla"].includes(style.style)){
+          estateWindow(upper,style.style,wx,fw,layer,inward);
+          continue;
+        }
         if(style.style==="magnolia"&&!isUtility){
           magnoliaSash(upper,wx,fw,layer,inward,w.fanlight);
           continue;
@@ -510,6 +544,7 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
       upper.box(.023,.04,.025,-length*.25,1.047,inward*(thickness/2+.035),rail);
     }
   }
+  if(style.localCutaway)return;
   const mesh=high.addTo(group,`Upper ${screens?"screen":garage?"garage":"cutaway"} wall`);
   if(mesh)uppers.push({mesh,normalX:-inward*n[0],normalZ:-inward*n[1]});
 }
@@ -526,23 +561,92 @@ function lampsFor(all){
 export function buildHomePropMesh(entry) {
   const {p,api:b}=entry;
   if(p.type==="fridge")return buildHingedFridge(entry);
-  if(p.type==="nightGrandPiano"){buildNightlifeFurniture(p.type,b,p);return;}
+  if(Object.hasOwn(estateFurniture,p.type)){estateFurniture[p.type](b);return;}
+  if(p.type.startsWith("night")&&buildNightlifeFurniture(p.type,b,p))return;
   if(!buildAquariumJungleFurniture(p.type,b,p)&&!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
   return buildHomeActivityProp(entry);
 }
+// Only walls bordering the occupied space can cut away. Several finish
+// polygons can share one open space (e.g. the dining area and kitchen).
+// Precompute adjacency once for the rectangular estate plans.
+function localWallVisibility(items,floors){
+  const zones=floors.map(f=>({
+    space:f.space??f.room, left:f.x-f.w/2, right:f.x+f.w/2, back:f.z-f.d/2, front:f.z+f.d/2,
+  }));
+  const panels=items.map(({mesh,wall:w})=>{
+    const vertical=Math.abs(w.x1-w.x2)<.001;
+    const plane=vertical?w.x1:w.z1;
+    const a=vertical?w.z1:w.x1,b=vertical?w.z2:w.x2;
+    const start=Math.min(a,b),end=Math.max(a,b),spaces=new Set();
+    for(const r of zones){
+      const l=vertical?r.left:r.back,h=vertical?r.right:r.front;
+      if(plane<l-.12 || plane>h+.12)continue;
+      if(start<(vertical?r.front:r.right)-.01 && end>(vertical?r.back:r.left)+.01)spaces.add(r.space);
+    }
+    return {mesh,vertical,plane,start,end,spaces,height:w.height};
+  });
+  return (azimuth=0,player,camera)=>{
+    const px=player?.x,pz=player?.z;
+    let space=null;
+    for(const r of zones){
+      if(px>=r.left-.001&&px<=r.right+.001&&pz>=r.back-.001&&pz<=r.front+.001){space=r.space;break;}
+    }
+    const dx=camera?camera.x-px:Math.sin(azimuth)*4.6;
+    const dz=camera?camera.z-pz:Math.cos(azimuth)*4.6;
+    const eyeY=camera?.y??5.7;
+    for(const {mesh,vertical,plane,start,end,spaces,height} of panels){
+      const distance=vertical?dx:dz;
+      if(!spaces.has(space)||Math.abs(distance)<.001){mesh.visible=true;continue;}
+      // Finite eye-to-avatar segment with extra clearance at the jamb
+      // when restoring a wall, so small orbit changes do not flicker.
+      const t=(plane-(vertical?px:pz))/distance;
+      const margin=mesh.visible ? .39 : .51;
+      let cut=false;
+      if(t>0 && t<1+.1/Math.abs(distance) && .42+(eyeY-.42)*t<height+.08){
+        const u=vertical?pz+t*dz:px+t*dx;
+        cut=u>=start-margin && u<=end+margin;
+      }
+      mesh.visible=!cut;
+    }
+  };
+}
+
+const wallUnits=new Set(["reefCabinet","magnoliaHearth","nightBottleWall","orchardFountain",
+  "decoConsole","bookshelf","wardrobe","garageRack","workbench","storageShelf","shower"]);
+function supportingWall(p,walls){
+  const x=p.x-Math.sin(p.heading??0)*p.d/2,z=p.z-Math.cos(p.heading??0)*p.d/2;
+  return walls.find(w=>w.kind!=="sill"&&distanceToSegment(x,z,w)<.21);
+}
+
 export function buildHomeInterior(plan,parent){
   const group=new THREE.Group();
   group.name=`${plan.label} · ground floor`;
   parent.add(group);
-  const palette=homeFurniturePalette(plan.palette),style={...palette,style:plan.style,wallHeight:plan.wallHeight??2.36};
-  const polys=floorPolygons(plan.floors),props=plan.props.map(p=>{const spec=lookupProp(p,palette);return plan.rooms?mountHomeFixture(spec,plan.walls):spec;});
+  const palette=homeFurniturePalette(plan.palette),style={...palette,style:plan.style,localCutaway:plan.localCutaway,wallHeight:plan.wallHeight??2.36};
+  const polys=floorPolygons(plan.floors),props=plan.props.map(p=>{const spec=lookupProp(p,palette);return plan.rooms?mountHomeFixture(spec,plan.walls,plan.localCutaway):spec;});
   const lights=lampsFor(props),walls=plan.walls,uppers=[];
   const base=new Batch(lights,walls);
-  for(const wall of walls)wallParts(wall,style,lights,walls,base,uppers,group,polys,props);
-  if(plan.style==="azulejo"){
+  // Each solid wall and its mounted pieces share one switchable mesh.
+  const localWalls=plan.localCutaway?new Map():null;
+  for(const wall of walls){
+    let batch=base;
+    if(localWalls && wall.kind!=="sill"){
+      batch=new Batch(lights,walls);
+      localWalls.set(wall,batch);
+    }
+    wallParts(wall,style,lights,walls,batch,uppers,group,polys,props);
+  }
+  if(plan.arches?.length && (plan.style==="azulejo"||plan.style==="maravilla")){
     const loggia=new Batch(lights,walls);
-    for(const arch of plan.arches)buildAzulejoArch((arch.front?loggia:base).api(arch),arch);
-    const arcade=loggia.addTo(group,"Azulejo · ceramic architraves and loggia arches");
+    for(const arch of plan.arches){
+      if(localWalls){
+        const dx=Math.cos(arch.heading)*arch.width/2,dz=-Math.sin(arch.heading)*arch.width/2;
+        const batch=new Batch(lights,walls);
+        buildAzulejoArch(batch.api(arch),arch);
+        localWalls.set({x1:arch.x-dx,z1:arch.z-dz,x2:arch.x+dx,z2:arch.z+dz,height:arch.spring+arch.rise+.16},batch);
+      }else buildAzulejoArch((arch.front?loggia:base).api(arch),arch);
+    }
+    const arcade=loggia.addTo(group,plan.label+" · loggia arches");
     if(arcade)uppers.push({mesh:arcade,normalX:0,normalZ:1});
   }
   base.addTo(group,"Cutaway walls, trim, and thresholds");
@@ -554,6 +658,12 @@ export function buildHomeInterior(plan,parent){
   const makeBatch=()=>new Batch(lights,walls);
   for(const [i,p] of props.entries()) {
     let batch=furniture;
+    if(localWalls){
+      // Built-ins on the far face of a partition would otherwise obscure
+      // the occupant even after the wall itself disappears.
+      const backing=p.mountWall ?? (wallUnits.has(p.type) && supportingWall(p,walls));
+      if(backing)batch=localWalls.get(backing)??furniture;
+    }
     if(p.cutawayFixture){
       const {normalX,normalZ}=p.cutawayFixture,key=normalX.toFixed(4)+","+normalZ.toFixed(4);
       if(!wallFurniture.has(key))wallFurniture.set(key,{batch:new Batch(lights,walls),normalX,normalZ});
@@ -567,11 +677,15 @@ export function buildHomeInterior(plan,parent){
     const mesh=batch.addTo(group,"Wall-mounted residential fixtures");
     if(mesh)uppers.push({mesh,normalX,normalZ});
   }
+  if(localWalls)for(const [wall,batch] of localWalls){
+    const mesh=batch.addTo(group,"Residential wall and fittings");
+    if(mesh)uppers.push({mesh,wall});
+  }
   furniture.addTo(group,"Batched residential furnishings");
   const obstacles=props.filter(p=>p.solid)
     .map(p=>({x:p.x,z:p.z,halfW:p.w/2,halfD:p.d/2}));
   const texture=buildFloor(group,polys,palette,[...lights,...extraPools],walls,obstacles);
-  const updateCutaway = (azimuth=0)=>{
+  const updateCutaway = plan.localCutaway ? localWallVisibility(uppers,plan.floors) : (azimuth=0)=>{
     const x=Math.sin(azimuth),z=Math.cos(azimuth);
     for(const item of uppers) item.mesh.visible=x*item.normalX+z*item.normalZ<-.08;
   };

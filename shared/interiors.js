@@ -6,6 +6,7 @@ import { SERVICE_EXTERIOR_LINKS, serviceExteriorType, serviceDoorLocal } from ".
 import { PELICAN_BANK, PELICAN_BANK_ROOM } from "./pelican-bank.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
 import { GULFSTREAM_ENTRY, GULFSTREAM_INTERIOR, GULFSTREAM_PRESET } from "./gulfstream-interior.js";
+import { estatePlans } from "./estate-interiors.js";
 import { MAGNOLIA_INTERIOR, MAGNOLIA_PRESET } from "./magnolia-interior.js";
 import { AZULEJO_INTERIOR, AZULEJO_PRESET } from "./azulejo-interior.js";
 import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
@@ -76,13 +77,18 @@ const groceryRoom = Object.freeze({...INTERIOR_ROOM,depth:INTERIOR_ROOM.depth+pa
 
 const barMenu = resolveMenu("bar");
 
+const estates = {
+  ...estatePlans,
+  [MAGNOLIA_PRESET]: {label:MAGNOLIA_INTERIOR.label,room:MAGNOLIA_INTERIOR},
+  [AZULEJO_PRESET]: {label:AZULEJO_INTERIOR.label,room:AZULEJO_INTERIOR},
+};
+
 export function isHomeInterior(type) {
-  return type === MAGNOLIA_PRESET || type === AZULEJO_PRESET || type === GULFSTREAM_PRESET || type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
+  return Object.hasOwn(estates,type) || type === GULFSTREAM_PRESET || type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
 }
 
 export function interiorRoom(type) {
-  if (type === MAGNOLIA_PRESET) return MAGNOLIA_INTERIOR;
-  if (type === AZULEJO_PRESET) return AZULEJO_INTERIOR;
+  if (Object.hasOwn(estates,type)) return estates[type].room;
   if (type === GULFSTREAM_PRESET) return GULFSTREAM_INTERIOR;
   if (type === JAKE_STILT_PRESET) return JAKE_STILT_INTERIOR;
   if (type === TRAVIS_MOTORHOME_PRESET) return TRAVIS_INTERIOR;
@@ -152,8 +158,8 @@ export const INTERIOR_TYPES = Object.freeze({
   }),
   ...Object.fromEntries(Object.entries(SERVICE_INTERIORS).map(([type,plan])=>[type,Object.freeze({label:plan.label,kind:"service",transactions:Object.freeze({})})])),
   ...homeTypes,
-  [MAGNOLIA_PRESET]: Object.freeze({label:MAGNOLIA_INTERIOR.label,kind:"home",premiumHome:true,transactions:Object.freeze({})}),
-  [AZULEJO_PRESET]: Object.freeze({label:AZULEJO_INTERIOR.label,kind:"home",premiumHome:true,transactions:Object.freeze({})}),
+  ...Object.fromEntries(Object.entries(estates).map(([type,{label}])=>[type,
+    Object.freeze({label,kind:"home",premiumHome:true,transactions:Object.freeze({})})])),
   [GULFSTREAM_PRESET]: Object.freeze({label:GULFSTREAM_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
   [TRAVIS_MOTORHOME_PRESET]: Object.freeze({label:TRAVIS_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),

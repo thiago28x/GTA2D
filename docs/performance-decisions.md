@@ -1,6 +1,12 @@
 # Turbo Vice performance decisions (living log)
 
-Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
+Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
+
+## Mansion interiors, 2026-12-31
+
+Maravilla, Tidelens and Aurelia build and cache each plan on first use. Furniture meshes stay in the indoor renderer and use the existing baked lighting. No new real-time lights or Map 1 placements. These homes and Magnolia now batch each full-height wall with its fittings. Independent cutaways add draws for partitions that previously shared a low wall mesh. The renderer computes room adjacency once at build time and checks the camera segment against the occupied space's panels on updates. Other homes retain their existing cutaways.
+
+Three ground-floor connectivity tests passed. Checked entry, exit, wall visibility and furnishings in local Vice Key Solo previews of all four interiors. Hardware frame timings, load and memory impact remain unmeasured.
 
 ## Vice Key ground finish, 2026-12-30
 

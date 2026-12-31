@@ -16,6 +16,14 @@ const light = (y, radius, color, strength) => Object.freeze({ y, radius, color, 
 export const HOME_PROP_CATALOG = Object.freeze({
   ...NIGHTLIFE_FIXTURES, ...ENTERTAINMENT_FIXTURES, ...AQUARIUM_CHAPEL_FIXTURES, ...CHAPEL_FIXTURES,
   landmarkActivity:prop("Landmark activity marker","Landmarks",.01,.01,.01,{solid:false,catalogHidden:true}),
+  orchardFountain: prop("Orchard fountain", "Decor", 2.26, .86, 2.34,
+    { light: light(.52, 2.22, "#7adece", .64) }),
+  citrusTree: prop("Potted orange tree", "Decor", .68, .68, 1.94),
+  reefCabinet: prop("Reef display cabinet", "Living", 3.84, .77, 1.96,
+    { light: light(1.24, 3.45, "#5ce4ea", .95) }),
+  teakIsland: prop("Teak and limestone island", "Kitchen", 3.08, .88, .98),
+  decoConsole: prop("Sunburst console", "Living", 2.35, .63, 2.53,
+    { light: light(1.65, 2.8, "#ffbc60", .76) }),
   magnoliaHearth: prop("Magnolia fireplace and mantel", "Living", 2.36, .65, 1.76,
     { light: light(.36, 2.7, "#ff9e50", .94) }),
   sofa: prop("Three-seat sofa", "Living", 2.12, .82, .85),
@@ -166,7 +174,7 @@ export function homeKitchenContacts({type,w,d,h}) {
 // Upgraded rooms use genuinely wall-mounted sconces, prints and garage
 // task lights. Put the mounting face on the nearest wall and keep upper
 // wall fixtures in the same cutaway visibility group as that wall.
-export function mountHomeFixture(p,walls) {
+export function mountHomeFixture(p,walls,localCutaway=false) {
   const mountY={artwork:1.21,wallSconce:1.43,utilityLamp:1.82}[p.type];
   if(mountY===undefined||p.y!==undefined)return p;
   let best;
@@ -192,5 +200,5 @@ export function mountHomeFixture(p,walls) {
   const outer=w.kind!=="partition", offset=(outer?.145:.115)/2+p.d/2+.012;
   return {...p,x:x+nx*offset,z:z+nz*offset,heading:Math.atan2(nx,nz),
     y:outer?Math.min(mountY,w.height-p.h-.09):Math.min(mountY,1-p.h-.06),
-    ...(outer?{cutawayFixture:{normalX:-nx,normalZ:-nz}}:{})};
+    ...(localCutaway?{mountWall:w}:outer?{cutawayFixture:{normalX:-nx,normalZ:-nz}}:{})};
 }

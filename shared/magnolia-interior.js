@@ -19,7 +19,8 @@ const mats = bays.map(bay => ({
 }));
 
 function floor(room,l,r,n,s,finish="wood",role="main",color) {
-  return {room,role,finish,color,x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n,
+  const space=role==="main"&&!["bedroom","bathroom"].includes(room)?"living":room;
+  return {room,space,role,finish,color,x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n,
     polygon:[[l,n],[r,n],[r,s],[l,s]]};
 }
 const floors = [
@@ -57,10 +58,10 @@ wall(-side,1.48,-side,2,partition);
 wall(-side,2,-side,front);
 // Enter the suite on the bedroom side, with a private opening to the bath.
 wall(-side,-1.5,-5.78,-1.5,partition);
-wall(-4.4,-1.5,-1.8,-1.5,{...partition,fullHeight:true,height:1.55,inside:1});
+wall(-4.4,-1.5,-1.8,-1.5,{...partition,inside:1});
 wall(-4.4,back,-4.4,-3.66,partition);
 wall(-4.4,-2.32,-4.4,-1.5,partition);
-wall(-1.8,back,-1.8,-1.5,{...partition,fullHeight:true,height:1.55,inside:-1});
+wall(-1.8,back,-1.8,-1.5,{...partition,inside:-1});
 // Short returns frame the two wide openings on either side of the hall.
 for (const x of [-1.8,1.8]) {
   wall(x,front,x,3.65,partition);
@@ -163,7 +164,7 @@ const props = [
 ];
 
 export const MAGNOLIA_INTERIOR = Object.freeze({
-  label:"Magnolia Landing",style:"magnolia",wallHeight:2.86,
+  label:"Magnolia Landing",style:"magnolia",localCutaway:true,wallHeight:2.86,
   width:right+13,depth:front-back,centerX:(right-13)/2,centerZ:0,
   previewAzimuth:.13,previewElevation:1.04,
   palette:{wall:"#e6d8b8",trim:linen,wood:"#87513c",accent:green,textile:rose,
