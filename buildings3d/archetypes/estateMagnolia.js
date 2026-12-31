@@ -97,7 +97,7 @@ export function detail(root,{p,spec,mat,ground}) {
   // Tall Tuscan portico on individual plinths. A single coherent prostyle
   // porch, rather than small columns pasted against a solid front wall.
   const pz=porch.z+porch.d/2;
-  const slab=({x,z,w,d,top},tone,bottom=0)=>box(x,(top+bottom)/2,z,w,top-bottom,d,tone);
+  const slab=({x,z,w,d,top},tone)=>box(x,top/2,z,w,top,d,tone);
   slab(spec.landing,bluestone);
   for(const step of spec.steps)slab(step,relief);
   for(const {x,z,w,d} of spec.columns){
@@ -171,12 +171,6 @@ export function detail(root,{p,spec,mat,ground}) {
     hull(ring(x,y,z,.06,.06,6),ring(x,y+.27,z+.04,.29,.235,6),"#ffeac3");
     face([[x-.22,y+.18,z+.14],[x+.17,y+.19,z+.17],[x+.31,y+.45,z+.13],[x+.04,y+.39,z+.17],[x-.16,y+.50,z+.12]],"#f6ebd1");
   }
-  // Rear lap pool and terrace can be read from the aerial game camera.
-  const py=spec.pool.z;
-  slab(spec.terrace,relief);
-  slab(spec.pool,"#40989b",spec.terrace.top);
-  for(const xx of [-2.45,-1.06,1.10,2.45])
-    box(cx+xx,.207,py+.22,.72,.011,.027,"#a1d1c5");
   for(let i=0;i<batches.length;i++){
     const b=batches[i],geo=new THREE.BufferGeometry();
     for(const [k,v] of [["position",b.pos],["normal",b.nor],["color",b.rgb]])

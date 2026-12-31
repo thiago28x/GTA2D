@@ -74,7 +74,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 - Codex — Magnolia interior door surround and trim fixed. Mesh ray test passed.
-- Codex — Magnolia Landing exterior steps, door elevation and garden collision fixed. Three focused tests passed including mesh heights at two scales.
+- Codex — Magnolia Landing exterior steps, door elevation and garden collision fixed. Rear pool and its collision removed. Porch and footprint tests passed.
 - [x] Codex furnished Maravilla, Tidelens and Aurelia. Room cutaways also cover Magnolia. Three connectivity tests passed and four Solo interiors checked. Map placement unchanged.
 - Codex — animated teardrop fire tips and embers. Solo day/night and 3 fixture tests passed.
 - Codex — Magnolia Landing walkable ground floor linked to its Vice Key exterior. Chrome Solo entry, rooms and exit reviewed. Three focused tests passed.

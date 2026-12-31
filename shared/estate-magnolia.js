@@ -14,13 +14,11 @@ const steps=[1,2,3].map((rise,i)=>({
   x:porch.x,z:landing.z+landing.d/2+(2.5-i)*tread,w:4.36-i*.15,d:tread+.01,top:landing.top*rise/4,
 }));
 const columns=[-2.71,-.92,.92,2.71].map(dx=>({x:porch.x+dx,z:edge-.095,w:.56,d:.60}));
-const terrace={x:porch.x,z:-9.03,w:9.6,d:3.72,top:.16};
-const pool={...terrace,w:8.98,d:3.10,top:.20};
 const gardens=[-1,1].map(side=>({x:porch.x+side*2.78,z:7.56,w:2.58,d:2.56}));
 const tree={x:-11.27,z:5.36,w:.46,d:.46};
 export const spec = {
-  landing,steps,columns,terrace,pool,gardens,tree,
-  surfaces:[landing,...steps,terrace,pool],
+  landing,steps,columns,gardens,tree,
+  surfaces:[landing,...steps],
   obstacles:[...columns,...gardens,tree],
   lot:[30,25.2],
   parts:[
