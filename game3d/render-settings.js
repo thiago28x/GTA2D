@@ -9,7 +9,7 @@ const CAMERA_KEY = "viceKeyCameraSettingsV3";
 const DRAW_DISTANCE_KEY = "viceKeyDrawDistanceV1";
 const AUTO_DISTANCE_KEY = "viceKeyAutoDrawDistanceV1";
 export const DEFAULT_CAMERA_SETTINGS = Object.freeze({
-  followSpeed: 2.2, drivingViewHeight: 7.5, walkingViewHeight: 3.2, bicycleViewHeight: 5,
+  followSpeed: 2.2, drivingViewHeight: 7.5, walkingViewHeight: 6.2, bicycleViewHeight: 5,
   drivingTilt: 13, walkingTilt: 10, mobileAutoFollow: true,
 });
 // Wider ranges are for loopback testing only, never enabled by admin or a query parameter.

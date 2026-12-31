@@ -186,13 +186,23 @@ test("Mission Studio Fast and Full never persist or change the real game's graph
   expect(Object.fromEntries(f.values)).toEqual(saved);
 });
 
+test("fresh profiles open with a wider walking camera and keep saved zoom choices", () => {
+  for (const isTouchDevice of [false, true]) {
+    const f = fixture({ isTouchDevice });
+    expect(f.calls[0][1]).toMatchObject({ walkingViewHeight: 6.2, walkingTilt: 10, drivingViewHeight: 7.5, bicycleViewHeight: 5 });
+    expect(f.at("walkingCameraPositionValue").value).toBe("6.2 m");
+    f.renderer.onCameraDistanceChange({ walkingViewHeight: 3.2 });
+    expect(fixture({ saved: Object.fromEntries(f.values), isTouchDevice }).calls[0][1].walkingViewHeight).toBe(3.2);
+  }
+});
+
 test("old camera defaults upgrade without overriding customized fields or new saves", () => {
   const saved = { viceKeyCameraSettingsV2: JSON.stringify({
     walkingViewHeight: 6.2, walkingTilt: 21, drivingViewHeight: 12, drivingTilt: 18, mobileAutoFollow: false,
   }) };
   const f = fixture({ saved });
   expect(f.calls[0][1]).toMatchObject({
-    walkingViewHeight: 3.2, walkingTilt: 10, drivingViewHeight: 12, drivingTilt: 13, mobileAutoFollow: false,
+    walkingViewHeight: 6.2, walkingTilt: 10, drivingViewHeight: 12, drivingTilt: 13, mobileAutoFollow: false,
   });
   f.change("walkingCameraPosition", "value", "6.2", "input");
   const reload = fixture({ saved: Object.fromEntries(f.values) });

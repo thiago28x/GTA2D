@@ -2072,13 +2072,17 @@ const wakeIntro = wakeLayout ? createWakeIntro({
   replayable: inMissionStudio,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
   // Reuse the driving SFX: locked-wheel screech into Codex's crash recipe.
+  prepareAudio: () => { ensureAudio(); },
   brakeSfx: () => {
+    // A suspended context would queue the cue and play it out of sync on a later click.
+    if (ensureAudio()?.state !== "running") return;
     sfxNoise({ dur: .85, vol: .12, filterType: "bandpass", freq: 1150, freqEnd: 720, q: 9 });
     sfxBrakeSqueal();
   },
-  impactSfx: () => { sfxCrash(1); sfxScrape(); },
-  audioReady: () => !(window.AudioContext || window.webkitAudioContext)
-    || audioCtx?.state === "running",
+  impactSfx: () => {
+    if (ensureAudio()?.state !== "running") return;
+    sfxCrash(1); sfxScrape();
+  },
   clearInput: clearGameplayInput,
 }) : null;
 const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
