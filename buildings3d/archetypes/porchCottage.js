@@ -79,7 +79,10 @@ export function buildPorchCottage(recipe, textures) {
   walls.position.y = slabH + wallH * 0.5;
   root.add(walls);
 
-  // Gable roof (ridge runs along X so front porch faces +Z down-left, gable end faces +X down-right)
+  // Keep the authored roof and prop anchors on detailed and custom homes.
+  const varyRoof = !recipe.details && !recipe.exteriorLook && !recipe.npcProperty &&
+    (recipe.label === "Cottage" || recipe.label === "Farmhouse");
+  const frontGable = varyRoof && !isFarmhouse && recipe.seed % 2 !== 0;
   const mainRoof = createGableRoof({
     width: w,
     depth: d + (isFarmhouse ? 0 : cfg.porchDepth),
@@ -90,10 +93,61 @@ export function buildPorchCottage(recipe, textures) {
     roofMaterial: roofMat,
     trimMaterial: roofTrimMat,
     gableWallMaterial: wallMat,
-    ridgeAxis: "x",
+    ridgeAxis: frontGable ? "z" : "x",
   });
   mainRoof.position.set(0, slabH + wallH, isFarmhouse ? 0 : cfg.porchDepth * 0.5);
   root.add(mainRoof);
+
+  if (varyRoof) {
+    const eave = slabH + wallH;
+    const front = d / 2 + (isFarmhouse ? 0 : cfg.porchDepth);
+    const trim = (x,y,z,width,height,depth,mat=roofTrimMat) => {
+      const part = createWorldBox(width,height,depth,mat);
+      part.position.set(x,eave+y,z);
+      root.add(part);
+      return part;
+    };
+    if (frontGable) {
+      // King-post truss spanning the veranda, with an inset louvered vent.
+      trim(0,.04,front,w,.14,.16);
+      for (const side of [-1,1]) {
+        trim(side*1.25,.38,front+.04,.12,1.21,.11).rotation.z=side*.94;
+      }
+      trim(0,.64,front,.9,.62,.12,foundationMat);
+      for (const y of [.4,.55,.7,.85]) trim(0,y,front+.09,1,.065,.12);
+      trim(0,1.2,front,.13,.55,.14);
+    } else if (!isFarmhouse) {
+      // A cross gable follows the two porch posts flanking the entry.
+      const x=-w*.255;
+      const canopy=createGableRoof({
+        width:w*.41,depth:2.12,ridgeHeight:1.04,ridgeAxis:"z",
+        overhangX:.09,overhangZ:.15,thickness:.10,
+        roofMaterial:roofMat,trimMaterial:roofTrimMat,gableWallMaterial:wallMat,
+      });
+      canopy.position.set(x,eave,front-.82);
+      root.add(canopy);
+      trim(x,.02,front+.25,w*.43,.15,.15);
+      trim(x,.47,front+.27,.46,.46,.09,foundationMat).rotation.z=Math.PI/4;
+      trim(x,.47,front+.33,.31,.31,.055,railMat).rotation.z=Math.PI/4;
+    } else {
+      // One broad hayloft or twin narrow dormers, below the dish and ridge.
+      const paired=recipe.seed%2===0;
+      const span=paired ? 1.18 : 2.66;
+      for (const x of paired ? [-w*.215,w*.215] : [0]) {
+        trim(x,.63,1.1,span,1.12,1.5,wallMat);
+        trim(x,.86,1.87,span-.19,.54,.08,foundationMat);
+        trim(x,.58,1.91,span+.06,.09,.18);
+        for (let i=paired?0:-1;i<=(paired?0:1);i++) trim(x+i*.61,.86,1.93,.06,.53,.08);
+        const dormer=createGableRoof({
+          width:span,depth:1.5,ridgeHeight:paired?.33:.42,ridgeAxis:"z",
+          overhangX:.13,overhangZ:.1,thickness:.08,
+          roofMaterial:roofMat,trimMaterial:roofTrimMat,gableWallMaterial:wallMat,
+        });
+        dormer.position.set(x,eave+1.19,1.1);
+        root.add(dormer);
+      }
+    }
+  }
 
   // =========================================================
   // PORCH (+Z front face)
@@ -248,12 +302,18 @@ export function buildPorchCottage(recipe, textures) {
   if (f.roofVent) {
     const vent = createRoofVent();
     vent.position.set(w * 0.28, slabH + wallH + roofH * 0.55, 0.55);
+    if (varyRoof) {
+      vent.position.z = isFarmhouse ? -d*.225 : mainRoof.position.z-d*.27;
+      const run = frontGable ? .56 : Math.abs(vent.position.z-mainRoof.position.z)/(d*.5+mainRoof.position.z);
+      vent.position.y=slabH+wallH+roofH*(1-run);
+    }
     vent.userData.buildingProp = "vent";
     root.add(vent);
   }
   if (f.tvAntenna || isFarmhouse) {
     const dish = createSatelliteDish();
     dish.position.set(-w * 0.15, slabH + wallH + roofH + 0.04, -0.15);
+    if (varyRoof) dish.position.set(frontGable ? 0 : -w*.15,slabH+wallH+roofH+.12,mainRoof.position.z);
     dish.userData.buildingProp = "dish";
     root.add(dish);
   }
