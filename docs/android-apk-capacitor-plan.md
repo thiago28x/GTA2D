@@ -1,6 +1,6 @@
 # Android APK Plan (Capacitor)
 
-Status: **Play Store v1 (zero-IAP) uploaded to Testing — `versionCode 2` (`1.0.1`, `online.turbovice.game`)**  
+Status: **Play Store Closed Testing — `versionCode 3` (`1.0.2`, `online.turbovice.game`)**  
 Scope: **Android APK / Play Store first** (platform feature-flag switchboard already supports `web` | `android` | `ios` for future iOS).  
 Stack: Bun + Express/HTTP + WebSockets + Vanilla ES Modules + Three.js backend/client (`vice-key-mmo` / Turbo Vice).  
 Billing policy: **v1 Play Store release ships with zero IAPs** (Showroom/Payments/Stripe hidden on mobile); later **Stripe stays on Web**, **Google Play Billing** is added inside the Android store APK.
@@ -279,6 +279,27 @@ Current `server/services/waifu-push.js` uses `web-push` (VAPID endpoints in `wai
 - Enroll in **Play App Signing**.
 - Build **AAB** (`./gradlew bundleRelease`) for Google Play uploads; build **APK** for direct sideloading/QA.
 - Target the current Google Play required API level (`targetSdkVersion`).
+
+### How to Build & Upload a New Play Store `.aab` Release
+1. **Bump the version** in `mobile/android/app/build.gradle`:
+   - Increment `versionCode` by `+1` (must be strictly higher than the last uploaded build in Play Console, e.g. `2` → `3`).
+   - Update `versionName` (e.g. `"1.0.1"` → `"1.0.2"`). `build-release-aab.ps1` automatically forwards `versionName` into `MOBILE_APP_VERSION` (`window.__GAME_CONFIG__.appVersion`).
+2. **Verify prerequisites on your machine** (already configured on this PC):
+   - `mobile/android/keystore.properties` + `mobile/android/upload-keystore.jks` exist (gitignored — created once with `npm run keystore:init`).
+   - `mobile/android/app/google-services.json` is in place (gitignored) if building with Firebase FCM push.
+   - JDK 21 (`JAVA_HOME` or `%LOCALAPPDATA%\Programs\Temurin-21`) and Android SDK (`ANDROID_HOME` or `%LOCALAPPDATA%\Android\Sdk`).
+3. **Build the signed `.aab`** from PowerShell inside `mobile/`:
+   ```powershell
+   cd mobile
+   npm run build:release
+   ```
+   This runs `bun ../scripts/build-mobile-web.mjs` (bundles player-facing HTML/CSS/JS + minified `game3d/bundle/*` into `mobile/www/`, strips `/vN/` prefixes, excludes `assets/music/` tracks), syncs Capacitor (`npx cap sync android`), and compiles + signs the release bundle with `./gradlew.bat bundleRelease` (R8 minification enabled, WebView debugging disabled).
+4. **Grab the output file:**
+   - `mobile/android/app/build/outputs/bundle/release/app-release.aab`
+5. **Upload to Google Play Console:**
+   - Go to **Testing → Closed testing → Create new release** and upload `app-release.aab`.
+   - Uploading a new `.aab` during Closed Testing does **not** reset the 14-day / 12-tester clock.
+   - **Optional quick USB test before uploading:** run `npm run install:debug:bundled` inside `mobile/` with your phone connected via USB to test the exact bundled client first.
 
 ### Play Store Compliance Checklist
 - **Privacy Policy URL** (publicly accessible HTTPS page).

@@ -40,8 +40,17 @@ $env:CAPACITOR_SERVER_URL = $ServerUrl
 $env:MOBILE_API_URL = $ServerUrl
 $env:CAPACITOR_MODE = if ($Remote) { "remote" } else { "bundled" }
 
+$gradleFile = Join-Path $androidDir "app\build.gradle"
+if (-not $env:MOBILE_APP_VERSION -and (Test-Path $gradleFile)) {
+    $gradleText = Get-Content $gradleFile -Raw
+    if ($gradleText -match 'versionName\s+"([^"]+)"') {
+        $env:MOBILE_APP_VERSION = $Matches[1]
+    }
+}
+
 Write-Host "Release build mode: $($env:CAPACITOR_MODE)"
 Write-Host "Target API URL: $ServerUrl"
+if ($env:MOBILE_APP_VERSION) { Write-Host "App versionName: $($env:MOBILE_APP_VERSION)" }
 
 Push-Location $mobileRoot
 try {
