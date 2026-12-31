@@ -62,8 +62,8 @@ export function detail(root,{p,spec,mat,ground}) {
   }
   // Side lights and transom make the dark central front door read in shadow.
   const entry=facade(cx,0,front);
-  entry.block(0,1.47,.056,2.50,2.64,.14,paint);
-  entry.panel(0,1.29,.14,1.48,2.23,dark);
+  entry.block(0,1.64,.056,2.50,2.44,.14,paint);
+  entry.panel(0,1.47,.14,1.48,2.08,dark);
   for(const sign of [-1,1]){
     entry.panel(sign*.951,1.41,.15,.26,1.72,lightGlass);
     for(const ty of [.81,1.43,1.99])entry.panel(sign*.951,ty,.16,.28,.055,paint);
@@ -71,8 +71,8 @@ export function detail(root,{p,spec,mat,ground}) {
     entry.panel(sign*.36,.78,.16,.57,.6,accent);
     entry.panel(sign*.36,.78,.17,.49,.5,dark);
   }
-  entry.panel(0,2.57,.14,2.19,.30,glass);
-  for(const u of [-.68,-.23,.23,.68])entry.panel(u,2.57,.155,.055,.30,paint);
+  entry.panel(0,2.67,.14,2.19,.26,glass);
+  for(const u of [-.68,-.23,.23,.68])entry.panel(u,2.67,.155,.055,.26,paint);
   entry.block(.49,1.23,.18,.09,.09,.10,gold);
   sash(cx,4.47,front,1.43,1.63,0,false,true);
   // A little wrought-iron reading balcony hangs under the tall colonnade.
@@ -97,14 +97,15 @@ export function detail(root,{p,spec,mat,ground}) {
   // Tall Tuscan portico on individual plinths. A single coherent prostyle
   // porch, rather than small columns pasted against a solid front wall.
   const pz=porch.z+porch.d/2;
-  box(cx,.24,porch.z,porch.w+.27,.40,porch.d+.28,bluestone);
-  for(let i=0;i<3;i++)box(cx,.08+i*.064,pz+.95-i*.29,4.36-i*.15,.13+i*.125,.35,relief);
-  for(const u of [-2.71,-.92,.92,2.71]){
-    box(cx+u,.53,pz-.095,.56,.27,.60,paint);
-    taper(cx+u,.65,pz-.095,.272,.234,.18,relief);
-    taper(cx+u,.83,pz-.095,.252,.209,4.51,paint,10);
-    taper(cx+u,5.31,pz-.095,.215,.30,.18,relief);
-    box(cx+u,5.54,pz-.095,.54,.16,.54,paint);
+  const slab=({x,z,w,d,top},tone)=>box(x,top/2,z,w,top,d,tone);
+  slab(spec.landing,bluestone);
+  for(const step of spec.steps)slab(step,relief);
+  for(const {x,z,w,d} of spec.columns){
+    box(x,.53,z,w,.27,d,paint);
+    taper(x,.65,z,.272,.234,.18,relief);
+    taper(x,.83,z,.252,.209,4.51,paint,10);
+    taper(x,5.31,z,.215,.30,.18,relief);
+    box(x,5.54,z,.54,.16,.54,paint);
   }
   box(cx,5.57,porch.z,porch.w+.22,.25,porch.d+.32,paint);
   box(cx,5.72,pz+.13,porch.w+.37,.105,.29,relief);
@@ -145,19 +146,18 @@ export function detail(root,{p,spec,mat,ground}) {
   const walk=ground(root,1.84,.045,8.15,cx,.032,8.39,mat("#a78470"));
   walk.name="Bluestone and brick front walk";
   walk.userData.keepPad=true;
-  for(const side of [-1,1]) {
-    const gx=cx+side*2.78,gz=7.56;
-    for(const ex of [-1,1])box(gx+ex*1.13,.28,gz,.32,.44,2.52,"#476a52");
-    for(const ez of [-1,1])box(gx,.28,gz+ez*1.12,1.99,.44,.32,"#52765a");
-    taper(gx,0.05,gz,.45,.34,.17,bluestone);
+  for(const {x:gx,z:gz} of spec.gardens) {
+    for(const ex of [-1,1])box(gx+ex*1.13,.25,gz,.32,.50,2.52,"#476a52");
+    for(const ez of [-1,1])box(gx,.25,gz+ez*1.12,1.99,.50,.32,"#52765a");
+    taper(gx,0,gz,.45,.34,.22,bluestone);
     taper(gx,.20,gz,.16,.175,.61,relief);
     taper(gx,.79,gz,.24,.47,.14,relief);
     taper(gx,.92,gz,.45,.39,.10,"#86aba9");
   }
   // A southern magnolia: wide layered canopy, cream cup flowers on the
   // periphery rather than confetti. Kept off the axis of the entrance.
-  const tx=-11.27,tz=5.36;
-  taper(tx,.07,tz,.23,.145,2.96,"#725c50",7);
+  const {x:tx,z:tz}=spec.tree;
+  taper(tx,0,tz,.23,.145,3.03,"#725c50",7);
   for(const [x,z,y,r,h] of [[0,.3,1.91,1.51,1.70],[-.91,-.08,2.51,1.39,1.66],[.96,-.22,2.45,1.28,1.49],[-.05,-.51,3.25,1.34,1.87]]){
     const x0=tx+x,z0=tz+z;
     const a=ring(x0,y,z0,r*.43,r*.4,8),b=ring(x0+.09,y+h*.35,z0+.07,r,r*.87,8);
@@ -171,12 +171,6 @@ export function detail(root,{p,spec,mat,ground}) {
     hull(ring(x,y,z,.06,.06,6),ring(x,y+.27,z+.04,.29,.235,6),"#ffeac3");
     face([[x-.22,y+.18,z+.14],[x+.17,y+.19,z+.17],[x+.31,y+.45,z+.13],[x+.04,y+.39,z+.17],[x-.16,y+.50,z+.12]],"#f6ebd1");
   }
-  // Rear lap pool and terrace can be read from the aerial game camera.
-  const py=-9.03;
-  box(cx,.09,py,9.6,.14,3.72,relief);
-  box(cx,.175,py,8.98,.05,3.10,"#40989b");
-  for(const xx of [-2.45,-1.06,1.10,2.45])
-    box(cx+xx,.207,py+.22,.72,.011,.027,"#a1d1c5");
   for(let i=0;i<batches.length;i++){
     const b=batches[i],geo=new THREE.BufferGeometry();
     for(const [k,v] of [["position",b.pos],["normal",b.nor],["color",b.rgb]])

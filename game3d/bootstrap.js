@@ -4,7 +4,7 @@ import { currentLanguage, translateStaticUi } from "../shared/ui-locale.js";
 import { bootText } from "./boot-copy.js";
 import { setLoadProgress, finishLoading, waitForFirstFrame } from "./loading.js";
 import { requireAuth } from "./auth.js";
-import { requestRegionMap } from "../shared/region-map-request.js";
+import { requestBundledRegionMap, requestRegionMap } from "../shared/region-map-request.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { prepareDevResume } from "./dev-resume.js";
 import { gameplayProfile } from "../shared/gameplay-profile.js";
@@ -12,8 +12,10 @@ import { gameplayProfile } from "../shared/gameplay-profile.js";
 function fetchMap(regionId) {
   performance.mark("tv:map-request-start");
   const config = window.__GAME_CONFIG__;
-  const baseUrl = (config?.missionStudioMount || isBundledCapacitorOrigin()) ? config?.apiUrl : undefined;
-  return requestRegionMap(regionId, { baseUrl }).then(result => {
+  const req = isBundledCapacitorOrigin()
+    ? requestBundledRegionMap(regionId, { apiUrl: config?.apiUrl })
+    : requestRegionMap(regionId, { baseUrl: config?.missionStudioMount ? config?.apiUrl : undefined });
+  return req.then(result => {
     performance.mark("tv:map-request-end");
     return result;
   });

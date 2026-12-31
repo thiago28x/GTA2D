@@ -226,6 +226,41 @@ function fenceBoxes(layer, fences, map) {
   }
 }
 
+function helipadTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#485057";
+  ctx.fillRect(0,0,256,256);
+  const random = makeSegmentRng([0,0],[256,256]);
+  for (let i=0; i<2600; i++) {
+    ctx.fillStyle = i%2 ? "#ffffff12" : "#0000001a";
+    ctx.fillRect(Math.floor(random()*256),Math.floor(random()*256),2,2);
+  }
+  ctx.translate(128,128);
+  ctx.strokeStyle = ctx.fillStyle = "#f7f4df";
+  ctx.lineWidth = 4;
+  for (let i=0; i<4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-68,-116);
+    ctx.lineTo(-116,-116);
+    ctx.lineTo(-116,-68);
+    ctx.stroke();
+    ctx.rotate(Math.PI/2);
+  }
+  ctx.fillRect(-43,-56,19,112);
+  ctx.fillRect(24,-56,19,112);
+  ctx.fillRect(-24,-10,48,20);
+  ctx.strokeStyle = "#ffbf32";
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(0,0,95,0,Math.PI*2);
+  ctx.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 // Keep intact authored models and their painted details wherever they fit.
 export function createGroundLayer(map, ground, { editor = false, deferDriveways = false } = {}) {
   const layer = new THREE.Group();
@@ -264,12 +299,30 @@ export function createGroundLayer(map, ground, { editor = false, deferDriveways 
     });
     const shapes = patches.flatMap(p => p.parts.map(polygonShape));
     const mesh = buildGradedCap(shapes,map,material);
+    if (first.helipad) {
+      // Project onto the clipped, graded pavement itself. Never stretch the
+      // circle to the remaining bounds or draw over a neighboring lot.
+      const {x,z,heading,size} = first.helipad;
+      const c = Math.cos(heading), s = Math.sin(heading);
+      const {position,uv} = mesh.geometry.attributes;
+      for (let i=0; i<position.count; i++) {
+        const dx = position.getX(i)-x, dz = position.getZ(i)-z;
+        uv.setXY(i, .5+(dx*c-dz*s)/size, .5+(dx*s+dz*c)/size);
+      }
+      material.color.set(0xffffff);
+      material.map = layer.userData.helipadTexture ??= helipadTexture();
+    }
     mesh.position.y = first.height + 0.025;
     for (const patch of patches) if (patch.source === "surface") surfaceMaterials.set(patch.objectId, material);
     return registerPatchMesh(mesh, patches);
   };
   const drivewayPatches = patches.filter(p => p.source === "driveway");
-  for (const group of groupPatchesByMaterialAndChunk(patches.filter(p => p.source !== "driveway"))) {
+  const flatPatches = [];
+  for (const patch of patches) {
+    if (patch.helipad) renderFlatPatchGroup({patches:[patch]});
+    else if (patch.source !== "driveway") flatPatches.push(patch);
+  }
+  for (const group of groupPatchesByMaterialAndChunk(flatPatches)) {
     renderFlatPatchGroup(group);
   }
   const updateDriveways = (padsByOwner, gradeMap = map) => {
@@ -319,6 +372,7 @@ export function disposeGroundLayer(layer) {
     if (mesh.isInstancedMesh) mesh.dispose();
   }
   layer.userData.foundationTexture?.dispose();
+  layer.userData.helipadTexture?.dispose();
   for (const tex of layer.userData.hedgeTextures || []) tex.dispose();
 }
 

@@ -341,6 +341,10 @@ function furnishCollider(p) {
   return {x:p.x,z:p.z,rotY,halfW,halfD,body:{halfW,halfD,offsetZ:0}};
 }
 
+export function homePlanColliders(walls, props) {
+  return [...walls.map(wallCollider), ...props.map(furnishCollider).filter(Boolean)];
+}
+
 // Authored floor zones are intersected with the actual habitable polygon;
 // no finish patch ever paints across the garage or porch. These named
 // room footprints can also be consumed by future house storage systems.
@@ -514,7 +518,7 @@ export const HOME_INTERIOR_PLANS = Object.freeze(Object.fromEntries(Object.entri
   const exteriorEntry={x:entry[0],z:entry[1],...(def.approachZ?{approachZ:def.approachZ}:{})};
   const spawn={x:entry[0],z:entry[1]-.89,heading:pi};
   const exit={x:entry[0],z:entry[1]-.23,radius:.94};
-  const colliders=[...geometry.walls.map(wallCollider),...props.map(furnishCollider).filter(Boolean)];
+  const colliders=homePlanColliders(geometry.walls,props);
   const frame=bounds(floors.flatMap(p=>p.polygon));
   return [preset,Object.freeze({
     label:def.label,width:frame.w,depth:frame.d,centerX:frame.x,centerZ:frame.z,

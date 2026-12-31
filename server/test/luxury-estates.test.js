@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { curatedHomePalettes, seedCuratedHome, withBuildingProps } from "../../buildings3d/building-options.js";
 import { detailHouseRecipe } from "../../buildings3d/house-details.js";
+import { HOME_LISTINGS } from "../../shared/home-listings.js";
+import { mapAssetCategory } from "../../shared/map-asset-catalog.js";
 import { PRESETS } from "../../buildings3d/recipes.js";
 import { getAssetApproxSize, getBuildingPartColliders } from "../../shared/island-layout.js";
 import { resolveMapGround } from "../../shared/ground-resolver.js";
@@ -58,12 +60,18 @@ for (const id of estates) {
   });
 }
 
-test("the original five mansion presets keep their legacy footprint and colors", () => {
+test("retired mansion models leave the catalogs while named luxury estates remain available", () => {
   for (const variant of legacy) {
-    const recipe = PRESETS[`mansion_${variant}`];
-    expect(luxuryEstateSpec(recipe)).toBeUndefined();
-    expect(curatedHomePalettes(recipe)).toBeUndefined();
-    expect(seedCuratedHome(recipe,103)).toBe(recipe);
-    expect(getAssetApproxSize(`house:mansion_${variant}`).bodyParts).toBeUndefined();
+    const id = `mansion_${variant}`;
+    expect(PRESETS[id]).toBeUndefined();
+    expect(mapAssetCategory(`house:${id}`)).toBeNull();
+    expect(mapAssetCategory(`house:detailed_${id}`)).toBeNull();
+    expect(HOME_LISTINGS.some(home => home.id === id)).toBe(false);
+  }
+  for (const design of estates) {
+    const id = `mansion_${design}`;
+    expect(luxuryEstateSpec(PRESETS[id])).toBeDefined();
+    expect(mapAssetCategory(`house:${id}`)).toBe("building");
+    expect(HOME_LISTINGS.some(home => home.id === id)).toBe(true);
   }
 });

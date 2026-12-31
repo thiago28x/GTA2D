@@ -40,6 +40,7 @@ import { createFeatureRequestRoutes } from "./http/feature-request-routes.js";
 import { createGarageRoutes } from "./http/garage-routes.js";
 import { createFriendRoutes } from "./http/friend-routes.js";
 import { createPlayerRoutes } from "./http/player-routes.js";
+import { createClientErrorRoutes, createClientErrorStore } from "./http/client-error-routes.js";
 import { createEmailRoutes } from "./http/email-routes.js";
 import { createVehicleOwnershipService } from "./services/vehicle-ownership-service.js";
 import { createLeaderboardService } from "./services/leaderboard-service.js";
@@ -681,8 +682,12 @@ export async function createGameServer(overrides = {}) {
   const authRoutes = createAuthRoutes({ auth, kickPlayer, revokeSessionTransports });
   const remoteAdmin = createRemoteAdmin({ googleClientId: config.googleClientId, store,
     adminEmails: config.adminEmails, verify: overrides.verifyAdminGoogleToken });
+  const clientErrorStore = createClientErrorStore({
+    logFile: overrides.clientErrorLogFile !== undefined ? overrides.clientErrorLogFile : resolve(ROOT, "logs", "client-errors.jsonl"),
+  });
   const adminRoutes = createAdminRoutes({
     auth, store, online, kickPlayer,
+    getClientErrors: (opts) => clientErrorStore.summary(opts),
     allowLocalUserDeletion: Boolean(localDev && config.devMode && !config.trustProxy && process.env.NODE_ENV !== "production"),
     removeChatMessage(id) {
       for (const {ws} of sockets.values()) {
@@ -806,6 +811,12 @@ export async function createGameServer(overrides = {}) {
     auth: gameAuth, store, roomRegistry, getPresence, getArrivalAccess, notifyLobbyPlayer, hasLobbyConnection,
   });
   const playerRoutes = createPlayerRoutes({ auth, store, getPresence });
+  const clientErrorRoutes = createClientErrorRoutes({
+    auth,
+    errorStore: clientErrorStore,
+    mapsDir: resolve(ROOT, "data/island-maps"),
+    reviewMap,
+  });
   const emailRoutes = createEmailRoutes({ store });
   const wsMsgLimit = 120; // messages per second per socket
   const chatSafety = createChatSafety(store, sockets);
@@ -1139,6 +1150,7 @@ export async function createGameServer(overrides = {}) {
           (await garageRoutes(req, url, cors)) ||
           (await friendRoutes(req, url, cors)) ||
           (await emailRoutes(req, url, cors)) ||
+          (await clientErrorRoutes(req, url, cors, ip)) ||
           (await playerRoutes(req, url, cors));
         if (res) return res;
       } catch (e) {

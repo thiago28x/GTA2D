@@ -1,3 +1,4 @@
+import { BEACH_WALKERS, CLASSIC_BEACH_WALKERS } from "./beach-walkers.js";
 import { roomAmbientHabitats } from "./ambient-life-habitats.js";
 import { nearestAmbientBench, BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
 import { createAmbientLife } from "./ambient-life.js";
@@ -55,7 +56,6 @@ const DODGE_DELAY = 0.3;
 
 const POLICE_PRESET_IDS = ["police_officer", "police_sgt"];
 
-const BEACH_WALKERS = ["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"];
 const BEACH_JOGGERS = ["beach_surfer", "swimmer_max"];
 
 const SLOW_WALKER_PRESET_IDS = new Set([
@@ -116,7 +116,7 @@ const CIVILIAN_PRESET_IDS = [
   "neon_club",
   "modelo_fashion",
   "shorts_casa",
-  ...BEACH_WALKERS,
+  ...CLASSIC_BEACH_WALKERS,
 ];
 
 const NON_DRIVING_VEHICLE_CATEGORIES = new Set(["aircraft", "watercraft"]);
@@ -1500,9 +1500,11 @@ export class NpcManager {
         const points = route.slice(start, end + 1);
         start = end + 1;
         const jogger = i % 4 === 2;
+        // Keep the saved relationship key independent of the expanded wardrobe.
+        const identity = jogger ? null : CLASSIC_BEACH_WALKERS[walkers % CLASSIC_BEACH_WALKERS.length];
         const presetId = jogger ? BEACH_JOGGERS[joggers++ % BEACH_JOGGERS.length]
           : BEACH_WALKERS[walkers++ % BEACH_WALKERS.length];
-        this._spawnBeachVisitor(points, presetId);
+        this._spawnBeachVisitor(points, presetId, identity);
       }
     }
     return routes;
@@ -1520,7 +1522,7 @@ export class NpcManager {
     return this.ambientLife;
   }
 
-  _spawnBeachVisitor(points, presetId) {
+  _spawnBeachVisitor(points, presetId, identity) {
     if(points.length<3)return;
     const index = 1 + Math.floor(this.rng() * (points.length - 2));
     const direction = this.rng() < .5 ? -1 : 1;
@@ -1528,15 +1530,15 @@ export class NpcManager {
     const anchor = points[0];
     const companionSlot = "shore:" + anchor.x.toFixed(2) + "," + anchor.z.toFixed(2);
     if(this.authoredPlan.people.some(p=>Math.hypot(p.x-x,p.z-z)<2))return;
-    const npc = this.spawnNpc({ presetId, routineId: "beach", x, z, companionSlot });
+    const npc = this.spawnNpc({ presetId, routineId: "beach", x, z, companionSlot, companionPresetId: identity });
     const next = index + direction;
     const jogger = BEACH_JOGGERS.includes(presetId);
-    npc.routineState = { points, next, direction, jogger, running: jogger, walkSpeed: pickNpcWalkSpeed(presetId, this.rng, 1.25) };
+    npc.routineState = { points, identity, next, direction, jogger, running: jogger, walkSpeed: pickNpcWalkSpeed(presetId, this.rng, 1.25) };
     npc.heading = Math.atan2(points[next].x - x, points[next].z - z);
     npc.pose = jogger ? "run" : "walk";
   }
 
-  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null, allowWater = false, companionSlot = null } = {}) {
+  spawnNpc({ presetId, routineId = "stroll", x = 0, z = 0, homePause = false, vehicleId = null, allowWater = false, companionSlot = null, companionPresetId = null } = {}) {
     // Never load an NPC into water (map edits can strand authored or
     // vehicle-relative spawn points): relocate to a random street.
     // allowWater is only for a shot-down boat rider's body.
@@ -1561,7 +1563,7 @@ export class NpcManager {
       reaction: null, // { type: "dodge" | "panic", timer, dirX, dirZ }
       homePause,
     };
-    const companion = companionForCivilian(this.map,companionSlot,npc.presetId);
+    const companion = companionForCivilian(this.map,companionSlot,companionPresetId ?? npc.presetId);
     if (companion) {
       npc.companionId = companion.id;
       npc.civilianCompanion = true;
@@ -1923,9 +1925,9 @@ export class NpcManager {
     // Repopulate a vacated stretch once it is out of view for everyone (daytime only).
     if (!this.nightWorkersSpawned) {
       for (let i = this.beachVacancies.length - 1; i >= 0; i--) {
-        const { points, presetId } = this.beachVacancies[i];
+        const { points, presetId, identity } = this.beachVacancies[i];
         if (observers.some(p => points.some(q => dist2D(p.x, p.z, q.x, q.z) < 68))) continue;
-        this._spawnBeachVisitor(points, presetId);
+        this._spawnBeachVisitor(points, presetId, identity);
         this.beachVacancies.splice(i, 1);
       }
     }
@@ -1976,6 +1978,7 @@ export class NpcManager {
           if (npc.routineId === "beach") {
             this.beachVacancies.push({
               points: npc.routineState.points,
+              identity: npc.routineState.identity,
               presetId: npc._dayPresetId || npc.presetId,
             });
           }

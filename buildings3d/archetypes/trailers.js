@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { createCampfireFX } from "./campfire.js";
+import { CAMPFIRE } from "../../shared/vice-key-landmark-lights.js";
 import { createGroundPad, createWorldBox } from "../geometry.js";
 // Outdoor parking is added from the shared placed-trailer geometry.
 import { createPixelMaterial } from "../textures.js";
@@ -144,14 +146,16 @@ function awning(g, detail, x, y, z, w, color = "#2e8a94", depth = 1.5) {
   }
   return a;
 }
-function stringLights(g, a, b, sag = 0.35) {
+function stringLights(g, a, b, sag = 0.35, lit = false) {
   const cols = ["#ffd76a", "#ff8ab0", "#6ad8ff", "#9ae86a"];
+  const bulbs = cols.map(color => lit ? campGlow(color, 2) : M(color));
+  const wire = M("#2c2c30");
   let prev = null;
   for (let i = 0; i <= 10; i++) {
     const t = i / 10;
     const p = V(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * sag, a.z + (b.z - a.z) * t);
-    if (prev) beam(g, prev, p, 0.015, M("#2c2c30"));
-    if (i > 0 && i < 10) ball(g, 0.055, M(cols[i % 4]), p.x, p.y - 0.07, p.z);
+    if (prev) beam(g, prev, p, 0.015, wire);
+    if (i > 0 && i < 10) ball(g, 0.055, bulbs[i % 4], p.x, p.y - (lit ? .05 : .07), p.z);
     prev = p;
   }
 }
@@ -547,65 +551,174 @@ function containerHome(g, detail, metal, prop, v) {
   prop("stringLights", () => stringLights(detail, V(-4.1, 3.05, 2.75), V(3.1, 3.05, 2.75), 0.4));
 }
 
+function campGlow(color, intensity) {
+  const mat = createPixelMaterial(color, { emissive: color, emissiveIntensity: 0 });
+  mat.userData.nightGlow = { intensity };
+  return mat;
+}
+
+function domeTent(g, color) {
+  // The doorway and fly are panels of the dome itself. Keep the poles on
+  // the same meridians, including where the fabric curves over the crown.
+  const tent = new THREE.Group();
+  tent.position.set(2.9, 0, 1.6);
+  tent.rotation.y = -0.38;
+  g.add(tent);
+  const rings = [[1.35, 0], [1.35, .14], [1.26, .48], [1.02, .81], [.61, 1.04], [0, 1.16]];
+  const point = (i, j) => {
+    const [r, y] = rings[j], a = i * Math.PI / 8;
+    return V(r * Math.sin(a), y, r * Math.cos(a));
+  };
+  const positions = [], colors = [];
+  const canvas = new THREE.Color(color), hem = canvas.clone().multiplyScalar(.43);
+  const shade = new THREE.Color("#392e34"), flap = new THREE.Color("#f3d59a");
+  function face(a, b, c, paint) {
+    for (const p of [a, b, c]) {
+      positions.push(p.x, p.y, p.z);
+      colors.push(paint.r, paint.g, paint.b);
+    }
+  }
+  for (let i = -8; i < 8; i++) {
+    for (let j = 0; j < rings.length - 1; j++) {
+      const a = point(i,j), b = point(i+1,j), c = point(i+1,j+1), d = point(i,j+1);
+      const door = (i === -1 || i === 0) && j < 4;
+      const paint = j === 0 || j === 4 ? hem : door ? shade : canvas;
+      if (door && j === 3) {
+        face(a, b, i === 0 ? d : c, shade);
+        if (i === 0) face(b, c, d, flap);
+        else face(a, c, d, flap);
+      } else {
+        face(a, b, c, paint);
+        if (j < 4) face(a, c, d, paint);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, createPixelMaterial("#ffffff", { vertexColors: true }));
+  mesh.castShadow = mesh.receiveShadow = true;
+  tent.add(mesh);
+  const poles = M("#52483b"), piping = M("#ffe3aa");
+  for (const i of [-6, -2, 2, 6]) {
+    for (let j = 0; j < 5; j++) beam(tent, point(i,j), point(i,j+1), .022, poles);
+  }
+  for (const i of [-1, 1]) {
+    beam(tent, point(i,1), point(i,2), .037, piping);
+    beam(tent, point(i,2), point(i,3), .037, piping);
+    beam(tent, point(i,3), point(0,4), .037, piping);
+  }
+}
+
+function firePit(g) {
+  const { x, z } = CAMPFIRE;
+  const stone = M("#89807a"), bark = M("#523523"), cut = M("#be8a54");
+  cyl(g, .49, .51, .1, M("#362e2e"), x, .07, z, 12);
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5;
+    ball(g, .18, stone, x + Math.cos(a) * .55, .115, z + Math.sin(a) * .55, 1, .66 + (i % 3) * .09, 1);
+  }
+  for (const side of [-1, 1]) {
+    beam(g, V(x-.39,.19,z+side*.18), V(x+.39,.19,z+side*.18), .086, bark);
+    beam(g, V(x+side*.17,.33,z-.36), V(x+side*.17,.33,z+.36), .078, bark);
+    for (const end of [-1, 1]) {
+      cyl(g,.061,.061,.012,cut,x+end*.39,.19,z+side*.18,7,0,Math.PI/2);
+      cyl(g,.055,.055,.012,cut,x+side*.17,.33,z+end*.36,7,Math.PI/2);
+    }
+  }
+  const flames = createCampfireFX();
+  flames.position.set(x, .29, z);
+  g.add(flames);
+}
+
 function teardropCamp(g, detail, metal, prop, v) {
   lot(g, detail, v, { padW: 6.5, padD: 4.2, rigW: 4.2, rigD: 2.2, rigZ: -0.9, doorX: -1.6, doorZ: 0.9, driveX: -2.0, frontZ: 3.6 });
   // A visibly tapered galley end, with aluminum roof and varied two-tone paint.
   const cream = metal(v.siding[0], v.siding[1], { repeat: 1, aluminum: true });
   const chrome = metal(v.roof[0], v.roof[1], { repeat: 1, aluminum: true });
-  trailerShell(g, [[-3.25, 0.74, 1.43, 0.83], [-2.88, 0.67, 1.99, 0.91], [-2.14, 0.59, 2.26, 0.95],
-    [-1.15, 0.59, 2.27, 0.95], [-0.53, 0.65, 2.04, 0.92], [-0.10, 0.76, 1.56, 0.80]], -0.9, cream, chrome);
-  box(g, 2.74, 0.24, 1.84, M(v.stripe), -1.69, 0.86, -0.9);
+  trailerShell(g, [[-3.25, .74, 1.43, .83], [-2.88, .67, 1.99, .95], [-2.14, .59, 2.26, .95],
+    [-1.15, .59, 2.27, .95], [-.58, .65, 2.04, .95], [-.1, .76, 1.56, .8]], -.9, cream, chrome);
+  const frame = M("#393d43"), trim = M("#c7c6b7"), paint = M(v.stripe);
+  box(g, 2.76, .14, 1.42, frame, -1.7, .59, -.9);
+  cyl(g, .082, .082, 2.16, frame, -2.54, .36, -.9, 8, Math.PI / 2);
   for (const side of [-1, 1]) {
-    rib(g, -1.65, 2.75, -0.9 + side * 0.924, 1.016);
-    trailerWindow(g, detail, -1.04, 1.52, -0.9 + side * 0.965, 0.56, 0.45, side === 1 ? 0 : Math.PI, "#aa8f69");
+    const wall = -.9 + side * .95, tire = -.9 + side * 1.07;
+    box(g, 2.29, .2, .025, paint, -1.73, .957, wall);
+    box(g, 2.29, .033, .03, trim, -1.73, 1.08, wall);
+    trailerWindow(g, detail, -1.03, 1.46, wall + side*.013, .56, .45, side === 1 ? 0 : Math.PI, "#aa8f69");
+    cyl(g, .33, .33, .22, M("#23252b"), -2.54, .35, tire, 16, Math.PI/2);
+    cyl(g, .19, .19, .235, trim, -2.54, .35, tire, 12, Math.PI/2);
+    cyl(detail, .104, .104, .25, paint, -2.54, .35, tire, 10, Math.PI/2);
+    const fender = new THREE.Mesh(new THREE.TorusGeometry(.37, .052, 5, 12, Math.PI), paint);
+    fender.position.set(-2.54, .35, tire);
+    fender.scale.z = 3.1;
+    fender.castShadow = true;
+    g.add(fender);
+    box(detail, .05, .095, .19, M("#bb4136"), -3.41, .88, -.9 + side*.61);
   }
-  trailerDoor(g, detail, -2.02, 1.31, 0.067, v.door, 0, 0.61, 1.23);
-  roofHatch(detail, -1.3, 2.128, -0.9);
-  wheel(g, -1.9, 0.18, 0.34); wheel(g, -1.9, -1.98, 0.34);
-  beam(g, V(0.1, 0.62, -1.5), V(1.5, 0.45, -0.9), 0.05, M("#3a3e46"));
-  beam(g, V(0.1, 0.62, -0.3), V(1.5, 0.45, -0.9), 0.05, M("#3a3e46"));
-  cyl(g, 0.04, 0.04, 0.5, M("#8a929c"), 1.35, 0.25, -0.9, 6);
+  trailerDoor(g, detail, -1.81, 1.31, .072, v.door, 0, .57, 1.16);
+  box(g, .62, .085, .46, frame, -1.81, .37, .24);
+  box(g, .57, .04, .33, trim, -1.81, .43, .29);
+  for (const x of [-2.03,-1.59]) beam(g, V(x,.38,.19), V(x,.57,-.25), .038, frame);
+  roofHatch(detail, -1.64, 2.2, -.9);
+  // The drawbar passes under the nose and lands on both chassis rails.
+  for (const z of [-1.51, -.29]) beam(g, V(-.57,.575,z), V(1.5,.45,-.9), .065, frame);
+  box(g, .34, .135, .16, trim, 1.55, .45, -.9);
+  cyl(g, .048, .048, .54, trim, 1.31, .29, -.9, 8);
+  cyl(g, .14, .14, .055, frame, 1.31, .035, -.9, 8);
+  // A little enamel gas bottle strapped to the tongue.
+  box(g, .43, .06, .94, frame, .31, .58, -.9);
+  cyl(g,.19,.19,.4,trim,.31,.81,-.9,10);
+  cyl(g,.11,.19,.09,trim,.31,1.055,-.9,10);
+  cyl(g,.085,.085,.09,frame,.31,1.14,-.9,8);
+  cyl(g,.194,.194,.071,paint,.31,.86,-.9,10);
+  // Winged badge on the nose.
+  box(detail,.032,.047,.64,paint,-.09,1.316,-.9);
+  box(detail,.032,.026,.43,paint,-.09,1.251,-.9);
+  cyl(detail,.092,.092,.045,trim,-.064,1.3,-.9,10,0,Math.PI/2);
+  cyl(detail,.062,.062,.05,paint,-.056,1.3,-.9,10,0,Math.PI/2);
   // rear galley hatch open, hinged at the top rear edge with struts
   const hatch = box(g, 1.02, 0.07, 1.64, M("#b6b4a0"), -3.41, 1.93, -0.9);
   hatch.rotation.z = -0.14;
   box(g, 0.49, 0.65, 1.58, M("#876d51"), -3.15, 0.98, -0.9);
   box(g, 0.59, 0.09, 1.64, M("#aea28a"), -3.28, 1.31, -0.9);
-  box(detail, 0.20, 0.16, 0.3, M("#867555"), -3.42, 1.415, -1.42);
-  box(detail, 0.26, 0.057, 0.37, M("#605b47"), -3.36, 1.393, -0.58);
+  // Two chipped enamel cups by the stove.
+  for (const [z, enamel] of [[-1.44,paint],[-1.23,trim]]) {
+    cyl(detail,.075,.063,.135,enamel,-3.42,1.42,z,8);
+    cyl(detail,.059,.059,.01,frame,-3.42,1.486,z,8);
+  }
+  box(detail, 0.26, 0.057, 0.37, M("#605b47"), -3.36, 1.38, -0.58);
   for (const hz of [-1.55, -0.25]) {
     beam(g, V(-3.25, 1.35, hz), V(-3.85, 1.97, hz), 0.025, M("#5a626e"));
   }
-  // dome tent
-  const tent = new THREE.Mesh(
-    new THREE.SphereGeometry(1.35, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-    M(v.tent)
-  );
-  tent.position.set(2.9, 0.12, 1.6);
-  tent.scale.set(1, 0.78, 1);
-  tent.castShadow = true;
-  g.add(tent);
-  box(g, 0.75, 0.95, 0.08, M("#7a3a14"), 2.9, 0.58, 2.86);
-  cyl(g, 0.03, 0.03, 2.15, M("#5a626e"), 2.9, 1.02, 1.6, 6, 0, Math.PI / 2);
-  // campfire
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    ball(g, 0.17, M("#8a8a8a"), 0.4 + Math.cos(a) * 0.55, 0.2, 2.3 + Math.sin(a) * 0.55, 1, 0.75, 1);
+  for (const z of [-1.28, -.52]) {
+    box(detail, .035, .43, .69, M("#aa8760"), -3.4, 1.01, z);
+    box(detail, .055, .043, .21, trim, -3.42, 1.13, z);
   }
-  for (let i = 0; i < 3; i++) {
-    cyl(g, 0.07, 0.07, 0.8, M("#6e4526"), 0.4, 0.24, 2.3, 7, Math.PI / 2, i * 1.05);
+  domeTent(g, v.tent);
+  firePit(g);
+  // These shared props normally sit on a raised slab. Here the camp
+  // furniture stands on the ground, even on lots with a pad under the rig.
+  function onGround(key, parent, build) {
+    prop(key, () => {
+      const first = parent.children.length;
+      build();
+      for (let i = first; i < parent.children.length; i++) parent.children[i].position.y -= .09;
+    });
   }
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 10), M("#f08a1c"));
-  flame.position.set(0.4, 0.68, 2.3); flame.castShadow = true; g.add(flame);
-  const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.55, 10), M("#ffd76a"));
-  flame2.position.set(0.4, 0.72, 2.3); g.add(flame2);
-  prop("lawnChair", () => lawnChair(g, -0.75, 2.5, 1.1, v.chair1));
-  prop("lawnChair", () => lawnChair(g, 1.55, 2.9, -2.2, v.chair2));
-  prop("cooler", () => cooler(detail, -0.5, 1.55, 0.5, v.cooler));
-  prop("flamingoOrnament", () => place(detail, createFlamingoOrnament(), -3.9, 1.7, 0.5));
-  prop("clothesline", () => clothesline(g, -3.4, -3.3, 2.2, 0.15));
-  prop("tireStack", () => tireStack(detail, 4.3, -1.9, 2));
-  prop("mailbox", () => mailbox(detail, -4.7, 3.7));
-  prop("stringLights", () => stringLights(detail, V(-2.85, 2.0, 0.09), V(-0.15, 1.95, 0.09), 0.13));
+  onGround("lawnChair", g, () => lawnChair(g, -.81, 2.49, 1.68, v.chair1));
+  onGround("lawnChair", g, () => lawnChair(g, 1.49, 2.83, -2.02, v.chair2));
+  onGround("cooler", detail, () => cooler(detail, -0.5, 1.55, 0.5, v.cooler));
+  onGround("flamingoOrnament", detail, () => place(detail, createFlamingoOrnament(), -3.9, 1.7, 0.5));
+  onGround("clothesline", g, () => clothesline(g, -3.4, -3.3, 2.2, 0.15));
+  onGround("tireStack", detail, () => tireStack(detail, 4.3, -1.9, 2));
+  onGround("mailbox", detail, () => mailbox(detail, -4.7, 3.7));
+  prop("stringLights", () => {
+    const a = V(-2.72, 2.07, .18), b = V(-.67, 2.07, .18);
+    for (const end of [a,b]) beam(detail, V(end.x,1.75,-.015), end, .023, frame);
+    stringLights(detail, a, b, .067, true);
+  });
 }
 
 const VARIANTS = { singleWide, doubleWide, gulfstream, airstream, classC, container: containerHome, teardrop: teardropCamp };

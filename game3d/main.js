@@ -1,3 +1,4 @@
+import { BEACH_WALKERS } from "../shared/beach-walkers.js";
 import { AMBIENT_LIFE_HEARING, AMBIENT_LIFE_LINE_EVENT, ambientLineText } from "../shared/ambient-life-lines.js";
 import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
@@ -34,6 +35,7 @@ import {
 } from "../shared/island-math.js";
 import { DEFAULT_REGION_ID, getRegion } from "../shared/regions.js";
 import { fetchRegionMap } from "../shared/island-map-schema.js";
+import { requestRegionMap } from "../shared/region-map-request.js";
 import { districtAt, ZONE_BY_ID } from "../shared/island-zones.js";
 import { getRoadLayout } from "../shared/road-furniture.js";
 import { createFerrisAnimation } from "../buildings3d/ferris-wheel.js";
@@ -158,7 +160,7 @@ import { npcLabelForPreset, pickNpcLine } from "../shared/npc-lines.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, syncNamedNpcNameTags, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
-import { isInteriorEnterable } from "../shared/platform-runtime.js";
+import { isBundledCapacitorOrigin, isInteriorEnterable } from "../shared/platform-runtime.js";
 import { createGarageUI } from "./garage-ui.js";
 import { createCollectorGarageUI } from "./collector-garage-ui.js";
 import { extractCustomsFromMap, extractDealershipsFromMap, extractGaragesFromMap } from "../shared/vehicle-ownership.js";
@@ -465,6 +467,7 @@ const inWakeUpBroke = inDocksidePlaytest && (gameConfig.wakeUpBroke === true || 
 setLoadProgress(38, "Loading ${name}...", { name: activeRegion.name });
 const baseRegionMap = await fetchRegionMap(activeRegionId, {
   request: window.__GAME_MAP_LOADING__,
+  fallbackRequest: isBundledCapacitorOrigin() ? () => requestRegionMap(activeRegionId) : undefined,
   strict: true,
 });
 const regionMap = inLiveViceKeyStory ? withTravisOpeningAssets(baseRegionMap) : baseRegionMap;
@@ -2069,13 +2072,17 @@ const wakeIntro = wakeLayout ? createWakeIntro({
   replayable: inMissionStudio,
   ground: (x, z) => surfaceHeight(x, z, regionMap),
   // Reuse the driving SFX: locked-wheel screech into Codex's crash recipe.
+  prepareAudio: () => { ensureAudio(); },
   brakeSfx: () => {
+    // A suspended context would queue the cue and play it out of sync on a later click.
+    if (ensureAudio()?.state !== "running") return;
     sfxNoise({ dur: .85, vol: .12, filterType: "bandpass", freq: 1150, freqEnd: 720, q: 9 });
     sfxBrakeSqueal();
   },
-  impactSfx: () => { sfxCrash(1); sfxScrape(); },
-  audioReady: () => !(window.AudioContext || window.webkitAudioContext)
-    || audioCtx?.state === "running",
+  impactSfx: () => {
+    if (ensureAudio()?.state !== "running") return;
+    sfxCrash(1); sfxScrape();
+  },
   clearInput: clearGameplayInput,
 }) : null;
 const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
@@ -2326,7 +2333,7 @@ function nearestAmbientNpc(maxDist = NPC_SPEECH_PRIMARY_RADIUS) {
   return best;
 }
 
-const BEACH_GIRL_PRESETS = new Set(["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"]);
+const BEACH_GIRL_PRESETS = new Set(BEACH_WALKERS);
 
 let lastStreetNpcId = null, lastStreetLine = null;
 let pendingStreetTalk = null;
@@ -6093,7 +6100,10 @@ function tick(now) {
     ? touchWalkInput(input, touchStick, touchSprintHeld) : input;
   let vehicleControls = input;
   let guideRoad = false;
-  if (activeVehicle) {
+  if (activeVehicle && islandMap.open && usesTouchRoadControls(activeVehicle.spec)) {
+    vehicleControls = { mapStop: true };
+    if (roadAssistState.car) Object.assign(roadAssistState, createTouchRoadState());
+  } else if (activeVehicle) {
     if ((!isTouchDevice || touchMode === "road") && usesTouchRoadControls(activeVehicle.spec)) {
       const braking = input.brake || (isTouchDevice ? touchPedals.brake : input.down);
       const normalDrive = touchOwner === "game" && !interiorState && !handoffScene &&

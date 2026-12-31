@@ -56,20 +56,21 @@ export function buildMotorYacht(body, ctx, yachtId) {
   }
   const stations = [
     [-.92,.78,.05,.015],[-.78,.94,.015,0],[-.46,1,.01,0],
-    [.10,1,.018,.015],[.50,.91,.13,.06],[.76,.67,.32,.16],[.92,.34,.57,.28],[1,.025,.85,.40],
+    [.10,1,.018,.015],[.50,.91,.13,.06],[.76,.67,.32,.16],[.92,.34,.47,.28],[1,.025,.59,.40],
   ].map(([x,w,k,s])=>[x*a,w*b,k,deck+s]);
   // Ring orientation has outward facing normals as x increases (top strip is cream).
   const rings=stations.map(([x,w,k,y])=>[
-    [x,y,-w],[x,y,w],[x,line+.13+(y-deck)*.76,w*.98],
+    [x,y,-w*.94],[x,y,w*.94],[x,y-.036,w],[x,y-.078,w],
+    [x,line+.13+(y-deck)*.76,w*.98],
     [x,line+.034+(y-deck)*.58,w*.965],[x,line-.10+(y-deck)*.48,w*.865],
     [x,k,w*.47],[x,k-.018,0],[x,k,-w*.47],
     [x,line-.10+(y-deck)*.48,-w*.865],[x,line+.034+(y-deck)*.58,-w*.965],
-    [x,line+.13+(y-deck)*.76,-w*.98],
+    [x,line+.13+(y-deck)*.76,-w*.98],[x,y-.078,-w],[x,y-.036,-w],
   ]);
   // Alt palette colors paint the whole hull side (default keeps the cream
   // hull with its thin navy stripe); cabin/deck stay cream either way.
   const hullSide = ctx.color ? paint : cream;
-  loft(rings,[cream,hullSide,paint,foam,"#283747","#202b38","#202b38","#283747",foam,paint,hullSide]);
+  loft(rings,[cream,cream,blue,hullSide,paint,foam,"#283747","#202b38","#202b38","#283747",foam,paint,hullSide,blue,cream]);
   // Overhanging teak-planked swim platform and aft cockpit are visible from above.
   box(creamShade,-.923*a,deck-.145,0,.151*a,.13,1.46*b);
   box(teak,-.923*a,deck-.072,0,.145*a,.025,1.37*b);
@@ -90,13 +91,26 @@ export function buildMotorYacht(body, ctx, yachtId) {
     ]);
     loft(solid,[cream,creamShade,creamShade,creamShade]);
   }
-  function band(rows,s,color=blue) {
-    const ps=rows.map(([x,lo,hi,w,upper])=>[[x,lo,s*(w+.013)],[x,hi,s*(upper+.013)]]);
-    for(let i=1;i<ps.length;i++) {
-      if(ps[i][0][0]-ps[i-1][0][0]<.05) continue;
-      const [A,B]=ps[i-1],[D,C]=ps[i];
-      if(s>0) quad(color,A,B,C,D); else quad(color,D,C,B,A);
+  // Cut the window ribbon into the cabin sections. All four belt lines
+  // meet at each station, including the turn into the sloped windshield.
+  function glazedCabin(rows) {
+    const rings = rows.map(([x,lo,hi,w,upper])=>{
+      const side = [1,.84,.42,0].map(t=>[x,lo+(hi-lo)*t,w+(upper-w)*t]);
+      return [...side,...side.slice().reverse().map(([x,y,z])=>[x,y,-z])];
+    });
+    for(let i=1;i<rings.length;i++) {
+      const left=rings[i-1], right=rings[i];
+      for(let k=0;k<8;k++) {
+        const n=(k+1)%8;
+        const pane=(k===1 || k===5) && i>1 && i<rings.length-1;
+        quad(k===7 ? cream : pane ? blue : creamShade,left[k],left[n],right[n],right[k]);
+      }
+      if(i>1 && i<rings.length-1) {
+        hose(chrome,right[1],right[2],.018);
+        hose(chrome,right[5],right[6],.018);
+      }
     }
+    for(const end of [rings[0],rings.at(-1)]) quad(cream,end[0],end[3],end[4],end[7]);
   }
   function seats(y,x,z,sw) {
     box(creamShade,x-.06,y-.17,z,.36,.32,sw*.79);
@@ -111,15 +125,10 @@ export function buildMotorYacht(body, ctx, yachtId) {
     hose(chrome,[x,y,z-.10],[x,y,z+.10],.017);
   }
   if(!large) {
-    const rows=[
-      [.10,deck+.035,1.41,.79,.61],[.73,deck+.04,1.48,.84,.67],
-      [1.48,deck+.07,1.37,.75,.61],[2.13,deck+.12,1.23,.51,.39],
-    ];
-    cabin(rows);
-    for(const s of [-1,1]) {
-      band([[.27,1.135,1.32,.734,.672],[.71,1.155,1.35,.799,.716],[1.18,1.18,1.34,.731,.643],[1.61,1.18,1.27,.664,.570]],s);
-      hose(creamShade,[.92,1.16,s*.763],[.92,1.336,s*.705],.018);
-    }
+    glazedCabin([
+      [.10,deck,1.41,.79,.61],[.26,deck,1.43,.803,.625],[.88,deck,1.48,.84,.67],
+      [1.58,deck+.02,1.35,.712,.58],[2.13,deck+.1,1.23,.51,.39],
+    ]);
     // Taller swept glass screen ahead of the open cockpit. A low hardtop
     // on aft-swept pillars keeps the seated player visible on both sides.
     const L=[.72,1.49,-.78], R=[.72,1.49,.78], U=[.42,1.92,.61], T=[.42,1.92,-.61];
@@ -137,16 +146,9 @@ export function buildMotorYacht(body, ctx, yachtId) {
     wheel(.22,1.56,spec.seatLocal.z);
     box(blue,.394,1.44,-.52,.21,.17,.49);
   } else {
-    cabin([[-3.63,1.39,2.58,1.59,1.26],[-2.30,1.39,2.78,1.65,1.43],
-      [.54,1.40,2.82,1.53,1.30],[1.20,1.44,2.80,1.43,1.20],
-      [2.4,1.46,2.12,.92,.68],[3.16,1.52,1.72,.58,.52]]);
-    const bandRows=[[-3.48,1.96,2.44,1.46,1.36],[-2.3,2.02,2.56,1.559,1.477],
-      [.55,2.05,2.59,1.431,1.349],[1.20,2.04,2.556,1.329,1.239],[2.20,1.91,2.15,1.05,.944]];
-    for(const s of [-1,1]) {
-      band(bandRows,s);
-      for(const [x,lo,hi,w,t] of bandRows.slice(1,-1)) hose(chrome,[x,lo,s*(w+.02)],[x+.045,hi,s*(t+.02)],.018);
-      box(paint,-1.01,1.624,s*1.582,3.18,.051,.037);
-    }
+    glazedCabin([[-3.63,1.39,2.58,1.59,1.26],[-3.48,1.39,2.61,1.60,1.28],
+      [-2.30,1.39,2.78,1.65,1.43],[.54,1.40,2.82,1.53,1.30],
+      [1.20,1.41,2.80,1.43,1.20],[2.25,1.44,2.205,.984,.745],[3.16,1.46,1.72,.58,.52]]);
     // Framed sliding salon doors give the aft wall a readable face from the driving camera.
     box(creamShade,-3.645,2.088,0,.045,.91,1.64);
     for (const z of [-.386,.386]) {
@@ -155,8 +157,8 @@ export function buildMotorYacht(body, ctx, yachtId) {
       box(chrome,-3.688,2.038,z*.22,.037,.14,.032);
     }
     // Slanted panoramic windshield across the nose of the deckhouse.
-    quad(blue,[1.36,2.75,-1.144],[1.36,2.75,1.144],[2.30,2.18,.740],[2.30,2.18,-.740]);
-    hose(chrome,[1.362,2.75,0],[2.305,2.177,0],.024);
+    quad(blue,[1.36,2.727,-1.136],[1.36,2.727,1.136],[2.25,2.213,.745],[2.25,2.213,-.745]);
+    hose(chrome,[1.362,2.727,0],[2.25,2.213,0],.024);
     // Upper helm and its dark windshield are distinct from the deckhouse.
     cabin([[-2.90,2.58,2.75,1.28,1.15],[-2.48,2.61,2.89,1.37,1.34],
       [.67,2.73,2.95,1.33,1.22],[1.22,2.70,2.87,1.10,.94]]);
@@ -192,12 +194,35 @@ export function buildMotorYacht(body, ctx, yachtId) {
       if(i<fore.length-1) hose(chrome,[x,y-.315,s*z],[x,y,s*z],.028);
       if(i>0) { const [xp,yp,zp]=fore[i-1];hose(chrome,[xp,yp,s*zp],[x,y,s*z],.028); }
     }
-    const [x,y,z]=stations[2];
-    for(const offset of [0,.84]) box(blue,x+offset,deck-.15,s*(z*.971),.43,.115,.036);
+    // Recessed-looking hull lights set into the straight midship panel.
+    const z=s*b;
+    for(const offset of (large ? [-.36,-.21,-.06,.084] : [-.32,-.105,.11])) {
+      const x=offset*a, y=deck-(large ? .258 : .178), w=large ? .297 : .208;
+      const port=(color,r,h,d)=>{
+        const pane=[[x-r,y-h,z*d],[x+r*.76,y-h,z*d],[x+r,y+h,z*d],[x-r*.76,y+h,z*d]];
+        quad(color,...pane);
+      };
+      port(chrome,w,.078,1.002);
+      port(blue,w-.026,.058,1.004);
+    }
+    // Twin teak handholds flank the foredeck skylight.
+    const railX=large ? 3.48 : 2.22;
+    const railY=deck+(large ? .155 : .165);
+    const aft=[railX-.26,railY-.033,s*b*.38], front=[railX+.23,railY+.032,s*b*.38];
+    hose(teak,aft,front,.027);
+    for(const [x,y,z] of [aft,front]) hose(chrome,[x,y,z],[x,y-.053,z],.019);
     box(s===-1?"#d04442":"#55ac71",fore[0][0],fore[0][1]-.26,s*fore[0][2],.112,.071,.11);
     box(chrome,-.81*a,deck+.08,s*.70*b,.21,.078,.076);
   }
+  const hatchX=large ? 3.63 : 2.37;
+  const slope=Math.atan2(.1,.26*a);
+  for(const [color,w,d,h] of [[chrome,.46,.62,.036],[blue,.392,.553,.061]]) {
+    geometry(color,new THREE.BoxGeometry(w,.043,d),new THREE.Matrix4().compose(
+      v(hatchX,deck+.06+(hatchX-.5*a)*Math.tan(slope)+h,0),
+      new THREE.Quaternion().setFromAxisAngle(v(0,0,1),slope),v(1,1,1)));
+  }
   const bow=fore.at(-1);
+  hose(chrome,[bow[0],bow[1],-bow[2]],bow,.028);
   box(creamShade,bow[0]-.14,deck+.38,0,.26,.07,.12);
   for(const [color,p] of parts) {
     const g=new THREE.BufferGeometry();

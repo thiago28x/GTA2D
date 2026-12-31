@@ -1,3 +1,4 @@
+import { BEACH_WALKERS } from "./beach-walkers.js";
 // Presentation-only outdoor habits. They never award items, money, affection
 // or quest progress. The server chooses and reserves; the client animates pose.
 const day = [.29, .78], broadDay = [.23, .84], late = [.69, 1, 0, .15], lateShift = [.76, 1, 0, .23];
@@ -91,7 +92,7 @@ export const AMBIENT_ISLANDS = Object.freeze({
 });
 
 const roles = {
-  swim: new Set(["bikini_coral","bikini_turquesa","bikini_vermelho","bikini_lilas","swimmer_max","beach_surfer","lifeguard_ray"]),
+  swim: new Set([...BEACH_WALKERS,"swimmer_max","beach_surfer","lifeguard_ray"]),
   active: new Set(["jogger_woman","yoga_maya","swimmer_max","beach_surfer","lifeguard_ray","skater_kid","hiker_sam"]),
   work: new Set(["dock_worker","marina_fisher","mechanic_bob","trailer_jim","postman_al","biker_heavy","pawn_clerk","chef_heavy"]),
   water: new Set(["marina_fisher","dock_worker","sailor_girl","trailer_jim","tropical_dad","hiker_sam"]),

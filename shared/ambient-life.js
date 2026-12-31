@@ -1,3 +1,4 @@
+import { BEACH_WALKERS } from "./beach-walkers.js";
 import { ambientVehicleForecast, forecastAmbientSite, isAmbientGroundObserver } from "./ambient-observation.js";
 import { TOWEL_SETTLE_SECONDS } from "./ambient-towel.js";
 import { BENCH_SETTLE_SECONDS } from "./ambient-bench.js";
@@ -292,7 +293,7 @@ export function createAmbientLife(habitat,npcs,{regionId,seed=2027,initialReside
           (activity.id==="benchchat"&&(!site.partnerBench||!trafficClear(site.partnerBench.seat.x,site.partnerBench.seat.z,.58)))||
           (activity.pair&&(!site.pair||people.length<2||!trafficClear(site.pair.x,site.pair.z))))continue;
         const sorted=people.filter(n=>ambientRoleWeight(activity,n)>0&&
-            (!site.towel||site.towel.scale>=.90||(typeof n.presetId==="string"&&n.presetId.startsWith("bikini_"))))
+            (!site.towel||site.towel.scale>=.90||BEACH_WALKERS.includes(n.presetId)))
           .sort((a,b)=>ambientRoleWeight(activity,b)-ambientRoleWeight(activity,a)||sq(a,site)-sq(b,site));
         if(!sorted.length||activity.pair&&sorted.length<2)continue;
         const novelty=history.get(site.kind)===activity.id ? .36 : 1;

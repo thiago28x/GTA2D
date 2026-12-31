@@ -62,15 +62,10 @@ const askingPrices = {
   kingfisher_split: [299000, "A split-level facade with a two-bay garage."],
   cypress_screen_court: [319000, "A screened court and a two-bay garage."],
   buttonwood_bend: [329000, "An angled, two-bay garage and a wide street frontage."],
-  mansion_colonial: [695000, "A formal, symmetrical estate with a columned entrance."],
-  mansion_mediterranean: [795000, "A tiled Mediterranean villa with a sheltered entrance."],
-  mansion_spanish: [865000, "A Spanish Revival estate with a stucco-and-tile exterior."],
   mansion_magnolia: [925000, "A Southern estate with a deep gallery and formal proportions."],
   mansion_azulejo: [1050000, "A tiled courtyard estate with blue accents."],
-  mansion_modern: [1195000, "A contemporary estate with glass walls and crisp rooflines."],
   mansion_maravilla: [1350000, "A terraced estate with warm stone and a layered roofline."],
   mansion_tidelens: [1595000, "A modern waterfront-style estate with broad expanses of glass."],
-  mansion_mega: [1850000, "An extra-large palace with a formal arrival."],
   mansion_aurelia: [2250000, "A sprawling estate with a grand approach and multiple wings."],
 };
 

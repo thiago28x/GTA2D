@@ -5,6 +5,13 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex refined all seven watercraft. Stock and custom mesh builds and disposal passed. Owner in-game review pending.
+- [x] Codex narrowed helicopter foot collision to the airframe and cleared it overhead. Helipad crossing, movement and safe exit tests passed.
+- [x] Codex cleaned up Caravan seams. Vice Key Solo pier views, metallic paint separation and propeller pivot checked.
+- [x] Codex added island map stop for road vehicles in prediction and room simulation. Two movement-sync tests passed.
+- [x] Codex added marked helipads. Vice Key Solo and editor toggle, serialization, undo and redo checked.
+- [x] Codex detailed the Belle 206 airframe and both rotors. Checked four Vice Key Solo angles and mesh counts.
+- [x] Codex added six beach pedestrian looks with stable colors. Vice Key spawns and bundle checked. 81 passed, bench height and diner date also fail on 54a4f95b.
 - [x] Codex added night reflections at Club Marea and Midnight Bar. Solo visuals, RTX 2050 265/300 m, bundle and 25 tests checked.
 - [x] Codex reused world clouds at noon inside Aqua Paradise. Midnight Chrome room preview, client bundle and 7 tests pass.
 - [x] Codex added a localized interior exit arch at Aqua Paradise. Chrome both sides and 5 focused tests pass.
@@ -67,6 +74,17 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — Impaled low-poly body, glazing and grille rebuilt. Browser bundle passed; owner in-game review pending. Hardware performance unmeasured.
+- Codex — cars.html all-vehicles overview hides test track, scenery and crash wall; explicit track view and selected vehicles retain them. Syntax and diff checks pass; visual review pending.
+- Codex — teardrop sleeper interior linked. Map doors, cabin routes and browser mesh lifecycle passed. Owner visual review pending.
+- Codex — Magnolia interior door surround and trim fixed. Mesh ray test passed.
+- Codex — Magnolia Landing exterior steps, door elevation and garden collision fixed. Rear pool and its collision removed. Porch and footprint tests passed.
+- [x] Codex furnished Maravilla, Tidelens and Aurelia. Room cutaways also cover Magnolia. Three connectivity tests passed and four Solo interiors checked. Map placement unchanged.
+- Codex — animated teardrop fire tips and embers. Solo day/night and 3 fixture tests passed.
+- Codex — Magnolia Landing walkable ground floor linked to its Vice Key exterior. Chrome Solo entry, rooms and exit reviewed. Three focused tests passed.
+- Codex — removed five legacy low-poly mansion presets/mesh builder; retained all other mansions and named estates. Three focused catalog/listing tests pass. In-game capture blocked: browser automation host unavailable.
+- Codex — repaired teardrop camper and night fire (9e4e93b4). Isolated angles, Vice Key Solo noon/midnight and 3 fixture tests passed.
+- Codex ? grouped Cottage, Farmhouse and Coastal Bungalow under Small Homes in building, editor and interior catalogs; catalog check passed. Browser verification blocked by missing `three` dependency; pull blocked by concurrent edits.
 - Codex — navigation routes hide within 8 m or the objective radius; manual waypoints clear on arrival. Four focused navigation/map checks pass; in-game check pending.
 - Codex — local admin user deletion handles PostgreSQL owned records and preserves ledger entries; direct local development only. Disposable PostgreSQL, account, mobile and remote-admin tests: 9 pass; no production deployment.
 - Codex ? tree brushes allow overlapping crowns with 2 m trunk clearance; drag dabs retry open ground. Editor foliage and coastal tests: 16 pass; browser check pending.
@@ -94,6 +112,6 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 - Seaplane descent braking (OpenCode): `shared/seaplane-physics.js` airborne braking now uses full `brakeDecel` in takeoff/cruise/landing, Space brake works airborne, landing coast-down and braking sink rate strengthened; takeoff/landing thresholds and 8 m/s touchdown floor unchanged. 36 focused plane tests pass (seaplane/small-planes/mangrove-sawgrass/offshore-limit/ambient/helicopter).
 
-- Android APK / Play Store v1 & Phase 5 FCM Push (Gemini): zero-IAP Play Store v1 AAB ready on `dev`, plus Phase 5 Android FCM Push implemented (`030_waifu_push_fcm.sql`, `fcm-subscribe`/`fcm-unsubscribe`, FCM HTTP v1 dispatch + `UNREGISTERED` cleanup in `server/services/waifu-push.js`, `@capacitor/push-notifications` + contextual `POST_NOTIFICATIONS` + tap deep-linking) and Firebase `turbovice-54c7c` wired locally (`google-services.json` + `.secrets/` gitignored). 21/21 focused waifu/FCM/mobile tests and `processDebugGoogleServices` APK build (33.73 MB) pass. **Pending:** real-device FCM smoke test, production `WAIFU_FCM_*` env vars, and Play Console `POST_NOTIFICATIONS` declaration before uploading a new `.aab`.
+- Android APK / Play Store v1 & Phase 5–6 (Gemini): fixed 38% bundled AAB map-load CORS failure (`GET /api/region-map/:id` + local bundled map fallback on CORS/404/schema mismatch + bundled `assets/music/sfx/`), added release-build error telemetry (`POST /api/client-errors`, `GET /admin/client-errors`, `admin.html` Client errors card, on-screen diagnostic code + Retry/Lobby buttons), plus Phase 5 FCM Push wired locally (`turbovice-54c7c`, gitignored). **Pending:** rebuild & upload bumped AAB (`versionCode 3` / `1.0.2`), deploy `dev` -> `main` for `/api/client-errors` & `/api/region-map/:id`, real-device FCM smoke test, production `WAIFU_FCM_*` env vars, and Play Console `POST_NOTIFICATIONS` declaration.
 
 - Editor semantic search (OpenCode): `3a2f0b0d` added a small curated `assetType`-keyed tag table in `shared/asset-search-tags.js` for 12 uniquely named venues (e.g. barber/hair/salon, mod shop/tuning); wired into both asset palette and Find Object with tokenized matching + generic-label row meta, no map renames. 35 editor tests pass, 0 fail. Committed on local `dev` (not pushed).

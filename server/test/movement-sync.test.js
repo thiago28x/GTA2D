@@ -419,6 +419,22 @@ it("keeps the rear axle sliding through a room snapshot and pending steering inp
   expect(car.slipAngle).toBe(0);
 });
 
+it("stops forward and reverse driving on the first map input and releases on close", async () => {
+  const { room, player, client } = await setup();
+  const car = room.vehicles.spawnVehicle({ modelId: "redHatchback", x: 0, z: 0 });
+  expect(room.handleVehicleEnter(player.id, car.netId).ok).toBe(true);
+  for (const speed of [18, -5]) {
+    car.speed = speed;
+    const { x, z } = car;
+    client.sendInput({ mapStop: true }, 0.05);
+    room.step(0.05);
+    expect(car).toMatchObject({ x, z, speed: 0 });
+    client.sendInput({ up: true }, 0.05);
+    room.step(0.05);
+    expect(car.speed).toBeGreaterThan(0);
+  }
+});
+
 it("keeps service brakes, two-wheelers and unoccupied cars out of the handbrake slide", () => {
   for (const [category, driverNetId, serviceBrake] of [
     ["sports", 1, true], ["motorcycle", 1, false], ["bicycle", 1, false], ["sports", 0, false],

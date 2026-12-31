@@ -27,15 +27,28 @@ function shortestAngleDiff(from, to) {
 // Use the physics footprint on both peers, independent of the rendered model.
 export function vehicleObstacle(v) {
   const r = v.spec?.radius;
-  const yacht = getYacht(v.spec?.id ?? v.modelId ?? v.carId);
-  return {
+  const model = v.spec?.id ?? v.modelId ?? v.carId;
+  const yacht = getYacht(model);
+  const obstacle = {
     id: v.netId, x: v.x, z: v.z, heading: v.heading || 0,
     halfW: yacht ? yacht.width * .49 : r ? r * 0.72 : v.halfW ?? 0.82,
     halfD: yacht ? yacht.length * .49 : r ? r * 1.48 : v.halfD ?? 1.62,
   };
+  // Retain the broad dimensions for vehicle spacing and exit searches.
+  // Nearby obstacles can pass through here again during an exit.
+  if (model === "helicopter") obstacle.helicopterAltitude = v.altitude ?? 0;
+  else if (v.helicopterAltitude != null) obstacle.helicopterAltitude = v.helicopterAltitude;
+  return obstacle;
 }
 
-function overlapsOrientedBox(x, z, radius, box) {
+function overlapsLocalBox(localX, localZ, radius, halfW, halfD) {
+  const dx = Math.max(0, Math.abs(localX) - halfW);
+  const dz = Math.max(0, Math.abs(localZ) - halfD);
+  return dx * dx + dz * dz < radius * radius;
+}
+
+function overlapsVehicle(x, z, radius, box) {
+  if (box.helicopterAltitude > 2.5) return false;
   const dx = x - box.x;
   const dz = z - box.z;
   const heading = box.heading || 0;
@@ -45,14 +58,14 @@ function overlapsOrientedBox(x, z, radius, box) {
   const localX = dx * cosH - dz * sinH;
   const localZ = dx * sinH + dz * cosH;
 
-  const halfW = box.halfW ?? 0.82;
-  const halfD = box.halfD ?? 1.62;
-  const clampedX = Math.max(-halfW, Math.min(halfW, localX));
-  const clampedZ = Math.max(-halfD, Math.min(halfD, localZ));
-
-  const distX = localX - clampedX;
-  const distZ = localZ - clampedZ;
-  return distX * distX + distZ * distZ < radius * radius;
+  if (box.helicopterAltitude != null) {
+    // +Z points forward. Feet can pass under the main rotor and beside
+    // the narrow boom, but the skids, cabin and guarded tail stay solid.
+    return overlapsLocalBox(localX, localZ - .2, radius, .58, 1) ||
+      overlapsLocalBox(localX, localZ + 1.75, radius, .2, 1.03) ||
+      overlapsLocalBox(localX, localZ + 1.67, radius, .52, .18);
+  }
+  return overlapsLocalBox(localX, localZ, radius, box.halfW ?? .82, box.halfD ?? 1.62);
 }
 
 /**
@@ -181,13 +194,24 @@ function tryPlayerMoveTo(
   { allowWater = false, map = null, interior = false, elevY = 0, jumpY = 0, fromX, fromZ } = {}
 ) {
   const curElev = Number.isFinite(elevY) ? elevY : 0;
-  const isElevated = curElev > PLATFORM_STEP_UP;
+  let isElevated = curElev > PLATFORM_STEP_UP;
   // Private-room movement sends walk inputs, not jump height. Do not let
   // a local jump bypass a mezzanine rail that the server still considers solid.
   const isJumpingOverRail = !interior && jumpY > 0.25;
   let platformElev = null;
 
   const candidates = staticColliderCandidates(colliders, x, z, radius);
+  // A scaled stoop can exceed the deck threshold. Its walls still apply.
+  if (isElevated && !interior) {
+    for (let i = 0; i < (candidates?.length ?? colliders.length); i++) {
+      const c = colliders[candidates ? candidates[i] : i];
+      if (c.walkY != null && Math.abs(c.walkY-curElev) < .001 &&
+          Math.abs((fromX ?? x)-c.x) <= c.halfW+radius && Math.abs((fromZ ?? z)-c.z) <= c.halfD+radius) {
+        isElevated = false;
+        break;
+      }
+    }
+  }
   for (let i = 0; i < (candidates?.length ?? colliders.length); i++) {
     const c = colliders[candidates ? candidates[i] : i];
     if (c.platform) {
@@ -207,6 +231,11 @@ function tryPlayerMoveTo(
       const dx = x - c.x, dz = z - c.z;
       const ox = Math.max(0, Math.abs(dx*cos - dz*sin) - c.body.halfW);
       const oz = Math.max(0, Math.abs(dx*sin + dz*cos - c.body.offsetZ) - c.body.halfD);
+      if (c.walkY != null) {
+        // Use the highest tread underfoot, keeping solid wall and column checks.
+        if (!ox && !oz) platformElev = Math.max(platformElev ?? 0, c.walkY);
+        continue;
+      }
       if (ox*ox + oz*oz < radius*radius || (!ox && !oz)) return { ok: false, elevY: curElev };
       continue;
     }
@@ -238,7 +267,7 @@ function tryPlayerMoveTo(
 
   if (nextElev <= PLATFORM_STEP_UP) {
     for (let i = 0; i < vehicleObstacles.length; i++) {
-      if (overlapsOrientedBox(x, z, radius, vehicleObstacles[i])) {
+      if (overlapsVehicle(x, z, radius, vehicleObstacles[i])) {
         return { ok: false, elevY: curElev };
       }
     }
@@ -458,7 +487,8 @@ export function findSafeVehicleExitPoint(
   const heading = vehicle.heading || 0;
   const sinH = Math.sin(heading);
   const cosH = Math.cos(heading);
-  const { halfW, halfD } = vehicleObstacle(vehicle);
+  const ownObstacle = vehicleObstacle(vehicle);
+  const { halfW, halfD } = ownObstacle;
   const sideOffset = Math.max(spec.exitOffset, halfW + spec.radius + 0.35);
   const endOffset = halfD + spec.radius + 0.5;
 
@@ -477,15 +507,7 @@ export function findSafeVehicleExitPoint(
     { lx: -(sideOffset + 1.5), lz: 0, faceOffset: -Math.PI * 0.5 },
   ];
 
-  const vehicleObstacles = [
-    {
-      x: vehicle.x,
-      z: vehicle.z,
-      heading,
-      halfW,
-      halfD,
-    },
-  ];
+  const vehicleObstacles = [ownObstacle];
   for (let i = 0; i < extraVehicleObstacles.length; i++) {
     const ov = extraVehicleObstacles[i];
     if (!ov || ov === vehicle) continue;

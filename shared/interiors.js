@@ -5,7 +5,10 @@ import { SERVICE_INTERIORS, isServiceInterior } from "./service-interiors.js";
 import { SERVICE_EXTERIOR_LINKS, serviceExteriorType, serviceDoorLocal } from "./service-exterior-entries.js";
 import { PELICAN_BANK, PELICAN_BANK_ROOM } from "./pelican-bank.js";
 import { GATOR_GALS_ROOM } from "./gator-gals-room.js";
+import { TEARDROP_INTERIOR, TEARDROP_PRESET } from "./teardrop-interior.js";
 import { GULFSTREAM_ENTRY, GULFSTREAM_INTERIOR, GULFSTREAM_PRESET } from "./gulfstream-interior.js";
+import { estatePlans } from "./estate-interiors.js";
+import { MAGNOLIA_INTERIOR, MAGNOLIA_PRESET } from "./magnolia-interior.js";
 import { AZULEJO_INTERIOR, AZULEJO_PRESET } from "./azulejo-interior.js";
 import { HOME_INTERIOR_PLANS } from "./home-interior-plans.js";
 import { JAKE_STILT_INTERIOR, JAKE_STILT_PRESET } from "./jake-stilt-interior.js";
@@ -75,12 +78,19 @@ const groceryRoom = Object.freeze({...INTERIOR_ROOM,depth:INTERIOR_ROOM.depth+pa
 
 const barMenu = resolveMenu("bar");
 
+const estates = {
+  ...estatePlans,
+  [MAGNOLIA_PRESET]: {label:MAGNOLIA_INTERIOR.label,room:MAGNOLIA_INTERIOR},
+  [AZULEJO_PRESET]: {label:AZULEJO_INTERIOR.label,room:AZULEJO_INTERIOR},
+};
+
 export function isHomeInterior(type) {
-  return type === AZULEJO_PRESET || type === GULFSTREAM_PRESET || type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
+  return Object.hasOwn(estates,type) || type === TEARDROP_PRESET || type === GULFSTREAM_PRESET || type === JAKE_STILT_PRESET || type === TRAVIS_MOTORHOME_PRESET || Object.hasOwn(HOME_INTERIOR_PLANS, type);
 }
 
 export function interiorRoom(type) {
-  if (type === AZULEJO_PRESET) return AZULEJO_INTERIOR;
+  if (Object.hasOwn(estates,type)) return estates[type].room;
+  if (type === TEARDROP_PRESET) return TEARDROP_INTERIOR;
   if (type === GULFSTREAM_PRESET) return GULFSTREAM_INTERIOR;
   if (type === JAKE_STILT_PRESET) return JAKE_STILT_INTERIOR;
   if (type === TRAVIS_MOTORHOME_PRESET) return TRAVIS_INTERIOR;
@@ -150,7 +160,9 @@ export const INTERIOR_TYPES = Object.freeze({
   }),
   ...Object.fromEntries(Object.entries(SERVICE_INTERIORS).map(([type,plan])=>[type,Object.freeze({label:plan.label,kind:"service",transactions:Object.freeze({})})])),
   ...homeTypes,
-  [AZULEJO_PRESET]: Object.freeze({label:AZULEJO_INTERIOR.label,kind:"home",premiumHome:true,transactions:Object.freeze({})}),
+  ...Object.fromEntries(Object.entries(estates).map(([type,{label}])=>[type,
+    Object.freeze({label,kind:"home",premiumHome:true,transactions:Object.freeze({})})])),
+  [TEARDROP_PRESET]: Object.freeze({label:TEARDROP_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [GULFSTREAM_PRESET]: Object.freeze({label:GULFSTREAM_INTERIOR.label,kind:"home",transactions:Object.freeze({})}),
   [JAKE_STILT_PRESET]: Object.freeze({label:JAKE_STILT_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
   [TRAVIS_MOTORHOME_PRESET]: Object.freeze({label:TRAVIS_INTERIOR.label,kind:"home",storyHome:true,transactions:Object.freeze({})}),
@@ -282,6 +294,7 @@ export function interiorTypeForAnchor(anchor) {
   if(service) return service;
   if (anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0) return JAKE_STILT_PRESET;
   if (anchor.presetKey === TRAVIS_MOTORHOME_PRESET) return TRAVIS_MOTORHOME_PRESET;
+  if (anchor.presetKey === TEARDROP_PRESET) return TEARDROP_PRESET;
   if (anchor.presetKey === GULFSTREAM_PRESET) return GULFSTREAM_PRESET;
   if (anchor.category === "trailer" || anchor.archetype === "mobileHome" || anchor.archetype === "trailerHome") {
     return null;
@@ -341,7 +354,8 @@ export function doorPointForAnchor(anchor, pad = 1.15) {
     const entry = travis ? TRAVIS_MOTORHOME_ENTRY : anchor.presetKey === GULFSTREAM_PRESET ? GULFSTREAM_ENTRY : interiorRoom(anchor.presetKey).exteriorEntry;
     const modelScale = scale * (travis ? TRAVIS_MOTORHOME_SCALE : 1);
     const lateral = entry.x * modelScale;
-    const dist = (entry.approachZ ?? entry.z) * modelScale + (travis ? Math.min(pad,.72) : pad);
+    const approachPad = travis ? Math.min(pad,.72) : entry.elevY ? pad * modelScale : pad;
+    const dist = (entry.approachZ ?? entry.z) * modelScale + approachPad;
     return {
       x: anchor.x + Math.sin(rotY) * dist + Math.cos(rotY) * lateral,
       z: anchor.z + Math.cos(rotY) * dist - Math.sin(rotY) * lateral,
@@ -391,6 +405,7 @@ export function deriveDoors(buildingAnchors = []) {
     const type = interiorTypeForAnchor(anchor);
     if (!type) continue;
     const point = doorPointForAnchor(anchor);
+    const entryY = isHomeInterior(type) && interiorRoom(type).exteriorEntry?.elevY;
     const facing = (anchor.rotY || 0) + (isServiceInterior(type) ? serviceDoorLocal(type,anchor)?.yaw ?? 0 : 0);
     doors.push({
       doorId: `door:${anchor.id}`,
@@ -399,6 +414,7 @@ export function deriveDoors(buildingAnchors = []) {
       label: INTERIOR_TYPES[type].label,
       x: point.x,
       z: point.z,
+      ...(entryY ? {elevY:entryY * (anchor.scale || 1)} : {}),
       ...(anchor.presetKey === JAKE_STILT_PRESET && anchor.platformFloorY > 0
         ? {elevY:anchor.platformFloorY, enterRadius:1.35} : {}),
       // Heading that faces the building from the doorstep / faces the street.

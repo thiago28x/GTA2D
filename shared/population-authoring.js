@@ -1,3 +1,4 @@
+import { BEACH_WALKERS, BEACH_FASHION } from "./beach-walkers.js";
 // Authored scenery population. People and wildlife never share a painted layer.
 import { NPC_PRESETS, NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 
@@ -12,7 +13,7 @@ export const WILDLIFE = Object.freeze({
   wildlife_deer: { name: "White-tailed Deer", file: "White_Tailed_Deer.glb", color: "#d7a183", speed: 1.1 },
 });
 export const POPULATION_MIXES = Object.freeze({
-  mix_beach: { name: "Bikini beachgoers", ids: ["bikini_coral","bikini_turquesa","bikini_vermelho","bikini_lilas"] },
+  mix_beach: { name: "Bikini beachgoers", ids: BEACH_WALKERS },
   mix_club: { name: "Nightclub crowd", ids: ["night_clubber","neon_club","diva_noite","downtown_exec","bouncer_club"] },
   mix_docks: { name: "Dock workers", ids: ["dock_worker","marina_fisher","mechanic_bob","sailor_girl"] },
   mix_tourists: { name: "Coastal tourists", ids: ["heavy_tourist","resort_sunhat","beach_surfer","tropical_dad","lucia_casual"] },
@@ -22,7 +23,7 @@ export const POPULATION_MIXES = Object.freeze({
 const nightlifeLooks=["fishnet_clubber","goth_baddie","y2k_party","miami_glam","rave_girl",
   "landmark_neon_dancer","landmark_neon_satin","landmark_marea_dancer","landmark_velvet_guest","landmark_jade_guest","landmark_rose_barmaid",
   "casino_dress_velvet_emerald","casino_dress_velvet_ruby","casino_dress_deco_gold","casino_dress_wrap_amethyst"];
-export const POPULATION_PRESETS = [...NPC_PRESETS,...nightlifeLooks.map(id=>NPC_PRESETS_BY_ID[id]).filter(Boolean)]
+export const POPULATION_PRESETS = [...NPC_PRESETS,...[...nightlifeLooks, ...BEACH_FASHION].map(id=>NPC_PRESETS_BY_ID[id]).filter(Boolean)]
   .filter(p => !p.storyline && !p.id.startsWith("police_") && !p.id.startsWith("hooker_"));
 const humanIds = new Set(POPULATION_PRESETS.map(p=>p.id));
 export const isWildlife = id => Object.hasOwn(WILDLIFE,id);

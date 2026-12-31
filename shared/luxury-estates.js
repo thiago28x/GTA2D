@@ -41,6 +41,13 @@ export function luxuryEstateFootprint(spec, scale = 1) {
   const halfW = Math.max(...parts.map(p => Math.abs(p.x) + p.halfW));
   const garage = spec.parts.find(p => p.role === "garage");
   const near = garage.z + garage.d / 2 + .015, far = spec.lot[1] / 2 - .60;
+  for (const {x,z,w,d} of spec.obstacles ?? []) {
+    parts.push({x:x*scale,z:z*scale,halfW:w*scale/2,halfD:d*scale/2,heading:0});
+  }
+  // These support feet and stop vehicles, but don't expand the building envelope.
+  for (const {x,z,w,d,top} of spec.surfaces ?? []) {
+    parts.push({x:x*scale,z:z*scale,halfW:w*scale/2,halfD:d*scale/2,heading:0,walkY:top*scale});
+  }
   return {
     parts, halfW, halfD: (maxZ - minZ) / 2, offsetZ: (maxZ + minZ) / 2,
     garageDrive: { x: garage.x * scale, z: (near + far) * scale / 2,

@@ -4,6 +4,9 @@ import { HOME_INTERIOR_PLANS } from "../../shared/home-interior-plans.js";
 import { canLinkInteriorType, deriveDoors, interiorTypeForAnchor, isHomeInterior } from "../../shared/interiors.js";
 import { authoredBuildingAnchor, buildIslandStaticLayout } from "../../shared/island-layout.js";
 import { normalizeIslandMap, validateIslandMap } from "../../shared/island-map-schema.js";
+import { createVisit } from "../../shared/interior-service.js";
+import { homeFurnitureSites, homeRoute } from "../../shared/home-routines.js";
+import { interactionAt } from "../../shared/interior-life.js";
 import { canPlayerMoveTo } from "../../shared/player-physics.js";
 import { withTravisOpeningAssets } from "../../shared/travis-opening-layout.js";
 
@@ -34,7 +37,7 @@ test("Map 1 editor and client/server resolve the same doors on the authored exte
 });
 
 test("placing, saving, and restoring a matching exterior preserves its interior and transform",()=>{
-  for (const type of [...Object.keys(HOME_INTERIOR_PLANS),"jake_blue_stilt","travis_motorhome_70s","trailer_gulfstream","gatorGals"]) {
+  for (const type of [...Object.keys(HOME_INTERIOR_PLANS),"jake_blue_stilt","travis_motorhome_70s","trailer_gulfstream","trailer_teardrop","gatorGals"]) {
     const assetType="house:"+type;
     const added={id:"link-example",source:"added",name:"Example",category:"building",
       assetType,pos:[44,0,-18],rotY:Math.PI*.38,scale:1.15,seed:2501};
@@ -109,5 +112,22 @@ test("Aqua Paradise links the authored forecourt to a walkable visit and return"
   const visit = createVisit(type,"preview");
   for (const {x,z} of [room.spawn,room.exit]) {
     expect(canPlayerMoveTo(x,z,visit.obstacles,[],undefined,undefined,{interior:true})).toBe(true);
+  }
+});
+
+test("teardrop visitors can reach the bunk, galley and side exit",()=>{
+  const type="trailer_teardrop";
+  const anchor=authoredBuildingAnchor({id:"camper",source:"added",category:"building",
+    assetType:"house:detailed_"+type,pos:[0,0,0],rotY:.7,scale:.95});
+  const [door]=deriveDoors([anchor]);
+  expect(door.type).toBe(type);
+  const visit=createVisit(door.type,door.doorId);
+  const {position,obstacles,cast}=visit;
+  expect(canPlayerMoveTo(position.x,position.z,obstacles,[],undefined,undefined,{interior:true})).toBe(true);
+  expect(interactionAt(type,cast,position)?.kind).toBe("exit");
+  const sites=homeFurnitureSites(type);
+  for(const action of ["sleep","cook","dishes","prep"]){
+    const site=sites.find(s=>s.action.id===action);
+    expect(site?.approach.some(p=>homeRoute(visit,position,p)?.length>0),action).toBe(true);
   }
 });

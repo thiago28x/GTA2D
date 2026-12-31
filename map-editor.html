@@ -2727,23 +2727,32 @@ function refreshQuickDriveway(rec) {
 }
 
 let quickBasePadTarget = null;
+function hasHelipad(rec) {
+  return rec?.assetType === "car:helicopter" && siteGround?.carResults.get(rec.id)?.reason === "generated-pad";
+}
+function helipadHidden(rec) {
+  return groundSettings?.hiddenPads?.some(([id, part]) => id === rec.id && part === "carPad");
+}
 function refreshQuickBasePad(target, members) {
-  const hasBase = target && !isPierParkingTarget(target) && members.some(rec =>
+  const helicopter = hasHelipad(target);
+  const hasBase = helicopter || target && !isPierParkingTarget(target) && members.some(rec =>
     (!rec.pad || rec === target) && rec.pads.some(({userData: pad}) =>
       !pad.keepPad && !pad.civicApron && !pad.parking && !pad.parkingPart &&
       (!pad.lawn || usesOriginalPadLayout(target.pad))));
   quickBasePadTarget = hasBase ? target : null;
-  const visible = target?.pad?.mode !== "hidden";
+  const visible = helicopter ? !helipadHidden(target) : target?.pad?.mode !== "hidden";
   const button = $("toggleQuickBasePad");
   button.hidden = !hasBase;
   button.setAttribute("aria-pressed", String(visible));
-  button.title = visible ? "Hide base pad" : "Show base pad";
+  const label = helicopter ? "helipad" : "base pad";
+  button.title = (visible ? "Hide " : "Show ") + label;
+  button.setAttribute("aria-label", "Show " + label);
 }
 
 function refreshPadInspector(recs) {
   const quickTarget = recs.length ? selectedParkingTarget() : null;
   refreshQuickDriveway(quickTarget);
-  refreshQuickBasePad(null, []);
+  refreshQuickBasePad(recs.length === 1 && hasHelipad(recs[0]) ? recs[0] : null, []);
   if (warningMesh) {
     view.scene.remove(warningMesh);
     warningMesh.geometry.dispose();
@@ -2835,6 +2844,17 @@ $("padFields").addEventListener("change", () => {
 
 $("toggleQuickBasePad").addEventListener("click", () => {
   const rec = quickBasePadTarget;
+  if (hasHelipad(rec) && selection.size === 1 && selection.has(rec.id)) {
+    const hidden = helipadHidden(rec);
+    const pads = groundSettings?.hiddenPads ?? [];
+    const hiddenPads = hidden ? pads.filter(([id, part]) => id !== rec.id || part !== "carPad")
+      : [...pads, [rec.id, "carPad"]];
+    groundSettings = { ...groundSettings, hiddenPads };
+    pushHistory();
+    refreshInspectorValues();
+    setStatus(hidden ? "Helipad shown." : "Helipad hidden.");
+    return;
+  }
   if (!rec || rec !== selectedParkingTarget()) return;
   const current = normalizePad(rec.pad);
   const hidden = current.mode === "hidden";
@@ -3121,7 +3141,7 @@ function hideBuildingTools(){
 }
 function positionBuildingTools() {
   if(modelScaleEdit){hideBuildingTools();return;}
-  const anchor=toolBuilding||selectedParkingTarget();
+  const anchor=toolBuilding||selectedParkingTarget()||quickBasePadTarget;
   const helper=anchor&&helpers.find(h=>h.obj===anchor.obj);
   if(!helper||editorMode!=="objects"||placing||quickParkingOwner||parkingMove?.isDragging||parkingMove?.isCarrying){hideBuildingTools();return;}
   const {width:w,height:h,minX,maxX,minY}=toolbarLayout.viewport();
@@ -4362,7 +4382,7 @@ function pickObjectTarget(e) {
       if (!record || record.deleted) continue;
       const individual = patch.source === "surface";
       return { pad: true, record, parts: patch.parts, lift: patch.height + 0.03,
-        label: individual ? record.name : "Auto " + groundPadLabel(patch.source).toLowerCase(),
+        label: individual ? record.name : patch.helipad ? "Helipad" : "Auto " + groundPadLabel(patch.source).toLowerCase(),
         ...(individual ? { standalone: true } : { part: patch.source }) };
     }
     if (hasPads && mesh.userData.editorPadQuads) {

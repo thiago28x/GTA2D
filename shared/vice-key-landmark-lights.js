@@ -16,21 +16,34 @@ const FIXTURES = {
   ]],
 };
 
+export const CAMPFIRE = { x: 0.4, y: 0.62, z: 2.3 };
+const CAMP = ["house:detailed_trailer_teardrop", [
+  [CAMPFIRE.x, CAMPFIRE.y, CAMPFIRE.z, "#ff8739", 5, 4.5, { campfire: true }],
+]];
+
+export function campfireLights(map) {
+  return placedLights(map, () => CAMP);
+}
+
 export function viceKeyLandmarkLights(map) {
   if (map?.regionId !== "vice-key-1") return [];
+  return placedLights(map, obj => FIXTURES[obj.id]);
+}
+
+function placedLights(map, resolve) {
   return (map.objects ?? []).flatMap((obj) => {
-    const fixture = FIXTURES[obj.id];
+    const fixture = resolve(obj);
     if (!fixture || obj.deleted || obj.assetType !== fixture[0]) return [];
     const [x, lift, z] = obj.pos;
     const floor = landHeight(x, z, map) + lift;
     const yaw = obj.rotY ?? 0;
     const scale = obj.scale ?? 1;
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    return fixture[1].map(([lx, ly, lz, color, intensity, range]) => ({
+    return fixture[1].map(([lx, ly, lz, color, intensity, range, flags]) => ({
       x: x + scale * (lx * c + lz * s),
       y: floor + ly * scale,
       z: z + scale * (-lx * s + lz * c),
-      color, intensity, range,
+      color, intensity, range, ...flags,
     }));
   });
 }

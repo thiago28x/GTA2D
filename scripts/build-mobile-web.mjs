@@ -48,10 +48,13 @@ const RUNTIME_DIRS = [
 ];
 
 function shouldIncludePath(relPosix) {
-  // Never bundle tests, raw music (69+ MB streamed from CDN), or hidden/editor files.
+  // Never bundle tests, raw music tracks (69+ MB streamed from CDN), or hidden/editor files.
+  // Keep tiny UI sound effects under assets/music/sfx/ bundled locally (~31 KB).
   if (relPosix.includes("/.git") || relPosix.startsWith(".")) return false;
   if (relPosix.endsWith(".test.js") || relPosix.endsWith(".spec.js")) return false;
-  if (relPosix === "assets/music" || relPosix.startsWith("assets/music/")) return false;
+  if (relPosix.startsWith("assets/music/") && relPosix !== "assets/music/sfx" && !relPosix.startsWith("assets/music/sfx/")) {
+    return false;
+  }
   return true;
 }
 
@@ -87,6 +90,12 @@ async function walkFiles(dir) {
 
 function injectGameConfig(html, gameConfig, isGamePage) {
   let out = html;
+  // Strip web CDN/nginx version prefixes (e.g. /v4/css/theme.css -> css/theme.css)
+  // because mobile/www/ serves unprefixed local static files from https://localhost.
+  out = out.replace(
+    /\b(href|src)=["']\/v\d+\/((?:assets|buildings3d|cars3d|css|data|game3d|js|npcs3d|shared)\/[^"']+)["']/g,
+    '$1="$2"',
+  );
   if (isGamePage) {
     out = useGameBundle(out, "", "bundle");
   }

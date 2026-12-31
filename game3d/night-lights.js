@@ -5,7 +5,7 @@ import { addElCaminoLamps } from "../cars3d/el-camino.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { getLampSpots } from "../shared/road-furniture.js";
 import { getPierLampSpots } from "./pier.js";
-import { viceKeyLandmarkLights } from "../shared/vice-key-landmark-lights.js";
+import { campfireLights, viceKeyLandmarkLights } from "../shared/vice-key-landmark-lights.js";
 import { isPoliceVehicle } from "../shared/vehicle-catalog.js";
 import { isHolidayCar } from "../shared/holiday-car-models.js";
 import { createPoliceSirenRig } from "./police-siren-lights.js";
@@ -409,7 +409,7 @@ export class NightLighting {
 
     // Keep the number of real point lights bounded regardless of how many
     // sites are authored. Baked emissive signs still read from a distance.
-    this.landmarkSpots = viceKeyLandmarkLights(map).concat(getPierLampSpots(map));
+    this.landmarkSpots = viceKeyLandmarkLights(map).concat(getPierLampSpots(map), campfireLights(map));
     this.reflectionLevel = 0;
     this.reflections = venueReflections(map, this.group, this.glowTex, this.landmarkSpots);
     this.landmarkLights = Array.from({ length: Math.min(2, this.landmarkSpots.length) }, () => {
@@ -890,13 +890,14 @@ export class NightLighting {
       light.intensity = i < this.activeLampCount ? lampFactor * 38 : 0;
     }
 
+    const fireFactor = smoothstep01((lampFactor - .35) / .65);
     updateReflections(this.reflections, player, lampFactor * this.reflectionLevel);
     this.landmarkRefresh -= dt;
     if (player && lampFactor > 0.01 && this.landmarkRefresh <= 0) {
       this.landmarkRefresh = .4;
       this.nearLandmarks = this.landmarkSpots
         .map(spot => ({ spot, distance: Math.hypot(spot.x - player.x, spot.z - player.z) }))
-        .filter(({ spot, distance }) => distance < 45 && (!spot.reflection || this.reflectionLevel > 0))
+        .filter(({ spot, distance }) => distance < 45 && (!spot.campfire || fireFactor > 0) && (!spot.reflection || this.reflectionLevel > 0))
         .sort((a, b) => a.distance - b.distance);
       this.landmarkLights.forEach((light, index) => {
         const spot = this.nearLandmarks[index]?.spot;
@@ -908,7 +909,8 @@ export class NightLighting {
     }
     this.landmarkLights.forEach((light, index) => {
       const spot = this.nearLandmarks[index]?.spot;
-      light.intensity = player && spot ? lampFactor * spot.intensity * (spot.reflection ? this.reflectionLevel : 1) : 0;
+      const strength = spot?.campfire ? fireFactor : lampFactor;
+      light.intensity = player && spot ? strength * spot.intensity * (spot.reflection ? this.reflectionLevel : 1) : 0;
     });
 
     // Subtle interior window lights (30% of windows, 50/50 warm vs white LED).
@@ -956,6 +958,14 @@ export class NightLighting {
     // an occasional buzz/dip, everything else is steady.
     for (const mat of this.neonLights) {
       const glow = mat.userData.nightGlow;
+      if (glow.flame) {
+        mat.visible = fireFactor > 0;
+        if (mat.visible) {
+          glow.time.value = this.time;
+          mat.color.setScalar(fireFactor * (2.8 + .2 * Math.sin(this.time * 9)));
+        }
+        continue;
+      }
       let factor = 1;
       if (glow.flicker && lampFactor > 0.01) {
         const n = Math.sin(this.time * 47 + glow.seed) * Math.sin(this.time * 13.7 + glow.seed * 2.1);

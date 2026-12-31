@@ -1,3 +1,7 @@
+import { BEACH_FASHION } from "../../shared/beach-walkers.js";
+import { POPULATION_MIXES, isPopulationHuman } from "../../shared/population-authoring.js";
+import { companionForCivilian } from "../../shared/companions.js";
+import { packPedestrian, unpackPedestrian } from "../../shared/police-wire.js";
 import { expect, test } from "bun:test";
 import { NPC_PRESETS_BY_ID } from "../../npcs3d/presets.js";
 import { beachRoutes } from "../../shared/beach-routes.js";
@@ -69,7 +73,7 @@ test("width-based sand and reversed islet shores work without streets or props",
   const manager = new NpcManager({ map });
   const routes = manager.spawnBeachPopulation();
   expect(routes.flat().some(p => p.z < -35)).toBe(true);
-  expect(manager.npcs.filter(n => n.x > 80 && n.presetId.startsWith("bikini_")).length).toBeGreaterThanOrEqual(2);
+  expect(manager.npcs.filter(n => n.x > 80 && NPC_PRESETS_BY_ID[n.presetId].topStyle === "bikiniTop").length).toBeGreaterThanOrEqual(2);
   expect(routes.flat().every(p => onCustomLand(p.x, p.z, 1, map.terrain))).toBe(true);
 });
 
@@ -131,4 +135,33 @@ test("Vice Key has both beach walkers and shirtless joggers on dry ground", () =
     manager.update(.05);
     if (i % 10 === 0) expect(manager.npcs.every(n => onCustomLand(n.x, n.z, 1, map.terrain))).toBe(true);
   }
+});
+
+test("shore fashion rotates through the beach mix without changing saved companion slots", () => {
+  const map = island();
+  map.terrain.beachWidths = [6,6,6,6];
+  const manager = new NpcManager({ map, seed: 81 });
+  manager.spawnBeachPopulation();
+  const walkers = manager.npcs.filter(n => n.pose === "walk");
+  for (const id of BEACH_FASHION) {
+    expect(POPULATION_MIXES.mix_beach.ids).toContain(id);
+    expect(isPopulationHuman(id)).toBe(true);
+    const npc = walkers.find(n => n.presetId === id);
+    expect(npc).toBeDefined();
+    expect(unpackPedestrian(packPedestrian(npc)).presetId).toBe(id);
+  }
+  const legacy = ["bikini_coral", "bikini_turquesa", "bikini_vermelho", "bikini_lilas"];
+  walkers.forEach((npc, i) => {
+    const anchor = npc.routineState.points[0];
+    const slot = "shore:" + anchor.x.toFixed(2) + "," + anchor.z.toFixed(2);
+    expect(npc.companionId).toBe(companionForCivilian(map, slot, legacy[i % legacy.length]).id);
+  });
+  const visitor = walkers.find(n => BEACH_FASHION.includes(n.presetId));
+  visitor.dead = true;
+  visitor.deadTimer = 30;
+  manager.update(.05);
+  manager.update(.05);
+  const replacement = manager.npcs.find(n => n.companionId === visitor.companionId);
+  expect(replacement?.presetId).toBe(visitor.presetId);
+  expect(replacement.id).not.toBe(visitor.id);
 });

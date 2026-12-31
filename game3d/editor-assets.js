@@ -5,7 +5,7 @@ import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/hous
 import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
 import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
-import { BAR_CATALOG_CATEGORY, POORS_CATALOG_CATEGORY, buildingCatalogCategory } from "../buildings3d/recipes.js";
+import { BAR_CATALOG_CATEGORY, POORS_CATALOG_CATEGORY, SMALL_HOMES_CATALOG_CATEGORY, buildingCatalogCategory } from "../buildings3d/recipes.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
 import {
@@ -351,7 +351,7 @@ export const ASSET_PALETTE = ASSETS.flatMap(section => {
       ...(catalogItems.get(section.categoryId) ?? []),
     ],
   };
-  if (section.categoryId === "family") return [visibleGroup(POORS_CATALOG_CATEGORY), visible];
+  if (section.categoryId === "family") return [visibleGroup(POORS_CATALOG_CATEGORY), visibleGroup(SMALL_HOMES_CATALOG_CATEGORY), visible];
   if (section.categoryId === "commercial") return [visible, visibleGroup(BAR_CATALOG_CATEGORY)];
   return visible.items.length ? [visible] : [];
 });

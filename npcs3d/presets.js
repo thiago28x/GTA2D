@@ -1,3 +1,4 @@
+import { BEACH_FASHION } from "../shared/beach-walkers.js";
 import {
   NPC_BEARDS,
   NPC_BODY_ORDER,
@@ -166,7 +167,7 @@ export const NPC_PRESETS = [
   { id: "bouncer_club", name: "Club Bouncer", body: "heavy", skin: "#5e3824", topStyle: "tshirt", topColor: "#282a30", patternColor: "#282a30", undershirtColor: "#282a30", bottomStyle: "pants", bottomColor: "#222832", shoesColor: "#161a20", hair: "none", hairColor: "#14141c", beard: "stubble", hat: "none", hatColor: "#303645", glasses: "sunglasses" },
 ];
 
-// Studio-only looks remain out of the regular crowd, player and storyline rosters.
+// Extended looks remain out of the regular crowd, player and storyline rosters.
 export const NPC_STUDIO_PRESETS = [
   ...NPC_PRESETS,
   ...CASINO_NPC_PRESETS,
@@ -182,6 +183,25 @@ export const NPC_STUDIO_PRESETS = [
   { id: "rave_girl", name: "Rave Girl", body: "glam", bustShape: "contoured", skin: "#8d5636", topStyle: "raveSuit", topColor: "#6242d9", patternColor: "#adf24b", bottomStyle: "cuteShorts", bottomColor: "#6242d9", shoesStyle: "platformBoots", shoesColor: "#3c2659", legWarmers: true, hair: "twinBraids", hairColor: "#2dd6d2", bowColor: "#ef51a4", makeup: "glam", lipColor: "#f055a7" },
   { id: "biker_babe", name: "Biker Babe", body: "woman", bustShape: "contoured", skin: "#b87a50", topStyle: "leatherVest", topColor: "#302d36", patternColor: "#dcb48a", undershirtColor: "#993b42", bottomStyle: "cuteShorts", bottomColor: "#497092", shoesStyle: "tallBoots", shoesColor: "#2c242a", hair: "long", hairColor: "#412b26", bandanaColor: "#ad383d", makeup: "soft", lipColor: "#933b49" },
   { id: "pool_party_diva", name: "Pool Party Diva", body: "glam", bustShape: "contoured", skin: "#d69a6c", topStyle: "bikiniTop", topColor: "#f46b96", patternColor: "#f5df75", bottomStyle: "sarong", bottomColor: "#65d8c8", shoesStyle: "wedges", shoesColor: "#d9b787", hair: "bun", hairColor: "#3b2630", glasses: "sunglasses", oversizedGlasses: true, earrings: true, makeup: "glam", lipColor: "#e65c84", handbagColor: "#66c7bf" },
+  { id: "mango_cabana", name: "Mango Cabana", body: "glam", bustShape: "contoured", skin: "#714029",
+    topStyle: "bikiniTop", topColor: "#ffac19", patternColor: "#ffe58b", bottomStyle: "sarong", bottomColor: "#e13e34",
+    shoesStyle: "wedges", shoesColor: "#bb743c", hair: "bob", hairColor: "#281b22", hat: "sunHat", hatColor: "#f4d28c",
+    glasses: "sunglasses", oversizedGlasses: true, makeup: "glam", lipColor: "#fa6547", earrings: true, handbagColor: "#ffac19" },
+  { id: "lagoon_sprinter", name: "Lagoon Sprinter", body: "glam", bustShape: "contoured", skin: "#bb774e",
+    topStyle: "bikiniTop", topColor: "#20e1cb", bottomStyle: "cuteShorts", bottomColor: "#23468e",
+    shoesColor: "#f8fbec", hair: "highPonytail", hairColor: "#512625", hat: "visor", hatColor: "#ccf455", makeup: "soft" },
+  { id: "orchid_tide", name: "Orchid Tide", body: "glam", bustShape: "contoured", skin: "#593528",
+    topStyle: "bikiniTop", topColor: "#cf68ff", patternColor: "#ff9fce", bottomStyle: "sarong", bottomColor: "#531a88",
+    shoesStyle: "platformSandals", shoesColor: "#ff9fce", hair: "afro", hairColor: "#241826", glasses: "round",
+    earrings: true, necklace: true, makeup: "glam", lipColor: "#e54e91" },
+  { id: "cherry_surf", name: "Cherry Surf", body: "glam", bustShape: "contoured", skin: "#f5cba7",
+    topStyle: "bikiniTop", topColor: "#e12249", bottomStyle: "bikiniBottom", bottomColor: "#e12249",
+    shoesStyle: "platformSandals", shoesColor: "#fff3df", hair: "twinBraids", hairColor: "#ab4627",
+    hat: "bucketHat", hatColor: "#fff3df", makeup: "soft", lipColor: "#cc2649", handbagColor: "#278db6" },
+  { id: "midnight_marina", name: "Midnight Marina", body: "glam", bustShape: "contoured", skin: "#de9f76",
+    topStyle: "bikiniTop", topColor: "#242036", patternColor: "#ffca51", bottomStyle: "sarong", bottomColor: "#096857",
+    shoesStyle: "wedges", shoesColor: "#242036", hair: "longWavy", hairColor: "#f6dfac", bigHair: true, glasses: "aviator",
+    necklace: true, makeup: "glam", lipColor: "#b82b43", handbagColor: "#242036" },
 ];
 
 export const NPC_PRESETS_BY_ID = Object.assign(Object.create(null), Object.fromEntries(
@@ -214,6 +234,27 @@ export function normalizeNpcConfig(raw = {}) {
   if (!NPC_GLASSES.includes(merged.glasses)) merged.glasses = "none";
   if (!NPC_BEARDS.includes(merged.beard)) merged.beard = "none";
   return merged;
+}
+
+// Resolve only on rig creation. A finite set of colorways keeps cached paint
+// bounded even as visitors respawn. The wire adds "town_" to local actor IDs.
+export function beachPedestrianLook(presetId, actorId) {
+  const styleIndex = BEACH_FASHION.indexOf(presetId);
+  if (styleIndex < 0 || !actorId) return presetId;
+  const preset = NPC_PRESETS_BY_ID[presetId];
+  const key = String(actorId).replace(/^town_/, "") + "/" + presetId;
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+  const variant = (hash >>> 0) % 12;
+  const rng = makeRng(Math.imul(variant + 1 + 12 * styleIndex, 0x9e3779b1));
+  const topColor = pick(NPC_PALETTES.top, rng);
+  const bottomColor = preset.bottomStyle === "bikiniBottom" ? topColor : pick(NPC_PALETTES.bottom, rng);
+  return {
+    ...preset, skin: NPC_PALETTES.skin[variant % NPC_PALETTES.skin.length],
+    hairColor: pick(NPC_PALETTES.hair, rng), hatColor: pick(NPC_PALETTES.hat, rng),
+    topColor, bottomColor, patternColor: topColor, shoesColor: pick(NPC_PALETTES.shoes, rng),
+    handbagColor: preset.handbagColor ? (preset.handbagColor === preset.topColor ? topColor : bottomColor) : null,
+  };
 }
 
 export function generateRandomNpcConfig(seed = Date.now()) {

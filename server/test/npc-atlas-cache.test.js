@@ -105,3 +105,26 @@ test("automatic cache only starts with a large cohort, then remains bounded acro
     r.clear();assert.equal(r.atlasCache.entries.size,0);
   }finally{fixture.restore();}
 });
+
+test("beach colors vary across visitors and survive snapshot IDs and rig rebuilds", () => {
+  const fixture = installNpcPixelCanvas(THREE);
+  const renderer = new NpcRenderer(new THREE.Scene(), null, {reuseNpcAtlases:true});
+  try {
+    const visitors = Array.from({length:16}, (_, i) => ({
+      id:"npc_"+i, presetId:"mango_cabana", x:i, z:0, heading:0, pose:"idle", animPhase:0, floorY:0,
+    }));
+    const look = id => renderer.entries.get(id).built.config;
+    renderer.sync(visitors, [], 1);
+    const colors = visitors.map(n => look(n.id));
+    for (const field of ["skin","hairColor","hatColor","topColor","bottomColor"]) {
+      assert.ok(new Set(colors.map(c => c[field])).size > 1, field);
+    }
+    renderer.sync([], [], 2);
+    const remote = visitors.map(n => ({...n, id:"town_"+n.id}));
+    renderer.sync(remote, [], 3);
+    remote.forEach((n,i) => assert.deepEqual(look(n.id), colors[i]));
+  } finally {
+    renderer.clear();
+    fixture.restore();
+  }
+});

@@ -1629,7 +1629,11 @@ function* computeGround(map, options, extraSites, overrides, signature, passiveI
     // Auto-adapt: generate a small parking pad under the authored car, clipped
     // to the containing owner's lot (or unclaimed buildable space) so it can
     // never overlap a neighbouring lot, road, water, building or prop.
-    const padRing = orientedRectRing(fp.center[0], fp.center[1], fp.halfWid + 0.45, fp.halfLen + 0.45, fp.heading);
+    // Give the rotor disk a square landing area. Keep the usual clipping
+    // against lot edges, roads and neighboring structures.
+    const helipad = modelId === "helicopter";
+    const halfDepth = fp.halfLen + 0.45;
+    const padRing = orientedRectRing(fp.center[0], fp.center[1], helipad ? halfDepth : fp.halfWid + 0.45, halfDepth, fp.heading);
     const cx = fp.center[0], cz = fp.center[1];
     const containingBuilding = owners.find((o) => o.type === "building" && o.lot?.length && pointInParts(cx, cz, o.lot));
     const containingSurface = owners.find((o) => o.type === "surface" && o.allowed?.length && pointInParts(cx, cz, o.allowed));
@@ -1721,6 +1725,7 @@ function* computeGround(map, options, extraSites, overrides, signature, passiveI
           id: `carpad:${car.entry.id}`,
           objectId: car.entry.id,
           source: "carPad",
+          ...(helipad && { helipad: { x: cx, z: cz, heading: fp.heading, size: halfDepth * 2 } }),
           role: "parking",
           kind: "parking",
           material: "asphalt",

@@ -90,13 +90,14 @@ export function getBuildingColliderExtents(size, rotY) {
 export function getBuildingPartColliders(size, x, z, rotY = 0) {
   if (size.bodyParts) {
     const sin = Math.sin(rotY), cos = Math.cos(rotY);
-    return size.bodyParts.map(({ x: u, z: v, heading, halfW, halfD }) => {
+    return size.bodyParts.map(({ x: u, z: v, heading, halfW, halfD, walkY }) => {
       const rotation = rotY + heading;
       const part = { halfW, halfD, offsetZ: 0 };
       return {
         x: x + u * cos + v * sin, z: z - u * sin + v * cos,
         ...getRotatedAabbExtents(halfW, halfD, rotation),
         rotY: rotation, body: part, drivingFootprint: part,
+        ...(walkY != null ? {walkY} : {}),
       };
     });
   }

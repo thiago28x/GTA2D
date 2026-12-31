@@ -18,7 +18,7 @@ const addressEnd = WAKE_INTRO_CUES[addressCue + 1][0];
 const look = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const turnToward = (from, to, amount) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * amount;
 
-export function createWakeIntro({ replayable = false, renderer, layout, map, actors, playerGroup, getPlayerLook, ground, profileId, impactSfx, brakeSfx, audioReady, clearInput }) {
+export function createWakeIntro({ replayable = false, renderer, layout, map, actors, playerGroup, getPlayerLook, ground, profileId, impactSfx, brakeSfx, prepareAudio, clearInput }) {
   const wrapper = document.createElement("section");
   wrapper.className = "wake-intro";
   wrapper.hidden = true;
@@ -54,15 +54,7 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
   skip.textContent = viceKeyText(wakeText("wake.intro.skip"));
   copy.append(speaker, line);
   subtitle.append(copy);
-  // Browsers keep audio locked until a click/keypress, and this scene
-  // autoplays on load: hold the timeline behind a start prompt so the
-  // screech, crash and voices are actually audible.
-  const startPrompt = document.createElement("button");
-  startPrompt.type = "button";
-  startPrompt.className = "wake-intro-start";
-  startPrompt.textContent = "▶ Click to start";
-  startPrompt.hidden = true;
-  wrapper.append(top, skip, startPrompt, subtitle);
+  wrapper.append(top, skip, subtitle);
   document.body.append(wrapper);
 
   const stage = wakeCrashStage(map, layout.crash);
@@ -101,7 +93,7 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
   const seenKey = "tv-wake-corsa-intro:" + WAKE_VERSION + ":" + profileId;
   let seen = false;
   try { seen = sessionStorage.getItem(seenKey) === "1"; } catch {}
-  let playing = false, waiting = false, gestureAt = 0, startedAt = 0, lastCue = -2, didImpact = false, didBrake = false, oldMode = null, hadHiddenHud = false, wasPlayerVisible = true;
+  let playing = false, startedAt = 0, lastCue = -2, didImpact = false, didBrake = false, oldMode = null, hadHiddenHud = false, wasPlayerVisible = true;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // English voice lines for the crash intro, preloaded so each cue starts
   // with its subtitle. A blocked autoplay just leaves the subtitles.
@@ -123,8 +115,6 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
   function finish(remember = true) {
     if (!playing) return;
     playing = false;
-    waiting = false;
-    startPrompt.hidden = true;
     stopVoices();
     seen = true;
     if (remember) try { sessionStorage.setItem(seenKey, "1"); } catch {}
@@ -149,23 +139,11 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
       for (const particle of puffs) particle.material.dispose();
     }
   }
-  function skipWaiting() {
-    waiting = false;
-    seen = true;
-    try { sessionStorage.setItem(seenKey, "1"); } catch {}
-    wrapper.hidden = true;
-    startPrompt.hidden = true;
-  }
-  skip.addEventListener("click", () => { if (waiting) skipWaiting(); else finish(); });
-  const noteGesture = () => { if (waiting && !gestureAt) gestureAt = performance.now(); };
-  window.addEventListener("pointerdown", noteGesture, true);
+  skip.addEventListener("click", () => finish());
   window.addEventListener("keydown", (event) => {
-    if (waiting) {
-      if (event.key === "Escape") { skipWaiting(); return; }
-      noteGesture();
-      return;
-    }
     if (!playing) return;
+    // This capture listener consumes cinematic keys, so let a real gesture unlock audio first.
+    prepareAudio?.();
     if (event.key === "Tab" || (event.target === skip && event.key === " ")) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -173,24 +151,10 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
   }, true);
 
   function update(now, eligible) {
-    if (!eligible && waiting && !playing) {
-      waiting = false;
-      wrapper.hidden = true;
-      startPrompt.hidden = true;
-    }
-    if (eligible && !seen && !playing && audioReady && !audioReady()
-        && !(gestureAt && now - gestureAt > 1500)) {
-      // Hold until the first gesture unlocks audio (1.5s fallback after
-      // a gesture in case the context never reports running).
-      waiting = true;
-      wrapper.hidden = false;
-      startPrompt.hidden = false;
-      subtitle.hidden = true;
-      return;
-    }
     if (eligible && !seen && !playing) {
-      waiting = false;
-      startPrompt.hidden = true;
+      // Play immediately; audio is best-effort under the browser autoplay policy.
+      // Never block the opening on audio, even in a clean browser profile.
+      prepareAudio?.();
       playing = true;
       startedAt = now;
       rig.visible = true;
@@ -322,7 +286,6 @@ export function createWakeIntro({ replayable = false, renderer, layout, map, act
       if (!replayable) return;
       finish(false);
       seen = didImpact = didBrake = false;
-      waiting = false; gestureAt = 0;
       lastCue = -2;
     },
     get playing() { return playing; }, get finished() { return seen; },

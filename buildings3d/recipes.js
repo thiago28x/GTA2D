@@ -524,6 +524,7 @@ export const BUILDING_CATEGORIES = [
 ];
 
 export const BAR_CATALOG_CATEGORY = Object.freeze({ id: "bars", label: "Bars" });
+export const SMALL_HOMES_CATALOG_CATEGORY = Object.freeze({ id: "smallHomes", label: "Small Homes" });
 export const POORS_CATALOG_CATEGORY = Object.freeze({ id: "poors", label: "Poors" });
 
 export function buildingCatalogCategory(preset) {
@@ -533,7 +534,7 @@ export function buildingCatalogCategory(preset) {
 }
 
 export const BUILDING_CATALOG_CATEGORIES = BUILDING_CATEGORIES.flatMap(category => {
-  if (category.id === "family") return [POORS_CATALOG_CATEGORY, category];
+  if (category.id === "family") return [POORS_CATALOG_CATEGORY, SMALL_HOMES_CATALOG_CATEGORY, category];
   if (category.id === "stilt" || category.id === "trailer") return [];
   if (category.id === "commercial") return [category, BAR_CATALOG_CATEGORY];
   return [category];
@@ -645,6 +646,7 @@ export const PRESETS = {
   ref6: {
     archetype: "bungalow",
     category: "family",
+    catalogCategory: SMALL_HOMES_CATALOG_CATEGORY.id,
     label: "Coastal Bungalow",
     seed: 606,
     palette: PALETTES.ref6Coastal,
@@ -688,6 +690,7 @@ export const PRESETS = {
   ref1: {
     archetype: "porchCottage",
     category: "family",
+    catalogCategory: SMALL_HOMES_CATALOG_CATEGORY.id,
     label: "Cottage",
     seed: 101,
     palette: PALETTES.ref1BlueCottage,
@@ -1293,60 +1296,6 @@ export const PRESETS = {
     features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
   },
 
-  mansion_mediterranean: {
-    archetype: "mansion",
-    category: "rich",
-    label: "Mediterranean Mansion",
-    seed: 1001,
-    palette: PALETTES.colonyDeco,
-    mansion: { variant: "mediterranean" },
-    roofStyle: "flat",
-    features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
-  },
-
-  mansion_colonial: {
-    archetype: "mansion",
-    category: "rich",
-    label: "Colonial Mansion",
-    seed: 1002,
-    palette: PALETTES.colonyDeco,
-    mansion: { variant: "colonial" },
-    roofStyle: "flat",
-    features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
-  },
-
-  mansion_spanish: {
-    archetype: "mansion",
-    category: "rich",
-    label: "Spanish Revival Mansion",
-    seed: 1003,
-    palette: PALETTES.colonyDeco,
-    mansion: { variant: "spanish" },
-    roofStyle: "flat",
-    features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
-  },
-
-  mansion_modern: {
-    archetype: "mansion",
-    category: "rich",
-    label: "Modern Glass Mansion",
-    seed: 1004,
-    palette: PALETTES.colonyDeco,
-    mansion: { variant: "modern" },
-    roofStyle: "flat",
-    features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
-  },
-
-  mansion_mega: {
-    archetype: "mansion",
-    category: "rich",
-    label: "Mega Palace Mansion",
-    seed: 1005,
-    palette: PALETTES.colonyDeco,
-    mansion: { variant: "mega" },
-    roofStyle: "flat",
-    features: { acUnit: false, skylight: false, roofVent: false, yardBase: false },
-  },
   mansion_maravilla: luxuryMansion("maravilla", "mediterranean", "Maravilla Terrace", 7641),
   mansion_magnolia: luxuryMansion("magnolia", "colonial", "Magnolia Landing", 7642),
   mansion_azulejo: luxuryMansion("azulejo", "spanish", "Casa del Azulejo", 7643),
@@ -1426,6 +1375,7 @@ export const PRESETS = {
   ref4: {
     archetype: "porchCottage",
     category: "family",
+    catalogCategory: SMALL_HOMES_CATALOG_CATEGORY.id,
     label: "Farmhouse",
     seed: 404,
     palette: PALETTES.ref4Farmhouse,

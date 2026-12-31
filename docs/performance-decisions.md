@@ -1,6 +1,12 @@
 # Turbo Vice performance decisions (living log)
 
-Last updated: 2026-12-30. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
+Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
+
+## Mansion interiors, 2026-12-31
+
+Maravilla, Tidelens and Aurelia build and cache each plan on first use. Furniture meshes stay in the indoor renderer and use the existing baked lighting. No new real-time lights or Map 1 placements. These homes and Magnolia now batch each full-height wall with its fittings. Independent cutaways add draws for partitions that previously shared a low wall mesh. The renderer computes room adjacency once at build time and checks the camera segment against the occupied space's panels on updates. Other homes retain their existing cutaways.
+
+Three ground-floor connectivity tests passed. Checked entry, exit, wall visibility and furnishings in local Vice Key Solo previews of all four interiors. Hardware frame timings, load and memory impact remain unmeasured.
 
 ## Vice Key ground finish, 2026-12-30
 
@@ -292,3 +298,57 @@ The High session drifted substantially over time. No speedup claim. Before edits
 ## Vice Key nightlife population, 2026-12-30
 
 58 authored nightlife anchors across seven venues, 13 active by day; scheduled nighttime anchors do not consume the daytime pedestrian budget. Keep the existing global population cap and nighttime ordinary pedestrian reduction. Reuse embedded seating and existing pose/prop pipelines; four new ordinary benches, one seated visitor per venue, seven smoking guests at night. Do not enable authored population in the local traffic-only NPC manager: the room owns authored pedestrians and wildlife, and rendering both managers created duplicate overlapping actors. Actual game captures at 14:00 and 22:00 confirmed one rendered authoritative actor per venue seat and no local authored duplicates. Four small venue interiors add two guests each after dark; three larger venue casts retain their existing counts. No new global lights or measured GPU/frame-time claim.
+
+## 2026-12-31 · Beach walker wardrobe
+
+Six additional beach styles reuse existing rigs and materials. Resolve colors at rig creation from the stable companion or actor ID, with twelve possible palettes per added style to bound paint combinations. The existing atlas lease and disposal path is unchanged. Hats, bags and sarongs can add geometry and paint variants can reduce texture reuse. No changes to visitor counts, movement, snapshot size in fields or rendering settings. Vice Key daytime spawn inspection found all six styles and multiple skin and outfit colors per style. Renderer rebuild and identity tests passed. Hardware frame time and memory impact remain unmeasured.
+
+## 2026-12-31 Teardrop campsite
+
+Static trim, tent panels and logs add geometry. String bulbs share four glow materials and flames share two. Firelight uses the existing glow scan and two-slot landmark pool. Nearby fixtures compete by distance. Fire is excluded from selection before dusk and the daylight source group remains disabled. No per-camper point light or extra scene traversal. Vice Key Solo showed hidden flames and zero fire intensity at noon, visible flames and warm spill at midnight. Three fixture tests passed. Hardware frame time and memory impact remain unmeasured.
+
+## 2026-12-31 · Retired low-poly mansions
+
+Removed the Mediterranean, Colonial, Spanish Revival, Modern Glass and Mega Palace presets and their unused legacy geometry builder. The mansion archetype now calls the existing luxury-estate builder directly; Maravilla, Magnolia, Casa del Azulejo, Tidelens and Aurelia retain their meshes, palettes and disposal path. No frame-loop or quality-setting changes. Three focused catalog/listing checks pass. Actual in-game screenshot verification is blocked by the unavailable browser automation host. Hardware performance is unmeasured; no performance improvement claimed. Historical non-Vice-Key maps and generation scripts still refer to retired preset IDs and need an authored replacement pass before reuse.
+
+## 2026-12-31 Teardrop fire animation
+
+One vertex-colored mesh replaces the two batched flame materials. Five tapered flames and ten sparks use fixed buffers with vertex motion driven by the existing night clock. No additional point lights, particle simulation loop or per-frame buffer uploads. The shader adds vertex math and a program variant. Solo noon and midnight captures confirmed daylight suppression and animated flames with visible embers. No hardware timing measurements.
+
+## 2026-12-31 · Magnolia Landing
+
+The shared door registry now includes Magnolia’s ground plan and collision data. Geometry stays in the indoor renderer. The sash windows, mantel, piano, paneling and furniture use the existing cutaway and furniture batches. The hall pattern and hearth glow bake into the single home floor texture on entry. Additional mesh detail and baked lamp samples increase room construction work. No new frame callbacks or dynamic lights. Chrome Solo on the existing Vice Key placement confirmed the door, room views and exit. Hardware timings, first entry cost and memory deltas are unmeasured.
+
+## 2026-12-31 Belle 206
+
+Reused the rigid vertex-color batch helper independently for the airframe and each spinning group. At the parked Vice Key Solo spawn, the vehicle subtree went from 17 meshes and 1,132 triangles to 7 meshes and 3,254 triangles. More geometry for the shaped cabin, hardware and rotor detail. No extra textures, lights or per-frame logic. Checked four in-game views. Hardware timings and memory deltas unmeasured.
+
+## 2026-12-31 Generated helipads
+
+Generated helicopter parking now requests a square area, subject to existing site clipping. The larger reservation can affect adjacent generated parking and foliage. As with other hidden parking, hiding its pavement retains the reservation and spawn validation. Each visible helipad uses a separate graded cap with local UVs and one 256 px texture shared per ground layer, created on demand and disposed with the layer. No extra decal geometry or frame loop. Checked Vice Key Solo and editor visibility history. Hardware costs unmeasured.
+
+## 2026-12-31 Caravan seaplane
+
+Flush glazing, paint and control surfaces share the airframe skin. Batch the propeller separately and reserve a second airframe material for custom finishes. The parked Vice Key Solo vehicle went from 23 meshes and 1,280 triangles to 7 meshes and 1,666 triangles. Checked pier views, white metallic material separation and the propeller axis and speed. No extra textures or frame logic. Hardware timings and memory unmeasured.
+
+## 2026-12-31 Magnolia exterior footing
+
+The porch and pool terrace use the existing baked mesh and indexed building parts. Removed the hidden stock porch slab. Added local collision boxes for the treads, landing, terrace, pool, columns, beds and tree. On elevated outdoor moves only, a candidate check distinguishes oversized steps from railed decks. No runtime mesh queries. Three focused tests passed including synthetic ray comparisons on the stairs. Hardware timings and in-game visuals unmeasured.
+
+## 2026-12-31 Magnolia interior doorway
+
+Residential entry surrounds reuse the existing header box for full backing. Split trim and Magnolia glazing add static geometry within the wall batches. No new materials or frame updates. Mesh coverage and door face depth passed a ray test. Hardware timings unmeasured.
+
+Magnolia exterior follow-up (2026-12-31). Removed the built-in rear pool, border and reflections from the static batch and both raised surfaces from collision. Porch and footprint tests passed. No hardware measurements.
+
+## 2026-12-31 Watercraft finish
+
+Baked rigid trim into vertex colors at build time, preserving mapped decals and splitting custom finish faces. Airboat and yacht details stay within existing batches. Stock body mesh counts from buildCar were 1 standard ski, 4 Wake Complaint, 2 speedboat, 2 sailboat, 4 airboat and 15 per yacht. Checked finite attributes and disposal with stock and custom colors using Three r187 and stub canvas drawing. No changes to simulation, visibility or frame updates. In-game appearance, Map 1 hardware timing and memory impact unmeasured.
+
+## 2026-12-31 Teardrop cabin
+
+The teardrop uses the existing residential room builder, wall cutaways and baked lamp bounce. Quilt, cabinetry and radio details share the furniture batch. Only the floor plan and collision data are needed before room construction. Browser build, finite attributes, cutaway switching and disposal checked. No additional frame loop or real lights. In-game appearance and hardware timings unmeasured.
+
+## 2026-12-31 Impaled lowrider
+
+Replaced the solid cabin silhouette with a separate hardtop and cached fitted glazing, and refined the grille and lamps. Additional static detail adds meshes and geometry; there are no new textures, lights or frame updates. Browser bundle build passed. In-game appearance, hardware timing and memory impact remain unmeasured.

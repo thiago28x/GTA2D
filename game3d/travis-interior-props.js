@@ -1,9 +1,11 @@
+import { homeKitchenContacts } from "../shared/home-prop-catalog.js";
+
 // Retro motorhome fixtures. The builder batches them with the other home
 // props; crumbs, cans, seams and scratches do not cost individual draws.
 const wood=0x705039, edge=0x46332b, amber=0xc18344, steel=0x8a958b,
   ochre=0x9b783f, moss=0x666c3f, cream=0xc9b187, rust=0x9a4731, dark=0x302c29;
 
-export function buildTrailerProp(type,b,{w,d,h,x=0,z=0}) {
+export function buildTrailerProp(type,b,{w,d,h,x=0,z=0,teardrop=false}) {
   const B=(x,y,z,w,h,d,c,o)=>b.box(w,h,d,x,y,z,c,o);
   const C=(x,y,z,r,h,r0,c,o)=>b.cyl(r,r0,h,x,y,z,c,o);
   const S=(x,y,z,w,h,d,c,o)=>b.sphere(w,h,d,x,y,z,c,o);
@@ -50,6 +52,25 @@ export function buildTrailerProp(type,b,{w,d,h,x=0,z=0}) {
       break;
     }
     case "trailerBunk":{
+      if (teardrop) {
+        // Storage drawers face the aisle along the long side of the bed.
+        B(0,.145,0,w,.29,d,wood);
+        for (const side of [-1,1]) {
+          B(w/2,.15,side*d*.24,.036,.21,d*.45,0x518781);
+          B(w/2+.024,.18,side*d*.24,.026,.032,.16,amber);
+        }
+        B(0,.33,0,w,.12,d,0xead3a2);
+        S(-.035,.421,-d*.35,w*.77,.16,.36,0xffe4b9,{rotY:.13});
+        // Faded sunburst quilt with a turned-down hem and a sewn patch.
+        B(0,.414,.21,w*.99,.064,d*.69,0xb74d43);
+        for (const [z,c] of [[-.22,0xe98e57],[-.12,0xf4c46f],[-.02,cream],[.51,0xe98e57],[.61,0xf4c46f],[.71,cream]]) {
+          B(0,.447,z,w*.995,.012,.085,c);
+        }
+        B(0,.466,-.33,w*.99,.05,.123,0x558880,{rotY:-.035});
+        B(.24,.452,.27,.165,.014,.17,0x668f84,{rotY:.12});
+        for (const x of [.18,.23,.28]) B(x,.461,.344,.021,.006,.009,cream);
+        break;
+      }
       B(0,.11,0,w,.22,d,edge);
       B(0,.252,0,w*.98,.18,d*.97,0xb89f73,{rotZ:.029});
       B(0,.336,0,w*.98,.026,d*.96,0xc6ad81);
@@ -72,6 +93,36 @@ export function buildTrailerProp(type,b,{w,d,h,x=0,z=0}) {
       break;
     }
     case "trailerGalley":{
+      if (teardrop) {
+        // Keep the single burner, prep board and tap on the shared activity contacts.
+        const {pan,sink,prep,flow}=homeKitchenContacts({type,w,d});
+        const enamel=0x518781, ivory=0xf2dca7;
+        B(0,.417,0,w,.82,d,wood);
+        B(0,.841,0,w+.04,.068,d+.04,ivory);
+        B(0,.84,d/2+.022,w+.046,.027,.013,amber);
+        for (const side of [-1,1]) {
+          B(side*w*.245,.43,d/2,w*.46,.684,.034,enamel);
+          B(side*.098,.65,d/2+.028,.106,.029,.024,amber);
+        }
+        B(sink.x,.885,.037,.36,.025,.34,steel);
+        B(sink.x,.897,.037,.304,.011,.289,0x455455);
+        C(flow.x,.955,-.163,.017,.162,.02,steel);
+        B(flow.x,flow.y1+.014,-.116,.035,.028,.127,steel);
+        B(prep.x,.88,prep.z,.16,.012,.24,0xb58350);
+        B(.33,.886,.044,.38,.022,.348,edge);
+        C(pan.x,.904,pan.z,.092,.021,.092,dark);
+        for(const angle of [0,Math.PI/2]) B(pan.x,.917,pan.z,.2,.008,.02,steel,{rotY:angle});
+        for(const x of [.34,.47]) C(x,.775,d/2+.025,.025,.038,.025,dark,{rotX:Math.PI/2});
+        // Little AM radio with a cream speaker grille, dial and carry handle.
+        B(.02,.977,-.127,.29,.193,.124,0xb74331);
+        for(let i=0;i<5;i++) B(-.038,.921+i*.024,-.061,.127,.012,.013,ivory);
+        C(.103,.957,-.055,.031,.029,.031,cream,{rotX:Math.PI/2});
+        B(.097,1.027,-.062,.092,.034,.015,dark);
+        B(.113,1.027,-.052,.007,.028,.006,amber);
+        for(const x of [-.074,.114]) B(x,1.09,-.13,.015,.05,.021,edge);
+        B(.02,1.115,-.13,.2,.017,.021,edge);
+        break;
+      }
       B(0,.42,0,w,.80,d,wood);
       B(0,.846,.02,w+.037,.057,d+.025,0xa4a37d);
       B(-w*.27,.397,d*.51,w*.39,.53,.038,0x777951);

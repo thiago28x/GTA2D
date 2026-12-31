@@ -1,3 +1,4 @@
+import { buildMagnoliaHearth } from "./magnolia-interior-details.js";
 // Reusable furnishings for the coastal homes. Metric quantities are relative
 // to the placement; +Z is the front. Shape/material batching is the caller's
 // responsibility, so trim and little silhouettes don't create extra draws.
@@ -61,6 +62,7 @@ export function buildHomeFurniture(type,b,p) {
     }
   };
   switch(type) {
+    case "magnoliaHearth": buildMagnoliaHearth(b); return true;
     case "sofa": case "loungeChair": {
       const chairs=type==="sofa"?Math.max(2,Math.round(w/.75)):1;
       const seat=h*.47, arm=Math.min(.24,w*.18), span=w-2*arm;
@@ -396,6 +398,11 @@ export function buildHomeFurniture(type,b,p) {
       feet(h*.43,h*.84,w,d,.071);
       B(0,h*.81,0,w,.10,d,wood);
       B(0,h*.96,0,w*.94,.075,d*.93,textile);
+      if(p.variant==="piano"){
+        B(0,h*.67,0,w*.96,.028,d*.94,brass);
+        for(const x of [-1,1])C(x*w*.52,h*.75,0,.045,.04,.045,brass,{rotZ:Math.PI/2});
+        break;
+      }
       B(0,h*.34,-d*.065,w*.91,.054,d*.74,woodDark);
       for(let i=0;i<4;i++){
         const z=d*.026+(i%2?.035:-.012);
