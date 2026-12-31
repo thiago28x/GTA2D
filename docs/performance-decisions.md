@@ -300,3 +300,7 @@ Six additional beach styles reuse existing rigs and materials. Resolve colors at
 ## 2026-12-31 Teardrop campsite
 
 Static trim, tent panels and logs add geometry. String bulbs share four glow materials and flames share two. Firelight uses the existing glow scan and two-slot landmark pool. Nearby fixtures compete by distance. Fire is excluded from selection before dusk and the daylight source group remains disabled. No per-camper point light or extra scene traversal. Vice Key Solo showed hidden flames and zero fire intensity at noon, visible flames and warm spill at midnight. Three fixture tests passed. Hardware frame time and memory impact remain unmeasured.
+
+## 2026-12-31 · Retired low-poly mansions
+
+Removed the Mediterranean, Colonial, Spanish Revival, Modern Glass and Mega Palace presets and their unused legacy geometry builder. The mansion archetype now calls the existing luxury-estate builder directly; Maravilla, Magnolia, Casa del Azulejo, Tidelens and Aurelia retain their meshes, palettes and disposal path. No frame-loop or quality-setting changes. Three focused catalog/listing checks pass. Actual in-game screenshot verification is blocked by the unavailable browser automation host. Hardware performance is unmeasured; no performance improvement claimed. Historical non-Vice-Key maps and generation scripts still refer to retired preset IDs and need an authored replacement pass before reuse.

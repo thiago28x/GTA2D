@@ -14,7 +14,7 @@ import { buildCivicStation } from "./archetypes/civicStation.js";
 import { buildMiamiHotel } from "./archetypes/miamiHotel.js";
 import { buildWaterTower } from "./archetypes/waterTower.js";
 import { buildLandmark } from "./archetypes/landmarks.js";
-import { buildMansion } from "./archetypes/mansions.js";
+import { buildLuxuryEstate } from "./archetypes/luxuryEstate.js";
 import { buildTrailerHome } from "./archetypes/trailers.js";
 import { buildTravisMotorhome, buildPayNSpray } from "./archetypes/storyLocations.js";
 import { buildAmmuNation } from "./archetypes/ammuNation.js";
@@ -91,7 +91,7 @@ const ARCHETYPE_BUILDERS = {
   miamiHotel: buildMiamiHotel,
   waterTower: buildWaterTower,
   landmark: buildLandmark,
-  mansion: buildMansion,
+  mansion: buildLuxuryEstate,
   trailerHome: buildTrailerHome,
   travisMotorhome: buildTravisMotorhome,
   payNSpray: buildPayNSpray,
