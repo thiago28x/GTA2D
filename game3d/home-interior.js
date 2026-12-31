@@ -4,6 +4,8 @@ import * as THREE from "three";
 import {buildAquariumJungleFurniture} from "./aquarium-jungle-furniture.js";
 import { buildJakeProp, buildJakeLining } from "./jake-stilt-props.js";
 import { buildTrailerProp } from "./travis-interior-props.js";
+import { buildNightlifeFurniture } from "./landmark-nightlife-furniture.js";
+import { magnoliaMarble, magnoliaSash } from "./magnolia-interior-details.js";
 import { buildHomeFurniture } from "./home-furniture.js";
 import { buildServiceFurniture } from "./service-furniture.js";
 import { buildHomeUtilityProp } from "./home-utility-props.js";
@@ -188,6 +190,7 @@ function floorSample(f,x,z) {
     const gouge=mod(x+z*.13,1.83)<.019&&noise(xx,zz)>.46;
     return (gouge?.45:line?.60:oldCheck?.86:1.07)-grime-darkStain+(n-.5)*.09;
   }
+  if(f.finish==="magnoliaMarble")return magnoliaMarble(x,z)+(n-.5)*.046;
   if(f.finish==="saltwood"){
     // World-aligned grain continues across the two interior floor zones.
     const row=Math.floor(z/.236), along=x+mod(row*1.071,1.37);
@@ -321,6 +324,18 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
       lower.box(length,.048,.022,0,.414,-inward*(thickness*.5+.014),frame);
     }
   }
+  if(style.style==="magnolia"&&!door&&!isUtility){
+    const panels=Math.ceil(length/.83),pitch=length/panels;
+    for(const side of outer?[inward]:[-1,1]){
+      const face=side*(thickness/2+.024);
+      for(let i=0;i<panels;i++){
+        const u=(i+.5)*pitch-length/2;
+        lower.box(pitch-.054,.248,.022,u,.247,face,"#25493f");
+        lower.box(pitch-.105,.198,.029,u,.247,face+side*.004,"#4b7968");
+      }
+      lower.box(length,.024,.032,0,.454,face,"#d4a35b");
+    }
+  }
   if(style.style==="azulejo"&&w.ceramic&&!door)
     buildAzulejoDado(lower,length,inward,inward*(thickness*.5+.023),frame);
   if(stilt&&!door){
@@ -386,6 +401,10 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
     const cells=Math.max(1,Math.ceil(length/.66));
     for(let i=0;i<cells;i++)upper.box(length/cells+.001,span,thickness,((i+.5)/cells-.5)*length,frontHeight+span/2,0,painted,{sampleVertices:true});
     upper.box(length+.034,.058,thickness+.035,0,hi-.022,0,frame);
+    if(style.style==="magnolia"&&!isUtility){
+      upper.box(length,.12,.20,0,hi-.112,0,frame);
+      upper.box(length,.028,.21,0,hi-.189,0,"#b28954");
+    }
     if(isUtility){
       upper.box(length,.038,.025,0,1.26,inward*(thickness*.5+.014),"#c49e58");
       upper.box(length,.033,.019,0,1.30,inward*(thickness*.5+.012),"#7c6954");
@@ -443,6 +462,10 @@ function wallParts(w,style,lights,walls,base,uppers,group,polys,props){
         if(!obstructed)selected.push(wx);
       }
       for(const wx of selected){
+        if(style.style==="magnolia"&&!isUtility){
+          magnoliaSash(upper,wx,fw,layer,inward,w.fanlight);
+          continue;
+        }
         const mode=Math.round(Math.abs(x*1.27+z*1.83+wx*3.3))%3;
         const frameTint=trailer?"#675842":stilt?"#776b55":mode===2?style.wood:frame;
         if(w.privacyWindow){
@@ -503,6 +526,7 @@ function lampsFor(all){
 export function buildHomePropMesh(entry) {
   const {p,api:b}=entry;
   if(p.type==="fridge")return buildHingedFridge(entry);
+  if(p.type==="nightGrandPiano"){buildNightlifeFurniture(p.type,b,p);return;}
   if(!buildAquariumJungleFurniture(p.type,b,p)&&!buildHomeFurniture(p.type,b,p)&&!buildHomeUtilityProp(p.type,b,p)&&!buildServiceFurniture(p.type,b,p)&&!buildTrailerProp(p.type,b,p))buildJakeProp(p.type,b,p);
   return buildHomeActivityProp(entry);
 }

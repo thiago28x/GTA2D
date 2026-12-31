@@ -308,3 +308,7 @@ Removed the Mediterranean, Colonial, Spanish Revival, Modern Glass and Mega Pala
 ## 2026-12-31 Teardrop fire animation
 
 One vertex-colored mesh replaces the two batched flame materials. Five tapered flames and ten sparks use fixed buffers with vertex motion driven by the existing night clock. No additional point lights, particle simulation loop or per-frame buffer uploads. The shader adds vertex math and a program variant. Solo noon and midnight captures confirmed daylight suppression and animated flames with visible embers. No hardware timing measurements.
+
+## 2026-12-31 · Magnolia Landing
+
+The shared door registry now includes Magnolia’s ground plan and collision data. Geometry stays in the indoor renderer. The sash windows, mantel, piano, paneling and furniture use the existing cutaway and furniture batches. The hall pattern and hearth glow bake into the single home floor texture on entry. Additional mesh detail and baked lamp samples increase room construction work. No new frame callbacks or dynamic lights. Chrome Solo on the existing Vice Key placement confirmed the door, room views and exit. Hardware timings, first entry cost and memory deltas are unmeasured.

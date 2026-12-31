@@ -256,7 +256,7 @@ export function buildNightlifeFurniture(type,b,p){
       for(let i=0;i<19;i++)B(w*.035,.026,d*.215,(i-9)*w*.039,top+.124,d*.319,ivory);
       for(let i=0;i<18;i++)if(![2,5,9,12,16].includes(i))
         B(w*.023,.026,d*.123,(i-8.5)*w*.039,top+.149,d*.274,black);
-      const lid=profile.map(([x,z])=>[x,z-d*.02]);
+      const lid=profile.map(([x,z])=>[x,(p.openKeyboard?Math.min(z,d*.16):z)-d*.02]);
       plan(b,lid,top+.17,.041,shade(color,27));
       B(w*.53,.050,d*.35,-w*.12,top+.32,-d*.21,wood,{rotZ:.23});
       B(.033,.34,.031,w*.18,top+.20,-d*.17,brass,{rotZ:-.31});

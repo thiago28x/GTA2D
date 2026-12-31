@@ -16,6 +16,8 @@ const light = (y, radius, color, strength) => Object.freeze({ y, radius, color, 
 export const HOME_PROP_CATALOG = Object.freeze({
   ...NIGHTLIFE_FIXTURES, ...ENTERTAINMENT_FIXTURES, ...AQUARIUM_CHAPEL_FIXTURES, ...CHAPEL_FIXTURES,
   landmarkActivity:prop("Landmark activity marker","Landmarks",.01,.01,.01,{solid:false,catalogHidden:true}),
+  magnoliaHearth: prop("Magnolia fireplace and mantel", "Living", 2.36, .65, 1.76,
+    { light: light(.36, 2.7, "#ff9e50", .94) }),
   sofa: prop("Three-seat sofa", "Living", 2.12, .82, .85),
   loungeChair: prop("Lounge chair", "Living", .84, .78, .81),
   coffeeTable: prop("Coffee table", "Living", 1.10, .56, .38),

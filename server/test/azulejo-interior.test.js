@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { AZULEJO_INTERIOR as plan, AZULEJO_PRESET as type } from "../../shared/azulejo-interior.js";
+import { MAGNOLIA_INTERIOR, MAGNOLIA_PRESET } from "../../shared/magnolia-interior.js";
+import { homeTelevisionAt } from "../../shared/home-tv.js";
 import { spec } from "../../shared/estate-azulejo.js";
 import { luxuryEstateFootprint, luxuryGarageParts } from "../../shared/luxury-estates.js";
 import { authoredBuildingAnchor } from "../../shared/island-layout.js";
@@ -39,9 +41,9 @@ test("the exact arched exterior door and interior carriage bay count stay linked
   }
 });
 
-test("the ground-floor cutaway contains and connects the expanded interior pocket",()=>{
-  const {cast,position,obstacles}=createVisit(type,"door:azulejo-qa");
-  const garage=createVisit(type,"door:azulejo-qa",{viaGarage:true});
+function checkGroundFloor(type,plan) {
+  const {cast,position,obstacles}=createVisit(type,"door:"+type);
+  const garage=createVisit(type,"door:"+type,{viaGarage:true});
   expect(interiorRoom(type)).toBe(plan);
   expect(cast).toEqual([]);
   expect(garage.position).toMatchObject(plan.garageSpawn);
@@ -49,13 +51,14 @@ test("the ground-floor cutaway contains and connects the expanded interior pocke
   expect(move(position.x,position.z)).toBe(true);
   expect(move(garage.position.x,garage.position.z)).toBe(true);
   const step=.14,seen=new Set(["0,0"]),queue=[[0,0]],rooms=new Set();
-  let outside=null,exit=false,wardrobe=false,garageArrival=false;
+  let tv=false,outside=null,exit=false,wardrobe=false,garageArrival=false;
   while(queue.length){
     const [i,j]=queue.pop(),x=position.x+i*step,z=position.z+j*step;
     const floor=plan.floors.find(f=>footprint(f,x,z));
     if(!floor){outside={x,z};break;}
     rooms.add(floor.room);
     exit ||= Math.hypot(x-plan.exit.x,z-plan.exit.z)<plan.exit.radius;
+    tv ||= Boolean(homeTelevisionAt(type,{x,z}));
     wardrobe ||= Boolean(wardrobeAt(type,{x,z}));
     garageArrival ||= Math.hypot(x-garage.position.x,z-garage.position.z)<.25;
     for(const [u,v] of [[i+1,j],[i-1,j],[i,j+1],[i,j-1]]){
@@ -68,9 +71,15 @@ test("the ground-floor cutaway contains and connects the expanded interior pocke
   expect(outside).toBeNull();
   expect(rooms).toEqual(new Set(plan.floors.map(f=>f.room)));
   expect(exit && wardrobe && garageArrival).toBe(true);
+  if(plan.props.some(p=>p.type==="mediaConsole"))expect(tv).toBe(true);
   expect(interactionAt(type,cast,plan.exit)?.kind).toBe("exit");
   for(const p of plan.props){
     expect(homePropSpec(p)).not.toBeNull();
     expect(plan.floors.some(f=>footprint(f,p.x,p.z,.03))).toBe(true);
   }
+}
+
+test("Casa del Azulejo connects both entrances, furnishings and exit",()=>checkGroundFloor(type,plan));
+test("Magnolia Landing connects both entrances, furnishings and exit",()=>{
+  checkGroundFloor(MAGNOLIA_PRESET,MAGNOLIA_INTERIOR);
 });

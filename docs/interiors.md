@@ -126,3 +126,7 @@ The occupied-space regression walks from the house and garage arrival around **a
 ### Residential living circulation
 
 The nine furnished suburban homes now use wider interior-only living/kitchen circulation bands, expanded doorways, and individual table offsets. Rear private rooms retain nearly their former depth; furniture keeps its normal dimensions and wall clearance. Casa del Azulejo expands just its salon and dining wing. Compact cottages, farmhouse, coastal bungalow, stilt and trailer plans, exterior door coordinates, models and owned bay counts are unchanged. Both geometry and movement collision use the same pocket plan.
+
+## Magnolia Landing
+
+Open **Interiors → Upscale homes → Magnolia Landing** in Building Studio or enter through the center of the columned porch on Vice Key. The linked model is `mansion_magnolia`. Its furnished ground floor has a central music hall, drawing room, glazed garden room, bedroom suite, dining room, kitchen, TV library and two-bay carriage garage. The piano and hearth are decorative. The upper floor is exterior architecture only. The pocket uses a wider plan for circulation and the standard expanded garage with aligned mats. The exterior placement, property offers and ownership remain unchanged.
