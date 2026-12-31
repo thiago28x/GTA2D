@@ -340,3 +340,7 @@ The porch and pool terrace use the existing baked mesh and indexed building part
 Residential entry surrounds reuse the existing header box for full backing. Split trim and Magnolia glazing add static geometry within the wall batches. No new materials or frame updates. Mesh coverage and door face depth passed a ray test. Hardware timings unmeasured.
 
 Magnolia exterior follow-up (2026-12-31). Removed the built-in rear pool, border and reflections from the static batch and both raised surfaces from collision. Porch and footprint tests passed. No hardware measurements.
+
+## 2026-12-31 Watercraft finish
+
+Baked rigid trim into vertex colors at build time, preserving mapped decals and splitting custom finish faces. Airboat and yacht details stay within existing batches. Stock body mesh counts from buildCar were 1 standard ski, 4 Wake Complaint, 2 speedboat, 2 sailboat, 4 airboat and 15 per yacht. Checked finite attributes and disposal with stock and custom colors using Three r187 and stub canvas drawing. No changes to simulation, visibility or frame updates. In-game appearance, Map 1 hardware timing and memory impact unmeasured.

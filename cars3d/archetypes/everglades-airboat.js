@@ -118,15 +118,33 @@ function hull(body, paint) {
   const inside = perimeter(0.923, (_, rim) => rim - 0.006, 0.017);
   const floor = perimeter(0.882, (y, rim) => Math.max(0.286, y + 0.064, rim - 0.115), 0.022);
 
-  shell.face([...keel].reverse(), "#3b4540");
+  // Follow each rise in the floor across the beam instead of triangulating
+  // the non-planar perimeter back to one corner of the transom.
+  function span(rows, color, underside = false) {
+    for (let i=1; i<HULL_SECTIONS.length; i++) {
+      const panel = [rows[i-1],rows[i],rows.at(-1-i),rows.at(-i)];
+      shell.face(underside ? panel.reverse() : panel, color);
+    }
+  }
+  span(keel, "#3b4540", true);
   join(shell, keel, chine, "#535d53");
-  join(shell, chine, hullTop, i => i === 7 || i === 15 ? shadeHex(paint, -0.10) : paint);
+  const strake = t => chine.map((point,i)=>point.map((v,j)=>v+(hullTop[i][j]-v)*t));
+  const lower = strake(.66), upper = strake(.85);
+  const panelColor = i => i === 7 || i === 15 ? shadeHex(paint, -0.10) : paint;
+  join(shell, chine, lower, panelColor);
+  join(shell, lower, upper, i => i===4 || i===10 ? "#dba354" : "#374742");
+  join(shell, upper, hullTop, panelColor);
   join(shell, hullTop, lowerTrim, "#4c5a50");
   join(shell, lowerTrim, trim, EDGE);
   join(shell, trim, rim, ALUMINUM);
   join(shell, rim, inside, "#b4b9a6");
   join(shell, inside, floor, "#69766a");
-  shell.face(floor, "#61706a");
+  span(floor, "#61706a");
+  for (const s of [-1,1]) {
+    shell.rod(FRAME,[.39,.46,s*.775],[.45,.555,s*.775],.017);
+    shell.rod(ALUMINUM,[.45,.555,s*.775],[.81,.565,s*.736],.017);
+    shell.rod(FRAME,[.81,.565,s*.736],[.87,.472,s*.726],.017);
+  }
 
   // The flat bow wears an inset traction pad rather than a car hood or glass.
   shell.face([[0.98,0.396,0.59],[1.47,0.428,0.45],[1.68,0.463,0.22],
