@@ -31,6 +31,10 @@ export const NPC_PALETTES = {
   shoes: ["#edece6", "#2c2f38", "#7d4f32", "#c9463c", "#395e8a", "#d9b468"],
 };
 
+// Random/procedural citizens use only the first four tones. Authored presets
+// below keep their literal skin (incl. #8d5636/#5e3824) untouched.
+export const RANDOM_SKIN_TONES = NPC_PALETTES.skin.slice(0, 4);
+
 export const DEFAULT_NPC_CONFIG = {
   id: "custom",
   name: "Custom Citizen",
@@ -250,7 +254,7 @@ export function beachPedestrianLook(presetId, actorId) {
   const topColor = pick(NPC_PALETTES.top, rng);
   const bottomColor = preset.bottomStyle === "bikiniBottom" ? topColor : pick(NPC_PALETTES.bottom, rng);
   return {
-    ...preset, skin: NPC_PALETTES.skin[variant % NPC_PALETTES.skin.length],
+    ...preset, skin: RANDOM_SKIN_TONES[variant % RANDOM_SKIN_TONES.length],
     hairColor: pick(NPC_PALETTES.hair, rng), hatColor: pick(NPC_PALETTES.hat, rng),
     topColor, bottomColor, patternColor: topColor, shoesColor: pick(NPC_PALETTES.shoes, rng),
     handbagColor: preset.handbagColor ? (preset.handbagColor === preset.topColor ? topColor : bottomColor) : null,
@@ -260,7 +264,7 @@ export function beachPedestrianLook(presetId, actorId) {
 export function generateRandomNpcConfig(seed = Date.now()) {
   const rng = makeRng(seed);
   const body = pick(NPC_BODY_ORDER, rng);
-  const skin = pick(NPC_PALETTES.skin, rng);
+  const skin = pick(RANDOM_SKIN_TONES, rng);
   const topStyle = pick(NPC_TOP_STYLES.filter((t) => !["hibiscus", "sunsetPalm", "cropTop", "bikiniTop", "sundress", "turnoutCoat", "clubCorset", "laceDress", "halter", "leopardDress", "raveSuit", "leatherVest"].includes(t)), rng);
   const topColor = topStyle === "police" ? "#3b5880" : pick(NPC_PALETTES.top, rng);
   let patternColor = pick(NPC_PALETTES.top, rng);

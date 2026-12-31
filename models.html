@@ -219,6 +219,12 @@
     .interior-only p { color: #c8d3e0; font-size: 11px; line-height: 1.6; }
     #followPlayer[aria-pressed="true"] { color: #f6c667; border-color: currentColor; }
     .interior-mode .building-only { display: none; }
+    #interiorFurnitureEditor [hidden], #interiorFurnitureEditor[hidden] { display: none; }
+    #interiorFurnitureControls select { width: 100%; }
+    #interiorFurnitureStatus { min-height: 1.3em; color: #86edb6; }
+    #interiorFurnitureStatus[data-error="true"] { color: #ffaa9b; }
+    #editInteriorFurniture[aria-pressed="true"] { border-color: #86edb6; color: #86edb6; }
+    #viewport.moving-interior-furniture { cursor: move; }
     .building-menu-header button[aria-pressed="true"] {
       color: #f6c667;
       border-color: rgba(246, 198, 103, 0.45);
@@ -321,6 +327,21 @@
       </div>
       <button id="resetPlayer">Return to Entrance</button>
       <button id="playInterior">Play in Game · Offline</button>
+    </div>
+
+    <div class="section interior-only" id="interiorFurnitureEditor" hidden>
+      <button type="button" id="editInteriorFurniture" aria-pressed="false">Move furniture</button>
+      <div id="interiorFurnitureControls" hidden>
+        <p id="interiorFurnitureHint"></p>
+        <select id="interiorFurnitureSelection"></select>
+        <div class="btn-grid">
+          <button type="button" id="undoInteriorFurniture">Undo last move</button>
+          <button type="button" id="resetInteriorFurniture">Reset selected</button>
+          <button type="button" id="retryInteriorFurniture" hidden>Retry save</button>
+          <button type="button" id="discardInteriorFurniture" hidden>Discard unsaved move</button>
+        </div>
+      </div>
+      <p id="interiorFurnitureStatus" role="status" aria-live="polite"></p>
     </div>
 
     <div class="section furniture-only">

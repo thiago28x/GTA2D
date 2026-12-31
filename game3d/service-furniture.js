@@ -91,12 +91,42 @@ export function buildServiceFurniture(type,b,p){
       const rows=h>1.5?4:3,levels=Array.from({length:rows},(_,i)=>.12+i*(h-.2)/rows);
       for(const x of [-1,1])for(const z of [-1,1])B(x*(w/2-.035),h/2,z*(d/2-.035),.060,h,.060,color);
       for(const [j,y] of levels.entries()){
-        B(0,y,0,w-.06,.048,d-.055,steelLight);
+        B(0,y,0,w-.06,.048,d-.055,p.variant==="coldStock"?0x889da4:steelLight);
         B(0,y-.045,d*.47,w-.018,.06,.036,color);
         const a=(w-.13)/3,e=Math.min(.33,(h-.2)/rows*.73),i=d*.73;
         for(let n=0;n<3;n++){
           const x=(n-1)*a;
-          if(p.variant==="linen"){
+          if(p.variant==="coldStock"){
+            // Lower trays are stocked; shelf-height placement space stays open.
+            const slot=(n+(p.stockOffset??0))%3;
+            if(j===0||(j===1&&slot===0)||(j===3&&slot===2))
+              tote(x,y+.028,-d*.03,a*.90,e*.67,i,[0x697f88,0x4b757f,0x8fa4a6][(j+n)%3]);
+          }else if(p.variant==="pawnStock"){
+            const kind=(j*3+n+(p.stockOffset??0))%6,Y=y+.027,z=-d*.05;
+            if(kind===0){
+              B(x,Y+.030,z,a*.82,.060,i*.80,0x354941);
+              for(const k of [-1,1]){
+                C(x+k*a*.19,Y+.068,z,.041,.017,brass);
+                s(.024,.017,.025,x+k*a*.19,Y+.082,z,k>0?0xa15866:0x75a995);
+              }
+            }else if(kind===1){
+              B(x,Y+.088,z,a*.71,.158,i*.49,ink);
+              B(x,Y+.173,z,a*.67,.033,i*.46,steelLight);
+              C(x,Y+.096,z+i*.30,.069,.059,steelDark,{rotX:Math.PI/2});
+              C(x,Y+.096,z+i*.392,.039,.016,0x608a98,{rotX:Math.PI/2});
+            }else if(kind===2){
+              C(x,Y+.027,z,.076,.054,steel);
+              C(x,Y+.093,z,.020,.082,steelLight);
+              c(.084,.044,.104,x,Y+.184,z,0xb1bab6);
+            }else if(kind===3){
+              for(let k=0;k<2;k++){
+                B(x,Y+.045+k*.089,z,a*.81,.078,i*.63,k?0x5c3445:0x594935);
+                B(x,Y+.058+k*.089,z+i*.318,.061,.036,.017,brass);
+              }
+            }else if(kind===4){
+              for(const k of [-1,1])B(x+k*a*.153,Y+.037,z-i*.15,a*.25,.074,i*.33,k<0?0xa1a6a7:0xc6c7bc);
+            } // One empty bay for future collectibles.
+          }else if(p.variant==="linen"){
             for(let k=0;k<3;k++)B(x,y+.04+k*.045,0,a*.88,.047,i*.88,[0xe3dbc8,0xd9d2bd,0xb9c7bf][k]);
             B(x,y+.18,i*.27,a*.68,.038,i*.28,0xe9e1ca);
           }else if(p.variant==="parts"){
@@ -108,6 +138,27 @@ export function buildServiceFurniture(type,b,p){
         }
       }
       B(0,h-.03,0,w,.05,d,steelDark);break;
+    }
+    case "pawnSafe": {
+      const front=d*.46;
+      B(0,h*.53,-d*.034,w*.98,h*.91,d*.92,color);
+      B(0,.06,0,w,.12,d,steelDark);
+      B(0,h*.53,front,w*.89,h*.79,.09,ink);
+      B(0,h*.53,front+.055,w*.79,h*.716,.064,tint(color,17));
+      for(const y of [h*.29,h*.76]){
+        B(w*.381,y,front+.085,.080,.14,.042,steelDark);
+        C(w*.395,y,front+.095,.037,.143,steelLight);
+      }
+      C(-w*.15,h*.60,front+.102,.112,.047,steelDark,{rotX:Math.PI/2});
+      C(-w*.15,h*.60,front+.133,.088,.023,steelLight,{rotX:Math.PI/2});
+      C(-w*.15,h*.60,front+.153,.059,.032,ink,{rotX:Math.PI/2});
+      B(-w*.15,h*.646,front+.173,.021,.023,.013,cream);
+      C(w*.152,h*.50,front+.112,.048,.043,steelLight,{rotX:Math.PI/2});
+      B(w*.193,h*.501,front+.139,.126,.033,.031,steelLight,{rotZ:.24});
+      for(const x of [-w*.33,w*.33])for(const y of [h*.23,h*.83])
+        C(x,y,front+.097,.017,.013,steelLight,{rotX:Math.PI/2});
+      B(0,h*.78,front+.093,w*.21,.069,.018,brass);
+      break;
     }
     case "steelCabinet":
       B(0,h*.49,0,w-.02,h*.95,d-.025,color);
@@ -297,7 +348,7 @@ export function buildServiceFurniture(type,b,p){
       break;
     case "serviceStrip":
       B(0,h*.5,0,w,h,d*.73,steelDark);
-      B(0,h*.44,d*.32,w*.88,h*.46,.065,0xd6fafa,{glow:1});
+      B(0,h*.44,d*.32,w*.88,h*.46,.065,p.variant==="coldStock"?0xc0dce4:0xd6fafa,{glow:p.variant==="coldStock"?.55:1});
       for(let i=0;i<5;i++)B(-w*.42+i*w*.21,h*.47,d*.50,.035,h*.70,.027,steel);
       break;
     case "floorDrain":

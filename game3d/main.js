@@ -156,7 +156,19 @@ import { createShopMenu } from "./shop-menu.js";
 import { shopForAnchor } from "../shared/items-catalog.js";
 import { createNpcPortraits } from "./npc-portraits.js";
 import { buildNpc } from "../npcs3d/builders.js";
-import { npcLabelForPreset, pickNpcLine } from "../shared/npc-lines.js";
+import { pickNpcLine } from "../shared/npc-lines.js";
+import { npcJobLabel } from "../shared/npc-jobs.js";
+import {
+  classifyWorldNpcInteraction,
+  createWeaponReactionThrottle,
+  isFistsWeapon,
+  isInteriorStaffActor,
+  pickShortTextLine,
+  resolveWorldSocialAction,
+  venueKindFromTag,
+  weaponReactionLine,
+  worldSocialContext,
+} from "../shared/world-social.js";
 import { RemotePlayersManager } from "./remote-players.js";
 import { createNameTag, syncNamedNpcNameTags, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
@@ -1604,11 +1616,17 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
       if(!characterMenu.openNearby())companionUi.contextualTalk();
     } else if (prompt.kind === "talk") {
       const actor=prompt.actor;
-      if(actor.casinoGuest){
-        // These guests are decoration in a private room. The normal prompt
-        // already checks the current XZ and floor; dialogue has no game state.
+      if(isFistsWeapon(loadout.selected) && classifyWorldNpcInteraction(actor)==="menu_tree" && characterMenu.openNearby()){
+        // Opened Sims-style radial menu for a non-staff female venue guest.
+      } else if(actor.casinoGuest || actor.landmarkGuest || isInteriorStaffActor(actor)){
+        // Interior staff & venue regulars get quick venue-flavored short text (no menu tree).
         interiorWorld?.people?.respond(actor.id,player);
-        npcUi.showTalk({ok:true,card:actor,line:actor.line,remaining:[],venue:interiorState.label},
+        const line = isInteriorStaffActor(actor)
+          ? pickShortTextLine({ npc: actor, interiorType: interiorState?.type, lastLine: lastStreetNpcId === actor.id ? lastStreetLine : null })
+          : actor.line;
+        lastStreetNpcId = actor.id;
+        lastStreetLine = line;
+        npcUi.showTalk({ok:true,card:actor,line,remaining:[],venue:interiorState.label},
           () => getMeshPortrait(actor.id));
         sfxNpcVoice({cue:"greet",npcId:actor.id,presetId:actor.presetId},Math.hypot(actor.x-player.x,actor.z-player.z));
       }else net.sendInteriorTransact("talk",crypto.randomUUID(),actor.id);
@@ -2006,6 +2024,7 @@ const getPresetPortrait = (presetId) => {
 const docksidePhone = createDocksidePhone({
   hudDirector, noticeDock: touchNoticeDock, photoStore,
   onCamera:()=>wildlifeView.openCamera(),
+  onBag:()=>collectingBag.openBag(),
   onInviteHome:inviteCompanionHome,homeInviteProblem,
   getPortrait:getPresetPortrait,
   waifuOptions: authUser && urlParams.get("offline") !== "1" && !inLocalStoryPlaytest ? {
@@ -2342,18 +2361,145 @@ function closeStreetTalk() {
   worldSpeech.dismiss();
 }
 
-function talkToAmbientNpc() {
-  const npc = nearestAmbientNpc();
+const weaponReactionThrottle = createWeaponReactionThrottle();
+let nextWeaponReactionProbe = 0;
+
+function nearbySocialVenueTag(x, z, maxDist = 18) {
+  for (const anchor of buildingAnchors) {
+    const tag = anchor.presetKey || anchor.type || anchor.id;
+    if (!venueKindFromTag(tag)) continue;
+    const dist = Math.hypot(x - anchor.x, z - anchor.z) - Math.max(anchor.radiusX || 0, anchor.radiusZ || 0);
+    if (dist <= maxDist) return tag;
+  }
+  return null;
+}
+
+function runWorldSocialShortTalk(npc, { interior = false } = {}) {
   if (!npc) return false;
+  const armedLine = !isFistsWeapon(loadout.selected) ? weaponReactionLine(loadout.selected) : null;
+  const line = armedLine ?? pickShortTextLine({
+    npc,
+    interiorType: interior ? interiorState?.type : null,
+    lastLine: lastStreetNpcId === npc.id ? lastStreetLine : null,
+  });
+  lastStreetNpcId = npc.id;
+  lastStreetLine = line;
+  if (interior) {
+    interiorWorld?.people?.respond(npc.id, player);
+    const displayName = npc.name || t(npcJobLabel(npc));
+    npcUi.showTalk({ ok: true, card: { name: displayName, portrait: npc.portrait }, line, remaining: [], venue: interiorState?.label },
+      () => getMeshPortrait(npc.id));
+    sfxNpcVoice({ cue: "greet", npcId: npc.id, presetId: npc.presetId }, Math.hypot((npc.x ?? 0) - player.x, (npc.z ?? 0) - player.z));
+    return true;
+  }
   const live = npcManager.npcs.find((n) => n.id === npc.id);
   if (live && live.routineId === "beach" && BEACH_GIRL_PRESETS.has(live.presetId) && live.routineState) {
     live.routineState.talkTimer = 2.8;
     live.routineState.talkTarget = { x: player.x, z: player.z };
   }
-  const line = pickNpcLine(npc.presetId,lastStreetNpcId === npc.id ? lastStreetLine : null);
+  return worldSpeech.talk(npc, line);
+}
+
+let pendingWorldSocialReaction = null;
+
+function cancelPendingWorldSocialReaction() {
+  if (pendingWorldSocialReaction) {
+    clearTimeout(pendingWorldSocialReaction);
+    pendingWorldSocialReaction = null;
+  }
+}
+
+function runWorldSocialAction(target, value) {
+  const npc = target?.actor;
+  if (!npc) return false;
+  const outcome = resolveWorldSocialAction({
+    npc,
+    value,
+    context: target.context,
+    lastLine: lastStreetNpcId === npc.id ? lastStreetLine : null,
+  });
+  if (!outcome) return false;
+  cancelPendingWorldSocialReaction();
   lastStreetNpcId = npc.id;
-  lastStreetLine = line;
-  return worldSpeech.talk(npc,line);
+  lastStreetLine = outcome.line;
+
+  const visitId = interiorState?.visitId ?? null;
+  const nowSec = performance.now() / 1000;
+
+  // Step 2: Player faces the NPC, performs the menu action animation + gibberish voice SFX.
+  if (!player.isInVehicle && !player.isSwimming) {
+    const dx = (npc.x ?? 0) - player.x;
+    const dz = (npc.z ?? 0) - player.z;
+    if (Math.hypot(dx, dz) > 0.08) player.heading = Math.atan2(dx, dz);
+    if (outcome.playerEmote) {
+      playerCompanionEmote = {
+        clip: companionEmote(outcome.playerEmote, nowSec),
+        visitId,
+        worldSocial: true,
+      };
+    }
+    sfxNpcVoice({
+      cue: outcome.playerVoiceCue ?? "companion",
+      npcId: authUser?.id ?? "local-player",
+      presetId: currentLookValue ?? "jason_coastal",
+    }, 0);
+  }
+
+  // Hold the NPC's attention while watching the player perform Step 2.
+  if (interiorState) {
+    interiorWorld?.people?.respond(npc.id, player);
+  } else {
+    const live = npcManager.npcs.find((n) => n.id === npc.id);
+    if (live?.routineState) {
+      live.routineState.talkTimer = 4.2;
+      live.routineState.talkTarget = { x: player.x, z: player.z };
+    }
+  }
+
+  // Step 3: After the player performs the action, the NPC reacts with her emote + voice + textbox.
+  const delayMs = outcome.reactionDelayMs ?? 950;
+  pendingWorldSocialReaction = setTimeout(() => {
+    pendingWorldSocialReaction = null;
+    if ((interiorState?.visitId ?? null) !== visitId || player.isInVehicle || player.isSwimming ||
+      missionBlocksSocialMessages()) return;
+    if (interiorState) {
+      const liveEntry = interiorWorld?.people?.actors.find((a) => a.actor.id === npc.id);
+      if (!liveEntry) return;
+      const dist = Math.hypot((liveEntry.actor.x ?? 0) - player.x, (liveEntry.actor.z ?? 0) - player.z);
+      if (dist > 6.5) return;
+      interiorWorld.people.respond(npc.id, player);
+      if (outcome.npcEmote) interiorWorld.people.playSocialEmote(npc.id, outcome.npcEmote);
+      npcUi.showTalk({ ok: true, card: { name: target.member.name, portrait: npc.portrait }, line: outcome.line, remaining: [], venue: interiorState.label },
+        () => getMeshPortrait(npc.id));
+      sfxNpcVoice({ cue: outcome.warm ? "greet" : "companion", npcId: npc.id, presetId: npc.presetId }, dist);
+    } else {
+      const liveNpc = [...npcManager.npcs, ...policeView.people].find((n) => n.id === npc.id);
+      if (!liveNpc || liveNpc.dead || liveNpc.inVehicle) return;
+      if (Math.hypot(liveNpc.x - player.x, liveNpc.z - player.z) > 6.5) return;
+      if (outcome.npcEmote) npcRenderer.playSocialEmote(liveNpc.id, outcome.npcEmote, { hearts: outcome.hearts });
+      worldSpeech.talk(liveNpc, outcome.line);
+    }
+  }, delayMs);
+
+  return true;
+}
+
+function talkToAmbientNpc() {
+  const npc = nearestAmbientNpc();
+  if (!npc) return false;
+  if (!isFistsWeapon(loadout.selected)) {
+    const warn = weaponReactionLine(loadout.selected);
+    if (warn) {
+      lastStreetNpcId = npc.id;
+      lastStreetLine = warn;
+      return worldSpeech.talk(npc, warn);
+    }
+  }
+  const mode = classifyWorldNpcInteraction(npc);
+  if (mode === "menu_tree" && isFistsWeapon(loadout.selected) && characterMenu.openNearby()) {
+    return true;
+  }
+  return runWorldSocialShortTalk(npc, { interior: false });
 }
 
 function talkToNearestNpc() {
@@ -2570,7 +2716,7 @@ const net = new NetClient({
         if(msg.dropId)collectionStorageView.remove(msg.dropId);
       }
       if(msg.op==="deliver")collectionVenue.handleReceipt(msg);
-      else if(msg.op==="storage")showPickupToast(msg.ok?`+1 ${collectingItemName(msg.itemId)}`:msg.code==="BAG_FULL"?"Bag full":"Unavailable");
+      else if(msg.op==="storage")showPickupToast(msg.ok?`+1 ${collectingItemName(msg.itemId)}`:msg.code==="BAG_FULL"?bagText("full"):"Unavailable");
       else if(msg.op==="photo")wildlifeView.photoResult(msg);
       else if(msg.op==="fishStart"||msg.op==="fishFinish")wildlifeView.fishingResult(msg);
       return;
@@ -3076,8 +3222,9 @@ const net = new NetClient({
       const distance = Math.hypot(v.x - player.x, v.z - player.z);
       playWaterSplash("sea", Math.max(0, 1 - distance / 65) ** 2);
     }, msg.tick, receivedAt, (v) => {
-      damageVfx.triggerExplosion(v.targetX, v.targetZ, 10);
-      playVehicleSound("explosion", 1.2);
+      const exX = v.targetX ?? v.x;
+      const exZ = v.targetZ ?? v.z;
+      triggerWorldExplosion(exX, exZ, 10, v.group?.position.y ?? null);
     });
     npcManager.syncDrivers(player.vehicle?.id);
     if (tracked && tracked === (player.vehicle ?? player)) {
@@ -3665,6 +3812,7 @@ function ensureAudio() {
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
 
     buildSfxLoops();
+    preloadExplosionSample(audioCtx);
   }
   if (audioCtx.state === "suspended") audioCtx.resume()?.catch?.(() => {});
   return audioCtx;
@@ -4668,11 +4816,81 @@ async function playWaterSplash(size, volume = 1) {
   }
 }
 
+const EXPLOSION_SFX_URL = new URL("../assets/music/sfx/dbz-explosion.mp3", import.meta.url).href;
+let explosionSample = null;
+
+function preloadExplosionSample(ctx) {
+  if (explosionSample || !ctx) return explosionSample;
+  explosionSample = fetch(EXPLOSION_SFX_URL)
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .catch(() => {
+      explosionSample = null;
+      return null;
+    });
+  return explosionSample;
+}
+
+async function playExplosionSound(volume = 1) {
+  if (volume <= 0 || sfxVolume <= 0 || isTabInactive()) return;
+  const clampedVol = Math.max(0, Math.min(1.5, volume));
+  const ctx = ensureAudio();
+  if (ctx) {
+    try {
+      const buffer = await preloadExplosionSample(ctx);
+      if (buffer) {
+        if (isTabInactive() || sfxVolume <= 0) return;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        const gain = ctx.createGain();
+        gain.gain.value = clampedVol;
+        source.connect(gain).connect(sfxMaster);
+        source.start();
+        return;
+      }
+    } catch {
+      explosionSample = null;
+    }
+  }
+  // Fallback to HTMLAudioElement if Web Audio decode failed, then synth boom.
+  try {
+    const audio = new Audio(EXPLOSION_SFX_URL);
+    audio.volume = Math.max(0, Math.min(1, sfxVolume * clampedVol));
+    await audio.play();
+    return;
+  } catch {
+    try {
+      if (!ensureAudio()) return;
+      sfxNoise({ dur: 0.55, vol: 0.24, filterType: "lowpass", freq: 520, freqEnd: 95 });
+      sfxTone({ type: "sine", f0: 110, f1: 32, dur: 0.48, vol: 0.22 });
+    } catch {
+      // Ignore audio errors
+    }
+  }
+}
+
+function triggerWorldExplosion(x, z, radius = 10, y = null) {
+  const ey = Number.isFinite(y) ? y : surfaceHeight(x, z, regionMap);
+  damageVfx.triggerExplosion(x, z, radius, ey);
+  if (interiorState) return;
+  const dist = Math.hypot(player.x - x, player.z - z);
+  if (dist < 110) {
+    const vol = dist <= 22 ? 1.0 : Math.max(0.14, Math.pow(1 - (dist - 22) / 88, 1.5));
+    playExplosionSound(vol);
+  }
+  if (dist < 42) {
+    explosionShakeTimer = Math.max(explosionShakeTimer, 0.56);
+    explosionShakeMag = Math.max(explosionShakeMag, 0.72 * (1 - dist / 46));
+  }
+}
+
 let lastWaveSplashSfxAt = 0;
 function playVehicleSound(kind = "bump", intensity = 1.0) {
   if (kind === "explosion") {
-    sfxNoise({ dur: 0.65, vol: Math.min(0.32, 0.24 * intensity), freq: 520, freqEnd: 75 });
-    sfxTone({ type: "sine", f0: 110, f1: 28, dur: 0.45, vol: 0.22 });
+    playExplosionSound(Math.max(0.25, Math.min(1.0, intensity)));
     return;
   }
   if (kind === "waveSplash") {
@@ -4688,16 +4906,6 @@ function playVehicleSound(kind = "bump", intensity = 1.0) {
     dur: 0.12,
     vol: Math.min(0.14, 0.06 + intensity * 0.04),
   });
-}
-
-function playExplosionSound() {
-  try {
-    if (!ensureAudio()) return;
-    sfxNoise({ dur: 0.55, vol: 0.24, filterType: "lowpass", freq: 520, freqEnd: 95 });
-    sfxTone({ type: "sine", f0: 110, f1: 32, dur: 0.48, vol: 0.22 });
-  } catch {
-    // Ignore audio errors
-  }
 }
 
 function playWeaponSound(weaponId, kind = "shot") {
@@ -5081,7 +5289,7 @@ function fireTankCannon() {
   vehicle.bumpVx = (vehicle.bumpVx || 0) - dir.x * 2.4;
   vehicle.bumpVz = (vehicle.bumpVz || 0) - dir.z * 2.4;
   playWeaponSound("rpg", "shot");
-  playVehicleSound("explosion", 0.65);
+  sfxTone({ type: "sine", f0: 95, f1: 28, dur: 0.22, vol: 0.2 });
   shootingFx.addCameraShake(1.1);
   const groundY = vehicle.group?.position.y ?? 0;
   shootingFx.spawnRocket(
@@ -5089,7 +5297,7 @@ function fireTankCannon() {
       damage: 1400, splashRadius: 7, knockback: 14 },
     { x: origin.x, y: groundY + 1.5, z: origin.z },
     (impact, proj) => {
-      playExplosionSound();
+      triggerWorldExplosion(impact.x, impact.z, proj.splashRadius, impact.y ?? groundY);
       const splashHits = resolveExplosion(
         impact, proj.splashRadius, proj.damage,
         buildCombatTargets(vehicle.id), proj.knockback);
@@ -5184,7 +5392,7 @@ function attemptFire() {
   } else if (result.projectile) {
     // RPG physical rocket with splash detonation
     shootingFx.spawnRocket(result.projectile, muzzle3d, (impact, proj) => {
-      playExplosionSound();
+      triggerWorldExplosion(impact.x, impact.z, proj.splashRadius, impact.y ?? null);
       const splashHits = resolveExplosion(
         impact,
         proj.splashRadius,
@@ -5232,28 +5440,90 @@ function attemptFire() {
 
 const characterMenu=createCharacterInteraction({
   canvas,camera:()=>renderer.camera,label:companionText,choiceLabel:key=>companionText("party_"+key),
-  getTarget(){
-    if (!net.isOnline || player.isInVehicle || player.isEnteringVehicle || player.isSwimming || player.eject ||
-      waitingForSpawn || renderer.mode==="overview" || document.hidden)return null;
-    const member=companionUi.activeMember;
-    if(!member)return null;
-    const blocked=member.bodyInteraction===false || !settingsOverlay.hidden || islandMap.open ||
+  getTargets(){
+    if (player.isInVehicle || player.isEnteringVehicle || player.isSwimming || player.eject ||
+      waitingForSpawn || renderer.mode==="overview" || document.hidden)return [];
+    const uiBlocked=!settingsOverlay.hidden || islandMap.open ||
       missionBlocksSocialMessages() || wakeIntro?.playing || travisCinematics?.playing || missionState?.travisScene ||
       npcUi.dialogueOpen || worldSpeech.talking || isStreetTalkPending() ||
       paintGarage?.active || garageUI.isOpen() || weaponWheel.isOpen || shopMenu.open || homeMenuOpen() || standMenu.open ||
       docksidePhone.isOpen || pendingInteriorDoor || pendingInteriorExit ||
       document.body.classList.contains("game-ui-hidden") || isEditingMenuField(document.activeElement);
-    if(interiorState){
-      const entry=interiorWorld?.people?.actors.find(e=>e.actor.companion && e.actor.npcId===member.id);
-      return entry ? {member,root:entry.built.group,origin:player,seated:Boolean(entry.actor.seat),touch:isTouchDevice,blocked} : null;
+    const targets=[];
+    const member=net.isOnline ? companionUi.activeMember : null;
+    if(member){
+      const blocked=member.bodyInteraction===false || uiBlocked;
+      if(interiorState){
+        const entry=interiorWorld?.people?.actors.find(e=>e.actor.companion && e.actor.npcId===member.id);
+        if(entry)targets.push({kind:"companion",member,root:entry.built.group,origin:player,seated:Boolean(entry.actor.seat),touch:isTouchDevice,blocked});
+      }else{
+        const entry=npcRenderer.entries.get("town_"+member.npcId);
+        if(entry && !entry.fall && !entry.seated && member.status!=="riding")
+          targets.push({kind:"companion",member,root:entry.built.group,origin:player,touch:isTouchDevice,blocked});
+      }
     }
-    const entry=npcRenderer.entries.get("town_"+member.npcId);
-    return entry && !entry.fall && !entry.seated && member.status!=="riding"
-      ? {member,root:entry.built.group,origin:player,touch:isTouchDevice,blocked} : null;
+    // World & venue NPC menus/short-text only trigger while walking with fists
+    // equipped; skip completely when holding any gun or melee weapon.
+    if(!isFistsWeapon(loadout.selected))return targets;
+    if(interiorState && interiorWorld?.people){
+      for(const entry of interiorWorld.people.actors){
+        const actor=entry.actor;
+        if(!actor || actor.companion || actor.missionStaged || !entry.built?.group)continue;
+        if(Math.hypot((actor.x??0)-player.x,(actor.z??0)-player.z)>4.2)continue;
+        const mode=classifyWorldNpcInteraction(actor);
+        if(mode==="mission" || mode==="none")continue;
+        const jobLabel=t(npcJobLabel(actor));
+        const name=actor.name || jobLabel;
+        const subtitle=actor.name && actor.role ? t(actor.role) : (actor.name ? jobLabel : null);
+        targets.push({
+          kind:mode==="menu_tree"?"world_social":"short_text",
+          member:{id:"int:"+actor.id,name},
+          subtitle,
+          actor,
+          context:worldSocialContext(actor,{interiorType:interiorState.type}),
+          root:entry.built.group,
+          origin:player,
+          seated:Boolean(actor.seat),
+          touch:isTouchDevice,
+          blocked:uiBlocked,
+        });
+      }
+      return targets;
+    }
+    const activeCompanionNpcId=member?.npcId ? "town_"+member.npcId : null;
+    for(const npc of [...npcManager.npcs, ...policeView.people]){
+      if(!npc?.presetId || isWildlife(npc.presetId) || npc.dead || npc.inVehicle || npc.dispatched)continue;
+      if(activeCompanionNpcId && npc.id===activeCompanionNpcId)continue;
+      if(Math.hypot(npc.x-player.x,npc.z-player.z)>4.2)continue;
+      const entry=npcRenderer.entries.get(npc.id);
+      if(!entry?.built?.group || entry.fall || entry.seated)continue;
+      const mode=classifyWorldNpcInteraction(npc);
+      if(mode==="mission" || mode==="none")continue;
+      const jobLabel=t(npcJobLabel(npc));
+      const name=npc.companionName || npc.displayName || npc.name || jobLabel;
+      const subtitle=(npc.companionName || npc.displayName || npc.name) ? jobLabel : null;
+      const nearVenue=nearbySocialVenueTag(npc.x,npc.z);
+      targets.push({
+        kind:mode==="menu_tree"?"world_social":"short_text",
+        member:{id:"world:"+npc.id,name},
+        subtitle,
+        actor:npc,
+        context:worldSocialContext(npc,{nearbyVenueType:nearVenue}),
+        root:entry.built.group,
+        origin:player,
+        touch:isTouchDevice,
+        blocked:uiBlocked,
+      });
+    }
+    return targets;
   },
   getOccluders:()=>interiorState && interiorWorld ? [interiorWorld.group,player.group]
     : [world.group,worldVehicles.group,npcRenderer.group,remotePlayers.group,player.group],
-  onAction:(id,action,value)=>companionUi.partyAction(id,action,value),
+  onAction:(id,action,value,target)=>{
+    if(action==="world_social")return runWorldSocialAction(target,value);
+    return companionUi.partyAction(id,action,value);
+  },
+  onDirectTalk:(target)=>runWorldSocialShortTalk(target.actor,{interior:Boolean(interiorState)}),
   onOpen:()=>{pointerAim.fireHeld=false;companionUi.closePartyMenu();},
 });
 function captureCharacterTap(e){
@@ -6225,10 +6495,7 @@ function tick(now) {
       activeVehicle.altitude = 0;
       activeVehicle.flightPhase = activeVehicle.carId === "helicopter" ? "grounded" : "water";
       activeVehicle.netState = VEHICLE_STATE.WRECKED;
-      damageVfx.triggerExplosion(activeVehicle.x, activeVehicle.z, 10);
-      playVehicleSound("explosion", 1.2);
-      explosionShakeTimer = 0.48;
-      explosionShakeMag = 0.55;
+      triggerWorldExplosion(activeVehicle.x, activeVehicle.z, 10, activeVehicle.group?.position.y ?? null);
       player.exitVehicle(world.colliders, worldVehicles.list);
       net.sendVehicleExit();
       sfxHornStop();
@@ -6276,10 +6543,9 @@ function tick(now) {
   const explosionEvents = stepDamageAndExplosions(simVehicles, dt);
   for (let i = 0; i < explosionEvents.length; i++) {
     const ev = explosionEvents[i];
-    damageVfx.triggerExplosion(ev.x, ev.z, ev.radius);
-    playVehicleSound("explosion", 1.2);
-
     const explodedVeh = simVehicles.find((v) => v.id === ev.id);
+    triggerWorldExplosion(ev.x, ev.z, ev.radius, explodedVeh?.group?.position.y ?? null);
+
     if (explodedVeh) {
       explodedVeh.speed = 0;
       explodedVeh.targetSpeed = 0;
@@ -6287,12 +6553,6 @@ function tick(now) {
       explodedVeh.bumpVz = 0;
       explodedVeh.netState = VEHICLE_STATE.WRECKED;
       npcManager?.ejectRiderFromCrash?.(explodedVeh.id, Math.cos(explodedVeh.heading || 0), -Math.sin(explodedVeh.heading || 0), 14);
-    }
-
-    const distToPlayer = Math.hypot(player.x - ev.x, player.z - ev.z);
-    if (distToPlayer < 36) {
-      explosionShakeTimer = 0.48;
-      explosionShakeMag = Math.max(explosionShakeMag, 0.55 * (1 - distToPlayer / 40));
     }
 
     // Safely eject player if their current car explodes so they are never stuck!
@@ -6346,7 +6606,7 @@ function tick(now) {
   if(playerCompanionEmote){
     if(playerCompanionEmote.visitId!==(interiorState?.visitId??null) ||
       player.isInVehicle || player.isSwimming || player.isJumping || player.speed>.50 ||
-      missionBlocksSocialMessages() || !companionUi.hasParty ||
+      missionBlocksSocialMessages() || (!playerCompanionEmote.worldSocial && !companionUi.hasParty) ||
       !activeCompanionEmote(playerCompanionEmote.clip,performance.now()/1000,player.npc,
         {seated:Boolean(player.npc?.parts?.seatFrame?.active)}))
       playerCompanionEmote=null;
@@ -6486,15 +6746,15 @@ function tick(now) {
         sideNpcPos = getOutdoorNpcWorldPos(npc);
         sideNpcId = npc.id;
       }
-    } else if (!characterMenu.open && characterMenu.nearby) {
+    } else if (!characterMenu.open && characterMenu.nearbyKind === "companion") {
       mobileLabel=companionText("open_companion_menu");
       text=isTouchDevice?mobileLabel:"E · "+mobileLabel;
       mobileHandler=() => characterMenu.openNearby();
     } else if (ambient && !near && !authoredSpot) {
-      text = isTouchDevice ? `TALK: ${t(npcLabelForPreset(ambient.presetId))}`
-        : `E to talk: ${t(npcLabelForPreset(ambient.presetId))}`;
+      const ambientLabel = t(npcJobLabel(ambient));
+      text = isTouchDevice ? `TALK: ${ambientLabel}` : `E to talk: ${ambientLabel}`;
       mobileLabel = "TALK";
-      mobileTarget = t(npcLabelForPreset(ambient.presetId));
+      mobileTarget = ambientLabel;
       mobileHandler = talkToNearestNpc;
       if (!isTouchDevice && isSidePromptNpc(ambient)) {
         sideNpcPos = getOutdoorNpcWorldPos(ambient);
@@ -6921,6 +7181,21 @@ function tick(now) {
     updateNameTags(renderer.camera, player);
     if (characterMenu.open && companionUi.partyMenuOpen) characterMenu.close(false);
     characterMenu.update(now);
+    // Occasional, throttled weapon-brandishing reaction when walking near an NPC
+    // with a bat, knife, or gun (minor detail; never floods).
+    if (!interiorState && !player.isInVehicle && !player.isSwimming && !isFistsWeapon(loadout.selected) &&
+      !missionBlocksSocialMessages() && now >= nextWeaponReactionProbe) {
+      nextWeaponReactionProbe = now + 650;
+      const near = nearestAmbientNpc(4.6);
+      if (near && near.routineId !== "police_patrol" && !near.armed) {
+        const react = weaponReactionThrottle.tryTrigger(near.id, loadout.selected, now);
+        if (react) {
+          const rawId = String(near.id).replace(/^town_/, "");
+          worldSpeech.npc({ npcId: rawId, kind: "weapon_react", presetId: near.presetId, text: t(react.line) },
+            12, { overheadOnly: true });
+        }
+      }
+    }
     worldSpeech.update(renderer.camera,player,{
       enabled:(!interiorState || Boolean(interiorState.cast)) && !pendingInteriorDoor && !pendingInteriorExit &&
         settingsOverlay.hidden && !islandMap.open && renderer.mode!=="overview" && !cinematic &&

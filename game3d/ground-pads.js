@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import clip from "./vendor/polygon-clipping.js";
+import { clipPoolGroundParts, overlappingPoolOpenings } from "./pool-ground.js";
 import { drapeMeshes } from "./terrain-grade.js";
 import { capsule } from "./land-brush.js";
 import { resolveStandaloneFences } from "../shared/ground-resolver.js";
@@ -70,7 +71,7 @@ function shapes(parts, inv) {
 
 const cache = new WeakMap();
 
-function trim(mesh, land, settings, grade) {
+function trim(mesh, land, settings, grade, poolOpenings) {
   const {width, depth, height, tile} = mesh.userData.groundPad;
   const {mode, setback, x, z} = settings;
   const scale = mesh.getWorldScale(new THREE.Vector3());
@@ -82,7 +83,8 @@ function trim(mesh, land, settings, grade) {
   const rect = projectedBox(mesh.matrixWorld, w, d, dx, dz);
   const edges = mode === "auto" ? nearbyEdges(rect, land, setback) : [];
   const inside = mode === "original" || (mode === "auto" && onLand(rect[0],land));
-  const key = JSON.stringify([settings,scale.x,inside,edges,edges.length || grade ? rect : null, grade?.base]);
+  const pools = overlappingPoolOpenings(rect,poolOpenings);
+  const key = JSON.stringify([settings,scale.x,inside,edges,edges.length || grade || pools.length ? rect : null, grade?.base, pools]);
   const previous = cache.get(mesh);
   if (previous?.key === key && previous.terrain === grade?.map.terrain) {
     mesh.visible = previous.visible;
@@ -101,9 +103,10 @@ function trim(mesh, land, settings, grade) {
       parts = clip.difference(parts, ...edges.map(([a,b]) => [capsule(a,b,setback)]));
     }
   }
+  if (pools.length) parts = clipPoolGroundParts(parts,pools);
   const area = parts.reduce((sum, rings) => sum + rings.reduce((n,ring,i) =>
     n + (i ? -1 : 1)*Math.abs(THREE.ShapeUtils.area(ring.map(([x,z]) => new THREE.Vector2(x,z)))), 0), 0);
-  const trimmed = mode === "auto" && area < w*d*scale.x*scale.z - 1e-6;
+  const trimmed = (mode === "auto" || pools.length > 0) && area < w*d*scale.x*scale.z - 1e-6;
 
   // Rebuild from the authored box, never from a previous cut. Lift flush
   // lawns by up to 1 cm in world space, keeping paths and road paint above them.
@@ -224,7 +227,7 @@ export function hiddenModelPads(map, objectId) {
   return hiddenPadIndex.get(raw).get(objectId);
 }
 
-export function updatePads(pads, land, options, map, lotMask = false, objectId = null) {
+export function updatePads(pads, land, options, map, lotMask = false, objectId = null, poolOpenings = []) {
   const settings = normalizePad(options);
   const yard = pads.find(p => p.userData.lawn)?.parent;
   const grade = fitYard(yard, map, settings.mode);
@@ -252,7 +255,7 @@ export function updatePads(pads, land, options, map, lotMask = false, objectId =
       mesh.updateWorldMatrix(true, false);
       const mask = lotMask || !map?.roads ? land : resolveStandaloneFences(map).buildable;
       const surface = map?.terrain ? { map, base: mesh.matrixWorld.elements[13], clearance: 0.035 } : undefined;
-      if (trim(mesh, mask, { ...normalizePad(), mode: "auto", setback: 0 }, surface)) trimmed = true;
+      if (trim(mesh, mask, { ...normalizePad(), mode: "auto", setback: 0 }, surface, poolOpenings)) trimmed = true;
       continue;
     }
     mesh.updateWorldMatrix(true,false);
@@ -264,12 +267,12 @@ export function updatePads(pads, land, options, map, lotMask = false, objectId =
     if (isParkingPiece) {
       if (!coastLand) coastLand = map?.terrain ? padTerrain(map) : land;
       const parkSettings = { ...settings, mode: "auto", setback: 0 };
-      if (trim(mesh, coastLand, parkSettings, undefined)) trimmed = true;
+      if (trim(mesh, coastLand, parkSettings, undefined, poolOpenings)) trimmed = true;
       continue;
     }
     const meshSettings = settings.mode === "hidden" && mesh.userData.keepPad
       ? { ...settings, mode: "auto" } : settings;
-    if (trim(mesh,land,meshSettings,mesh.parent === yard ? grade : undefined)) trimmed = true;
+    if (trim(mesh,land,meshSettings,mesh.parent === yard ? grade : undefined, poolOpenings)) trimmed = true;
   }
   return trimmed;
 }

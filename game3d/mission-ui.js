@@ -36,7 +36,7 @@ export function missionFailureText(reason) {
 }
 
 const outcomes = {
-  reward_pending: "Job done. Saving payout…",
+  reward_pending: "Job done. Sending payout…",
   failed: "Time’s up. Try again from Missions.",
   abandoned: "Run abandoned.",
 };

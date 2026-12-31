@@ -1,3 +1,5 @@
+import { INDUSTRIAL_FENCE } from "./industrial-mesh-fence.js";
+
 // Shared model dimensions keep browser rendering, editor footprints and the
 // authoritative world in agreement. Local +Z is the street-facing side.
 export const RUST_HARBOR_ID = "rust-harbor-3";
@@ -30,7 +32,7 @@ export const HARBOR_ASSETS = Object.freeze({
   yard:      { name: "Freight Apron", kind: "yard", w: 35, d: 27, h: 0.1, color: "#74756d", flat: true },
   salvage:   { name: "Salvage Lot Surface", kind: "gravel", w: 30, d: 24, h: 0.1, color: "#80705b", flat: true },
   rail:      { name: "Disused Freight Track", kind: "rail", w: 26, d: 3, h: 0.1, color: "#5e5348", flat: true },
-  fence:     { name: "Industrial Mesh Fence", kind: "fence", w: 16, d: 0.5, h: 2.1, color: "#575d54" },
+  fence:     { name: "Industrial Mesh Fence", kind: "fence", w: INDUSTRIAL_FENCE.length, d: .5, h: INDUSTRIAL_FENCE.height, color: INDUSTRIAL_FENCE.mesh },
   wreck:     { name: "Stripped Car Shells", kind: "wreck", w: 6, d: 4.4, h: 2.6, color: "#a56d47" },
   mast:      { name: "Freight Yard Floodlight", kind: "mast", w: 1, d: 1, h: 12, color: "#5e6767" },
   beacon:    { name: "Breakwater Signal", kind: "beacon", w: 3, d: 3, h: 9, color: "#ad6255" },

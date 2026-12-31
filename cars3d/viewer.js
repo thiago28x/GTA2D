@@ -1436,6 +1436,7 @@ function focusTarget(val) {
   }
 
   document.getElementById("btnBackToLots").hidden = val === "all";
+  trackGroup.visible = trackSceneryGroup.visible = crashWall.group.visible = val !== "all";
   for (const entry of carEntries) {
     if (entry.lowPolyClone) entry.lowPolyClone.group.visible = val === "all";
   }
@@ -1449,6 +1450,7 @@ function focusTarget(val) {
     });
     els.carTitle.textContent = "Vehicle Lots (" + CAR_ORDER.length + " Vehicles)";
     if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track • G polygon counts";
+    renderer.clearChaseCamera();
     renderer.azimuth = Math.PI / 2;
     renderer.elevation = 1.28;
     frameLineupOverview();
@@ -1554,6 +1556,7 @@ function spawnOnTestTrack() {
 }
 
 function viewTestTrack() {
+  trackGroup.visible = trackSceneryGroup.visible = crashWall.group.visible = true;
   lotPaint.visible = false;
   // Frame the whole track, shifted left on screen so the east curve isn't
   // hidden behind the sidebar panel.

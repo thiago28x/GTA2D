@@ -10,6 +10,8 @@ import { harborFinish } from "../buildings3d/harbor-finishes.js";
 import { buildGradedCap, chunkGradedCap, drapeMeshes, cutGrassGeometry, updateGradedCapHeights } from "./terrain-grade.js";
 import { RUST_HARBOR_ID } from "../shared/rust-harbor.js";
 import { plateauEdges } from "./ground-pads.js";
+import { poolGroundOpenings } from "../shared/pool-depth.js";
+import { openPoolGroundShapes } from "./pool-ground.js";
 import * as THREE from "three";
 import { joinedRoadSections } from "./road-joins.js";
 import { createPavementLookup } from "./road-pavement-index.js";
@@ -1314,9 +1316,14 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
         isletRims.push(rim);
       }
     }
+    // Editor props remain independently draggable; excavate the rendered terrain
+    // from the saved prop transforms when starting gameplay.
+    const poolOpenings = editorTerrainChunks ? [] : poolGroundOpenings(activeMap);
+    const mainGround = openPoolGroundShapes(islands,poolOpenings);
+    const isletGround = openPoolGroundShapes(isletShapes,poolOpenings);
     const backwater = activeMap?.terrain?.backwaterTint;
     const wallMaterial = backwater ? stainedBankMat : shoreWallMat;
-    const sandRimGeo = new THREE.ExtrudeGeometry(rims, { depth: 0.45, bevelEnabled: false });
+    const sandRimGeo = new THREE.ExtrudeGeometry(openPoolGroundShapes(rims,poolOpenings), { depth: 0.45, bevelEnabled: false });
     sandRimGeo.rotateX(Math.PI / 2);
     if (backwater) stainBackwaterBank(sandRimGeo, shoreSandMat.color, backwater, true);
     const sandRimMesh = new THREE.Mesh(sandRimGeo, backwater ? stainedBankMat : shoreSandMat);
@@ -1325,7 +1332,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     grp.add(sandRimMesh);
 
     // Main grass island plateau
-    const islandGeo = new THREE.ExtrudeGeometry(islands, {
+    const islandGeo = new THREE.ExtrudeGeometry(mainGround, {
       depth: 1.0,
       bevelEnabled: false,
     });
@@ -1356,7 +1363,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
         .flatMap(g=>Array.from({length:g.count},(_,i)=>g.start+i));
       islandGeo.clearGroups();
       islandGeo.setIndex(walls);
-      gradedCap = buildGradedCap(islands,activeMap,surface,brushPreview);
+      gradedCap = buildGradedCap(mainGround,activeMap,surface,brushPreview);
       originalGrass = gradedCap.geometry;
       if (grassCuts && !brushPreview) {
         gradedCap.geometry = cutGrassGeometry(originalGrass, grassCuts);
@@ -1380,7 +1387,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     if (isletShapes.length) {
       isletGroup = new THREE.Group();
       isletGroup.name = "IslandIsletsGroup";
-      const isletSandRimGeo = new THREE.ExtrudeGeometry(isletRims, { depth: 0.45, bevelEnabled: false });
+      const isletSandRimGeo = new THREE.ExtrudeGeometry(openPoolGroundShapes(isletRims,poolOpenings), { depth: 0.45, bevelEnabled: false });
       isletSandRimGeo.rotateX(Math.PI / 2);
       if (backwater) stainBackwaterBank(isletSandRimGeo, shoreSandMat.color, backwater, true);
       const isletSandRimMesh = new THREE.Mesh(isletSandRimGeo, backwater ? stainedBankMat : shoreSandMat);
@@ -1388,7 +1395,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
       isletSandRimMesh.receiveShadow = true;
       isletGroup.add(isletSandRimMesh);
 
-      const isletGeo = new THREE.ExtrudeGeometry(isletShapes, {
+      const isletGeo = new THREE.ExtrudeGeometry(isletGround, {
         depth: 1.0,
         bevelEnabled: false,
       });
@@ -1406,7 +1413,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
           .flatMap(g => Array.from({ length: g.count }, (_, i) => g.start + i));
         isletGeo.clearGroups();
         isletGeo.setIndex(walls);
-        isletGradedCap = buildGradedCap(isletShapes, activeMap, surface, brushPreview);
+        isletGradedCap = buildGradedCap(isletGround, activeMap, surface, brushPreview);
         if (grassCuts && !brushPreview) {
           const uncut = isletGradedCap.geometry;
           isletGradedCap.geometry = cutGrassGeometry(uncut, grassCuts);
@@ -1447,7 +1454,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
         for (let i = bInner.length - 1; i >= 0; i--) beachShape.lineTo(bInner[i][0], bInner[i][1]);
         beachShape.closePath();
 
-        const beachGeo = new THREE.ExtrudeGeometry(beachShape, { depth: 0.055, bevelEnabled: false });
+        const beachGeo = new THREE.ExtrudeGeometry(openPoolGroundShapes([beachShape],poolOpenings), { depth: 0.055, bevelEnabled: false });
         beachGeo.rotateX(Math.PI / 2);
         const bUv = beachGeo.attributes.uv;
         const bPos = beachGeo.attributes.position;

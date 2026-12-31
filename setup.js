@@ -46,9 +46,20 @@ const allPresets = PLAYER_MESH_IDS.map((id) => NPC_PRESETS_BY_ID[id]).filter(Boo
 const presetGender = (preset) => preset.id === "beach_aunt" || preset.body === "woman" || preset.body === "glam" ? "female" : "male";
 const savedLook = decodePlayerLook(user.playerMesh);
 const savedPreset = allPresets.find((p) => p.id === savedLook?.presetId);
-const genderFilter = document.getElementById("genderFilter");
-genderFilter.value = user.onboarded && savedPreset ? presetGender(savedPreset) : "male";
-let presets = allPresets.filter((p) => presetGender(p) === genderFilter.value);
+const genderControls = document.querySelector(".gender-controls");
+const genderButtons = [...genderControls.querySelectorAll("[data-gender]")];
+let selectedGender = user.onboarded && savedPreset ? presetGender(savedPreset) : "male";
+genderControls.setAttribute("aria-label", t("gender"));
+function updateGenderButtons() {
+  for (const button of genderButtons) {
+    const active = button.dataset.gender === selectedGender;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+    button.setAttribute("aria-label", t(button.dataset.gender));
+  }
+}
+updateGenderButtons();
+let presets = allPresets.filter((p) => presetGender(p) === selectedGender);
 let selectedIdx = Math.max(0, presets.findIndex((p) => p.id === savedLook?.presetId));
 // Customization overrides; kept when cycling bodies, null = preset default.
 const overrides = {
@@ -332,7 +343,10 @@ if(wardrobeMode&&ownedOutfitIds.size){
   }
   if(buttons.children.length){container.append(label,buttons);panels.outfit.append(container);}
 }
-swatchRow(panels.hair, t("skin"), "skin", SKIN_TONES);
+// Setup offers only the first four tones; the shared SKIN_TONES list stays
+// intact so existing looks/NPCs using the last two still decode and render.
+const SETUP_SKIN_TONES = SKIN_TONES.slice(0, 4);
+swatchRow(panels.hair, t("skin"), "skin", SETUP_SKIN_TONES);
 swatchRow(panels.hair, t("hairColor"), "hairColor", HAIR_COLORS);
 stepperRow(panels.hair, t("hairStyle"), "hair", HAIR_STYLES);
 // Group the prints in the picker without reordering saved look indexes.
@@ -347,8 +361,11 @@ swatchRow(panels.outfit, t("bottomColor"), "bottomColor", BOTTOM_COLORS);
 select(selectedIdx);
 if(!presets.length){saveBtn.disabled=true;setupMsg.textContent=t("invalid_mesh");}
 
-genderFilter.addEventListener("change", () => {
-  presets = allPresets.filter((p) => presetGender(p) === genderFilter.value);
+for (const button of genderButtons) button.addEventListener("click", () => {
+  if (selectedGender === button.dataset.gender) return;
+  selectedGender = button.dataset.gender;
+  updateGenderButtons();
+  presets = allPresets.filter((p) => presetGender(p) === selectedGender);
   select(0);
 });
 document.getElementById("prevBtn").addEventListener("click", () => select(selectedIdx - 1));
@@ -365,7 +382,7 @@ usernameInput.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)
 
 const PART_FIELDS = {
   hair: ["hairColor", HAIR_COLORS, "hair"],
-  skin: ["skin", SKIN_TONES, "hair"],
+  skin: ["skin", SETUP_SKIN_TONES, "hair"],
   top: ["topColor", TOP_COLORS, "outfit"],
   bottom: ["bottomColor", BOTTOM_COLORS, "outfit"],
 };

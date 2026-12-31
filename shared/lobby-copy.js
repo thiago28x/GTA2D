@@ -8,7 +8,7 @@ export const LOBBY_COPY = {
     driver: "Driver", level: "Lv",
     open: "{unlocked} of {total} open islands unlocked",
     none: "No islands are currently enabled.", last: "Last played", story: "Story", online: "{count} online",
-    joining: "Dispatching…", play: "Play", playIsland: "Play {name}", finish: "Finish Vice Key", locked: "Locked",
+    joining: "loading...", play: "Play", playIsland: "Play {name}", finish: "Finish Vice Key", locked: "Locked",
     queuePosition: "#{position} of {total}", queueWait: "Waiting for room capacity…", joinFail: "Unable to join island.",
     offline: "Cannot reach the lobby server. Please try again.", leaveFail: "Failed to leave queue. Please try again.",
     expired: "Session expired. Please log in again.", login: "Please log in to play.", requestFail: "Lobby request failed.",

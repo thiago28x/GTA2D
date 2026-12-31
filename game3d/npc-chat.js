@@ -2,7 +2,7 @@ import { gameText as t } from "./game-ui-locale.js";
 /**
  * Existing portrait dialogue surface, shared by world speech and companion dialogue.
  */
-import { npcLabelForPreset } from "../shared/npc-lines.js";
+import { npcJobLabel } from "../shared/npc-jobs.js";
 import { portraitElement } from "./npc-ui.js";
 
 export function createNpcChat({ getMeshPortrait } = {}) {
@@ -28,7 +28,7 @@ export function createNpcChat({ getMeshPortrait } = {}) {
     onClose?.();
     onClose=nextClose;
     isAmbientBubble = ambient;
-    const label = npc.name || t(npcLabelForPreset(npc.presetId));
+    const label = npc.name || t(npcJobLabel(npc));
     const portrait = portraitElement({name: label, portrait: npc.portrait}, "npc-chat-portrait", null, () => getMeshPortrait?.(npc.id));
     const body = document.createElement("div");
     body.className = "npc-chat-body";

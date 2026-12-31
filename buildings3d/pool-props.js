@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { POOL_PROPS } from "../shared/pool-props.js";
+import { POOL_PROPS, POOL_COPING_Y, POOL_TREAD_WIDTH, POOL_TREAD_DEPTH, poolBasinSpec, roundedPoolLoop } from "../shared/pool-props.js";
 
 const TAU = 2 * Math.PI;
 const steel = "#c2d2d6";
@@ -32,13 +32,7 @@ function tube(g, points, radius, color, segments = 8) {
 function circle(rx, rz = rx, n = 24) {
   return Array.from({ length: n }, (_, i) => [rx * Math.cos(i * TAU / n), rz * Math.sin(i * TAU / n)]);
 }
-function rounded(w, d, r, cx = 0, cz = 0) {
-  return [[1,1],[-1,1],[-1,-1],[1,-1]].flatMap(([sx,sz], q) =>
-    Array.from({ length: 4 }, (_, i) => {
-      const a = TAU * (q + i / 3) / 4;
-      return [cx + sx * (w/2-r) + r*Math.cos(a), cz + sz * (d/2-r) + r*Math.sin(a)];
-    }));
-}
+const rounded = roundedPoolLoop;
 function shape(points, hole) {
   const trace = loop => loop.map(([x,z]) => new THREE.Vector2(x,-z));
   const s = new THREE.Shape(trace(points));
@@ -158,7 +152,7 @@ function water(g, points, y, style) {
     tex.colorSpace=THREE.SRGBColorSpace;
     const material=new THREE.MeshLambertMaterial({
       map:tex, emissive:"#0a3f4a", emissiveIntensity:.24,
-      transparent:true, opacity:.83, depthWrite:false,
+      transparent:true, opacity:style==="splash" || style==="frame" ? .83 : .67, depthWrite:false,
     });
     configureWater(material);
     waterMaterials.set(style,material);
@@ -171,10 +165,10 @@ function ring(g,r,t,y,color,x=0,z=0) {
   o.position.set(x,y,z);
   return o;
 }
-function steps(g,x,z,side,y0) {
-  for (let i=0; i<3; i++) {
-    const w=.29,h=.045;
-    box(g,w,h,1.25,i%2===0 ? "#b5dfdb" : "#85bac3",x+side*i*w,y0-i*.038,z);
+function steps(g, profile) {
+  for (const [i,{x,y,z}] of profile.treads.entries()) {
+    const h = y-profile.floorY;
+    box(g,POOL_TREAD_WIDTH,h,POOL_TREAD_DEPTH,i%2===0 ? "#a1cbca" : "#72a8b6",x,y-h/2,z);
   }
 }
 function ladder(g,x,z,floor,deck,heading=0) {
@@ -188,16 +182,14 @@ function ladder(g,x,z,floor,deck,heading=0) {
   fixture.rotation.y=heading;
   g.add(fixture);
 }
-function deck(g,w,d,opening,coping,palette) {
-  const slab=box(g,w,.077,d,palette.base,0,.0385,0);
-  slab.userData.footing="slab";
-  g.userData.fitFoundation=true;
+function deck(g,w,d,profile,palette) {
+  const {opening,coping,floorY} = profile;
   const outline=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]];
   top(g,outline,.255,mat(palette.deck),coping);
-  top(g,coping,.267,mat(palette.coping),opening);
-  wall(g,outline,.076,outline,.255,[palette.base,palette.coping]);
-  wall(g,opening,.076,opening,.267,[palette.tile]);
-  top(g,opening,.079,mat(palette.bottom));
+  top(g,coping,POOL_COPING_Y,mat(palette.coping),opening);
+  wall(g,outline,-.22,outline,.255,[palette.base,palette.coping]);
+  wall(g,opening,floorY,opening,POOL_COPING_Y,[palette.tile]);
+  top(g,opening,floorY,mat(palette.bottom));
 }
 function poolTileBand(g,points,color) {
   const outside=points.map(([x,z])=>[x*1.016,z*1.018]);
@@ -252,14 +244,13 @@ function aboveGround({w,d}) {
   for (let n=0;n<3;n++) box(g,.12,.045,.57,"#cad8d9",w/2+.30-n*.075,.23+n*.25,0);
   return g;
 }
-function backyard({w,d}) {
-  const g=new THREE.Group();
-  const a=rounded(5.62,3.05,.31), b=rounded(6.02,3.45,.48);
-  deck(g,w,d,a,b,{base:"#9c907d",deck:"#c7b7a0",coping:"#e1d4b8",tile:"#4e9cb2",bottom:"#3f9daf"});
+function backyard({w,d,type}) {
+  const g=new THREE.Group(), profile=poolBasinSpec(type);
+  deck(g,w,d,profile,{base:"#9c907d",deck:"#c7b7a0",coping:"#e1d4b8",tile:"#4e9cb2",bottom:"#3f9daf"});
   for(const x of [-2.43,-1.22,0,1.22,2.43]) for (const z of [-2.14,2.14]) seam(g,x,z,.015,.76);
-  steps(g,2.66,0,-1,.25);
-  ladder(g,-1.62,1.54,.108,.272);
-  water(g,a,.182,"backyard");
+  steps(g,profile);
+  ladder(g,-1.62,1.54,profile.floorY,.272);
+  water(g,profile.opening,profile.waterY,"backyard");
   return g;
 }
 function floatLine(g,z) {
@@ -269,32 +260,25 @@ function floatLine(g,z) {
     box(g,.32,.065,.066,j<4||j>21 ? "#ec655b" : j%2===0 ? "#e1ecdc" : "#268eaf",x,.197,z);
   }
 }
-function lap({w,d}) {
-  const g=new THREE.Group();
-  const a=rounded(12.20,6.25,.17), b=rounded(12.62,6.67,.31);
-  deck(g,w,d,a,b,{base:"#aba99e",deck:"#c4cbd0",coping:"#e8e7d7",tile:"#285b8f",bottom:"#5c9fc5"});
+function lap({w,d,type}) {
+  const g=new THREE.Group(), profile=poolBasinSpec(type);
+  const a=profile.opening;
+  deck(g,w,d,profile,{base:"#aba99e",deck:"#c4cbd0",coping:"#e8e7d7",tile:"#285b8f",bottom:"#5c9fc5"});
   poolTileBand(g,a,"#40a5bc");
   for (let i=0;i<4;i++) {
     const z=(i-1.5)*1.5;
-    box(g,10.8,.007,.105,"#173d69",0,.088,z);
-    for (const x of [-5.43,5.43]) box(g,.10,.007,.58,"#173d69",x,.089,z);
+    box(g,10.8,.007,.105,"#173d69",0,profile.floorY+.008,z);
+    for (const x of [-5.43,5.43]) box(g,.10,.007,.58,"#173d69",x,profile.floorY+.009,z);
     box(g,.32,.22,.42,"#9aaeb2",-6.47,.373,z);
     box(g,.66,.083,.55,"#f3f1d9",-6.50,.530,z);
     box(g,.49,.014,.46,"#5e99af",-6.52,.579,z);
     if (i<3) floatLine(g,z+.75);
   }
   for (const x of [-4.6,-2.3,0,2.3,4.6]) for (const z of [-3.99,3.99]) seam(g,x,z,.016,1.28,"#a6afb0");
-  ladder(g,-4.73,3.14,.096,.277);
-  ladder(g,4.78,-3.14,.096,.277,Math.PI);
-  water(g,a,.176,"lap");
+  ladder(g,-4.73,3.14,profile.floorY,.277);
+  ladder(g,4.78,-3.14,profile.floorY,.277,Math.PI);
+  water(g,a,profile.waterY,"lap");
   return g;
-}
-function resortBasin(factor=1) {
-  const knots=[[-6,-.30],[-5.42,-1.95],[-3.45,-2.52],[-1.35,-2.31],[.18,-1.74],
-    [2.02,-2.04],[4.47,-2.14],[5.7,-1.21],[5.78,.28],[4.71,1.66],[2.84,2.0],
-    [.64,1.59],[-1.17,1.88],[-3.37,2.42],[-5.26,1.65]];
-  const curve=new THREE.CatmullRomCurve3(knots.map(([x,z])=>new THREE.Vector3(x,0,z)),true);
-  return Array.from({length:40},(_,i)=>{const p=curve.getPoint(i/40);return [p.x*factor,p.z*factor+.51];});
 }
 function lounger(g,x,z,yaw,color) {
   const seat=new THREE.Group();
@@ -323,12 +307,12 @@ function umbrella(g,x,z) {
   const canopy=mesh(g,geo,new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true}));
   canopy.position.set(x,0,z);
 }
-function resort({w,d}) {
-  const g=new THREE.Group(), a=resortBasin(), b=resortBasin(1.058);
-  deck(g,w,d,a,b,{base:"#8f8874",deck:"#d3c3a4",coping:"#f0e7ce",tile:"#328f8e",bottom:"#3aab9d"});
+function resort({w,d,type}) {
+  const g=new THREE.Group(), profile=poolBasinSpec(type), a=profile.opening;
+  deck(g,w,d,profile,{base:"#8f8874",deck:"#d3c3a4",coping:"#f0e7ce",tile:"#328f8e",bottom:"#3aab9d"});
   poolTileBand(g,a,"#209790");
-  steps(g,5.63,.53,-1,.254);
-  ladder(g,-3.5,2.87,.10,.278,-.18);
+  steps(g,profile);
+  ladder(g,-3.5,2.87,profile.floorY,.278,-.18);
   // Separate raised round spa; it reads as a second basin, not an ornament.
   const sx=5.52,sz=-3.23, spa = (r)=>circle(r,r,20).map(([x,z])=>[x+sx,z+sz]);
   const outside=spa(1.21), inside=spa(.955);
@@ -343,8 +327,15 @@ function resort({w,d}) {
   umbrella(g,.08,-3.68);
   for (let i=0;i<11;i++) seam(g,-7.35+i*1.25,4.04,.013,1.89,"#c0aa8b");
   for (let i=0;i<3;i++) seam(g,0,3.22+i*.60,14.94,.013,"#c0aa8b");
-  water(g,a,.189,"resort");
+  water(g,a,profile.waterY,"resort");
   return g;
+}
+// In the map editor only, keep the preview readable while dragging a pool
+// over uncut grass. The runtime excavates the terrain and shows the liner.
+export function addPoolPlacementPreview(group,type) {
+  const profile = poolBasinSpec(type);
+  if (!profile) return;
+  top(group,profile.opening,.077,mat("#377c97"));
 }
 const builders = [inflatable,aboveGround,backyard,lap,resort];
 export const POOL_PROP_MESHES = POOL_PROPS.map((prop,i) => ({

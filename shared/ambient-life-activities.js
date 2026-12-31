@@ -1,4 +1,5 @@
 import { BEACH_WALKERS } from "./beach-walkers.js";
+import { npcJobHasAmbientRole } from "./npc-jobs.js";
 // Presentation-only outdoor habits. They never award items, money, affection
 // or quest progress. The server chooses and reserves; the client animates pose.
 const day = [.29, .78], broadDay = [.23, .84], late = [.69, 1, 0, .15], lateShift = [.76, 1, 0, .23];
@@ -102,10 +103,11 @@ const roles = {
 export function ambientRoleWeight(activity, actor) {
   if (!activity.role) return 1;
   if (roles[activity.role]?.has(actor.presetId)) return 1;
-  // Sunbathing and exercise are outfit/role-specific. A passer-by may
-  // still try their hand at a rod or help a worker; rare, not forbidden.
-  if (activity.role === "swim" || activity.role === "active") return 0;
+  // Swimwear scenes stay strictly outfit-gated; beachgoers never take work shifts.
+  if (activity.role === "swim") return 0;
   if (actor.routineId === "beach" && activity.role === "work") return 0;
+  if (npcJobHasAmbientRole(actor, activity.role)) return 1;
+  if (activity.role === "active") return 0;
   return .27;
 }
 

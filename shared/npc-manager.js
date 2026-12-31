@@ -7,6 +7,7 @@ import { staticColliderCursor } from "./static-collider-index.js";
 import { normalizePopulation, planPopulation, hasHumanOverride, activePopulationSchedule, WILDLIFE, isWildlife } from "./population-authoring.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { companionForCivilian, companionForSpot, companionVehicleApproach } from "./companions.js";
+import { npcJobIdForActor } from "./npc-jobs.js";
 import { civilianApproachBank } from "./companion-copy.js";
 import { beachRoutes } from "./beach-routes.js";
 import { sidewalkRoutes } from "./sidewalk-routes.js";
@@ -1569,6 +1570,9 @@ export class NpcManager {
       npc.civilianCompanion = true;
       npc.displayName = companion.name;
       npc.companionHome = {x,z,heading:npc.heading};
+      npc.jobId = companion.jobId;
+    } else {
+      npc.jobId = npcJobIdForActor(npc);
     }
     this.npcs.push(npc);
     this.npcById.set(id, npc);
@@ -2275,7 +2279,10 @@ export class NpcManager {
           if (keepSet.has(npc)) {
             if (!npc.companionClaim && !lateResidents.has(npc.id) && !isShadyNightPreset(npc.presetId)) {
               npc._dayPresetId = npc.presetId;
+              npc._dayJobId = npc.jobId;
               npc.presetId = SHADY_NIGHT_PRESET_IDS[shadyIdx++ % SHADY_NIGHT_PRESET_IDS.length];
+              delete npc.jobId;
+              npc.jobId = npcJobIdForActor(npc);
             }
           } else {
             this._shelvedDaytimeNpcs.push(npc);
@@ -2309,6 +2316,7 @@ export class NpcManager {
         npc.nightWorker = true;
         npc.displayName = companion.name;
         npc.companionId = companion.id;
+        npc.jobId = companion.jobId;
         npc.routineState = {
           homeX: spot.x,
           homeZ: spot.z,
@@ -2369,6 +2377,13 @@ export class NpcManager {
       } else if (npc._dayPresetId) {
         npc.presetId = npc._dayPresetId;
         delete npc._dayPresetId;
+        if (npc._dayJobId) {
+          npc.jobId = npc._dayJobId;
+          delete npc._dayJobId;
+        } else {
+          delete npc.jobId;
+          npc.jobId = npcJobIdForActor(npc);
+        }
       }
     }
     if (this._shelvedDaytimeNpcs.length > 0) {

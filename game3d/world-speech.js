@@ -90,7 +90,8 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     if (focused) remove(focused.key,focused);
     const next = Array.isArray(remaining) ? remaining.filter(line=>typeof line==="string" && line.trim()) : [];
     const line = publish("npc", { speakerId:npc.id, npcId:npc.npcId ?? npc.id,
-      name:npc.name, presetId:npc.bodyPreset ?? npc.presetId, portrait:npc.portrait, text },
+      name:npc.name, presetId:npc.bodyPreset ?? npc.presetId, portrait:npc.portrait,
+      companionId:npc.companionId ?? null, jobId:npc.jobId ?? null, text },
       STREET_TALK_RADIUS,next.length ? 7000 : 4500);
     if (!line) return false;
     line.direct = true;
@@ -235,7 +236,8 @@ export function createWorldSpeech({ npcChat, resolveSpeaker, translate, onNpcVoi
     if (!next) clearPrimary();
     else if (next !== primary || !npcChat.ambientVisible) {
       const { message } = next;
-      if (npcChat.showLine({id:message.speakerId,name:message.name,presetId:message.presetId,portrait:message.portrait},
+      if (npcChat.showLine({id:message.speakerId,name:message.name,presetId:message.presetId,
+        portrait:message.portrait,companionId:message.companionId,jobId:message.jobId},
         next.text,next.expires-now,true,null,next.direct && (!touchObstacles || next.remaining.length) ? dismiss : null)) {
         next.wasPrimary = true;
         primary = next;

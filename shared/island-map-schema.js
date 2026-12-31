@@ -1,3 +1,4 @@
+import { SECURITY_FENCE_KIND } from "./industrial-mesh-fence.js";
 import { validTrailerParking } from "./trailer-parking.js";
 import { requestRegionMap } from "./region-map-request.js";
 import { validTreeFruit } from "./fruit-tree-config.js";
@@ -159,7 +160,7 @@ export function normalizeGround(raw) {
     p.every(n => Number.isFinite(n) && Math.abs(n) <= 500);
   if (Array.isArray(raw.fenceLines)) {
     const lines = [];
-    const fenceKinds = ["hedge", "box-hedge", "bushy-hedge", "picket", "wall"];
+    const fenceKinds = ["hedge", "box-hedge", "bushy-hedge", "picket", "wall", SECURITY_FENCE_KIND];
     const hedgeColors = ["deep", "dark", "olive"];
     for (const line of raw.fenceLines.slice(0, MAX_FENCE_LINES)) {
       if (!validPoint(line?.a) || !validPoint(line.b) || !fenceKinds.includes(line.kind)) continue;

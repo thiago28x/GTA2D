@@ -3,7 +3,9 @@ import { soloEconomy } from "../game3d/solo-economy.js";
 import { InteriorMenu, interiorFeedback } from "../game3d/interior-menu.js";
 import { playerLoadout } from "../shared/weapons.js";
 import { createVisit, interactInside } from "../shared/interior-service.js";
-import { interactionAt } from "../shared/interior-life.js";
+import { interactionAt, residentColliders } from "../shared/interior-life.js";
+import { buildServiceInterior } from "../game3d/service-interior.js";
+import { createInteriorFurnitureEditor } from "./interior-furniture-editor.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
@@ -1050,6 +1052,41 @@ function spawnPlayer() {
   player.setPosition(start.x, start.z, spawn.heading);
 }
 
+const furnishingActorOrigins=new Map();
+function installFurniturePreview(plan,editMeshes,visit=preview.interior) {
+  const type=plan.furnitureLayoutId,base=interiorRoom(type);
+  const authoredCast=createVisit(type,"preview").cast;
+  visit.cast=authoredCast.map(actor=>{
+    if(!actor.furnitureId)return actor;
+    const original=base.props.find(p=>p.editId===actor.furnitureId);
+    const placed=plan.props.find(p=>p.editId===actor.furnitureId);
+    return !original||!placed?actor:{...actor,x:actor.x+placed.x-original.x,z:actor.z+placed.z-original.z};
+  });
+  visit.obstacles=[...plan.colliders,...residentColliders(visit.cast)];
+  obstacles=visit.obstacles;
+  room.show(type,visit.cast,{
+    previewPlan:plan,previewBuilder:parent=>buildServiceInterior(plan,parent,{editMeshes}),
+  });
+  furnishingActorOrigins.clear();
+  for(const entry of room.people.actors)if(entry.actor.furnitureId)
+    furnishingActorOrigins.set(entry.actor.furnitureId,{entry,x:entry.actor.x,z:entry.actor.z});
+}
+const layoutEditor=createInteriorFurnitureEditor({canvas,renderer,tr,
+  rebuild(plan,editMeshes){
+    if(!preview.interior||room.type!==plan.furnitureLayoutId)return;
+    held.clear();setFollow(false);menu.close();previewTalk=null;visitPrompt.hidden=true;
+    installFurniturePreview(plan,editMeshes);
+  },
+  moveActor(id,dx,dz){
+    const origin=furnishingActorOrigins.get(id);
+    if(!origin)return;
+    const {entry,x,z}=origin;
+    entry.actor.x=x+dx;entry.actor.z=z+dz;
+    entry.built.group.position.x=entry.actor.x;
+    entry.built.group.position.z=entry.actor.z;
+  },
+});
+
 function animateInterior(now) {
   frameId = null;
   if (document.hidden || !room.group.visible) return;
@@ -1062,9 +1099,9 @@ function animateInterior(now) {
     right: held.has("KeyD") || held.has("ArrowRight"),
     sprint: held.has("ShiftLeft") || held.has("ShiftRight"),
   };
-  player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
+  if(!layoutEditor.active)player.update(dt, input, { azimuth: renderer.azimuth, colliders: obstacles });
   room.tick(dt, player, renderer.azimuth);
-  previewHint(now);
+  if(!layoutEditor.active)previewHint(now);
   if (following) renderer.setView(renderer.zoom, 0.9+(player.elevY||0), player.x, player.z);
   renderer.renderNow();
   frameId = requestAnimationFrame(animateInterior);
@@ -1106,7 +1143,7 @@ window.addEventListener("keydown", (event) => {
     furniture.fit();
     return;
   }
-  if (!room.group.visible || isEditing || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!room.group.visible || layoutEditor.active || isEditing || event.ctrlKey || event.metaKey || event.altKey) return;
   if (movementCodes.has(event.code)) {
     held.add(event.code);
     if (event.code.startsWith("Arrow")) event.preventDefault();
@@ -1202,6 +1239,7 @@ function selectCatalog() {
   recipeUpdates.flush();
   menu.close();
   visitPrompt.hidden = true;
+  layoutEditor.configure(null);
   preview.interior = null;
 
   if (nextMode !== catalogMode) {
@@ -1259,7 +1297,11 @@ function selectCatalog() {
       previewAtmosphere:aeroAquariumAtmosphere,
       previewBuilder:parent=>buildAeroAquariumPreview(parent,()=>following),
     };
-    room.show(actualType, preview.interior.cast, placement);
+    const authoredPlan=!placement?interiorRoom(actualType):null;
+    const editedPlan=layoutEditor.preview(authoredPlan);
+    if(editedPlan?.furnitureLayoutId)installFurniturePreview(editedPlan,null);
+    else room.show(actualType, preview.interior.cast, placement);
+    layoutEditor.configure(authoredPlan);
     const atmos = room.atmosphere;
     renderer.scene.background = atmos?.background ?? roomBackground;
     // A backdrop-only atmosphere should not replace the preview lights.

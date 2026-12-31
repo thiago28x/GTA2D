@@ -7,7 +7,7 @@ export const words = {
   bag: ["Bag","Mochila","Mochila","Borsa"],
   pick:["Pick up","Pegar","Recoger","Raccogli"],
   harvest:["Harvest","Colher","Cosechar","Preleva"],
-  full:["Bag full","Mochila cheia","Mochila llena","Borsa piena"],
+  full:["Item limit reached (99)","Limite do item atingido (99)","Limite del objeto alcanzado (99)","Limite oggetto raggiunto (99)"],
   slots:["slots","espaços","espacios","spazi"],
   collection:["Collections","Coleções","Colecciones","Collezioni"],
   compendium:["Compendium","Compêndio","Compendio","Compendio"],

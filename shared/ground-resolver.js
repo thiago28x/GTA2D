@@ -15,6 +15,7 @@ import { clearGroundClipCache, createGroundSiteClipper } from "./ground-clip-cac
 import { getSidewalkSpec } from "./road-network.js";
 import { sampleWalkway } from "./island-walks.js";
 import { getHarborAsset } from "./rust-harbor.js";
+import { INDUSTRIAL_FENCE, SECURITY_FENCE_KIND } from "./industrial-mesh-fence.js";
 import { getMangroveAsset } from "./mangrove-assets.js";
 import { PRESETS, generateRecipeFromSeed } from "../buildings3d/recipes.js";
 import { withShopMassing } from "./shop-massing.js";
@@ -986,12 +987,15 @@ function splitFenceRuns(runs) {
   const pieces = [];
   for (const run of runs) {
     for (const { a, b } of run.segments) {
-      const count = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7.5);
+      const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const security = run.kind === SECURITY_FENCE_KIND;
+      const count = Math.ceil(span / (security ? INDUSTRIAL_FENCE.bay : 7.5));
       const at = t => [round(a[0] + (b[0] - a[0]) * t), round(a[1] + (b[1] - a[1]) * t)];
+      const fraction = i => security ? Math.min(1, i * INDUSTRIAL_FENCE.bay / span) : i / count;
       for (let i = 0; i < count; i++) {
         pieces.push({
-          id: `fence:${pieces.length + 1}`, a: at(i / count), b: at((i + 1) / count),
-          kind: run.kind, height: run.kind === "wall" ? .9 : 1.05,
+          id: `fence:${pieces.length + 1}`, a: at(fraction(i)), b: at(fraction(i + 1)),
+          kind: run.kind, height: security ? INDUSTRIAL_FENCE.height : run.kind === "wall" ? .9 : 1.05,
           ...(run.color ? { color: run.color } : {}),
           owners: run.owners, shared: !!run.key, seed: hashString(run.owners.join("|") + ":" + i),
         });

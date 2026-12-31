@@ -258,7 +258,7 @@ test("private visitors and fridge: two owners at one address, real WebSocket and
     const concurrent=await Promise.all([move("fridge-race-2"),move("fridge-race-3")]);
     expect(concurrent.filter(r=>r.ok&&!r.idempotentReplay)).toHaveLength(1);
     expect(concurrent.filter(r=>r.code==="FRIDGE_MISSING_ITEM")).toHaveLength(1);
-    await server.store.applyEconomyTx({playerId:id,idempotencyKey:"conch-seed",itemId:"conch-blue",deltaQty:88,reason:"test_grant"});
+    await server.store.applyEconomyTx({playerId:id,idempotencyKey:"guava-cap-seed",itemId:"guava",deltaQty:99,reason:"test_grant"});
     expect((await move("fridge-bag-full","take")).code).toBe("BAG_FULL");
     expect((await move("fridge-bag-check","list",null)).stored).toEqual([{itemId:"guava",quantity:2}]);
     const entries=await server.store.sql`SELECT SUM(delta_qty) AS total FROM economy_ledger

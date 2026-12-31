@@ -37,6 +37,9 @@ function reloadScript(page) {
       }
       const regionId = new URLSearchParams(location.search).get("regionId") || "vice-key-1";
       const applies = files.some((file) => {
+        // Model Editor already applied its own furniture autosave; do not
+        // interrupt another drag or reset the user's camera on every drop.
+        if (page === "/models.html" && file === "shared/interior-furniture-offsets-data.js") return false;
         if (file.startsWith("data/island-maps/")) {
           return page === "/map-editor.html" || (["/game.html", "/missions.html"].includes(page) && file === "data/island-maps/" + regionId + ".json");
         }

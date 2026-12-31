@@ -6,7 +6,8 @@ import { impoundColliders } from "../shared/impound-yard.js";
 import { manateeMailboxCollider } from "../shared/manatee-mailbox.js";
 import { beachShowerColliders } from "../shared/beach-shower.js";
 import { roadClosureCollider } from "../shared/road-closure-props.js";
-import { poolPropCollider } from "../shared/pool-props.js";
+import { poolBasinSpec, poolPropCollider } from "../shared/pool-props.js";
+import { poolBaseHeight, poolGroundOpenings } from "../shared/pool-depth.js";
 import { beehivePropCollider } from "../shared/beehive-prop.js";
 import { fishingCampCollider } from "../shared/fishing-camp-props.js";
 import { fenderBenderColliders } from "../shared/fender-bender-billboard.js";
@@ -87,6 +88,10 @@ const FOUNDATION_KINDS = new Set(["shed","brick","shop","fuel","duplex","tank","
 const CIVIC_PRESETS = new Set(["house:policeStation","house:fireStation","house:hospital"]);
 
 function groundAuthoredObject(obj, assetType, scale, map) {
+  if (poolBasinSpec(assetType)) {
+    obj.position.y = poolBaseHeight({assetType,scale,rotY:obj.rotation.y,pos:obj.position.toArray()},map) ?? obj.position.y;
+    return;
+  }
   // Fitted homes are handled together with default lots after all overrides.
   if (obj.userData.fitFoundation) return;
   const spec = getHarborAsset(assetType) ?? getMangroveAsset(assetType);
@@ -870,6 +875,7 @@ export function populateIslandWorld(
   // Apply after cloning and transforms, before static batching.
   if (applyMapObjects) {
     const land = ground ? null : padTerrain(map);
+    const poolOpenings = poolGroundOpenings(map);
     const floors = [];
     const drivewayPads = new Map();
     for (const obj of root.children) {
@@ -884,8 +890,8 @@ export function populateIslandWorld(
       const owner = lotEntriesById.get(obj.userData.lotId)?.group;
       const pads = padMeshes(obj);
       const settings = padSettings.get(obj) ?? padSettings.get(owner);
-      if (ground) fitSitePads(pads, ground, obj.userData.stableId, obj.userData.lotId, settings, map);
-      else updatePads(pads, land, settings, map, false, obj.userData.stableId);
+      if (ground) fitSitePads(pads, ground, obj.userData.stableId, obj.userData.lotId, settings, map, poolOpenings);
+      else updatePads(pads, land, settings, map, false, obj.userData.stableId, poolOpenings);
       floors.push(...pads);
       const id = obj.userData.stableId;
       const ownerId = ground?.getSurface(id)?.parentId ?? obj.userData.lotId ?? id;

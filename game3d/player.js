@@ -1,5 +1,6 @@
 import { isPlaneVehicle } from "../shared/seaplane-physics.js";
 import { padHeight } from "./ground-pads.js";
+import { poolSwimmerY, poolWalkingY } from "../shared/pool-depth.js";
 import * as THREE from "three";
 import { createEjection } from "../shared/ejection.js";
 import { renderEjection } from "./ejection.js";
@@ -172,8 +173,10 @@ export class UserPlayer {
       return 0.04 + lift + this.elevY;
     }
     if (this.mode === PLAYER_MODE.SWIMMING || isPlayerInWater(this.x, this.z, this.spec.boundsMargin, this.map)) {
-      return -1.70;
+      return poolSwimmerY(this.x,this.z,this.map) ?? -1.70;
     }
+    const poolFloor = poolWalkingY(this.x,this.z,this.map);
+    if (poolFloor != null) return poolFloor + .04;
     const ramp = boatRampSurfaceHeight(this.x,this.z,this.map);
     if (ramp !== null) return .04 + ramp;
     const lift = surfaceHeight(this.x, this.z, this.map);
@@ -502,7 +505,7 @@ export class UserPlayer {
       }
 
       // Smooth Y height while approaching (ground, pier, or water).
-      const targetY = inWater ? -1.70 : this._getTargetY();
+      const targetY = inWater ? poolSwimmerY(this.x,this.z,this.map) ?? -1.70 : this._getTargetY();
       this.y += (targetY - this.y) * Math.min(1, dt * 14);
 
       this.animState = inWater ? "swim" : "run";

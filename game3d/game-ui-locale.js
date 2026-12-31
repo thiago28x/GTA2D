@@ -8,13 +8,15 @@ import {LANDMARK_GAME_COPY} from "../shared/landmark-copy.js";
 import { GAME_EXTRA_COPY } from "./game-extra-copy.js";
 import { GAME_MAP_COPY } from "./game-map-copy.js";
 import { NPC_UI_COPY } from "./npc-ui-copy.js";
+import { NPC_JOB_COPY_ROWS } from "../shared/npc-jobs.js";
+import { WORLD_SOCIAL_COPY_ROWS } from "../shared/world-social.js";
 import { COMPANION_LINES } from "../shared/companion-copy.js";
 import { setMissionLanguage, viceKeyText } from "./vice-key-mission-i18n.js";
 import { gamePage } from "./mobile-orientation.js";
 
 export let GAME_LANGUAGE = currentLanguage();
 const LOCALES = ["pt", "es", "it"];
-const copy = overrideTranslationRows("game", [...BOOT_COPY, ...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...CASINO_COPY, ...LANDMARK_GAME_COPY, ...GAME_EXTRA_COPY, ...GAME_MAP_COPY, ...NPC_UI_COPY,
+const copy = overrideTranslationRows("game", [...BOOT_COPY, ...GAME_UI_COPY, ...GAME_SERVICE_COPY, ...CASINO_COPY, ...LANDMARK_GAME_COPY, ...GAME_EXTRA_COPY, ...GAME_MAP_COPY, ...NPC_UI_COPY, ...NPC_JOB_COPY_ROWS, ...WORLD_SOCIAL_COPY_ROWS,
   ...Object.values(COMPANION_LINES)]);
 const exact = makeUiTranslator(copy);
 const reverse = new Map(); // translated -> english (first row wins)

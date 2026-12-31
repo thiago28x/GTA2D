@@ -1,6 +1,7 @@
 // Mission-location architecture only. The shared furniture catalog owns the
 // footprints. Room data can be authored without importing Three.js.
 import {homePropCollisionSpec} from "./home-prop-catalog.js";
+import {defaultFurnitureLayout,furnitureOffset,sameFurnitureOffset,EMPTY_FURNITURE_OFFSET} from "./interior-furniture-layout.js";
 
 export const serviceProp=(type,x,z,heading=0,extra={})=>({type,x,z,heading,...extra});
 export const segment=(x1,z1,x2,z2,extra={})=>({x1,z1,x2,z2,...extra});
@@ -40,11 +41,19 @@ function mezzanineCollider(level,props,partitions){
     platform:{floorY:level.y,deck,stairs:[stair],deckObstacles:obstacles,boundRadius,strictStairHeight:true}};
 }
 
-export function serviceRoom({
-  label,width,depth,wallHeight=3,entryX=0,entryWidth=1.3,previewElevation=.84,previewAzimuth=.35,
-  palette={},style="industrial",props=[],partitions=[],zones=[],signs=[],regions=[],
-  exterior=null,mezzanine=null,cinemaPrivacy=null,floorProfile=null,perimeter=null,roomFocus=null,floorExtensions=[],
-}){
+export function serviceRoom(options){
+  const {
+    label,width,depth,wallHeight=3,entryX=0,entryWidth=1.3,previewElevation=.84,previewAzimuth=.35,
+    palette={},style="industrial",props:source=[],partitions=[],zones=[],signs=[],regions=[],
+    exterior=null,mezzanine=null,cinemaPrivacy=null,floorProfile=null,perimeter=null,roomFocus=null,floorExtensions=[],swingDoors=[],
+    furnitureLayoutId=null,furnitureOverrides=furnitureLayoutId?defaultFurnitureLayout(furnitureLayoutId):null,
+  }=options;
+  const applyFurnitureOffset=p=>{
+    if(!p.editId)return p;
+    const offset=furnitureOffset(furnitureLayoutId,p.editId,furnitureOverrides);
+    return sameFurnitureOffset(offset,EMPTY_FURNITURE_OFFSET)?p:{...p,x:p.x+offset[0],z:p.z+offset[1]};
+  };
+  const props=furnitureLayoutId?source.map(applyFurnitureOffset):source;
   const hw=width/2,hd=depth/2, t=.16;
   const outer=perimeter??[
     segment(-hw,-hd,hw,-hd,{side:"rear"}),
@@ -76,8 +85,11 @@ export function serviceRoom({
   const viewBounds=floorExtensions.length?Object.freeze({
     width:maxX-minX,depth:maxZ-minZ,centerX:(minX+maxX)*.5,centerZ:(minZ+maxZ)*.5,
   }):undefined;
-  return Object.freeze({label,width,depth,wallHeight,entryX,entryWidth,palette,style,props,walls,zones,signs,regions,exterior,mezzanine,
-    ...(viewBounds?{floorExtensions,viewBounds}:{}),
+  return Object.freeze({label,width,depth,wallHeight,entryX,entryWidth,palette,style,props,walls,zones,signs,
+    regions:furnitureLayoutId?regions.map(applyFurnitureOffset):regions,exterior,mezzanine,
+    ...(furnitureLayoutId?{furnitureLayoutId,furnitureSource:source,
+      withFurnitureOffsets:offsets=>serviceRoom({...options,furnitureOverrides:offsets})}:{}),
+    ...(viewBounds?{floorExtensions,viewBounds}:{}),...(swingDoors.length?{swingDoors}:{}),
     ...(cinemaPrivacy?{cinemaPrivacy}:{}),...(floorProfile?{floorProfile}:{}),...(roomFocus?{roomFocus}:{}),
     previewElevation,previewAzimuth,
     spawn:Object.freeze({x:entryX,z:hd-.82,heading:Math.PI}),

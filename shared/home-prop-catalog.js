@@ -123,6 +123,7 @@ export const HOME_PROP_CATALOG = Object.freeze({
   steelGirder: prop("Exposed steel roof girder", "Architecture", 8.4, .35, .36, decorative),
   mezzanineDeck: prop("Steel mezzanine deck and guardrails", "Architecture", 5.30, 4.60, .28, decorative),
   steelStair: prop("Steel industrial staircase", "Architecture", 1.45, 4.75, 3.05),
+  pawnSafe: prop("Steel combination safe", "Service", 1.14, .86, 1.45),
   collectionDisplay: prop("Display case", "Retail", 1.8, .74, 1.15),
   collectionPanel: prop("Interpretive display", "Retail", 2.4, .09, 1.05, decorative),
   clothesRack: prop("Clothing rack", "Retail", 2.3, .66, 1.7),

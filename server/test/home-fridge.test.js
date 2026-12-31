@@ -27,7 +27,7 @@ test("cold storage reuses food stack rules without storing live wildlife, photos
   expect(planFridgeTransfer([row("mango",1)],[row("honeycomb",HOME_FRIDGE_SLOTS*10)],{op:"put",itemId:"mango"}).code).toBe("FRIDGE_FULL");
   const full=planFridgeTransfer([row("mango",1)],[row("mango",HOME_FRIDGE_SLOTS*10-1)],{op:"put",itemId:"mango"});
   expect(full.ok && full.storedQty).toBe(HOME_FRIDGE_SLOTS*10);
-  expect(planFridgeTransfer([row("conch-blue",96)],[row("mango",1)],{op:"take",itemId:"mango"}).code).toBe("BAG_FULL");
+  expect(planFridgeTransfer([row("mango",99)],[row("mango",1)],{op:"take",itemId:"mango"}).code).toBe("BAG_FULL");
   expect(planFridgeTransfer([row("conch-blue",88),row("mango",3)],[row("mango",1)],{op:"take",itemId:"mango"}).bagQty).toBe(4);
 });
 

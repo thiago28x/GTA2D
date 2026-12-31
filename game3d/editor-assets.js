@@ -43,7 +43,7 @@ import { createBoatRamp } from "./boat-ramp.js";
 import { createBoatHull } from "../buildings3d/archetypes/redbanMarina.js";
 import { FENDER_BENDER_ASSET } from "../shared/fender-bender-billboard.js";
 import { ROAD_CLOSURE_MESHES } from "../buildings3d/road-closure-props.js";
-import { POOL_PROP_MESHES } from "../buildings3d/pool-props.js";
+import { POOL_PROP_MESHES, addPoolPlacementPreview } from "../buildings3d/pool-props.js";
 import { BEEHIVE_PROP_MESH } from "../buildings3d/beehive-prop.js";
 import { FISHING_CAMP_MESHES } from "../buildings3d/fishing-camp-props.js";
 import { streetPropById } from "../buildings3d/street-props.js";
@@ -377,5 +377,7 @@ export function createAssetObject(assetType, seed = 1, props, offsets, shopSignT
     return { def, obj: def.makeColorVariant(colorSeed) };
   }
   const recipe = placedAssetRecipe(assetType, seed, props, offsets, shopSignText, accent, { regionId, stableId, shopMassing });
-  return { def, obj: recipe ? buildProceduralHouse(recipe,{trackEditorResources}).group : def.make(seed ?? 1, props, offsets, shopSignText, accent) };
+  const obj = recipe ? buildProceduralHouse(recipe,{trackEditorResources}).group : def.make(seed ?? 1, props, offsets, shopSignText, accent);
+  if (trackEditorResources && obj) addPoolPlacementPreview(obj,assetType);
+  return {def,obj};
 }

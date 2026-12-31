@@ -265,7 +265,7 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
     const stacks=[];
     for (const [id,quantity] of inventory) {
       const size=bagPhysicalStackSize(id);if(!size)continue;
-      for(let remaining=quantity;remaining>0;remaining-=size)stacks.push([id,Math.min(size,remaining)]);
+      if(quantity>0)stacks.push([id,quantity]);
     }
     slotsEl.textContent=stacks.length+" / "+BAG_SLOTS+" "+bagText("slots");
     root.querySelector("[data-bag-title]").textContent=bagText("bag");
@@ -280,7 +280,7 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
     if(activeTab==="bag"){
       if(!stacks.some(([id])=>id===selected))selected=stacks[0]?.[0]??null;
       for(const [id,qty] of stacks)renderCell(id,qty);
-      for(let i=stacks.length;i<BAG_SLOTS;i++){const blank=document.createElement("div");blank.className="collect-bag-cell";grid.append(blank);}
+      for(let i=stacks.length;i<Math.max(12,Math.ceil(stacks.length/4)*4);i++){const blank=document.createElement("div");blank.className="collect-bag-cell";grid.append(blank);}
     }else{
       const families=[...new Set(entries.map(([,item])=>categoryOf(item)))].sort();
       category.replaceChildren();
@@ -318,7 +318,7 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
     else if (k === "escape" && isOpen) setOpen(false);
   });
 
-  return { syncInventory, setItemQuantity, syncProgress, discover, close:()=>setOpen(false),
+  return { syncInventory, setItemQuantity, syncProgress, discover, openBag:()=>setOpen(true), close:()=>setOpen(false),
     get inventory() { return [...inventory].map(([itemId,quantity])=>({itemId,quantity})); },
     get progress() { return progress; },
     setButtonVisible(visible) { if (bagButton.hidden === visible) bagButton.hidden=!visible; },

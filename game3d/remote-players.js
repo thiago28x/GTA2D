@@ -1,4 +1,5 @@
 import { padHeight } from "./ground-pads.js";
+import { poolSwimmerY, poolWalkingY } from "../shared/pool-depth.js";
 import * as THREE from "three";
 import { buildNpc, NPC_PRESETS_BY_ID } from "../npcs3d/index.js";
 import { resolveLookConfig } from "../shared/player-look.js";
@@ -226,7 +227,8 @@ export class RemotePlayersManager {
       const elev = !inVehicle ? (entry.elevY || 0) : 0;
       const targetY = elev > 0.01
         ? (surfaceHeight(entry.x, entry.z, this.map) || 0) + elev
-        : !inVehicle && isSwimming ? -1.70 :
+        : !inVehicle && isSwimming ? (poolSwimmerY(entry.x,entry.z,this.map) ?? -1.70) :
+          (!inVehicle ? poolWalkingY(entry.x,entry.z,this.map) : null) ??
           boatRampSurfaceHeight(entry.x,entry.z,this.map) ??
           (Math.max(surfaceHeight(entry.x, entry.z, this.map) || 0, inVehicle ? 0 : padHeight(this.map, entry.x, entry.z)) || (isOnPier(entry.x, entry.z, 0.7, this.map) ? -0.06 : 0));
       entry.root.position.set(entry.x, targetY, entry.z);

@@ -166,6 +166,17 @@ export class WorldVehiclesManager {
       v.spec = applyUpgradesToSpec(getVehicleSpec(v.carId), m.upgrades);
       v.engineLocked = Boolean(m.engineLocked);
       v.storyUnavailable = Boolean(m.storyUnavailable);
+      if (sv.st === VEHICLE_STATE.WRECKED) {
+        // Already wrecked before entering interest: render charred without re-exploding.
+        v.damage.exploded = true;
+        v.damage.stage = "wrecked";
+        v.damage.hp = 0;
+        v.altitude = 0;
+        v.flightPhase = "water";
+      } else if (v.damage?.exploded) {
+        v.damage = createDamageState(v.spec?.maxHp ?? 800, { isNpc: v.isNpc });
+        v.speedMultiplier = 1;
+      }
       v.syncTransform();
       this.group.add(v.group);
       this.byNetId.set(m.n, v);
@@ -181,7 +192,7 @@ export class WorldVehiclesManager {
     if (changed) this._rebuildList();
   }
 
-  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map, onWaterSplash = null, tick = null, receivedAt = performance.now(), onHeliCrash = null) {
+  applySnapshot(vehiclesList = [], localDrivenNetId = 0, pendingInputs = [], colliders = [], map = this.map, onWaterSplash = null, tick = null, receivedAt = performance.now(), onExploded = null) {
     const motionSampleAt = this.motionClock.observe(tick, receivedAt);
     let driven;
     for (let i = 0; i < vehiclesList.length; i++) {
@@ -244,12 +255,12 @@ export class WorldVehiclesManager {
         v.targetBumpX = 0;
         v.targetBumpZ = 0;
         if (!v.damage?.exploded) {
-          if (v.spec?.category === "aircraft" && wasFlying) onHeliCrash?.(v);
           v.damage.exploded = true;
           v.damage.stage = "wrecked";
           v.damage.hp = 0;
           v.altitude = 0;
           v.flightPhase = "water";
+          onExploded?.(v);
         }
       } else if (v.damage?.exploded) {
         // Vehicle slot was garbage-collected & recycled out of sight by the server

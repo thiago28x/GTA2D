@@ -778,9 +778,11 @@ export class ShootingFxManager {
         r.built.dispose();
         this.rockets.splice(i, 1);
 
-        this.spawnExplosionFx(impact, r.projectile.splashRadius);
+        this.addCameraShake(1.25);
         if (typeof r.onDetonate === "function") {
           r.onDetonate(impact, r.projectile);
+        } else {
+          this.spawnExplosionFx(impact, r.projectile.splashRadius);
         }
       }
     }

@@ -1,5 +1,8 @@
 import * as THREE from "three";
+import { INDUSTRIAL_FENCE, SECURITY_FENCE_KIND, forEachIndustrialFenceWire } from "../shared/industrial-mesh-fence.js";
 import { landHeight } from "../shared/island-math.js";
+import { poolGroundOpenings } from "../shared/pool-depth.js";
+import { clipPoolGroundParts } from "./pool-ground.js";
 import { usesOriginalPadLayout } from "../shared/island-map-schema.js";
 import { resolveGround, resolveStandaloneFences, pointInParts, partsArea, groupPatchesByMaterialAndChunk } from "../shared/ground-resolver.js";
 import { buildGradedCap } from "./terrain-grade.js";
@@ -7,10 +10,10 @@ import { updatePads } from "./ground-pads.js";
 import { applyPadTopUv, cloneDrivewayMaterial, drivewaySource } from "./driveway-surface.js";
 import { createGrassTexture, createHedgeTexture } from "../buildings3d/textures.js";
 
-export function fitSitePads(pads, ground, id, lotId, options, map) {
+export function fitSitePads(pads, ground, id, lotId, options, map, poolOpenings) {
   const owner = ground.getOwner(id);
 
-  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true, id);
+  const trimmed = updatePads(pads, ground.getPadMask(id, lotId), options, map, true, id, poolOpenings);
   if (owner?.type === "building") {
     const automatic = !usesOriginalPadLayout(options);
     const yard = pads.find(pad => pad.userData.lawn)?.parent;
@@ -82,6 +85,36 @@ const HEDGE_TONE_HEX = {
   olive: "#4b6632",
 };
 
+const UP = new THREE.Vector3(0, 1, 0), FORWARD = new THREE.Vector3(0, 0, 1);
+
+function addSecurityFenceBay(boxes, posts, pose, a, b, length, angle, map) {
+  const {length: sourceLength, bay, height, post, rails, railHeight, railDepth, wire, wireOffset, steel, mesh} = INDUSTRIAL_FENCE;
+  const ax = a[0], az = a[1], dx = (b[0]-ax)/length, dz = (b[1]-az)/length;
+  const ya = landHeight(ax,az,map), yb = landHeight(...b,map), rise = (yb-ya)/length;
+  pose.yaw.setFromAxisAngle(UP,angle);
+  for (const [point, y] of [[a,ya],[b,yb]]) {
+    const key = point.join(",");
+    if (posts.has(key)) continue;
+    posts.add(key);
+    pose.position.set(point[0],y+height/2,point[1]);
+    pose.scale.set(post,height,post);
+    boxes.push({matrix:new THREE.Matrix4().compose(pose.position,pose.yaw,pose.scale), color:steel});
+  }
+  function bar(a, yaLocal, b, ybLocal, z, w, d, color) {
+    const mid = (a+b)*.5, dy = ybLocal-yaLocal+rise*(b-a);
+    pose.position.set(ax+mid*dx-z*dz,ya+rise*mid+(yaLocal+ybLocal)*.5,az+mid*dz+z*dx);
+    pose.rotation.copy(pose.yaw).multiply(pose.roll.setFromAxisAngle(FORWARD,Math.atan2(a-b,dy)));
+    pose.scale.set(w,Math.hypot(b-a,dy),d);
+    boxes.push({matrix:new THREE.Matrix4().compose(pose.position,pose.rotation,pose.scale), color});
+  }
+  for (const y of rails) bar(0,y,length,y,0,railHeight,railDepth,steel);
+  // Copy the original 4 m bay between its two interior posts. At a short
+  // last segment, cut the same bay to fit rather than scaling its pitch.
+  forEachIndustrialFenceWire(sourceLength,(a,ya,b,yb)=>{
+    bar(a-bay,ya,b-bay,yb,ya>yb?wireOffset:0,wire,wire,mesh);
+  },{start:bay,end:bay+Math.min(bay,length)});
+}
+
 function fenceBoxes(layer, fences, map) {
   const boxes = [];
   const hedgeGroups = new Map();
@@ -95,6 +128,7 @@ function fenceBoxes(layer, fences, map) {
     return group;
   };
   const dummy = new THREE.Object3D();
+  let securityPosts, securityPose;
 
   for (const {a, b, kind, height = 1, color = ""} of fences) {
     const dx = b[0]-a[0], dz = b[1]-a[1];
@@ -108,7 +142,12 @@ function fenceBoxes(layer, fences, map) {
       matrix.setPosition(x,landHeight(x,z,map)+y,z);
       boxes.push({matrix,color:c});
     };
-    if (kind === "hedge") {
+    if (kind === SECURITY_FENCE_KIND) {
+      securityPosts ??= new Set();
+      securityPose ??= { position:new THREE.Vector3(), scale:new THREE.Vector3(),
+        rotation:new THREE.Quaternion(), yaw:new THREE.Quaternion(), roll:new THREE.Quaternion() };
+      addSecurityFenceBay(boxes,securityPosts,securityPose,a,b,length,angle,map);
+    } else if (kind === "hedge") {
       const { buf } = getHedgeGroup(color);
       const mx = a[0] + dx * 0.5, mz = a[1] + dz * 0.5;
       pushTexturedBox(buf, mx, landHeight(mx, mz, map) + height * 0.5, mz, angle, length, height, 0.24, 2.0);
@@ -271,8 +310,12 @@ export function createGroundLayer(map, ground, { editor = false, deferDriveways 
     .filter(issue => issue.type === "override-suppress")
     .map(issue => issue.objectId));
   for (const id of ground.displacedFoliage) replaced.add(id);
-  const patches = ground.patches.filter(patch => {
-    if (patch.source !== "surface") return true;
+  const poolOpenings = editor ? [] : poolGroundOpenings(map);
+  const patches = ground.patches.map(patch=>{
+    const parts = clipPoolGroundParts(patch.parts,poolOpenings);
+    return parts === patch.parts ? patch : {...patch,parts,poolOpening:true};
+  }).filter(patch => {
+    if (patch.poolOpening || patch.source !== "surface") return true;
     const site = ground.getSurface(patch.objectId);
     return site.override?.color || site.override?.material ||
       partsArea(site.allowed) < site.fp.w * site.fp.d - .01;
@@ -316,9 +359,10 @@ export function createGroundLayer(map, ground, { editor = false, deferDriveways 
     for (const patch of patches) if (patch.source === "surface") surfaceMaterials.set(patch.objectId, material);
     return registerPatchMesh(mesh, patches);
   };
-  const drivewayPatches = patches.filter(p => p.source === "driveway");
+  const drivewayPatches = patches.filter(p => p.source === "driveway" && p.parts.length);
   const flatPatches = [];
   for (const patch of patches) {
+    if (!patch.parts.length) continue;
     if (patch.helipad) renderFlatPatchGroup({patches:[patch]});
     else if (patch.source !== "driveway") flatPatches.push(patch);
   }

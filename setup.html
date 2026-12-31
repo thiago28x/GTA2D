@@ -64,6 +64,9 @@
       font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px;
       pointer-events: none;
     }
+    body.th-setup .gender-controls { position: absolute; top: 8px; right: 8px; z-index: 4; display: flex; gap: 4px; }
+    body.th-setup .gender-controls button { width: 44px; height: 44px; min-width: 44px; padding: 0; clip-path: none; font-size: 27px; line-height: 1; }
+    body.th-setup .stage-hint { max-width: calc(100% - 112px); }
     .mesh-label {
       position: absolute;
       bottom: 8px;
@@ -169,17 +172,14 @@
         <canvas id="previewCanvas"></canvas>
         <p id="previewStatus" role="status" hidden></p>
         <div class="stage-hint" data-entry-text="hint">Tap hair / skin / shirt / pants to recolor</div>
+        <div class="gender-controls" role="group" aria-label="Gender">
+          <button type="button" data-gender="male" aria-label="Male" aria-pressed="false">&#9794;</button>
+          <button type="button" data-gender="female" aria-label="Female" aria-pressed="false">&#9792;</button>
+        </div>
         <button type="button" class="stage-nav" id="prevBtn" aria-label="Previous body" data-entry-aria="priorBody">&#9664;</button>
         <button type="button" class="stage-nav" id="nextBtn" aria-label="Next body" data-entry-aria="nextBody">&#9654;</button>
         <div class="mesh-label" id="lookCounter"></div>
         <button type="button" id="randBtn" data-entry-text="random">Random</button>
-      </div>
-      <div>
-        <label for="genderFilter" data-entry-text="gender">Gender</label>
-        <select id="genderFilter">
-          <option value="male" data-entry-text="male">Male</option>
-          <option value="female" data-entry-text="female">Female</option>
-        </select>
       </div>
       <div>
         <label for="usernameInput" data-entry-text="username">Username (3-20 letters, numbers or _)</label>

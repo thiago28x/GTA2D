@@ -6,6 +6,7 @@ import { AMBIENT_ACTIVITIES, ambientHourAllowed, ambientPairPose, ambientRoleWei
 import { ambientHash } from "./ambient-life-habitats.js";
 import { AMBIENT_LIFE_HEARING } from "./ambient-life-lines.js";
 import { isCivilianCompanionPreset } from "./companions.js";
+import { npcJobIdForActor } from "./npc-jobs.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { vehicleObstacle } from "./player-physics.js";
 
@@ -104,7 +105,11 @@ function useResidents(habitat, npcs, regionId, random) {
         const look=pick(looks,random);
         // A borrowed non-companion walker must not acquire a dateable
         // appearance without the corresponding stable contact identity.
-        if(!isCivilianCompanionPreset(look))npc.presetId=look;
+        if(!isCivilianCompanionPreset(look)){
+          npc.presetId=look;
+          delete npc.jobId;
+          npc.jobId=npcJobIdForActor(npc);
+        }
       }
       residents.set(npc.id,{site,path,index:1,wait:1.6+random()*4,speed:.88+random()*.32});
       break;

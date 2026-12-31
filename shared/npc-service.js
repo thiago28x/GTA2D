@@ -6,6 +6,7 @@ import {
 } from "./npc-relationship.js";
 import { encodeMessage, S2C } from "./protocol.js";
 import { companionProfile } from "./companions.js";
+import { NPC_JOB_BY_ID } from "./npc-jobs.js";
 import { npcPersistenceState,loadNpcPersistence,queueNpcPersistence,retryNpcPersistence,detachNpcPersistence } from "./npc-persistence.js";
 import {addCompanionMemory,companionHistory,companionNotes,discoverCompanionNote} from "./companion-journal.js";
 
@@ -91,6 +92,7 @@ export class NpcService {
       const card = companionProfile(state.npcId);
       if (!card) continue;
       contacts.push({id:card.id,name:card.name,bodyPreset:card.presetId,role:"Companion",tier:1,
+        jobId:card.jobId??null,job:NPC_JOB_BY_ID[card.jobId]?.label??null,
         stage:stageFor(state),affection:state.affection,trust:state.trust,
         hearts:state.affection > 0 ? Math.max(1,heartsFor(state)) : 0,
         talkCount:state.talkCount,met:true,

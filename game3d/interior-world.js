@@ -27,6 +27,7 @@ import { installedPaintFinish } from "../shared/respray-paints.js";
 import { installedAfterhoursDecal } from "../shared/afterhours-decals.js";
 import { installedMoonlightWing } from "../shared/moonlight.js";
 import { getVehicleSpec } from "../shared/vehicle-catalog.js";
+import { interiorAtmosphere } from "./interior-atmosphere.js";
 
 // Client-only interior rendering. Rooms are private pocket spaces around the
 // origin; the outdoor world is hidden while inside (see main.js), so nothing
@@ -35,26 +36,6 @@ import { getVehicleSpec } from "../shared/vehicle-catalog.js";
 const EXIT_RING_RADIUS = 1.05;
 const EXIT_RING_SHOW_DISTANCE = 2.65;
 const NIGHT_BAR_ATMOSPHERE = Object.freeze({ background: new THREE.Color("#17171d") });
-
-/** Simple, calm deep-purple vertical gradient backdrop for moody interiors. */
-export function createDeepPurpleBackdrop() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 4;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  grad.addColorStop(0.0, "#130a20");
-  grad.addColorStop(0.55, "#1e1032");
-  grad.addColorStop(1.0, "#2b1642");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearFilter;
-  texture.generateMipmaps = false;
-  return texture;
-}
 
 function box(w, h, d, color, x = 0, y = 0, z = 0) {
   const mesh = new THREE.Mesh(
@@ -86,12 +67,6 @@ export class InteriorWorld {
     this.vehicles = [];
     this.time = 0;
     this.atmosphere = null;
-    this._purpleBackdrop = null;
-  }
-
-  _getPurpleBackdrop() {
-    if (!this._purpleBackdrop) this._purpleBackdrop = createDeepPurpleBackdrop();
-    return this._purpleBackdrop;
   }
 
   show(type, cast = interiorCast(type), placement = {}) {
@@ -113,19 +88,18 @@ export class InteriorWorld {
     if (!home) this.group.traverse((node) => {
       const m = node.material;
       // Instanced trim has a white base material and individual tint colors.
-      if (m?.isMeshLambertMaterial && m.color && !node.isInstancedMesh) {
+      if (m?.isMeshLambertMaterial && m.color && !node.isInstancedMesh && !node.userData.noInteriorEmissiveLift) {
         m.emissive.copy(m.color).multiplyScalar(emissiveLift);
       }
     });
-    this.atmosphere = placement.previewAtmosphere ?? (type==="tidalWaveMall"?getAeroAquariumAtmosphere():home ? HOME_ATMOSPHERE : landmark ? landmarkAtmosphere(interiorRoom(type)) : isServiceInterior(type) ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
+    this.atmosphere = interiorAtmosphere(placement.previewAtmosphere ?? (type==="tidalWaveMall"?getAeroAquariumAtmosphere():home ? HOME_ATMOSPHERE : landmark ? landmarkAtmosphere(interiorRoom(type)) : isServiceInterior(type) || type === "ammuNation" ? (type === "luckyTideCasino" ? CASINO_ATMOSPHERE : SERVICE_ATMOSPHERE) : type === "pelicanBank" ? BANK_ATMOSPHERE : type === "tikiBar"
       ? {
-        background: this._getPurpleBackdrop(),
         sunIntensity: 0.36,
         sunColor: 0xb090cf,
         hemiIntensity: 0.0,
       }
       // The seafood shack keeps its daytime atmosphere.
-      : isBarInterior(type) && type !== "fishBar" ? NIGHT_BAR_ATMOSPHERE : null);
+      : isBarInterior(type) && type !== "fishBar" ? NIGHT_BAR_ATMOSPHERE : null));
     // Add people after finishing room materials. NPC materials are shared
     // with outdoor characters and must never be tinted or disposed here.
     this.time = 0;
@@ -324,7 +298,9 @@ export class InteriorWorld {
     const base = height - .09;
     this.group.add(this.finish.counter(box(halfW*2, base, depth, 0x8a5a3b, 0, base/2, z)));
     this.finish.part(halfW*2+.16, .05, depth+.16, skin.trim, 0, base-.02, z);
-    this.group.add(box(halfW*2+.15, .09, depth+.15, this.type === "bar" ? 0x714044 : 0xf2e8ce, 0, height-.045, z));
+    const top = box(halfW*2+.15, .09, depth+.15, this.type === "bar" ? 0x714044 : 0xf2e8ce, 0, height-.045, z);
+    if (this.type === "ammuNation") top.userData.noInteriorEmissiveLift = true;
+    this.group.add(top);
     // Register and card reader sit on the finished top.
     this.group.add(box(.55, .45, .45, 0x2f3542, -halfW+.7, height+.225, z-.05));
     this.group.add(box(.4, .28, .06, 0x9fe8ff, -halfW+.7, height+.535, z+.1));
@@ -656,6 +632,7 @@ export class InteriorWorld {
 
   tick(dt, player, azimuth = 0, speakerId = null, camera = null) {
     if (!this.group.visible) return;
+    this.homeRoom?.updateSwingDoors?.(dt,player);
     const hideUpper=this.homeRoom?.updateCutaway?.(azimuth,player,camera);
     this.homeRoom?.furnitureMotion?.tick(dt,this.people?.homeActivity??null,this.localFridge,this.localTv);
     if (this.partition && player) {

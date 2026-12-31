@@ -3,6 +3,7 @@ import * as THREE from "../../game3d/vendor/three.module.min.js";
 mock.module("three",()=>THREE);
 if (typeof globalThis.Image === "undefined") globalThis.Image = class { set src(_v) {} };
 const {WorldVehiclesManager}=await import("../../game3d/world-vehicles.js");
+const {DamageVfxManager}=await import("../../game3d/vfx-damage.js");
 const {VEHICLE_STATE}=await import("../../shared/protocol.js");
 function makeVehicle(extra={}){
   const group=new THREE.Group(), bodyGroup=new THREE.Group();
@@ -47,4 +48,27 @@ test("sub-threshold parked interpolation compares against last rendered position
   const before=v.syncTransform.mock.calls.length;
   manager.updateRemote(.016,1,200); // Local driven pose still handled by prediction.
   expect(v.syncTransform).toHaveBeenCalledTimes(before);
+});
+test("live vehicle transition to WRECKED triggers explosion callback once and VFX cleans up without lights",()=>{
+  const scene=new THREE.Scene();
+  const manager=new WorldVehiclesManager(scene);
+  const v=makeVehicle({spec:{category:"car",maxHp:800},damage:{hp:200,exploded:false,stage:"burning"}});
+  manager.byNetId.set(1,v);
+  manager.list=[v];
+  const exploded=[];
+  manager.applySnapshot([{n:1,x:10,z:20,h:0,s:0,st:VEHICLE_STATE.WRECKED}],0,[],[],null,null,1,16,(veh)=>exploded.push(veh));
+  manager.applySnapshot([{n:1,x:10,z:20,h:0,s:0,st:VEHICLE_STATE.WRECKED}],0,[],[],null,null,2,32,(veh)=>exploded.push(veh));
+  expect(exploded).toHaveLength(1);
+  expect(v.damage.exploded).toBe(true);
+
+  const vfx=new DamageVfxManager(scene);
+  vfx.triggerExplosion(10,20,10,0.5);
+  let lightCount=0;
+  vfx.group.traverse((o)=>{if(o.isLight)lightCount++;});
+  expect(lightCount).toBe(0);
+  expect(vfx._explosions).toHaveLength(1);
+  for(let i=0;i<150;i++)vfx.update(0.06);
+  expect(vfx._explosions).toHaveLength(0);
+  expect(vfx._scorches).toHaveLength(0);
+  vfx.dispose();
 });

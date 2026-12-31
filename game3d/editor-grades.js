@@ -1,5 +1,7 @@
 import { hasTerrainGrade, surfaceHeight } from "../shared/island-math.js";
 import { fitHouseFoundation } from "./terrain-grade.js";
+import { poolBasinSpec } from "../shared/pool-props.js";
+import { poolBaseHeight } from "../shared/pool-depth.js";
 
 // Grade edits are in world space, not camera space. After a stable map build,
 // ordinary orbit/pan/zoom needs no record scan. Updates target edited poses;
@@ -32,6 +34,7 @@ export class EditorGrades {
           obj._gradeSamplingMap === map && obj._gradeSupport === support && data.gradeFoundation === rec.foundation &&
           data.gradeYaw === obj.rotation.y && data.gradeScale === obj.scale.x) continue;
       const grade = road ? surfaceHeight(x, z, map)
+        : poolBasinSpec(rec.assetType) ? poolBaseHeight({assetType:rec.assetType,pos:[x,0,z],scale:obj.scale.x,rotY:obj.rotation.y},map) ?? 0
         : support?.getOwner(rec.id)?.foundationHeight ?? fitHouseFoundation(obj, map);
       const previous = data.editorGrade ?? 0;
       obj.position.y += grade - previous;

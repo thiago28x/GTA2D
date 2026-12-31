@@ -3,16 +3,19 @@ import { isOnLandOrBridge } from "./island-math.js";
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
 import { personalityForCompanion, personalityId } from "./date-social.js";
+import { npcJobIdForActor } from "./npc-jobs.js";
 
 export const COMPANION_EVENT = "companion";
 export const COMPANION_REGION = "vice-key-1";
 export const COMPANIONS = Object.freeze({
   "companion:kandy": Object.freeze({
     id: "companion:kandy", regionId: COMPANION_REGION, name: "Kandy", presetId: "diva_noite",
+    jobId: npcJobIdForActor("diva_noite", "companion:kandy"),
     anchor: "added-12-house-midnightBar", favorite: "diner", preferred: "day", personality:"quiet",
   }),
   "companion:peaches": Object.freeze({
     id: "companion:peaches", regionId: COMPANION_REGION, name: "Peaches", presetId: "modelo_fashion",
+    jobId: npcJobIdForActor("modelo_fashion", "companion:peaches"),
     anchor: "added-2-house-tikiBar", favorite: "bar", preferred: "joke", personality:"carnival",
   }),
 });
@@ -153,7 +156,7 @@ export function companionProfile(key) {
     catch { return null; }
     if (!isCivilianCompanionPreset(presetId)) return null;
     const hash = profileHash(key),personality=personalityId(hash);
-    return {id:key, regionId, anchor, presetId, civilian:true,personality,
+    return {id:key, regionId, anchor, presetId, jobId:npcJobIdForActor(presetId,key), civilian:true,personality,
       name:companionName(civilianNames[hash % civilianNames.length],key),
       favorite:(hash >>> 16) % 2 ? "bar" : "diner",
       preferred:personalityForCompanion({personality}).topic};
@@ -165,10 +168,12 @@ export function companionProfile(key) {
   try { [regionId,anchor] = encoded.map(decodeURIComponent); }
   catch { return null; }
   const hash = profileHash(key),personality=personalityId(hash);
+  const presetId=NIGHT_WORKER_PRESET_IDS[(hash >>> 8) % NIGHT_WORKER_PRESET_IDS.length];
   return {
     id:key, regionId, anchor, personality,
     name:companionName(streetNames[hash % streetNames.length],key),
-    presetId:NIGHT_WORKER_PRESET_IDS[(hash >>> 8) % NIGHT_WORKER_PRESET_IDS.length],
+    presetId,
+    jobId:npcJobIdForActor(presetId,key),
     favorite:(hash >>> 16) % 2 ? "bar" : "diner",
     preferred:personalityForCompanion({personality}).topic,
   };

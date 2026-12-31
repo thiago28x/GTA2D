@@ -22,6 +22,7 @@ import {cinemaRoomLayer,makeCinemaPrivacy} from "./cinema-privacy.js";
 import {auditoriumBank,interiorFloorHeight} from "../shared/interior-floor-profile.js";
 import {auditoriumFloorMesh,buildAuditoriumSkirting} from "./auditorium-floor.js";
 import {makeRoomFocus,roomFocusLayer} from "./interior-room-focus.js";
+import {buildInteriorSwingDoor} from "./interior-swing-door.js";
 import {closestFocusWall,roomFocusCeilings} from "./interior-focus-mesh.js";
 import {FLOOR_RASTER_TILE,floorRasterBuckets} from "./floor-raster-buckets.js";
 
@@ -181,6 +182,18 @@ function partitionMesh(w,plan,p,batch,cut=0,plinth=null){
     b.box(span,h-dado-rail,.15,0,(h+dado+rail)/2,0,p.wall,{sampleVertices:true});
     return;
   }
+  if(w.finish==="coldRoom"){
+    b.box(l,h-cut,.16,0,(h+cut)/2,0,"#91a3a8",{sampleVertices:true});
+    if(h>.75){
+      const shoe=plinth?.api(origin)??b;
+      shoe.box(l,.27,.164,0,.135,0,"#536670");
+      b.box(l,.052,.174,0,.38,0,"#677d85");
+      const panels=Math.ceil(l/.84);
+      for(let i=1;i<panels;i++)
+        b.box(.028,h-.46,.171,-l/2+i*l/panels,(h+.40)/2,0,"#6f838c");
+    }else b.box(l,.055,.196,0,.048,0,"#596e78");
+    return;
+  }
   if(w.finish==="basalt"){
     b.box(l,h,.16,0,h/2,0,"#28383b",{sampleVertices:true});
     buildAquariumBasaltWall(b,l,h,true);
@@ -291,7 +304,7 @@ export function buildServicePropMesh(b,p){
     throw Error("No renderer for "+p.type);
 }
 
-export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServicePropMesh}={}){
+export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServicePropMesh,editMeshes=null}={}){
   const group=new THREE.Group();group.name=plan.label+" · service interior";parent.add(group);
   const p=serviceFurniturePalette(plan.palette);
   const props=plan.props.map(o=>{
@@ -372,6 +385,14 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
   base.addTo(group,"Low cutaway partitions");
   const balconyToe=upperPlinth.addTo(group,"Private-room floor trim");
   if(balconyToe)upperPieces.push(balconyToe);
+  const swingDoors=plan.swingDoors?.map(door=>{
+    const built=buildInteriorSwingDoor(group,door,interiorFloorHeight(plan.floorProfile,door.x,door.z));
+    if(focus&&door.cutawayGroup)cutawayGroup(door.cutawayGroup).meshes.push(built.root);
+    return built;
+  });
+  const updateSwingDoors=motion&&swingDoors?.length?(dt,player)=>{
+    for(const door of swingDoors)door.update(dt,player);
+  }:undefined;
   const textures=[];
   const texturedFloor=(w,d,x,y,z,texture)=>{
     textures.push(texture);
@@ -426,6 +447,14 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
   }:null;
   const furniture=new Batch(cutawayLevel?groundLights:lights,groundWalls,ambient), mounts=new Map(),overhangs=[];
   for(const o of props){
+    // Only Model Editor splits movable fixtures out of the normal batches.
+    if(editMeshes&&o.editId){
+      const piece=new Batch(groundLights,groundWalls,ambient);
+      propMesh(piece.api(o),o);
+      const mesh=piece.addTo(group,o.label);
+      if(mesh)editMeshes.set(o.editId,mesh);
+      continue;
+    }
     const layer=cinema?.layer(o);
     if(layer){
       const batch=layer==="house"?cinema.houseFurn:cinema.facade;
@@ -537,7 +566,7 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
     return hideUpper;
   };
   updateCutaway();
-  return {group,updateCutaway,casinoVisuals,landmarkVisuals,updateActorLighting:localLights?.updateActors,
+  return {group,updateCutaway,updateSwingDoors,casinoVisuals,landmarkVisuals,updateActorLighting:localLights?.updateActors,
     updateActorVisibility:focus?.actorVisibility??cinema?.actorVisibility,dispose(){
     casinoVisuals?.dispose();landmarkVisuals?.dispose();localLights?.dispose();textures.forEach(tex=>tex.dispose());
     group.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});group.removeFromParent();

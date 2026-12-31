@@ -124,6 +124,7 @@ function collectionCast(type){
   return (COLLECTION_VENUES[type]??[]).filter(v=>!v.existingActor&&!v.machine).map(v=>({
     id:"collection/"+v.id,name:v.actorName,...collectionCharacter(v),vendor:false,
     collectionSink:true,sinkId:v.id,role:v.label,greeting:v.greeting,x:v.actorX,z:v.actorZ,
+    ...(v.furnitureId?{furnitureId:v.furnitureId}:{}),
     heading:v.heading??0,routine:"wait",seat:0,
   }));
 }

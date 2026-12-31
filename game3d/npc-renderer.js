@@ -114,6 +114,20 @@ export class NpcRenderer {
     this.onWaterImpact = onWaterImpact;
   }
 
+  playSocialEmote(id, clip, { hearts = false } = {}) {
+    const entry = this.entries.get(id);
+    if (!entry || !clip) return false;
+    const now = performance.now() / 1000;
+    entry.socialEmote = companionEmote(clip, now, 0);
+    entry.worldSocialEmote = true;
+    if (hearts) {
+      const p = entry.built.group.position;
+      this._spawnHeart(p.x, p.y, p.z, now, { colors: ["#ff4f8b", "#ff7aa8", "#ff2f73"], spreadX: 0.44, spreadZ: 0.34 });
+      this._spawnHeart(p.x, p.y + 0.15, p.z, now + 0.08, { colors: ["#ff4f8b", "#ff7aa8", "#ff2f73"], spreadX: 0.48, spreadZ: 0.36 });
+    }
+    return true;
+  }
+
   _spawnHeart(x, y, z, now, options) {
     this.heartParticles.spawn(x, y, z, now, options);
   }
@@ -295,40 +309,43 @@ export class NpcRenderer {
           if(towelPose&&(!entry.ambientTowel||entry.ambientTowel.map!==this.map)){
             entry.ambientTowel={map:this.map,height:nearestAmbientTowel(this.map,npc)?.height};
           }else if(!towelPose&&entry.ambientTowel)entry.ambientTowel=null;
-          if (npc.companionBusy && npc.pose!=="walk" && activeCompanionEmote(entry.socialEmote,now,entry.built)) {
+          if ((npc.companionBusy && npc.pose!=="walk" || entry.worldSocialEmote) && activeCompanionEmote(entry.socialEmote,now,entry.built)) {
             // The emote is private, transient and never overrides locomotion or a fall.
-          } else if (entry.dance) {
-            entry.built.setPose("idle",npc.animPhase);
-            applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
-          } else if (!outdoorVisible || !applyAmbientLifePose(entry,npc,addSceneryProp,entry.ambientBench?.height??entry.ambientTowel?.height,entry.ambientBench?.edge)) {
-            entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
-              ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
-            // Emit car-price-scaled hearts when beckoning and random disgusted
-            // face emojis when rejecting a nearby vehicle.
-            if (npc.pose === "beckon") {
-              const profile = carReactionHeartProfile(this._nearestDrivenVehicle(npc.x, npc.z));
-              if (entry.lastReactionPose !== "beckon") {
-                entry.lastReactionPose = "beckon";
-                entry.lastHeartTier = profile.tier;
-                entry.nextHeartAt = Math.min(entry.nextHeartAt || 0, now);
-              } else if (entry.lastHeartTier !== profile.tier) {
-                entry.lastHeartTier = profile.tier;
-                entry.nextHeartAt = Math.min(entry.nextHeartAt || 0, now + profile.interval);
+          } else {
+            entry.worldSocialEmote = false;
+            if (entry.dance) {
+              entry.built.setPose("idle",npc.animPhase);
+              applyDancePose(entry.built.parts,entry.dance,npc.animPhase);
+            } else if (!outdoorVisible || !applyAmbientLifePose(entry,npc,addSceneryProp,entry.ambientBench?.height??entry.ambientTowel?.height,entry.ambientBench?.edge)) {
+              entry.built.setPose(npc.pose || "idle", npc.animPhase || 0, npc.armed
+                ? { weapon: { holdStyle: "pistol", aimActive: true } } : {});
+              // Emit car-price-scaled hearts when beckoning and random disgusted
+              // face emojis when rejecting a nearby vehicle.
+              if (npc.pose === "beckon") {
+                const profile = carReactionHeartProfile(this._nearestDrivenVehicle(npc.x, npc.z));
+                if (entry.lastReactionPose !== "beckon") {
+                  entry.lastReactionPose = "beckon";
+                  entry.lastHeartTier = profile.tier;
+                  entry.nextHeartAt = Math.min(entry.nextHeartAt || 0, now);
+                } else if (entry.lastHeartTier !== profile.tier) {
+                  entry.lastHeartTier = profile.tier;
+                  entry.nextHeartAt = Math.min(entry.nextHeartAt || 0, now + profile.interval);
+                }
+                if (now >= (entry.nextHeartAt || 0)) {
+                  this._spawnHeart(npc.x, floor, npc.z, now, profile);
+                  entry.nextHeartAt = now + profile.interval;
+                }
+              } else if (npc.pose === "reject") {
+                entry.lastReactionPose = "reject";
+                entry.lastHeartTier = null;
+                if (this._nearestDrivenVehicle(npc.x, npc.z) && now >= (entry.nextDisgustAt || 0)) {
+                  this._spawnDisgust(npc.x, floor, npc.z, now);
+                  entry.nextDisgustAt = now + DISGUST_SPAWN_INTERVAL;
+                }
+              } else {
+                entry.lastReactionPose = null;
+                entry.lastHeartTier = null;
               }
-              if (now >= (entry.nextHeartAt || 0)) {
-                this._spawnHeart(npc.x, floor, npc.z, now, profile);
-                entry.nextHeartAt = now + profile.interval;
-              }
-            } else if (npc.pose === "reject") {
-              entry.lastReactionPose = "reject";
-              entry.lastHeartTier = null;
-              if (this._nearestDrivenVehicle(npc.x, npc.z) && now >= (entry.nextDisgustAt || 0)) {
-                this._spawnDisgust(npc.x, floor, npc.z, now);
-                entry.nextDisgustAt = now + DISGUST_SPAWN_INTERVAL;
-              }
-            } else {
-              entry.lastReactionPose = null;
-              entry.lastHeartTier = null;
             }
           }
         }

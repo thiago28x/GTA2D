@@ -25,6 +25,7 @@ import { createStaticRoutes } from "./http/static-routes.js";
 import { prepareGameBundle } from "./game-bundle.js";
 import { loadReleaseAssetIndex } from "./http/release-assets.js";
 import { handleBuildingModelScale, MODEL_SCALE_ROUTE } from "./building-model-scale-store.js";
+import { INTERIOR_FURNITURE_ROUTE, INTERIOR_FURNITURE_SOURCE } from "../shared/interior-furniture-layout.js";
 import { createStore } from "./db/store.js";
 import { createAuthService, hashToken } from "./auth/auth-service.js";
 import { createSessionTransports, sweepSessionTransports } from "./realtime/session-transports.js";
@@ -1019,6 +1020,14 @@ export async function createGameServer(overrides = {}) {
             !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
             !isDirectLocalRequest(req, srv)) return err(403, "forbidden", "Direct local editor only.", cors);
         return handleBuildingModelScale(req, localDev.modelScalePath || resolve(ROOT, "buildings3d", "model-scales-data.js"));
+      }
+
+      if (url.pathname === INTERIOR_FURNITURE_ROUTE) {
+        if (!localDev || !config.devMode || config.trustProxy || docksidePlaytest || reviewMap ||
+            !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+            !isDirectLocalRequest(req, srv)) return err(403, "forbidden", "Direct local editor only.", cors);
+        const {handleInteriorFurniture}=await import("./interior-furniture-store.js");
+        return handleInteriorFurniture(req,resolve(ROOT,INTERIOR_FURNITURE_SOURCE));
       }
 
       if ((req.method === "PUT" || req.method === "GET") && url.pathname.startsWith("/__save-map/")) {

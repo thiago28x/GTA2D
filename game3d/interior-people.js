@@ -165,6 +165,10 @@ export class InteriorPeople {
     const entry=this.actors.find(a=>a.actor.companion && a.actor.id===id);
     if(entry)entry.socialEmote=companionEmote(clip,this.time??0,delay);
   }
+  playSocialEmote(id,clip,delay=0) {
+    const entry=this.actors.find(a=>a.actor.id===id);
+    if(entry)entry.socialEmote=companionEmote(clip,this.time??0,delay);
+  }
 
   tick(time,player,hideUpper=false,speakerId=null) {
     const dt=Math.min(.1,Math.max(0,time-(this.time??time)));

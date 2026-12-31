@@ -214,7 +214,7 @@ export function createCollectionWildlifeView({scene,camera,player,onPhoto,onFish
     fishPending=false;
     if(!result.ok){
       if(result.code==="WAIT"&&fishSession)return;
-      failFish({BAG_FULL:"Bag full",WAIT:"Wait a moment",MISSED:"The fish got away",UNAVAILABLE:"Fishing unavailable"}[result.code]??"Fishing unavailable");return;
+      failFish({BAG_FULL:bagText("full"),WAIT:"Wait a moment",MISSED:"The fish got away",UNAVAILABLE:"Fishing unavailable"}[result.code]??"Fishing unavailable");return;
     }
     if(result.token&&!result.itemId){
       const spot=pendingSpot??nearFishingSpot();pendingSpot=null;if(!spot||!usable())return endFish();

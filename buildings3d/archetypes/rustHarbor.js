@@ -1,3 +1,4 @@
+import { INDUSTRIAL_FENCE, forEachIndustrialFenceWire } from "../../shared/industrial-mesh-fence.js";
 import { HARBOR_BENCH_SEAT } from "../../shared/ambient-furniture-data.js";
 import { buildTinwaterTrailer } from "./mobileHome.js";
 import { harborMascot } from "../harbor-mascots.js";
@@ -688,11 +689,48 @@ export function buildHarborAsset(spec, seed = 1) {
       label(seed%2?"TOWPATH / WALK THROUGH":"CUT THROUGH / TO HARROW",0,2.48,.116,w*.86,.34,"#6b6953",WHITE);
     }
   } else if(kind==="rooftop"){
-    for (const x of [-w*.37,w*.37])for(const z of [-d*.38,d*.38])box(x,.71,z,.16,1.42,.16,STEEL);
-    cyl(0,2.01,0,w*.80,1.40,color);
-    cyl(0,2.76,0,w*.86,.20,STEEL);
-    beam([-w*.42,0,d*.36],[w*.42,1.54,d*.36],.092,STEEL);
-    beam([w*.42,0,d*.36],[-w*.42,1.54,d*.36],.092,STEEL);
+    const galvanized="#697877", tankPaint="#8aaca6", palePaint="#b2c5b5";
+    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+    const leg=([x,z],y)=>{
+      const t=(y-.12)/1.25;
+      return [x*w*(.325-.07*t),y,z*d*(.33-.055*t)];
+    };
+    for(const corner of corners){
+      const [x,,z]=leg(corner,.12);
+      box(x,.04,z,.44,.16,.40,CONCRETE);
+      box(x,.125,z,.28,.055,.26,galvanized);
+      beam(leg(corner,.13),leg(corner,1.42),.178,STEEL);
+    }
+    // Every brace and hanger terminates on its own post, not in midair.
+    for(let i=0;i<4;i++){
+      const a=corners[i], b=corners[(i+1)%4];
+      beam(leg(a,1.32),leg(b,1.32),.18,STEEL);
+      beam(leg(a,.40),leg(b,.40),.085,galvanized);
+      beam(leg(a,.31),leg(b,1.24),.086,galvanized);
+      beam(leg(b,.31),leg(a,1.24),.075,STEEL);
+    }
+    box(0,1.39,0,w*.59,.13,d*.67,DARK);
+    cyl(0,1.47,0,w*.72,.16,STEEL);
+    cyl(0,2.08,0,w*.77,1.17,tankPaint);
+    cyl(0,1.62,0,w*.79,.13,galvanized);
+    cyl(0,2.19,0,w*.779,.072,palePaint);
+    cyl(0,2.68,0,w*.825,.135,STEEL);
+    cyl(0,2.77,0,w*.785,.079,tankPaint);
+    cyl(-.40,2.85,-.18,.58,.14,galvanized);
+    cyl(-.40,2.945,-.18,.51,.075,palePaint);
+    // Off-centre breather, fill hose and fixed access ladder.
+    cyl(.45,3.00,.24,.19,.45,galvanized);
+    cyl(.45,3.258,.24,.30,.105,DARK);
+    cyl(.45,3.316,.24,.34,.035,galvanized);
+    for(const x of [.29,.63]) {
+      beam([x,.15,1.24],[x,2.89,1.14],.055,STEEL);
+      beam([x,2.58,1.14],[x,2.58,.96],.068,galvanized);
+      beam([x,.39,1.23],[x,.39,.87],.065,galvanized);
+    }
+    for(let y=.30;y<2.80;y+=.225)box(.46,y,1.245-(y-.15)*.037,.41,.045,.056,galvanized);
+    beam([-1.17,.19,-.35],[-1.17,1.91,-.35],.115,STEEL);
+    beam([-1.17,1.91,-.35],[-.99,1.91,-.35],.12,galvanized);
+    box(-1.245,.55,-.35,.10,.16,.23,WHITE);
   } else if (kind === "arrivalMark") {
     // Diegetic pavement paint: no walls, collision or floating markers.
     const paint = (x, z, sx, sz, angle = 0) => {
@@ -951,27 +989,130 @@ export function buildHarborAsset(spec, seed = 1) {
       for(const z of [-5,5])beam([x,4.84,z],[x,3.14,0],.069,DARK);
       for(const z of [-1.5,0,1.5])cyl(x,2.95,z,.45,.62,CONCRETE);
     }
-  } else if(kind==="tank" || kind==="stack"){
+  } else if(kind==="tank"){
     cyl(0,.32,0,w, .64, CONCRETE);
     cyl(0,h*.51,0,w*.85,h*.93,color);
     cyl(0,h*.95,0,w*.88,.32,STEEL);
-    for(const y of kind==="tank"?[2,5,8,11]:[h*.72,h*.79,h*.95]) cyl(0,y,0,w*.867,.23,kind==="stack"?WHITE:STEEL);
-    if(kind==="tank") {
-      cyl(0,h,0,w*.69,.65,STEEL);
-      for(let y=.6;y<h;y+=.5) box(.21,y,d*.45,.52,.055,.08,STEEL);
-      for(const x of [-.08,.49]) box(x,h/2,d*.45,.08,h,.09,STEEL);
+    for(const y of [2,5,8,11]) cyl(0,y,0,w*.867,.23,STEEL);
+    cyl(0,h,0,w*.69,.65,STEEL);
+    for(let y=.6;y<h;y+=.5) box(.21,y,d*.45,.52,.055,.08,STEEL);
+    for(const x of [-.08,.49]) box(x,h/2,d*.45,.08,h,.09,STEEL);
+  } else if(kind==="stack"){
+    const foot=.64, shoulder=h-.57, radius=y=>THREE.MathUtils.lerp(w*.423,w*.292,(y-foot)/(shoulder-foot));
+    // One textured, tapered shaft; contrasting bands are colored portions of
+    // the same surface rather than overlaid geometry.
+    const points=[foot,h*.73,h*.785,h*.84,h*.895,shoulder];
+    const paints=["#98674f","#cab79b","#a3614b","#cab79b","#775747"];
+    const pos=[], norm=[], uv=[], rgb=[];
+    for(let j=0;j<paints.length;j++){
+      const lo=points[j], hi=points[j+1], shade=new THREE.Color(paints[j]);
+      const strip=new THREE.CylinderGeometry(radius(hi),radius(lo),hi-lo,24,1,true);
+      const {position,normal,uv:tex}=strip.attributes;
+      for(let k=0;k<strip.index.count;k++){
+        const i=strip.index.getX(k), y=position.getY(i)+(lo+hi)/2;
+        pos.push(position.getX(i),y,position.getZ(i));
+        norm.push(normal.getX(i),normal.getY(i),normal.getZ(i));
+        uv.push(tex.getX(i)*5,y/2.15);
+        rgb.push(shade.r,shade.g,shade.b);
+      }
+      strip.dispose();
     }
+    const shaftGeo=new THREE.BufferGeometry();
+    for(const [key,values,size] of [["position",pos,3],["normal",norm,3],["uv",uv,2],["color",rgb,3]]){
+      shaftGeo.setAttribute(key,new THREE.Float32BufferAttribute(values,size));
+    }
+    const shaft=new THREE.Mesh(shaftGeo,new THREE.MeshLambertMaterial({vertexColors:true,map:harborFinish("brick")}));
+    shaft.castShadow=shaft.receiveShadow=true;group.add(shaft);
+
+    cyl(0,.23,0,w,.46,CONCRETE);
+    cyl(0,.53,0,w*.91,.24,"#9d9480");
+    cyl(0,.74,0,w*.88,.22,"#6d5549");
+    for(const y of [h*.22,h*.47,h*.72])cyl(0,y,0,2*radius(y)+.105,.165,"#66534b");
+    const rim=new THREE.LatheGeometry([
+      [radius(shoulder),shoulder-.02],[w*.334,shoulder+.055],[w*.334,h-.08],
+      [w*.315,h],[w*.244,h],[w*.24,h-.14],[w*.236,shoulder-.34],
+    ].map(([r,y])=>new THREE.Vector2(r,y)),24);
+    part(rim,0,0,0,1,1,1,STEEL);
+    rim.dispose();
+    cyl(0,shoulder-.37,0,w*.477,.10,DARK);
+    const ladderZ=y=>radius(Math.max(y,foot))+.115;
+    for(const x of [-.26,.26]){
+      beam([x,1.24,ladderZ(1.24)],[x,shoulder+.03,ladderZ(shoulder)+.04],.085,STEEL);
+      for(let y=1.65;y<shoulder-1;y+=3.5)beam([x,y,ladderZ(y)-.23],[x,y,ladderZ(y)+.025],.07,STEEL);
+    }
+    for(let y=1.40;y<shoulder-.12;y+=.52)box(0,y,ladderZ(y)+.013,.57,.065,.081,STEEL);
+    box(0,.96,w*.422,.86,.72,.22,STEEL);
+    box(0,.96,w*.453,.64,.51,.11,DARK);
+    box(.16,.96,w*.47,.18,.055,.055,WHITE);
   } else if(kind==="container") {
-    box(0,1.37,0,w,2.73,d,color);
-    for(const z of [-d*.5,d*.5]) for(let x=-w*.48;x<w*.49;x+=.49) box(x,1.4,z,.17,2.44,.10,STEEL);
-    for(const z of [-d*.5,d*.5]) for(const x of [-w*.48,w*.48]) box(x,1.37,z,.26,2.75,.22,STEEL);
-    label("RH / " + (100+Math.abs(seed)%800),w*.31,1.90,d*.5+.08,2.3,.53);
-    if(seed % 3 !== 0){
-      const top=colors[(Math.abs(seed)+2)%colors.length];
-      box(0,4.03,0,w*.99,2.6,d*.99,top);
-      for(const z of [-d*.5,d*.5]) for(let x=-w*.47;x<w*.49;x+=.56) box(x,4.03,z,.14,2.43,.1,STEEL);
-      label("NORTHSTAR",0,4.03,d*.5+.085,3.7,.63);
+    function freightBox(base,width,depth,height,paint,isTop){
+      const hw=width/2, hd=depth/2, rail=.153;
+      const shade=(factor)=>"#"+new THREE.Color(paint).multiplyScalar(factor).getHexString();
+      const frame=shade(.69), bevel=shade(.83), seam=shade(.50), shell=shade(.92);
+      const low=base+rail, high=base+height-rail;
+      const roof=base+height-.047;
+      box(0,base+height*.5,0,width-.25,height-.135,depth-.25,shell);
+      // True trapezoidal folds use a strip of quads, not full boxes for every rib.
+      const corrugation=(count,reach,wall,side,alongX)=>{
+        const point=(u,y,r)=>alongX?[u,y,side*r]:[-side*r,y,u];
+        const quad=(a,b,c,d,paint)=>{
+          if(side<0)[a,b,c,d]=[b,a,d,c];
+          const dx=b[0]-a[0], dz=b[2]-a[2], k=Math.hypot(dx,dz);
+          if(!batches.has(paint))batches.set(paint,{p:[],n:[]});
+          const {p,n}=batches.get(paint);
+          for(const v of [a,b,c,a,c,d]){p.push(...v);n.push(-dz/k,0,dx/k);}
+        };
+        const step=reach*2/count;
+        for(let i=0;i<count;i++){
+          const start=-reach+i*step;
+          const xs=[start,start+step*.22,start+step*.67,start+step*.83,start+step];
+          const zs=[wall-.09,wall-.017,wall-.017,wall-.09,wall-.09];
+          for(let j=0;j<4;j++){
+            quad(point(xs[j],low,zs[j]),point(xs[j+1],low,zs[j+1]),
+              point(xs[j+1],high,zs[j+1]),point(xs[j],high,zs[j]),j===1?paint:j===3?shell:bevel);
+          }
+        }
+      };
+      const folds=Math.max(1,Math.round((width-.28)/.47));
+      for(const side of [-1,1])corrugation(folds,hw-.14,hd,side,true);
+      // Doors face local -X; the opposite end is a ribbed bulkhead.
+      corrugation(6,hd-.14,hw,-1,false);
+      for(const z of [-hd+.068,hd-.068])for(const y of [base+rail*.5,base+height-rail*.5]){
+        box(0,y,z,width,rail,.136,frame);
+      }
+      for(const x of [-hw+.07,hw-.07])for(const y of [base+rail*.5,base+height-rail*.5]){
+        box(x,y,0,.14,rail,depth-.272,frame);
+      }
+      for(const x of [-hw+.076,hw-.076])for(const z of [-hd+.076,hd-.076]){
+        box(x,base+height/2,z,.152,height,.152,frame);
+        for(const y of [base+.096,base+height-.096])box(x,y,z,.157,.19,.157,STEEL);
+      }
+      for(let i=1;i<=10;i++)box(-hw+width*i/11,roof,0,.074,.042,depth-.29,bevel);
+      const end=-hw;
+      box(end+.052,base+height*.5,0,.099,height-rail*2,depth-.29,seam);
+      for(const side of [-1,1]){
+        const z=(hd-.15)*.5*side;
+        box(end+.034,base+height*.5,z,.081,height-rail*2-.058,hd-.18,paint);
+        for(const y of [low+.25,high-.25])box(end+.002,y,z,.052,.102,hd-.245,frame);
+        for(const y of [low+.16,base+height*.51,high-.16]){
+          box(end+.004,y,side*(hd-.19),.082,.095,.27,STEEL);
+        }
+        for(const z of [side*.29,side*.87]){
+          box(end-.025,base+height*.5,z,.055,height-.38,.055,STEEL);
+          for(const y of [low+.34,high-.34])box(end-.008,y,z,.092,.083,.139,galvanizedPaint);
+        }
+        box(end-.043,base+.82,side*.42,.049,.056,.37,STEEL);
+      }
+      // Opaque recessed-looking slot plates and a compact safety marking.
+      for(const side of [-1,1])for(const x of [-1.09,1.09])box(x,base+.08,side*(hd+.004),.48,.10,.019,DARK);
+      box(end-.011,base+.48,hd*.65,.018,.18,.29,WHITE);
+      box(end-.023,base+.48,hd*.65,.014,.056,.24,LINE);
+      if(isTop)label("NORTHSTAR",0,base+height*.55,hd+.062,3.7,.62);
+      else label("RH / "+(100+Math.abs(seed)%800),width*.31,base+height*.70,hd+.062,2.3,.53);
     }
+    const galvanizedPaint="#85908a";
+    freightBox(0,w,d,2.74,color,false);
+    if(seed%3!==0)freightBox(2.74,w*.99,d*.99,2.59,colors[(Math.abs(seed)+2)%colors.length],true);
   } else if(kind==="gantry" || kind==="jib"){
     const gold=color, height=h-4;
     if(kind==="gantry"){
@@ -1029,10 +1170,13 @@ export function buildHarborAsset(spec, seed = 1) {
     for(let x=-w/2+.3;x<w/2;x+=.67) box(x,.045,0,.20,.09,d,color);
     for(const z of [-.81,.81]) box(0,.098,z,w,.10,.14,STEEL);
   } else if(kind==="fence"){
-    for(let x=-w/2;x<w/2+.1;x+=4) box(x,h/2,0,.15,h,.15,STEEL);
-    for(const y of [.27,1.93]) box(0,y,0,w,.08,.13,STEEL);
-    for(let x=-w/2+.18;x<w/2-1.75;x+=.52) beam([x,.28,0],[x+1.65,1.92,0],.032,color);
-    for(let x=w/2-.18;x>-w/2+1.75;x-=.52) beam([x,.28,.035],[x-1.65,1.92,.035],.032,color);
+    const {bay,post,rails,railHeight,railDepth,wire,steel,wireOffset} = INDUSTRIAL_FENCE;
+    for(let x=-w/2;x<w/2+.1;x+=bay) box(x,h/2,0,post,h,post,steel);
+    for(const y of rails) box(0,y,0,w,railHeight,railDepth,steel);
+    forEachIndustrialFenceWire(w,(a,ya,b,yb)=>{
+      const z=ya>yb?wireOffset:0;
+      beam([a-w/2,ya,z],[b-w/2,yb,z],wire,color);
+    });
   } else if(kind==="wreck"){
     for(let i=0;i<3;i++){
       const x=(i-1)*1.65,y=.44+(.96*(i===1)),z=(i%2-.5)*.56;
@@ -1084,6 +1228,29 @@ export function buildHarborAsset(spec, seed = 1) {
     depot:"brick",cornerhall:"brick",taproom:"brick",stepshop:"brick",lookout:"concrete",
     sliphouse:"concrete",showroom:"brick",atelier:"concrete",lotwall:"brick",
     signalbox:"brick",paving:"pavement",hardstand:"asphalt",yard:"asphalt",gravel:"gravel"})[kind];
+  if(kind==="rooftop" || kind==="stack" || kind==="container"){
+    // Preserve one opaque draw for the entire colored assembly irrespective
+    // of the number of trim colors. Only the chimney shell and cargo labels
+    // use a separate textured mesh.
+    const length=[...batches.values()].reduce((sum,batch)=>sum+batch.p.length,0);
+    const positions=new Float32Array(length), normals=new Float32Array(length), colors=new Float32Array(length);
+    let offset=0;
+    for(const [paint,{p,n}] of batches){
+      const {r,g,b}=new THREE.Color(paint);
+      positions.set(p,offset);normals.set(n,offset);
+      for(let i=offset;i<offset+p.length;i+=3){
+        colors[i]=r;colors[i+1]=g;colors[i+2]=b;
+      }
+      offset+=p.length;
+    }
+    const geometry=new THREE.BufferGeometry();
+    for(const [key,values] of [["position",positions],["normal",normals],["color",colors]]){
+      geometry.setAttribute(key,new THREE.BufferAttribute(values,3));
+    }
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({vertexColors:true}));
+    mesh.castShadow=!spec.flat || kind==="rooftop";mesh.receiveShadow=true;group.add(mesh);
+    return group;
+  }
   for(const [paint,{p,n}] of batches){
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute("position",new THREE.Float32BufferAttribute(p,3));

@@ -1,5 +1,6 @@
 import { staticColliderCandidates } from "./static-collider-index.js";
 import { isOnLandOrBridge } from "./island-math.js";
+import { poolWaterY } from "./pool-depth.js";
 import { getYacht } from "./yachts.js";
 import { PLAYER_MODE } from "./protocol.js";
 import { isOffshoreDisplacementAllowed } from "./offshore-limit.js";
@@ -72,6 +73,7 @@ function overlapsVehicle(x, z, radius, box) {
  * Returns true if (x, z) is in swimmable water (outside land, bridges, and piers).
  */
 export function isPlayerInWater(x, z, boundsMargin = DEFAULT_PLAYER_SPEC.boundsMargin, map = null) {
+  if (poolWaterY(x,z,map) != null) return true;
   if (isOnLandOrBridge(x, z, boundsMargin, map)) return false;
   // A clipped yard may run right to the coastline. Keep the player's
   // center grounded until it actually crosses the water boundary.
@@ -214,6 +216,7 @@ function tryPlayerMoveTo(
   }
   for (let i = 0; i < (candidates?.length ?? colliders.length); i++) {
     const c = colliders[candidates ? candidates[i] : i];
+    if (c.footPassable) continue;
     if (c.platform) {
       const res = evaluatePlatformCollider(x, z, radius, curElev, c, isJumpingOverRail);
       if (res) {

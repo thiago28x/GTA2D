@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Model Editor Move furniture: Definitely Yours, Dayboat, Aster Coast Museum and Laurel Bay Outfitters. Drop autosaves shared offsets, undo/reset available. Reload game after edits (restart local server if not watching). No game run/tests; owner review pending.
 - [x] Codex centered shirt openings and added three tropical prints. Three pixel and saved-look checks passed. Owner visual review pending.
 - [x] Codex refined all seven watercraft. Stock and custom mesh builds and disposal passed. Owner in-game review pending.
 - [x] Codex narrowed helicopter foot collision to the airframe and cleared it overhead. Helipad crossing, movement and safe exit tests passed.
@@ -76,6 +77,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## In progress / claims
 - Codex — room cutaways extended to 14 fixed homes. Campers unchanged. Three focused tests passed and five Solo layouts reviewed.
+- Codex — interior backgrounds default to off-black; Aqua Paradise retains its sky. Gun shop uses indoor lighting and its countertop no longer self-glows. Seven outdoor-scene checks and browser bundle pass; owner in-game review pending. Pull blocked by concurrent edits.
+- Codex — cars studio overview hides the test track and clears the driving camera before drawing; render-state tests pass. Visual review and hardware timing pending.
 - Codex — Impaled low-poly body, glazing and grille rebuilt. Browser bundle passed; owner in-game review pending. Hardware performance unmeasured.
 - Codex — cars.html all-vehicles overview hides test track, scenery and crash wall; explicit track view and selected vehicles retain them. Syntax and diff checks pass; visual review pending.
 - Codex — teardrop sleeper interior linked. Map doors, cabin routes and browser mesh lifecycle passed. Owner visual review pending.
@@ -93,6 +96,8 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Codex — car social reactions end after one encounter, including speed changes; pedestrians resume routines. Night-worker and NPC manager tests: 28 pass. Pull blocked by concurrent unstaged edits; uncommitted on dev.
 - Codex — hid exterior car/race markers, mission props, police cars and vehicle effects in interiors; 39 focused checks pass.
 - Codex — setup gender filter defaults to male; saved looks remain selected in wardrobe. Setup preview tests: 3 pass.
+- [x] OpenCode — setup page skin options limited to first 4 tones (`#8d5636`, `#5e3824` removed from swatches + tap-cycle in `setup.js` only); shared `SKIN_TONES` untouched so existing looks still decode. `node --check setup.js` + inline decode check pass; uncommitted (concurrent edits in tree), owner in-game review pending.
+- [x] OpenCode — random NPC skin limited to first 4 tones (`RANDOM_SKIN_TONES` in `npcs3d/presets.js`, used by `generateRandomNpcConfig` + `beachPedestrianLook` only); authored presets (Boardwalk DJ, Dockworker, Police Sergeant, etc.) keep literal `#8d5636`/`#5e3824`. Seed-loop check (2000 random + beach variants) passes; `fashion-presets.test.js` 3 pass. Uncommitted; owner review pending.
 - Codex — sevenEleven konbini uses grocery gameplay. Chrome Map 1 door and models.html#sevenEleven offline entry verified. 71 pass, same 10 failures as e1d97101.
 - Codex — sevenEleven storefront, lit Japanese drink machines and rooftop detail. Chrome day/night mesh previews and 20 building/lighting tests passed on dev.
 

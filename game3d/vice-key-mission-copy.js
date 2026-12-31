@@ -176,7 +176,7 @@ export const VICE_KEY_MISSION_COPY = [
   ["Jake’s truck was lost. Retry the job to get a fresh start.","A picape do Jake foi perdida. Tente de novo pra recomeçar.","Se perdió la camioneta de Jake. Vuelve a intentarlo para empezar de cero.", "Il pick-up di Jake è andato perso. Riprova per ricominciare da capo."],
   ["Time's up. Try again from Missions.","O tempo acabou. Tente de novo em Missões.","Se acabó el tiempo. Vuelve a intentarlo desde Misiones.", "Tempo scaduto. Riprova da Missioni."],
   ["Mission failed. Try again from Missions.","A missão falhou. Tente de novo em Missões.","Misión fallida. Vuelve a intentarlo desde Misiones.", "Missione fallita. Riprova da Missioni."],
-  ["Job done. Saving payout.","Serviço feito. Salvando o pagamento.","Trabajo hecho. Guardando el pago.", "Lavoro finito. Salvataggio del pagamento."],
+  ["Job done. Sending payout.","Serviço feito. Salvando o pagamento.","Trabajo hecho. Guardando el pago.", "Lavoro finito. Salvataggio del pagamento."],
   ["Run abandoned.","Serviço abandonado.","Trabajo abandonado.", "Lavoro abbandonato."],
   ["Your Oyster Mill trailer is now your safehouse.","Seu trailer em Oyster Mill agora é seu esconderijo.","Tu casa rodante de Oyster Mill ahora es tu refugio.", "La tua roulotte a Oyster Mill ora è il tuo rifugio."],
   ["Travis took the repainted Caminbro.","Travis levou o Caminbro repintado.","Travis se llevó el Caminbro repintado.", "Travis ha preso il Caminbro riverniciato."],

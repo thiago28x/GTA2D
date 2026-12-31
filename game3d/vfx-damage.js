@@ -1,6 +1,11 @@
 import * as THREE from "three";
 
-const MAX_PARTICLES = 240;
+const MAX_PARTICLES = 360;
+
+const _cWhiteHot = new THREE.Color(0xfff7cc);
+const _cOrange = new THREE.Color(0xff7a14);
+const _cCrimson = new THREE.Color(0xd62812);
+const _cCharcoal = new THREE.Color(0x252328);
 
 /**
  * Low-poly pixel-art VFX manager for vehicle damage smoke, engine flames,
@@ -15,11 +20,14 @@ export class DamageVfxManager {
 
     this._boxGeo = new THREE.BoxGeometry(1, 1, 1);
     this._sphereGeo = new THREE.IcosahedronGeometry(1, 1);
-    this._ringGeo = new THREE.RingGeometry(0.65, 1.0, 18);
+    this._ringGeo = new THREE.RingGeometry(0.68, 1.0, 22);
     this._ringGeo.rotateX(-Math.PI * 0.5);
+    this._discGeo = new THREE.CircleGeometry(1.0, 18);
+    this._discGeo.rotateX(-Math.PI * 0.5);
 
     this._particles = [];
     this._explosions = [];
+    this._scorches = [];
     this._splashes = [];
     this._emitTimers = new Map();
     this._charredMeshes = new WeakSet();
@@ -33,20 +41,40 @@ export class DamageVfxManager {
     vy = 1.5,
     vz = 0,
     size = 0.3,
+    scaleX = 1,
+    scaleY = 1,
+    scaleZ = 1,
     grow = 1.6,
     color = 0x8b929c,
     maxLife = 0.8,
     gravity = 0,
+    drag = 0,
+    bounce = 0,
     emissive = false,
+    additive = false,
     minY = 0.08,
+    priority = false,
   }) {
-    if (this._particles.length >= MAX_PARTICLES) return;
+    if (this._particles.length >= MAX_PARTICLES) {
+      if (!priority) return;
+      const evictIdx = this._particles.findIndex((p) => !p.priority);
+      const idx = evictIdx >= 0 ? evictIdx : 0;
+      const old = this._particles[idx];
+      this.group.remove(old.mesh);
+      old.mesh.material.dispose();
+      this._particles.splice(idx, 1);
+    }
     const mat = emissive
-      ? new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 })
+      ? new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.95,
+          ...(additive ? { blending: THREE.AdditiveBlending, depthWrite: false } : {}),
+        })
       : new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.85 });
     const mesh = new THREE.Mesh(this._boxGeo, mat);
     mesh.position.set(x, y, z);
-    mesh.scale.setScalar(size);
+    mesh.scale.set(size * scaleX, size * scaleY, size * scaleZ);
     mesh.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
     this.group.add(mesh);
 
@@ -56,12 +84,20 @@ export class DamageVfxManager {
       vy,
       vz,
       baseSize: size,
+      scaleX,
+      scaleY,
+      scaleZ,
       grow,
       gravity,
+      drag,
+      bounce,
       life: 0,
       maxLife,
       minY,
-      spin: (Math.random() - 0.5) * 4.5,
+      priority,
+      spinX: (Math.random() - 0.5) * 6.5,
+      spinY: (Math.random() - 0.5) * 6.5,
+      spinZ: (Math.random() - 0.5) * 6.5,
     });
   }
 
@@ -177,74 +213,212 @@ export class DamageVfxManager {
   }
 
   /**
-   * Triggers a juicy multi-layer low-poly explosion sphere, shockwave ring,
-   * flying debris chunks, and rising smoke cloud at (x, z).
+   * Triggers a multi-stage low-poly pixel-art explosion: blinding flash core,
+   * additive ground blast glow, multi-lobe billowing fireball & rising mushroom
+   * cap, dual shockwave rings, temporary scorch mark, flying burning debris,
+   * blazing sparks, and a lingering dark smoke plume.
    */
-  triggerExplosion(x, z, radius = 10) {
-    const scaleBoost = Math.max(0.75, Math.min(1.4, radius / 9.5));
+  triggerExplosion(x, z, radius = 10, groundY = 0) {
+    const gy = Number.isFinite(groundY) ? groundY : 0;
+    const scaleBoost = Math.max(0.78, Math.min(1.5, radius / 9.2));
 
-    // Inner white-yellow flash core
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: 0xfff3a8,
+    // 1. Instant blinding white-hot flash core (additive)
+    const flashMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     });
-    const core = new THREE.Mesh(this._sphereGeo, coreMat);
-    core.position.set(x, 0.9, z);
-    core.scale.setScalar(0.5);
-    this.group.add(core);
+    const flash = new THREE.Mesh(this._sphereGeo, flashMat);
+    flash.position.set(x, gy + 1.15, z);
+    flash.scale.setScalar(0.8);
+    this.group.add(flash);
 
-    // Outer fiery orange fireball
-    const fireMat = new THREE.MeshBasicMaterial({
-      color: 0xff5a1f,
+    // 2. Additive ground flash glow pool (simulates flash lighting without PointLight shader recompiles)
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xffa030,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
     });
-    const fireball = new THREE.Mesh(this._sphereGeo, fireMat);
-    fireball.position.set(x, 1.0, z);
-    fireball.scale.setScalar(0.8);
-    this.group.add(fireball);
+    const glow = new THREE.Mesh(this._discGeo, glowMat);
+    glow.position.set(x, gy + 0.11, z);
+    glow.scale.setScalar(1.2);
+    this.group.add(glow);
 
-    // Expanding ground shockwave ring
+    // 3. Multi-lobe billowing fireball + rising mushroom crown (7 overlapping low-poly lobes)
+    const lobes = [];
+    const lobeCount = 7;
+    for (let i = 0; i < lobeCount; i++) {
+      const isCrown = i >= 5;
+      const ang = isCrown
+        ? (i - 5) * Math.PI + Math.random() * 0.9
+        : (i / 5) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spread = isCrown ? 0.35 + Math.random() * 0.5 : 0.9 + Math.random() * 1.15;
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xfff7cc,
+        transparent: true,
+        opacity: 0.96,
+      });
+      const mesh = new THREE.Mesh(this._sphereGeo, mat);
+      mesh.position.set(x, gy + (isCrown ? 1.3 : 0.85), z);
+      mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      mesh.scale.setScalar(0.4);
+      this.group.add(mesh);
+
+      lobes.push({
+        mesh,
+        dirX: Math.cos(ang),
+        dirZ: Math.sin(ang),
+        spread: spread * scaleBoost,
+        baseY: gy + (isCrown ? 1.25 : 0.75),
+        rise: (isCrown ? 4.4 + Math.random() * 1.5 : 1.7 + Math.random() * 1.2) * scaleBoost,
+        maxScale: (isCrown ? 2.75 + Math.random() * 0.65 : 2.15 + Math.random() * 0.6) * scaleBoost,
+        delay: isCrown ? 0.05 + (i - 5) * 0.04 : i * 0.014,
+        maxLife: (isCrown ? 1.38 : 1.12) + Math.random() * 0.18,
+        spinX: (Math.random() - 0.5) * 2.2,
+        spinY: (Math.random() - 0.5) * 2.6,
+      });
+    }
+
+    // 4. Primary hot shockwave ring + secondary outer dust/pressure ring
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffb347,
+      color: 0xffe38a,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
     const ring = new THREE.Mesh(this._ringGeo, ringMat);
-    ring.position.set(x, 0.14, z);
+    ring.position.set(x, gy + 0.16, z);
     ring.scale.setScalar(0.6);
     this.group.add(ring);
 
+    const dustRingMat = new THREE.MeshBasicMaterial({
+      color: 0xd0beaa,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const dustRing = new THREE.Mesh(this._ringGeo, dustRingMat);
+    dustRing.position.set(x, gy + 0.12, z);
+    dustRing.scale.setScalar(0.8);
+    this.group.add(dustRing);
+
     this._explosions.push({
-      core,
-      fireball,
+      x,
+      z,
+      gy,
+      flash,
+      glow,
+      lobes,
       ring,
+      dustRing,
       life: 0,
-      maxLife: 0.72,
+      maxLife: 1.56,
       scaleBoost,
     });
 
-    // Flying fiery debris cubes + dark mushroom smoke puffs
+    // 5. Temporary charred ground scorch mark (capped at 12 active)
+    if (this._scorches.length >= 12) {
+      const oldest = this._scorches.shift();
+      this.group.remove(oldest.mesh);
+      oldest.mesh.material.dispose();
+    }
+    const scorchMat = new THREE.MeshBasicMaterial({
+      color: 0x111216,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const scorch = new THREE.Mesh(this._discGeo, scorchMat);
+    scorch.position.set(x, gy + 0.06, z);
+    scorch.scale.setScalar(3.3 * scaleBoost);
+    this.group.add(scorch);
+    this._scorches.push({ mesh: scorch, life: 0, maxLife: 7.5 });
+
+    // 6. Blazing high-speed radial sparks / hot embers (16)
     for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.4;
-      const spd = 3.5 + Math.random() * 6.5;
-      const isDebris = i < 9;
+      const ang = (i / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const spd = (6.5 + Math.random() * 9.0) * scaleBoost;
       this._spawnParticle({
-        x: x + Math.cos(ang) * 0.4,
-        y: 0.7 + Math.random() * 0.6,
-        z: z + Math.sin(ang) * 0.4,
+        x: x + Math.cos(ang) * 0.45,
+        y: gy + 0.8 + Math.random() * 0.7,
+        z: z + Math.sin(ang) * 0.45,
         vx: Math.cos(ang) * spd,
-        vy: isDebris ? 5.0 + Math.random() * 4.5 : 2.5 + Math.random() * 2.5,
+        vy: (4.0 + Math.random() * 6.5) * scaleBoost,
         vz: Math.sin(ang) * spd,
-        size: isDebris ? 0.18 + Math.random() * 0.16 : 0.6 + Math.random() * 0.45,
-        grow: isDebris ? 0.8 : 2.6,
-        color: isDebris ? (i % 3 === 0 ? 0xff7722 : 0x26282e) : 0x2c2f36,
-        maxLife: isDebris ? 0.85 + Math.random() * 0.45 : 1.3 + Math.random() * 0.55,
-        gravity: isDebris ? 13.0 : -0.6,
-        emissive: isDebris && i % 3 === 0,
+        size: 0.16 + Math.random() * 0.12,
+        scaleX: 0.65,
+        scaleY: 0.65,
+        scaleZ: 2.1,
+        grow: 0.35,
+        color: i % 3 === 0 ? 0xfff3a0 : i % 3 === 1 ? 0xffae2b : 0xff5a14,
+        maxLife: 0.45 + Math.random() * 0.45,
+        gravity: 16.5,
+        drag: 1.6,
+        bounce: 0.38,
+        emissive: true,
+        additive: true,
+        minY: gy + 0.08,
+        priority: true,
+      });
+    }
+
+    // 7. Tumbling jagged car debris & flaming chunks (12)
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const spd = (3.4 + Math.random() * 7.2) * scaleBoost;
+      const flaming = i % 3 === 0;
+      this._spawnParticle({
+        x: x + Math.cos(ang) * 0.55,
+        y: gy + 0.75 + Math.random() * 0.7,
+        z: z + Math.sin(ang) * 0.55,
+        vx: Math.cos(ang) * spd,
+        vy: (6.0 + Math.random() * 6.2) * scaleBoost,
+        vz: Math.sin(ang) * spd,
+        size: 0.24 + Math.random() * 0.2,
+        scaleX: 1.35 + Math.random() * 0.7,
+        scaleY: 0.32 + Math.random() * 0.35,
+        scaleZ: 0.85 + Math.random() * 0.6,
+        grow: flaming ? 0.6 : 0.95,
+        color: flaming ? 0xff6b1a : (i % 2 === 0 ? 0x1d1f26 : 0x3b3e47),
+        maxLife: 1.05 + Math.random() * 0.55,
+        gravity: 15.5,
+        drag: 0.45,
+        bounce: 0.32,
+        emissive: flaming,
+        minY: gy + 0.1,
+        priority: true,
+      });
+    }
+
+    // 8. Rising dark mushroom smoke column (12 billowing blocks)
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.5;
+      const r = (0.35 + Math.random() * 1.45) * scaleBoost;
+      const spd = (0.7 + Math.random() * 2.1) * scaleBoost;
+      this._spawnParticle({
+        x: x + Math.cos(ang) * r,
+        y: gy + 1.0 + Math.random() * 1.4,
+        z: z + Math.sin(ang) * r,
+        vx: Math.cos(ang) * spd,
+        vy: (3.0 + Math.random() * 3.2) * scaleBoost,
+        vz: Math.sin(ang) * spd,
+        size: (0.72 + Math.random() * 0.55) * scaleBoost,
+        grow: 2.8,
+        color: i % 3 === 0 ? 0x1f2127 : i % 3 === 1 ? 0x2e3038 : 0x3e3b3f,
+        maxLife: 1.55 + Math.random() * 0.85,
+        gravity: -0.75,
+        drag: 0.9,
+        minY: gy + 0.2,
+        priority: true,
       });
     }
   }
@@ -414,47 +588,147 @@ export class DamageVfxManager {
         continue;
       }
       const t = p.life / p.maxLife;
+      if (p.drag > 0) {
+        const damp = Math.exp(-p.drag * step);
+        p.vx *= damp;
+        p.vz *= damp;
+      }
       p.vy -= p.gravity * step;
       p.mesh.position.x += p.vx * step;
-      p.mesh.position.y = Math.max(p.minY, p.mesh.position.y + p.vy * step);
-      p.mesh.position.z += p.vz * step;
-      p.mesh.rotation.x += p.spin * step;
-      p.mesh.rotation.y += p.spin * step;
-      const s = p.baseSize * (1 + t * (p.grow - 1));
-      p.mesh.scale.setScalar(Math.max(0.02, s));
-      p.mesh.material.opacity = Math.max(0, 0.88 * (1 - t * t));
+      const nextY = p.mesh.position.y + p.vy * step;
+      if (nextY <= p.minY) {
+        p.mesh.position.y = p.minY;
+        if (p.bounce > 0 && p.vy < -1.0) {
+          p.vy = -p.vy * p.bounce;
+          p.vx *= 0.68;
+          p.vz *= 0.68;
+        } else {
+          p.vy = 0;
+        }
+      } else {
+        p.mesh.position.y = nextY;
+      }
+      p.mesh.rotation.x += p.spinX * step;
+      p.mesh.rotation.y += p.spinY * step;
+      p.mesh.rotation.z += p.spinZ * step;
+      const s = Math.max(0.02, p.baseSize * (1 + t * (p.grow - 1)));
+      p.mesh.scale.set(s * p.scaleX, s * p.scaleY, s * p.scaleZ);
+      p.mesh.material.opacity = Math.max(0, 0.92 * (1 - t * t));
     }
 
-    // Update expanding explosion fireballs & shockwave rings
+    // Update multi-stage explosions (flash, ground glow, multi-lobe fireball, dual rings)
     for (let i = this._explosions.length - 1; i >= 0; i--) {
       const ex = this._explosions[i];
       ex.life += step;
       if (ex.life >= ex.maxLife) {
-        this.group.remove(ex.core);
-        this.group.remove(ex.fireball);
+        this.group.remove(ex.flash);
+        this.group.remove(ex.glow);
         this.group.remove(ex.ring);
-        ex.core.material.dispose();
-        ex.fireball.material.dispose();
+        this.group.remove(ex.dustRing);
+        ex.flash.material.dispose();
+        ex.glow.material.dispose();
         ex.ring.material.dispose();
+        ex.dustRing.material.dispose();
+        for (const lobe of ex.lobes) {
+          this.group.remove(lobe.mesh);
+          lobe.mesh.material.dispose();
+        }
         this._explosions.splice(i, 1);
         continue;
       }
-      const t = ex.life / ex.maxLife;
-      const easeOut = 1 - (1 - t) * (1 - t);
 
-      const coreScale = (0.6 + easeOut * 2.6) * ex.scaleBoost;
-      ex.core.scale.setScalar(coreScale);
-      ex.core.material.opacity = Math.max(0, 1 - t * 1.6);
+      // 1. Snappy blinding flash core (0 -> 0.28s)
+      const flashT = Math.min(1, ex.life / 0.28);
+      const flashEase = 1 - Math.pow(1 - flashT, 4);
+      ex.flash.visible = flashT < 1;
+      if (ex.flash.visible) {
+        ex.flash.scale.setScalar((1.0 + flashEase * 3.8) * ex.scaleBoost);
+        ex.flash.material.opacity = Math.max(0, 0.98 * (1 - flashT * flashT));
+      }
 
-      const fireScale = (0.9 + easeOut * 4.4) * ex.scaleBoost;
-      ex.fireball.scale.setScalar(fireScale);
-      ex.fireball.position.y = 0.9 + easeOut * 1.4;
-      ex.fireball.material.opacity = Math.max(0, 0.9 * (1 - t));
-      ex.fireball.material.color.setHex(t < 0.35 ? 0xff7b1f : t < 0.65 ? 0xd9341a : 0x3b302e);
+      // 2. Ground blast glow pool (0 -> 0.58s)
+      const glowT = Math.min(1, ex.life / 0.58);
+      const glowEase = 1 - Math.pow(1 - glowT, 3);
+      ex.glow.visible = glowT < 1;
+      if (ex.glow.visible) {
+        ex.glow.scale.setScalar((2.0 + glowEase * 7.2) * ex.scaleBoost);
+        ex.glow.material.opacity = Math.max(0, 0.72 * Math.pow(1 - glowT, 1.5));
+      }
 
-      const ringScale = (0.8 + easeOut * 8.6) * ex.scaleBoost;
-      ex.ring.scale.setScalar(ringScale);
-      ex.ring.material.opacity = Math.max(0, 0.78 * (1 - t));
+      // 3. Multi-lobe billowing fireball -> crimson -> dark smoke
+      for (let j = 0; j < ex.lobes.length; j++) {
+        const lobe = ex.lobes[j];
+        const age = ex.life - lobe.delay;
+        if (age <= 0 || age >= lobe.maxLife) {
+          lobe.mesh.visible = false;
+          continue;
+        }
+        lobe.mesh.visible = true;
+        const lt = age / lobe.maxLife;
+        const burst = 1 - Math.pow(1 - lt, 3);
+        const swell = 1 - Math.pow(1 - lt, 2);
+
+        lobe.mesh.position.set(
+          ex.x + lobe.dirX * lobe.spread * burst,
+          lobe.baseY + lobe.rise * swell,
+          ex.z + lobe.dirZ * lobe.spread * burst,
+        );
+        lobe.mesh.rotation.x += lobe.spinX * step;
+        lobe.mesh.rotation.y += lobe.spinY * step;
+        lobe.mesh.scale.setScalar(0.55 + burst * lobe.maxScale);
+
+        const col = lobe.mesh.material.color;
+        if (lt < 0.14) {
+          col.copy(_cWhiteHot).lerp(_cOrange, lt / 0.14);
+        } else if (lt < 0.36) {
+          col.copy(_cOrange).lerp(_cCrimson, (lt - 0.14) / 0.22);
+        } else if (lt < 0.62) {
+          col.copy(_cCrimson).lerp(_cCharcoal, (lt - 0.36) / 0.26);
+        } else {
+          col.copy(_cCharcoal);
+        }
+        lobe.mesh.material.opacity = lt < 0.55
+          ? 0.96
+          : Math.max(0, 0.96 * (1 - (lt - 0.55) / 0.45));
+      }
+
+      // 4. Primary hot shockwave ring (0 -> 0.56s)
+      const ringT = Math.min(1, ex.life / 0.56);
+      const ringEase = 1 - Math.pow(1 - ringT, 3);
+      ex.ring.visible = ringT < 1;
+      if (ex.ring.visible) {
+        ex.ring.scale.setScalar((0.9 + ringEase * 10.6) * ex.scaleBoost);
+        ex.ring.material.color.copy(_cWhiteHot).lerp(_cOrange, Math.min(1, ringT * 1.5));
+        ex.ring.material.opacity = Math.max(0, 0.9 * (1 - ringT));
+      }
+
+      // 5. Secondary outer dust/pressure ring (0.06s -> 0.92s)
+      const dustAge = ex.life - 0.06;
+      if (dustAge > 0 && dustAge < 0.86) {
+        const dtNorm = dustAge / 0.86;
+        const dustEase = 1 - Math.pow(1 - dtNorm, 2.5);
+        ex.dustRing.visible = true;
+        ex.dustRing.scale.setScalar((1.2 + dustEase * 12.2) * ex.scaleBoost);
+        ex.dustRing.material.opacity = Math.max(0, 0.52 * (1 - dtNorm));
+      } else {
+        ex.dustRing.visible = false;
+      }
+    }
+
+    // Update temporary ground scorch marks
+    for (let i = this._scorches.length - 1; i >= 0; i--) {
+      const sc = this._scorches[i];
+      sc.life += step;
+      if (sc.life >= sc.maxLife) {
+        this.group.remove(sc.mesh);
+        sc.mesh.material.dispose();
+        this._scorches.splice(i, 1);
+        continue;
+      }
+      const fadeStart = sc.maxLife - 2.5;
+      if (sc.life > fadeStart) {
+        sc.mesh.material.opacity = Math.max(0, 0.62 * (1 - (sc.life - fadeStart) / 2.5));
+      }
     }
 
     // Update expanding water splash foam rings
@@ -482,22 +756,34 @@ export class DamageVfxManager {
     }
     this._particles.length = 0;
     for (const ex of this._explosions) {
-      this.group.remove(ex.core);
-      this.group.remove(ex.fireball);
+      this.group.remove(ex.flash);
+      this.group.remove(ex.glow);
       this.group.remove(ex.ring);
-      ex.core.material.dispose();
-      ex.fireball.material.dispose();
+      this.group.remove(ex.dustRing);
+      ex.flash.material.dispose();
+      ex.glow.material.dispose();
       ex.ring.material.dispose();
+      ex.dustRing.material.dispose();
+      for (const lobe of ex.lobes) {
+        this.group.remove(lobe.mesh);
+        lobe.mesh.material.dispose();
+      }
+    }
+    for (const sc of this._scorches) {
+      this.group.remove(sc.mesh);
+      sc.mesh.material.dispose();
     }
     for (const sp of this._splashes) {
       this.group.remove(sp.ring);
       sp.ring.material.dispose();
     }
     this._splashes.length = 0;
+    this._scorches.length = 0;
     this._explosions.length = 0;
     this._boxGeo.dispose();
     this._sphereGeo.dispose();
     this._ringGeo.dispose();
+    this._discGeo.dispose();
     this.scene.remove(this.group);
   }
 }

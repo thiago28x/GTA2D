@@ -72,9 +72,9 @@ test("exclusive rotating flamingo grant preserves old flags and one-time milesto
  expect(repeat.ok).toBe(true);expect(repeat.amount).toBe(0);
  expect(await store.getInventory("a")).toEqual([{itemId:"goldenFlamingo",quantity:2}]);
  expect(await store.getPlayerFlags("a","collectible:")).toHaveLength(5);
- // Fill all slots with unrelated fruit; no money/flag/item granted and the
+ // Fill this collectible type; no money/flag/item granted and the
  // other person can still claim the very same shared ornament.
- await store.applyEconomyTx({playerId:"b",idempotencyKey:"fill",itemId:"mango",deltaQty:120});
+ await store.applyEconomyTx({playerId:"b",idempotencyKey:"fill",itemId:"goldenFlamingo",deltaQty:99});
  beachFinds.advance(2*BEACH_ROTATION_MS,[]);room.combat.time=2*BEACH_ROTATION_MS;
  const third=beachFinds.snapshot()[0];
  expect((await handlePickupClaim(room,"b",third.id)).code).toBe("BAG_FULL");

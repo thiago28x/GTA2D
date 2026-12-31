@@ -24,6 +24,7 @@ const phoneLabels = {
   "Gallery": ["Galeria", "Galería", "Galleria"],
   "Photo": ["Foto", "Foto", "Foto"],
   "Camera": ["Câmera", "Cámara", "Fotocamera"],
+  "Bag": ["Mochila", "Mochila", "Borsa"],
   "Back to gallery": ["Voltar à galeria", "Volver a la galería", "Torna alla galleria"],
   "Loading photos…": ["Carregando fotos…", "Cargando fotos…", "Caricamento foto…"],
   "Saved on this device only. Clearing browser data removes photos. Latest 60 kept.": ["Salvas apenas neste dispositivo. Limpar os dados do navegador apaga as fotos. Últimas 60 mantidas.", "Guardadas solo en este dispositivo. Borrar los datos del navegador elimina las fotos. Se conservan las últimas 60.", "Salvate solo su questo dispositivo. Cancellare i dati del browser elimina le foto. Si conservano le ultime 60."],
@@ -67,7 +68,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, missionResetLabel, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, photoStore, hudDirector = null, noticeDock = null }) {
+export function createDocksidePhone({ action, missionAction, missionResetLabel, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, onBag, photoStore, hudDirector = null, noticeDock = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -86,6 +87,7 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
     taxi: '<path d="m5 10 2-5h10l2 5M3 10h18v8H3zM7 18v3m10-3v3M7 14h2m6 0h2M10 5V3h4v2"/>',
     gallery: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',
     camera: '<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-3h4l2 3"/>',
+    bag: '<rect x="5" y="6" width="14" height="15" rx="3"/><path d="M9 6V4a3 3 0 0 1 6 0v2M5 13h14M10 13v3h4v-3"/><path d="M3 11v7m18-7v7"/>',
     phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/>',
     inbox: '<path d="M20 11.5a7 7 0 0 1-7 7H8l-4 2v-7a7 7 0 0 1 7-7h2a7 7 0 0 1 7 5Z"/><path d="M9 12h6"/>',
     missions: '<rect x="5" y="6" width="14" height="14" rx="2"/><path d="M9 6V4h6v2m-6 6h6m-6 4h4"/>',
@@ -155,11 +157,13 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
   };
   const cameraTab=button("", ui("Camera"));cameraTab.prepend(icon("camera"));
   cameraTab.hidden=!onCamera;cameraTab.onclick=()=>{close();onCamera?.();};
+  const bagTab=button("", ui("Bag"));bagTab.prepend(icon("bag"));
+  bagTab.hidden=!onBag;bagTab.onclick=()=>{close();onBag?.();};
   const galleryTab=button("", ui("Gallery"));galleryTab.prepend(icon("gallery"));
   galleryTab.hidden=!photoStore;
   const gallery=photoStore?createPhotoGallery({store:photoStore,el,button,ui,itemName:collectingItemName}):null;
   let galleryMounted=false;
-  tabs.append(inboxTab, missionsTab, taxiTab, homesTab, cameraTab, galleryTab, showroomTab);
+  tabs.append(inboxTab, missionsTab, bagTab, taxiTab, homesTab, cameraTab, galleryTab, showroomTab);
   let realEstate, waifuApp, waifuTarget=null, waifuMounted=false, wantWaifu=false, waifuAlertTimer;
   let companionContacts=[];
   // Home invitations use gameplay contacts, not mission readiness or AI texting.
@@ -230,6 +234,7 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
     homesTab.lastChild.textContent = ui("Homes");
     showroomTab.lastChild.textContent = ui("Showroom");
     cameraTab.lastChild.textContent = ui("Camera");
+    bagTab.lastChild.textContent = ui("Bag");
     galleryTab.lastChild.textContent = ui("Gallery");
     if(galleryMounted){gallery.unmount();galleryMounted=false;}
     if (mobilePhone) {

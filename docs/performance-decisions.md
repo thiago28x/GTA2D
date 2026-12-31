@@ -293,6 +293,10 @@ Aqua Paradise interior exit marker uses one static vertex-colored arch and one t
 
 Replace the static 512×256 painted backdrop with the existing sky dome and cloud field for this room. The visible sky now costs cloud motion and sky draws during perspective visits. Cull clouds against the room camera frustum and hide the sky in overview. Reparent only the sky at the fade, preserving the hidden exterior parent, other rooms' clock-only path and the outdoor field's geometry, shader and drift. Reuse noon palette samples across visits. Chrome room preview at outdoor midnight and focused transition tests verified daylight and palette restoration. Frame and hardware GPU costs unmeasured.
 
+2026-12-31 follow-up: ordinary interiors now share an off-black scene background; rooms with an authored world sky retain it. This removes the tiki backdrop texture and adds no per-frame work. Seven outdoor-scene checks pass. Hardware timing and in-game appearance are unmeasured.
+
+Gun shop follow-up: reuse the service-room lighting profile and exclude its countertop from the existing emissive lift. No new lights, draws or frame work. The indoor bundle and outdoor-scene checks pass; in-game appearance and hardware timings are unmeasured.
+
 ## Venue night reflections, 2026-12-30
 
 Club Marea and Midnight Bar reuse the existing two landmark slots and lamp falloff. The nearest fixtures take priority. Each facade lazily retains one instanced plane batch for broken pavement reflections and glass highlights, hidden by day, at zero strength and beyond 40 m. No extra texture, reflection camera, shadow light or car material. Keep strength adjustable, default 65% desktop and off on touch or devices reporting at most 4 GB. Intermediate settings change brightness. Zero removes the batch from rendering and excludes the new bounce fixtures.

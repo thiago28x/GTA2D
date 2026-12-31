@@ -120,6 +120,18 @@ test("the room keeps its background and clock while outdoor atmosphere waits for
   expect(water[0].nightAmount).toBeGreaterThan(0);
 });
 
+test("interiors default to off-black while authored room skies remain intact", async () => {
+  const { interiorAtmosphere } = await import("../../game3d/interior-atmosphere.js");
+  const { getAeroAquariumAtmosphere } = await import("../../game3d/aquarium-aero-interior.js");
+  const empty = interiorAtmosphere(null);
+  const lit = interiorAtmosphere({ background: new THREE.Color("cyan"), sunIntensity: 0.36 });
+  expect(empty.background.getHexString()).toBe("17171d");
+  expect(lit.background).toBe(empty.background);
+  expect(lit.sunIntensity).toBe(0.36);
+  const aquarium = getAeroAquariumAtmosphere();
+  expect(interiorAtmosphere(aquarium)).toBe(aquarium);
+});
+
 test("hidden vehicle range checks keep boat motion eligible without culling scenery", async () => {
   const { DrawDistanceManager } = await import("../../game3d/culling.js");
   const distance = new DrawDistanceManager(1);

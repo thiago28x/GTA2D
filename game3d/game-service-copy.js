@@ -232,7 +232,7 @@ export const GAME_SERVICE_COPY = [
   ["Connect to a room to take a contract.","Entre numa sala para aceitar um contrato.","Conéctate a una sala para aceptar un contrato.","Connettiti a una stanza per prendere un contratto."],
   ["Loading mission progress…","Carregando progresso das missões…","Cargando progreso de las misiones…","Caricamento progresso missioni…"],
   ["No contracts on this island.","Não há contratos nesta ilha.","No hay contratos en esta isla.","Nessun contratto su quest'isola."],
-  ["Job done. Saving payout…","Missão cumprida. Salvando pagamento…","Misión cumplida. Guardando el pago…","Lavoro fatto. Salvataggio pagamento…"],
+  ["Job done. Sending payout…","Missão cumprida. Enviando o PIX…","Misión cumplida. Enviando el pago…","Lavoro fatto. Salvataggio pagamento…"],
   ["Run abandoned.","Missão abandonada.","Misión abandonada.","Missione abbandonata."],
   ["Complete.","Concluída.","Completada.","Completata."],
   ["Mission complete. +${cash}","Missão concluída. +${cash}","Misión completada. +${cash}","Missione completata. +${cash}"],

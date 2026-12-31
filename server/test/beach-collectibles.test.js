@@ -66,10 +66,9 @@ test("shore finds share the real bag transaction, only one winner and full bag d
   expect(result.filter(r => r.ok)).toHaveLength(1);
   expect(await store.getInventory("a")).toEqual([{ itemId: first.itemId, quantity: 1 }]);
   expect(await store.getInventory("b")).toEqual([]);
-  await store.applyEconomyTx({playerId:"a",idempotencyKey:"fill",itemId:"mango",deltaQty:110});
   Object.assign(a,{x:second.x,z:second.z});
-  // Fill the first color stack too, even if the next drop has the same color.
-  await store.applyEconomyTx({playerId:"a",idempotencyKey:"fill-shells",itemId:first.itemId,deltaQty:COLLECTING_ITEMS[first.itemId].inventory.max-1});
+  // A full stack of the claimed color must reject without consuming the drop.
+  await store.applyEconomyTx({playerId:"a",idempotencyKey:"fill-shells",itemId:second.itemId,deltaQty:99-Number(first.itemId===second.itemId)});
   expect((await handleCollectingClaim(room,a,second.id)).code).toBe("BAG_FULL");
   expect(beachFinds.snapshot().some(drop => drop.id === second.id)).toBe(true);
   Object.assign(b,{x:second.x,z:second.z});

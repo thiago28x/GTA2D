@@ -3,8 +3,15 @@ import { createStore } from "../db/store.js";
 import { createFruitDrops } from "../../shared/fruit-drops.js";
 import { handleFruitClaim } from "../../shared/room-fruit-pickups.js";
 import { PLAYER_MODE } from "../../shared/protocol.js";
+import { bagSlots, collectingGrantAllowed, BAG_ITEM_LIMIT } from "../../shared/collecting-bag.js";
 
 test("fruit claims are exclusive, durable, capacity checked and range/scene gated", async () => {
+  const rows = [{itemId:"freshCoconut",quantity:98},{itemId:"crab-blue",quantity:99}];
+  expect(BAG_ITEM_LIMIT).toBe(99);
+  expect(bagSlots(rows)).toBe(2);
+  expect(collectingGrantAllowed(rows,"freshCoconut",1,"pickup_fruit")).toBe(true);
+  expect(collectingGrantAllowed(rows,"crab-blue",1,"pickup_collecting")).toBe(false);
+  expect(collectingGrantAllowed(rows,"crab-red",1,"pickup_collecting")).toBe(true);
   const store = createStore();
   await store.init();
   const players = new Map();
@@ -29,7 +36,7 @@ test("fruit claims are exclusive, durable, capacity checked and range/scene gate
   expect(await store.getInventory("a")).toEqual([{ itemId: "mango", quantity: 1 }]);
   expect(await store.getInventory("b")).toEqual([]);
   expect(drops.snapshot(1500).map(d => d.id)).toEqual([second.id]);
-  await store.applyEconomyTx({playerId:"a",idempotencyKey:"fill",itemId:"mango",deltaQty:119});
+  await store.applyEconomyTx({playerId:"a",idempotencyKey:"fill",itemId:"mango",deltaQty:98});
   Object.assign(a,{x:second.x,z:second.z});
   expect((await handleFruitClaim(room,a,second.id)).code).toBe("BAG_FULL");
   expect(drops.snapshot(1500)).toHaveLength(1);

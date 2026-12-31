@@ -1,10 +1,12 @@
 import { COLLECTING_ITEMS } from "./collecting-items.js";
 
-export const BAG_SLOTS = 12;
+export const BAG_ITEM_LIMIT = 99;
+// Each physical item type has its own slot; no shared twelve-slot ceiling.
+export const BAG_SLOTS = Object.keys(COLLECTING_ITEMS).filter(id => COLLECTING_ITEMS[id].previewOnly !== true && bagPhysicalStackSize(id) > 0).length;
 export const COLLECTING_PICKUP_RADIUS = 1.9;
 export function bagStackSize(id) {
   const item = Object.hasOwn(COLLECTING_ITEMS, id) ? COLLECTING_ITEMS[id] : null;
-  return item?.inventory.kind === "stack" ? item.inventory.max : 0;
+  return item?.inventory.kind === "stack" ? (item.subtype === "birdPhoto" ? item.inventory.max : BAG_ITEM_LIMIT) : 0;
 }
 
 export function bagPhysicalStackSize(id){
@@ -14,7 +16,7 @@ export function bagPhysicalStackSize(id){
 export function bagSlots(rows) {
   return rows.reduce((total, { itemId, quantity }) => {
     const size = bagPhysicalStackSize(itemId);
-    return total + (size && quantity > 0 ? Math.ceil(quantity / size) : 0);
+    return total + (size && quantity > 0 ? 1 : 0);
   }, 0);
 }
 
@@ -37,5 +39,5 @@ export function collectingGrantAllowed(rows, itemId, deltaQty, reason = "pickup_
   if(reason==="pickup_wildlife_photo")return true;
   const stack = bagStackSize(itemId);
   const current = rows.find(row => row.itemId === itemId)?.quantity || 0;
-  return bagSlots(rows) - Math.ceil(current / stack) + Math.ceil((current + 1) / stack) <= BAG_SLOTS;
+  return current + deltaQty <= stack;
 }

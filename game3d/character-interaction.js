@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createInteractionTree, partyInteractionTree } from "./interaction-tree.js";
+import { worldSocialInteractionTree } from "../shared/world-social.js";
 import { isObjectVisible, projectOverlayPoint } from "./nametag.js";
 
 // Slots clockwise around the center tile. Menus with >8 options fall back
@@ -8,7 +9,7 @@ const SLOTS=[2,6,9,8,7,4,1,3];
 const TAP_SLOP=10;
 const RANGE=4;
 
-export function createCharacterInteraction({canvas,camera,getTarget,getOccluders,label,choiceLabel,onAction,onOpen}) {
+export function createCharacterInteraction({canvas,camera,getTarget,getTargets,getOccluders,label,choiceLabel,onAction,onDirectTalk,onOpen}) {
   const root=document.createElement("div");
   root.className="character-interaction-menu";
   root.id="characterInteractionMenu";
@@ -23,13 +24,29 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
   let openId=null, anchor=null, pointer=null, menuKey="", selectedIndex=0;
   let nextOcclusionCheck=0;
 
+  function listTargets(includeBlocked=false) {
+    const raw = getTargets ? (getTargets() ?? []) : (getTarget ? [getTarget()].filter(Boolean) : []);
+    const valid = [];
+    for (const target of raw) {
+      if (!target?.root?.parent || !isObjectVisible(target.root) || (!includeBlocked && target.blocked)) continue;
+      target.root.getWorldPosition(position);
+      const dist = Math.hypot(position.x - target.origin.x, position.z - target.origin.z);
+      if (dist > RANGE) continue;
+      valid.push({ ...target, _dist: dist });
+    }
+    return valid;
+  }
+
   function current(id=null,includeBlocked=false) {
-    const target=getTarget();
-    if(!target?.root?.parent || !isObjectVisible(target.root) || (!includeBlocked && target.blocked) ||
-      (id!==null && target.member.id!==id)) return null;
-    target.root.getWorldPosition(position);
-    if(Math.hypot(position.x-target.origin.x,position.z-target.origin.z)>RANGE) return null;
-    return target;
+    const targets = listTargets(includeBlocked);
+    if (id !== null) return targets.find(t => t.member.id === id) ?? null;
+    return targets[0] ?? null;
+  }
+
+  function nodesForTarget(target) {
+    if (!target || target.kind === "short_text") return [];
+    if (target.kind === "world_social") return worldSocialInteractionTree(target.context, label);
+    return partyInteractionTree(target.member.actions, label, choiceLabel);
   }
 
   function selectableMesh(mesh) {
@@ -66,9 +83,9 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
     ray.far=far;
     return blocked;
   }
-  function cast(target,x,y) {
+  function castHit(target,x,y) {
     const rect=canvas.getBoundingClientRect();
-    if(!rect.width || !rect.height || x<rect.left || x>rect.right || y<rect.top || y>rect.bottom)return false;
+    if(!rect.width || !rect.height || x<rect.left || x>rect.right || y<rect.top || y>rect.bottom)return null;
     screen.set((x-rect.left)*2/rect.width-1,1-(y-rect.top)*2/rect.height);
     ray.far=Infinity;
     ray.setFromCamera(screen,camera());
@@ -76,7 +93,18 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
     target.root.updateWorldMatrix(true,true);
     ray.intersectObject(target.root,true,hits);
     const hit=hits.find(result=>selectableMesh(result.object) && opaqueHit(result));
-    return Boolean(hit && !occluded(target,hit.distance));
+    return hit && !occluded(target,hit.distance) ? hit.distance : null;
+  }
+  function cast(target,x,y) {
+    return castHit(target,x,y) !== null;
+  }
+  function pickClickedTarget(x,y,includeBlocked=true) {
+    let best=null, bestDist=Infinity;
+    for(const target of listTargets(includeBlocked)){
+      const dist=castHit(target,x,y);
+      if(dist!==null && dist<bestDist){best=target;bestDist=dist;}
+    }
+    return best;
   }
   function anchorPosition(target) {
     // Follow the body (not its nameplate) as the camera or companion moves.
@@ -118,7 +146,7 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
     // The earlier pointer hit still counts if the pose moves its chest off
     // the anchor center; the camera ray below independently checks walls.
     if(!visibleFromCamera(live)){close();return false;}
-    const sent=onAction(live.member.id,result.action,result.value);
+    const sent=onAction(live.member.id,result.action,result.value,live);
     if(sent)close();
     return Boolean(sent);
   }
@@ -147,7 +175,11 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
     const title=document.createElement("strong");
     title.textContent=target.member.name;
     center.append(title);
-    if(!target.touch) {
+    if(target.subtitle){
+      const sub=document.createElement("small");
+      sub.textContent=target.subtitle;
+      center.append(sub);
+    } else if(!target.touch) {
       const hint=document.createElement("small");
       hint.textContent=label("keyboard_select")+" · "+label("keyboard_cycle");
       center.append(hint);
@@ -184,7 +216,7 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
       nextOcclusionCheck=now+400;
       if(!visibleFromCamera(target)){close();return;}
     }
-    tree.set(partyInteractionTree(target.member.actions,label,choiceLabel));
+    tree.set(nodesForTarget(target));
     if(!tree.choices().length){close();return;}
     place(point);
     render(target,root.contains(document.activeElement));
@@ -192,27 +224,39 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
   function pointerDown(event) {
     if(event.isPrimary===false || event.button!==0 || event.defaultPrevented)return false;
     if(openId!==null){close();return true;}
-    const target=current(null,true);
-    if(!target || !cast(target,event.clientX,event.clientY))return false;
+    const target=pickClickedTarget(event.clientX,event.clientY,true);
+    if(!target)return false;
     // A blocked menu (e.g. during a mission) must not turn a tap on your
     // nearby companion into an attack. Other world clicks are unchanged.
-    pointer={id:event.pointerId,member:target.member.id,x:event.clientX,y:event.clientY,
-      blocked:target.blocked || !partyInteractionTree(target.member.actions,label,choiceLabel).length};
+    const playable = target.kind === "short_text" || nodesForTarget(target).length > 0;
+    pointer={id:event.pointerId,member:target.member.id,kind:target.kind??"companion",x:event.clientX,y:event.clientY,
+      blocked:target.blocked || !playable};
     return true;
   }
   function openAt(target,point=anchorPosition(target)){
-    const nodes=partyInteractionTree(target.member.actions,label,choiceLabel);
+    if(target.kind==="short_text"){
+      return Boolean(onDirectTalk?.(target));
+    }
+    const nodes=nodesForTarget(target);
     if(!point || !nodes.length)return false;
     openId=target.member.id;anchor=target.root;selectedIndex=0;nextOcclusionCheck=performance.now()+400;
     tree.reset();tree.set(nodes);
     root.hidden=false;place(point);render(target,true);onOpen?.();
     return true;
   }
-  function nearbyTarget(){
-    const target=current();
-    if(!target)return null;
-    target.root.getWorldPosition(position);
-    return Math.hypot(position.x-target.origin.x,position.z-target.origin.z)<=2.10 ? target : null;
+  function nearbyTarget(kindFilter=null){
+    let best=null;
+    for(const target of listTargets(false)){
+      if(kindFilter && (target.kind??"companion")!==kindFilter)continue;
+      if(target.kind==="short_text")continue;
+      if(target._dist>2.15)continue;
+      // Prioritize active party companion over ambient world_social NPCs.
+      if(!best || ((target.kind??"companion")==="companion" && (best.kind??"companion")!=="companion") ||
+        ((target.kind??"companion")===(best.kind??"companion") && target._dist<best._dist)){
+        best=target;
+      }
+    }
+    return best;
   }
   function openNearby(){
     const target=nearbyTarget();
@@ -242,7 +286,9 @@ export function createCharacterInteraction({canvas,camera,getTarget,getOccluders
     selected.click();return true;
   }
   return {pointerDown,pointerUp,openNearby,
-    get nearby(){const t=nearbyTarget();return Boolean(t && anchorPosition(t));},cancelPointer:event=>{if(!event || pointer?.id===event.pointerId)pointer=null;},update,close,cycle,confirm,
+    get nearby(){const t=nearbyTarget();return Boolean(t && anchorPosition(t));},
+    get nearbyKind(){const t=nearbyTarget();return t && anchorPosition(t) ? (t.kind ?? "companion") : null;},
+    cancelPointer:event=>{if(!event || pointer?.id===event.pointerId)pointer=null;},update,close,cycle,confirm,
     get open(){return openId!==null;},
     get waitingForTap(){return pointer!==null;},
   };

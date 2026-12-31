@@ -4,13 +4,14 @@ export { COMPANION_UI_COPY };
 import { currentLanguage } from "../shared/ui-locale.js";
 import { gameText as t } from "./game-ui-locale.js";
 import {DATE_SOCIAL_ACTIONS} from "../shared/date-social.js";
+import {WORLD_SOCIAL_UI_COPY} from "../shared/world-social.js";
 import { createPartyHud } from "./party-hud.js";
 import { companionProfile } from "../shared/companions.js";
 import { COMPANION_LINES } from "../shared/companion-copy.js";
 
 export const companionText = (key, language = null) =>
   translationRow("companions", key, language ?? currentLanguage(),
-    COMPANION_UI_COPY[key] ?? (typeof key === "string" && key.startsWith("social_")
+    COMPANION_UI_COPY[key] ?? WORLD_SOCIAL_UI_COPY[key] ?? (typeof key === "string" && key.startsWith("social_")
       ? DATE_SOCIAL_ACTIONS[key.slice(7)]?.copy : null)) ?? "";
 export function companionActionLabel(item,offer,language=null) {
   const label=key=>companionText(key,language);
