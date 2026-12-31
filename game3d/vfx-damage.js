@@ -218,8 +218,9 @@ export class DamageVfxManager {
    * cap, dual shockwave rings, temporary scorch mark, flying burning debris,
    * blazing sparks, and a lingering dark smoke plume.
    */
-  triggerExplosion(x, z, radius = 10, groundY = 0) {
+  triggerExplosion(x, z, radius = 10, groundY = 0, impactY = null) {
     const gy = Number.isFinite(groundY) ? groundY : 0;
+    const blastY = Number.isFinite(impactY) ? impactY : gy;
     const scaleBoost = Math.max(0.78, Math.min(1.5, radius / 9.2));
 
     // 1. Instant blinding white-hot flash core (additive)
@@ -231,7 +232,7 @@ export class DamageVfxManager {
       depthWrite: false,
     });
     const flash = new THREE.Mesh(this._sphereGeo, flashMat);
-    flash.position.set(x, gy + 1.15, z);
+    flash.position.set(x, blastY + 1.15, z);
     flash.scale.setScalar(0.8);
     this.group.add(flash);
 
@@ -264,7 +265,7 @@ export class DamageVfxManager {
         opacity: 0.96,
       });
       const mesh = new THREE.Mesh(this._sphereGeo, mat);
-      mesh.position.set(x, gy + (isCrown ? 1.3 : 0.85), z);
+      mesh.position.set(x, blastY + (isCrown ? 1.3 : 0.85), z);
       mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
       mesh.scale.setScalar(0.4);
       this.group.add(mesh);
@@ -274,7 +275,7 @@ export class DamageVfxManager {
         dirX: Math.cos(ang),
         dirZ: Math.sin(ang),
         spread: spread * scaleBoost,
-        baseY: gy + (isCrown ? 1.25 : 0.75),
+        baseY: blastY + (isCrown ? 1.25 : 0.75),
         rise: (isCrown ? 4.4 + Math.random() * 1.5 : 1.7 + Math.random() * 1.2) * scaleBoost,
         maxScale: (isCrown ? 2.75 + Math.random() * 0.65 : 2.15 + Math.random() * 0.6) * scaleBoost,
         delay: isCrown ? 0.05 + (i - 5) * 0.04 : i * 0.014,
@@ -349,7 +350,7 @@ export class DamageVfxManager {
       const spd = (6.5 + Math.random() * 9.0) * scaleBoost;
       this._spawnParticle({
         x: x + Math.cos(ang) * 0.45,
-        y: gy + 0.8 + Math.random() * 0.7,
+        y: blastY + 0.8 + Math.random() * 0.7,
         z: z + Math.sin(ang) * 0.45,
         vx: Math.cos(ang) * spd,
         vy: (4.0 + Math.random() * 6.5) * scaleBoost,
@@ -378,7 +379,7 @@ export class DamageVfxManager {
       const flaming = i % 3 === 0;
       this._spawnParticle({
         x: x + Math.cos(ang) * 0.55,
-        y: gy + 0.75 + Math.random() * 0.7,
+        y: blastY + 0.75 + Math.random() * 0.7,
         z: z + Math.sin(ang) * 0.55,
         vx: Math.cos(ang) * spd,
         vy: (6.0 + Math.random() * 6.2) * scaleBoost,
@@ -406,7 +407,7 @@ export class DamageVfxManager {
       const spd = (0.7 + Math.random() * 2.1) * scaleBoost;
       this._spawnParticle({
         x: x + Math.cos(ang) * r,
-        y: gy + 1.0 + Math.random() * 1.4,
+        y: blastY + 1.0 + Math.random() * 1.4,
         z: z + Math.sin(ang) * r,
         vx: Math.cos(ang) * spd,
         vy: (3.0 + Math.random() * 3.2) * scaleBoost,

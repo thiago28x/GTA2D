@@ -15,6 +15,20 @@ import {
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 
 describe("Vehicle damage, fire & chain-reaction explosions", () => {
+  test("a direct RPG hit detonates a full-health car on the next tick while tanks and splash retain normal damage", () => {
+    const car = { id: "car", x: 0, z: 0, damage: createDamageState(3000) };
+    const tank = { modelId: "tank", damage: createDamageState(3000) };
+    const nearby = { damage: createDamageState(3000) };
+    const direct = { isBlast: true, directRpg: true };
+    applyDirectDamage(car, 160, direct);
+    applyDirectDamage(tank, 160, direct);
+    applyDirectDamage(nearby, 160, { isBlast: true });
+    expect(stepDamageAndExplosions([car], 1 / 60)).toHaveLength(1);
+    expect(car.damage.exploded).toBe(true);
+    expect(tank.damage.hp).toBeGreaterThan(nearby.damage.hp);
+    expect(nearby.damage.hp).toBeGreaterThan(0);
+  });
+
   test("first several player collisions are absorbed by forgiving bumper grace hits before damage starts", () => {
     const car = {
       id: "player_car",

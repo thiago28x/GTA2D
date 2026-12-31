@@ -4,8 +4,7 @@ import {
   fireWeapon,
   reloadWeapon,
   resolveExplosion,
-  intersectRayBox,
-  intersectRayCircle,
+  traceRocket,
 } from "./weapons.js";
 import { getSeatedVehicleConfig, isSeatedOpenVehicle } from "./rider-config.js";
 import { createFruitTrees, canShakeTree } from "./fruit-trees.js";
@@ -203,7 +202,7 @@ export class Combat {
     return body;
   }
 
-  apply(p, hits, gunshot = false, blast = false) {
+  apply(p, hits, gunshot = false, blast = false, rpgTarget = null) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
       if (targetType === "player") {
@@ -245,14 +244,14 @@ export class Combat {
         if (!ref || ref.state === VEHICLE_STATE.WRECKED || ref.damage?.exploded) continue;
         if (ref.damage) {
           const wasBurning = ref.damage.stage === "burning";
-          applyDirectDamage(ref, damage, { isBlast: blast });
+          applyDirectDamage(ref, damage, { isBlast: blast, directRpg: ref === rpgTarget });
           if (!wasBurning && ref.damage.stage === "burning") {
             this.room.bumpStat?.(p, "explosionsCaused");
           }
           ref.speedMultiplier = getDamageSpeedMultiplier(ref.damage.stage);
           ref.dirtyTick = this.room.tickCount;
           if (ref.damage.hp <= 0 && ref.damage.stage === "burning") {
-            ref.damage.burnTimer = Math.min(ref.damage.burnTimer || 3.5, 1.5);
+            ref.damage.burnTimer = Math.min(ref.damage.burnTimer ?? 3.5, 1.5);
           }
         }
         continue;
@@ -294,23 +293,18 @@ export class Combat {
     this.rockets = this.rockets.filter((r) => {
       if (this.room.players.get(r.p.id) !== r.p) return false;
       const targets = this.targets(r.p);
-      let step = Math.min(r.range, r.speed * dt);
-      let impact = false;
-      for (const t of targets) {
-        const d = t.radius ? intersectRayCircle(r, r.dir, t) : intersectRayBox(r, r.dir, t);
-        if (d != null && d <= step) {
-          step = d;
-          impact = true;
-        }
-      // (explosion counted on impact below)
-      }
+      const travel = Math.min(r.range, r.speed * dt);
+      const hit = traceRocket(r, r.dir, travel, targets);
+      const impact = hit?.hitTarget;
+      const step = hit?.distance ?? travel;
       r.x += r.dir.x * step;
       r.z += r.dir.z * step;
       r.range -= step;
       if (!impact && r.range > 0) return true;
       this.room.bumpStat?.(r.p, "explosionsCaused");
       this.room.police.report(r.p, WANTED_POINTS.explosion);
-      this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback), false, true);
+      this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback),
+        false, true, r.weaponId === "rpg" ? impact?.ref : null);
       return false;
     });
   }

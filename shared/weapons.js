@@ -287,7 +287,7 @@ const CATALOGUE = [
     damage: 160,
     fireRate: 0.715,
     range: 140,
-    spread: 0.6,
+    spread: 0,
     pellets: 1,
     knockback: 7.0,
     magSize: 1,
@@ -440,6 +440,23 @@ function intersectTarget(origin, dir, target) {
   if (target.radius != null) return intersectRayCircle(origin, dir, target);
   if (target.halfW != null || target.halfD != null) return intersectRayBox(origin, dir, target);
   return null;
+}
+
+// Sweep only this tick's flight segment, using the same shapes as aim assist.
+export function traceRocket(origin, dir, length, targets) {
+  let hitTarget = null;
+  let distance = length;
+  for (const target of targets) {
+    if (!target || target.dead || target.inactive) continue;
+    const reach = distance + (target.radius ?? ((target.halfW || 0) + (target.halfD || 0)));
+    if (Math.abs(target.x - origin.x) > reach || Math.abs(target.z - origin.z) > reach) continue;
+    const d = intersectTarget(origin, dir, target);
+    if (d != null && d <= distance) {
+      hitTarget = target;
+      distance = d;
+    }
+  }
+  return hitTarget ? { hitTarget, distance } : null;
 }
 
 function isBlocker(target) {

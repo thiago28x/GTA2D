@@ -8,6 +8,7 @@ import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
 import { BAR_CATALOG_CATEGORY, POORS_CATALOG_CATEGORY, SMALL_HOMES_CATALOG_CATEGORY, buildingCatalogCategory } from "../buildings3d/recipes.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
+import { LEGACY_PLACED_BUILDING_IDS } from "../buildings3d/recipes.js";
 import {
   createPalmTree,
   createLeafyTree,
@@ -357,6 +358,13 @@ export const ASSET_PALETTE = ASSETS.flatMap(section => {
 });
 
 export const assetByType = new Map(ASSETS.flatMap((s) => s.items.map((i) => [i.type, i])));
+
+// Replay saved legacy placements without offering them in the asset palette.
+for(const key of LEGACY_PLACED_BUILDING_IDS){
+  const type=`house:${key}`, preset=PRESETS[key];
+  assetByType.set(type,{type,label:preset.label,category:"building",
+    ...houseFactory(seed=>varyPresetRecipe(preset,seed))});
+}
 
 // Replay Random Any without forcing a particular archetype.
 assetByType.set("house:randomAny", {

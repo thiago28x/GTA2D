@@ -19,6 +19,7 @@ export const PROPERTY_MARKET_COPY = {
   enclosedBay:["garage bay","vaga de garagem","plaza de garaje","posto in garage"],
   enclosedBays:["garage bays","vagas de garagem","plazas de garaje","posti in garage"],
   public:["public","públicas","públicas","pubblici"], homes:["at home","em casa","en casa","a casa"],
+  publicUnknown:["Public spaces unavailable","Total de vagas públicas indisponível","Total de plazas públicas no disponible","Totale posti pubblici non disponibile"],
   free:["free", "livres", "libres", "liberi"],
   used:["occupied","ocupadas","ocupadas","occupati"], wallet:["Wallet","Carteira","Cartera","Portafoglio"],
   review:["Review purchase","Revisar compra","Revisar compra","Riepilogo acquisto"],

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { traceRocket } from "../shared/weapons.js";
 import { buildRocketProjectileMesh } from "./weapon-models.js";
 
 const HIT_MARKER_STYLE_ID = "turbo-hit-marker-styles";
@@ -625,28 +626,6 @@ export class ShootingFxManager {
     this._tracerMesh.setColorAt(index, this._tracerColor.copy(tint).multiplyScalar(strength));
   }
 
-  _checkRocketCollision(prevPos, nextPos, targets = []) {
-    const dx = nextPos.x - prevPos.x;
-    const dz = nextPos.z - prevPos.z;
-    const segLen = Math.hypot(dx, dz);
-    if (segLen < 1e-5) return null;
-    const midX = (prevPos.x + nextPos.x) * 0.5;
-    const midZ = (prevPos.z + nextPos.z) * 0.5;
-
-    for (let i = 0; i < targets.length; i++) {
-      const t = targets[i];
-      if (!t || t.inactive === true || t.dead === true) continue;
-      const hitRadius = t.radius != null
-        ? t.radius + 0.35
-        : Math.max(t.halfW || 0.6, t.halfD || 0.6) + 0.35;
-      const dist = Math.hypot(t.x - midX, t.z - midZ);
-      if (dist <= hitRadius + segLen * 0.5) {
-        return { x: nextPos.x, y: nextPos.y, z: nextPos.z, hitTarget: t };
-      }
-    }
-    return null;
-  }
-
   update(dt = 0, rocketTargets = null) {
     const step = Math.max(0, Math.min(0.1, Number(dt) || 0));
 
@@ -751,8 +730,10 @@ export class ShootingFxManager {
     // Update physical RPG rockets
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const r = this.rockets[i];
-      const prevPos = r.pos.clone();
-      const move = r.projectile.speed * step;
+      const travel = Math.min(r.projectile.range - r.traveled, r.projectile.speed * step);
+      const targets = typeof rocketTargets === "function" ? rocketTargets() : rocketTargets;
+      const hit = targets && traceRocket(r.pos, r.projectile.dir, travel, targets);
+      const move = hit?.distance ?? travel;
       r.pos.x += r.projectile.dir.x * move;
       r.pos.z += r.projectile.dir.z * move;
       r.traveled += move;
@@ -769,10 +750,8 @@ export class ShootingFxManager {
         this._spawnSmokePuff(r.pos, { scale: 0.75, life: 0.48, color: 0xc2c8d0, opacity: 0.5, vy: 0.65 });
       }
 
-      const targets = typeof rocketTargets === "function" ? rocketTargets() : rocketTargets;
-      const hit = Array.isArray(targets) ? this._checkRocketCollision(prevPos, r.pos, targets) : null;
       if (hit || r.traveled >= r.projectile.range) {
-        const impact = hit || { x: r.pos.x, y: r.pos.y, z: r.pos.z };
+        const impact = { x: r.pos.x, y: r.pos.y, z: r.pos.z, hitTarget: hit?.hitTarget };
         this.group.remove(r.built.group);
         this.group.remove(r.light);
         r.built.dispose();

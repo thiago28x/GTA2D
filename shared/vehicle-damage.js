@@ -167,9 +167,11 @@ export function applyDirectDamage(vehicle, rawDamage, options = {}) {
 
   const npcScale = options.isBlast ? 1.25 : d.isNpc ? 1.35 : 1.0;
   // Tank armor: bullets chip (~95% absorbed), explosions still bite (~50%).
-  const armorScale = vehicle.modelId === "tank" || vehicle.spec?.id === "tank"
-    ? (options.isBlast ? 0.5 : 0.05) : 1;
-  const hpLost = Math.max(1, Math.round(dmg * npcScale * armorScale));
+  const tank = vehicle.modelId === "tank" || vehicle.spec?.id === "tank" || vehicle.carId === "tank";
+  const armorScale = tank ? (options.isBlast ? 0.5 : 0.05) : 1;
+  const detonate = options.directRpg && !tank &&
+    !["aircraft", "watercraft", "bicycle", "motorcycle"].includes(vehicle.spec?.category);
+  const hpLost = detonate ? d.hp : Math.max(1, Math.round(dmg * npcScale * armorScale));
   const prevHp = d.hp;
   d.hp = Math.max(0, d.hp - hpLost);
 
@@ -179,6 +181,8 @@ export function applyDirectDamage(vehicle, rawDamage, options = {}) {
   }
 
   const stage = syncVehicleDamageStage(vehicle);
+  // Let the next damage step emit the normal explosion and chain reactions.
+  if (detonate) d.burnTimer = 0;
   return {
     damaged: true,
     hpLost: Math.max(prevHp - d.hp, hpLost),

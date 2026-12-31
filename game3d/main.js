@@ -161,6 +161,8 @@ import { npcJobLabel } from "../shared/npc-jobs.js";
 import {
   classifyWorldNpcInteraction,
   createWeaponReactionThrottle,
+  createWorldSocialMemory,
+  isFemaleWorldNpc,
   isFistsWeapon,
   isInteriorStaffActor,
   pickShortTextLine,
@@ -975,16 +977,14 @@ function showCapture(outcome) {
   canvas.classList.add("frozen");
   canvas.style.setProperty("--capture-duration", NET_DEFAULTS.RESPAWN_DELAY_SECONDS + "s");
   captureUntil = performance.now() + NET_DEFAULTS.RESPAWN_DELAY_SECONDS * 1000;
-  for (const track of musicPlayers) track.muted = true;
+  music.setMuted(true);
   captureSound.volume = sfxVolume;
   captureSound.currentTime = 0;
   captureSound.play().catch(() => {});
 }
 
 function hideCapture() {
-  if (captureUntil) {
-    for (const track of musicPlayers) track.muted = false;
-  }
+  if (captureUntil) music.setMuted(false);
   captureScreen.hidden = true;
   canvas.classList.remove("frozen");
   captureUntil = 0;
@@ -2362,6 +2362,7 @@ function closeStreetTalk() {
 }
 
 const weaponReactionThrottle = createWeaponReactionThrottle();
+const worldSocialMemory = createWorldSocialMemory();
 let nextWeaponReactionProbe = 0;
 
 function nearbySocialVenueTag(x, z, maxDist = 18) {
@@ -2412,14 +2413,16 @@ function cancelPendingWorldSocialReaction() {
 function runWorldSocialAction(target, value) {
   const npc = target?.actor;
   if (!npc) return false;
+  const mem = worldSocialMemory.get(npc);
   const outcome = resolveWorldSocialAction({
     npc,
     value,
     context: target.context,
-    lastLine: lastStreetNpcId === npc.id ? lastStreetLine : null,
+    lastLine: mem.lastLine ?? (lastStreetNpcId === npc.id ? lastStreetLine : null),
   });
   if (!outcome) return false;
   cancelPendingWorldSocialReaction();
+  worldSocialMemory.record(npc, { delta: outcome.warmthDelta ?? 0, line: outcome.line });
   lastStreetNpcId = npc.id;
   lastStreetLine = outcome.line;
 
@@ -4873,8 +4876,8 @@ async function playExplosionSound(volume = 1) {
 }
 
 function triggerWorldExplosion(x, z, radius = 10, y = null) {
-  const ey = Number.isFinite(y) ? y : surfaceHeight(x, z, regionMap);
-  damageVfx.triggerExplosion(x, z, radius, ey);
+  const groundY = surfaceHeight(x, z, regionMap);
+  damageVfx.triggerExplosion(x, z, radius, groundY, y);
   if (interiorState) return;
   const dist = Math.hypot(player.x - x, player.z - z);
   if (dist < 110) {
@@ -5153,6 +5156,7 @@ function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
       id: `collider_${i}`,
       type: "collider",
       blocker: true,
+      heading: c.heading,
       x: c.x,
       z: c.z,
       halfW: c.halfW,
@@ -5163,7 +5167,7 @@ function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
   return targets;
 }
 
-function applyCombatHits(hits, blast = false) {
+function applyCombatHits(hits, blast = false, rpgTarget = null) {
   let anyHit = false;
   let hitVehicle = false;
 
@@ -5175,7 +5179,7 @@ function applyCombatHits(hits, blast = false) {
     } else if (hit.targetType === "vehicle" && hit.ref) {
       hitVehicle = true;
       const veh = hit.ref;
-      applyDirectDamage(veh, hit.damage, { isBlast: blast });
+      applyDirectDamage(veh, hit.damage, { isBlast: blast, directRpg: veh === rpgTarget });
       damageVfx.triggerCollisionSparks(hit.point?.x ?? veh.x, hit.point?.z ?? veh.z, 0.75);
       veh.suspension?.triggerImpact?.(0.55);
     }
@@ -5391,7 +5395,7 @@ function attemptFire() {
     applyCombatHits(result.hits);
   } else if (result.projectile) {
     // RPG physical rocket with splash detonation
-    shootingFx.spawnRocket(result.projectile, muzzle3d, (impact, proj) => {
+    shootingFx.spawnRocket(result.projectile, { ...origin, y: muzzle3d.y }, (impact, proj) => {
       triggerWorldExplosion(impact.x, impact.z, proj.splashRadius, impact.y ?? null);
       const splashHits = resolveExplosion(
         impact,
@@ -5400,7 +5404,7 @@ function attemptFire() {
         buildCombatTargets(null),
         proj.knockback
       );
-      applyCombatHits(splashHits, true);
+      applyCombatHits(splashHits, true, proj.weaponId === "rpg" ? impact.hitTarget?.ref : null);
     });
   } else {
     // Hitscan firearms
@@ -5479,7 +5483,9 @@ const characterMenu=createCharacterInteraction({
           kind:mode==="menu_tree"?"world_social":"short_text",
           member:{id:"int:"+actor.id,name},
           subtitle,
+          tone:isFemaleWorldNpc(actor)?"female":"male",
           actor,
+          encounterState:worldSocialMemory.get(actor),
           context:worldSocialContext(actor,{interiorType:interiorState.type}),
           root:entry.built.group,
           origin:player,
@@ -5507,7 +5513,9 @@ const characterMenu=createCharacterInteraction({
         kind:mode==="menu_tree"?"world_social":"short_text",
         member:{id:"world:"+npc.id,name},
         subtitle,
+        tone:isFemaleWorldNpc(npc)?"female":"male",
         actor:npc,
+        encounterState:worldSocialMemory.get(npc),
         context:worldSocialContext(npc,{nearbyVenueType:nearVenue}),
         root:entry.built.group,
         origin:player,
@@ -6652,7 +6660,7 @@ function tick(now) {
       // Do not display a prompt from one scene over the other scene's fade.
     } else if (missionReactionOpen()) {
       mobileLabel = "CLOSE";
-    } else if (missionChoiceUI?.isOpen) {
+    } else if (missionChoiceUI?.isOpen || characterMenu.open) {
       // The choice already owns its single dialogue/prompt; do not show an unrelated shop action.
     } else if (missionAction) {
       const action = t(missionInteractionLabel(missionAction));
@@ -6746,7 +6754,7 @@ function tick(now) {
         sideNpcPos = getOutdoorNpcWorldPos(npc);
         sideNpcId = npc.id;
       }
-    } else if (!characterMenu.open && characterMenu.nearbyKind === "companion") {
+    } else if (characterMenu.nearbyKind === "companion") {
       mobileLabel=companionText("open_companion_menu");
       text=isTouchDevice?mobileLabel:"E · "+mobileLabel;
       mobileHandler=() => characterMenu.openNearby();

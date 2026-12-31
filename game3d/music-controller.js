@@ -167,6 +167,7 @@ export function createMusicController({
   let decks, active = null, selected = null, pending = null, fade = null;
   let needsGesture = null;
   let enabled = true, unlocked = false, volume = DEFAULT_VOLUME;
+  let muted = false;
   try {
     const saved = parseFloat(getStorage().getItem(VOLUME_KEY));
     if (Number.isFinite(saved)) volume = Math.max(0, Math.min(1, saved));
@@ -232,6 +233,7 @@ export function createMusicController({
     if (!decks) decks = [createAudio(), createAudio()].map(player => {
       player.loop = true;
       player.preload = "none";
+      player.muted = muted;
       player.volume = 0;
       return player;
     });
@@ -378,6 +380,10 @@ export function createMusicController({
   return {
     get enabled() { return enabled; },
     get volume() { return volume; },
+    setMuted(value) {
+      muted = value;
+      if (decks) for (const player of decks) player.muted = muted;
+    },
     update(time, interiorType, timestamp = now(), onWater = false) {
       if (pending && timestamp - pending.requestedAt >= PLAY_DEADLINE_MS) {
         settle(pending, new Error("Music did not start in time."));

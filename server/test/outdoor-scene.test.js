@@ -4,6 +4,37 @@ mock.module("three", () => THREE);
 const { OutdoorScene } = await import("../../game3d/outdoor-scene.js");
 const { DocksideCarMarker, MissionMarker } = await import("../../game3d/mission-world.js");
 const { DamageVfxManager } = await import("../../game3d/vfx-damage.js");
+const { ShootingFxManager } = await import("../../game3d/shooting-fx.js");
+import { createLoadout, fireWeapon } from "../../shared/weapons.js";
+
+test("RPG flies past a parallel wall and parked car to the first car in its path", () => {
+  const fx = new ShootingFxManager();
+  const { projectile } = fireWeapon(createLoadout({ selected: "rpg" }), "rpg",
+    { x: 0, z: 0 }, 0, [], 1000, () => 0.99);
+  const car = { type: "vehicle", x: 0, z: 110, halfW: 0.9, halfD: 2 };
+  const targets = [
+    { type: "wall", x: 4, z: 15, halfW: 0.5, halfD: 20 },
+    { ...car, x: 1.6, z: 5 },
+    { ...car, z: 110.1 },
+    car,
+  ];
+  let impact;
+  fx.spawnRocket(projectile, { x: 0, y: 1, z: 0 }, hit => { impact = hit; });
+  for (let i = 0; i < 300 && !impact; i++) fx.update(1 / 60, targets);
+  expect(impact?.hitTarget).toBe(car);
+  expect(impact.z).toBeCloseTo(car.z - car.halfD);
+});
+
+test("an elevated rocket hit leaves its scorch on the road", () => {
+  const damage = new DamageVfxManager(new THREE.Scene());
+  const road = 4;
+  damage.triggerExplosion(0, 0, 7, road, road + 1.5);
+  // Let the flash and glow expire before checking the remaining mark.
+  for (let i = 0; i < 180; i++) damage.update(1 / 60);
+  const mark = damage.group.children.find(mesh => mesh.geometry?.type === "CircleGeometry");
+  expect(mark.position.y).toBeGreaterThanOrEqual(road);
+  expect(mark.position.y).toBeLessThan(road + 0.1);
+});
 
 function isDrawn(scene, object) {
   let drawn = false;

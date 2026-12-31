@@ -182,8 +182,11 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
   function summary() {
     const wrap=el("div","vice-property-wallet");
     const walletText=propertyWalletKnown(data)?money(data.money)+" · "+data.heat.toLocaleString("en-US")+" HEAT":t("preview");
+    const garageText=data.totalCapacity===null
+      ? data.deeds.reduce((sum,d)=>sum+d.capacity,0)+" "+t("homes")+" · "+t("publicUnknown")
+      : data.totalCapacity+" ("+data.publicCapacity+" "+t("public")+" + "+(data.totalCapacity-data.publicCapacity)+" "+t("homes")+")";
     wrap.append(el("span","",t("wallet")),el("strong","",walletText),
-      el("span","",t("garage")),el("strong","",data.totalCapacity+" ("+data.publicCapacity+" "+t("public")+" + "+(data.totalCapacity-data.publicCapacity)+" "+t("homes")+")"));
+      el("span","",t("garage")),el("strong","",garageText));
     return wrap;
   }
   function card(p, deed) {
@@ -257,7 +260,8 @@ export function createPropertyMarket({ el, button, client, onView, locale }) {
       const quote=el("dl","vice-property-quote");
       const fact=(label,val)=>quote.append(el("dt","",t(label)),el("dd","",val));
       fact("totalPrice",money(p.cashPrice)+" + "+p.heatPrice+" HEAT");
-      fact("after",data.totalCapacity+" → "+(data.totalCapacity+p.capacity)+" (+"+p.capacity+")");
+      fact("after",data.totalCapacity===null?"+ "+p.capacity+" "+t(p.capacity===1?"bay":"bays")
+        :data.totalCapacity+" → "+(data.totalCapacity+p.capacity)+" (+"+p.capacity+")");
       fact("balanceAfter",money(data.money-p.cashPrice)+" · "+(data.heat-p.heatPrice)+" HEAT");
       const yes=control("vice-property-confirm",t("confirm"),purchase,"confirm",marketScope);
       const no=control("vice-property-cancel",t("cancel"),cancelReview,"cancel",marketScope);

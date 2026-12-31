@@ -227,7 +227,7 @@
       "damage": 160,
       "fireRate": 0.715,
       "range": 140,
-      "spread": 0.6,
+      "spread": 0,
       "pellets": 1,
       "magSize": 1,
       "reloadSec": 2.1,

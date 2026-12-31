@@ -9,7 +9,9 @@ import { WEAPONS_BY_ID } from "./weapons.js";
  * Differentiates two interaction modes for non-mission world NPCs:
  * 1. `menu_tree` — Sims-style radial menu for overworld & venue girls,
  *    with context-aware mood (`receptive` at bars/clubs/cinema/aquarium/
- *    bowling/beach vs `busy` while walking on a random street).
+ *    bowling/beach vs `busy` while walking on a random street), per-NPC
+ *    vibe/randomness, and relationship escalation (Chat/Jokes -> Flirt ->
+ *    Bold Romance like Blow a kiss / Kiss).
  * 2. `short_text` — 1-tap short venue/profession banter for interior staff,
  *    venue regulars (e.g. Club Marea musicians, bowling attendants, aquarium
  *    guides, cinema staff), and street men (leaving room for future quests).
@@ -69,6 +71,28 @@ const VENUE_PATTERNS = [
   [/luckyTideCasino|casino/i, "casino"],
   [/diner|gatorGals|donut|cafe/i, "diner"],
 ];
+
+function fnv1a(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function seededPickSubset(items, count, seed) {
+  if (items.length <= count) return [...items];
+  const pool = [...items];
+  let s = (seed || 1) >>> 0;
+  const out = [];
+  while (out.length < count && pool.length) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const idx = s % pool.length;
+    out.push(pool.splice(idx, 1)[0]);
+  }
+  return out;
+}
 
 export function venueKindFromTag(tag) {
   if (typeof tag !== "string" || !tag) return null;
@@ -138,66 +162,184 @@ export function worldSocialContext(npc, { interiorType = null, nearbyVenueType =
   return { mood: "busy", venue: "street", indoors: false };
 }
 
-// --- Localized UI labels for the radial menu tree ---
+// --- Per-NPC vibe & encounter scaling ---
+
+const SOCIAL_VIBES = Object.freeze(["bold", "playful", "chill", "guarded"]);
+
+export function npcSocialVibe(npc) {
+  const key = String(npc?.companionId ?? npc?.id ?? npc?.presetId ?? "npc").replace(/^town_/, "");
+  return SOCIAL_VIBES[fnv1a(key + "|vibe") % SOCIAL_VIBES.length];
+}
+
+/**
+ * Romance escalation stage for a given NPC encounter:
+ * - 0: Cold / opening (chat, jokes, silly first — no bold romance yet)
+ * - 1: Warmed up (light flirting unlocked: compliments, pickup line, wink)
+ * - 2: Vibing (bold romance unlocked: blow a kiss, kiss, whisper, ask for number)
+ */
+export function romanceStageFor(npc, context, encounterState = null) {
+  const warmth = Number(encounterState?.warmth ?? 0);
+  const vibe = npcSocialVibe(npc);
+  const receptive = context?.mood === "receptive";
+  if (vibe === "bold") {
+    if (warmth >= (receptive ? 1.5 : 2.5)) return 2;
+    if (receptive || warmth >= 1) return 1;
+    return 0;
+  }
+  if (vibe === "playful") {
+    if (warmth >= (receptive ? 2 : 3)) return 2;
+    if (warmth >= 1) return 1;
+    return 0;
+  }
+  if (vibe === "guarded") {
+    if (warmth >= (receptive ? 3.5 : 4.5)) return 2;
+    if (warmth >= 2) return 1;
+    return 0;
+  }
+  // chill (default)
+  if (warmth >= (receptive ? 2.5 : 3.5)) return 2;
+  if (warmth >= 1) return 1;
+  return 0;
+}
+
+export function createWorldSocialMemory({ maxEntries = 120 } = {}) {
+  const map = new Map();
+  function keyFor(npc) {
+    return String(npc?.companionId ?? npc?.id ?? "").replace(/^town_/, "");
+  }
+  return {
+    get(npc) {
+      const k = keyFor(npc);
+      return k ? (map.get(k) ?? { warmth: 0, interactions: 0, lastLine: null }) : { warmth: 0, interactions: 0, lastLine: null };
+    },
+    record(npc, { delta = 0, line = null } = {}) {
+      const k = keyFor(npc);
+      if (!k) return { warmth: 0, interactions: 0, lastLine: line };
+      const prev = map.get(k) ?? { warmth: 0, interactions: 0, lastLine: null };
+      const next = {
+        warmth: Math.max(0, Math.min(6, prev.warmth + delta)),
+        interactions: prev.interactions + 1,
+        lastLine: line ?? prev.lastLine,
+      };
+      map.delete(k);
+      map.set(k, next);
+      if (map.size > maxEntries) {
+        const oldest = map.keys().next().value;
+        map.delete(oldest);
+      }
+      return next;
+    },
+    clear() { map.clear(); },
+  };
+}
+
+// --- Localized UI labels for the expanded radial menu tree ---
 
 export const WORLD_SOCIAL_UI_COPY = Object.freeze({
+  // Branches
   ws_chat: ["Chat", "Conversar", "Charlar", "Chiacchiera"],
+  ws_joke: ["Jokes", "Piadas", "Chistes", "Scherzi"],
+  ws_silly: ["Be silly", "Fazer graça", "Hacer tonterías", "Fai lo scemo"],
+  ws_flirt: ["Romance", "Romance", "Romance", "Romantico"],
+
+  // Chat options (blue)
   ws_chat_job: ["Ask what she does", "Perguntar o que ela faz", "Preguntar a qué se dedica", "Chiedi cosa fa"],
   ws_chat_venue: ["Talk about this place", "Falar sobre este lugar", "Hablar de este lugar", "Parla di questo posto"],
-  ws_flirt: ["Flirt", "Paquerar", "Coquetear", "Flirta"],
-  ws_flirt_pickup: ["Cheesy pickup line", "Cantada brega", "Piropo cursi", "Battuta sdolcinata"],
-  ws_flirt_compliment: ["Give a compliment", "Fazer um elogio", "Hacer un cumplido", "Fai un complimento"],
-  ws_flirt_kiss: ["Blow a kiss", "Mandar um beijo", "Lanzar un beso", "Manda un bacio"],
-  ws_silly: ["Be silly", "Fazer graça", "Hacer tonterías", "Fai lo scemo"],
+  ws_chat_day: ["Ask about her day", "Perguntar do dia dela", "Preguntar por su día", "Chiedi della sua giornata"],
+  ws_chat_style: ["Compliment her style", "Elogiar o estilo dela", "Elogiar su estilo", "Complimenta il suo stile"],
+  ws_chat_tips: ["Ask for local tips", "Pedir dicas da ilha", "Pedir consejos locales", "Chiedi consigli locali"],
+  ws_chat_gossip: ["Island gossip", "Fofoca da ilha", "Chismes de la isla", "Pettegolezzi dell'isola"],
+  ws_chat_music: ["Talk about music", "Falar sobre música", "Hablar de música", "Parla di musica"],
+
+  // Joke & tease options (green)
+  ws_joke_bad: ["Tell a bad joke", "Contar piada ruim", "Contar un chiste malo", "Racconta una freddura"],
+  ws_joke_smart: ["Tell a smart joke", "Contar piada inteligente", "Contar un chiste ingenioso", "Battuta intelligente"],
+  ws_joke_dark: ["Tell a dark joke", "Contar piada ácida", "Contar un chiste negro", "Battuta pungente"],
+  ws_joke_island: ["Tell an island joke", "Piada da ilha", "Chiste de la isla", "Battuta sull'isola"],
+  ws_joke_roast: ["Playful roast", "Zoada leve", "Broma picante", "Prendila in giro"],
+  ws_joke_face: ["Make a funny face", "Fazer careta", "Hacer una mueca", "Fai una smorfia"],
+  ws_joke_high_five: ["High five", "Toca aqui", "Choca esos cinco", "Dai il cinque"],
+
+  // Silly options (purple/teal)
   ws_silly_robot: ["Do the robot", "Dançar como robô", "Bailar como robot", "Balla come un robot"],
   ws_silly_guitar: ["Air guitar", "Guitarra imaginária", "Guitarra imaginaria", "Chitarra immaginaria"],
   ws_silly_flex: ["Flex", "Mostrar os músculos", "Sacar músculo", "Mostra i muscoli"],
   ws_silly_bow: ["Dramatic bow", "Reverência dramática", "Reverencia teatral", "Inchino teatrale"],
   ws_silly_tantrum: ["Fake tantrum", "Fingir birra", "Fingir rabieta", "Fingi un capriccio"],
-  ws_tease: ["Joke & tease", "Zoar / brincar", "Bromear", "Scherza"],
-  ws_tease_joke: ["Tell a bad joke", "Contar piada ruim", "Contar un chiste malo", "Racconta una freddura"],
-  ws_tease_high_five: ["High five", "Toca aqui", "Choca esos cinco", "Dai il cinque"],
+  ws_silly_victory: ["Victory jump", "Pulo de vitória", "Salto de victoria", "Salto di vittoria"],
+  ws_silly_pose: ["Strike a pose", "Fazer pose", "Hacer una pose", "Mettiti in posa"],
+
+  // Romance options (pink — scales up!)
+  ws_flirt_compliment: ["Give a compliment", "Fazer um elogio", "Hacer un cumplido", "Fai un complimento"],
+  ws_flirt_pickup: ["Cheesy pickup line", "Cantada brega", "Piropo cursi", "Battuta sdolcinata"],
+  ws_flirt_smooth: ["Smooth line", "Cantada suave", "Frase seductora", "Frase galante"],
+  ws_flirt_wink: ["Flirty wink", "Piscadinha", "Guiño coqueto", "Occhiolino"],
+  ws_flirt_blow_kiss: ["Blow a kiss", "Mandar um beijo", "Lanzar un beso", "Manda un bacio"],
+  ws_flirt_kiss: ["Kiss", "Beijar", "Besar", "Bacia"],
+  ws_flirt_whisper: ["Whisper something sweet", "Sussurrar algo doce", "Susurrar algo dulce", "Sussurra qualcosa di dolce"],
+  ws_flirt_number: ["Ask for her number", "Pedir o número dela", "Pedir su número", "Chiedi il suo numero"],
 });
 
-export function worldSocialInteractionTree(context, label) {
+const EXTRA_CHAT_POOL = ["chat_day", "chat_style", "chat_tips", "chat_gossip", "chat_music"];
+const JOKE_POOL = ["joke_bad", "joke_smart", "joke_dark", "joke_island", "joke_roast", "joke_face", "joke_high_five"];
+const SILLY_POOL = ["silly_robot", "silly_guitar", "silly_flex", "silly_bow", "silly_tantrum", "silly_victory", "silly_pose"];
+const LIGHT_FLIRT_POOL = ["flirt_compliment", "flirt_pickup", "flirt_smooth", "flirt_wink"];
+const BOLD_ROMANCE_POOL = ["flirt_blow_kiss", "flirt_kiss", "flirt_whisper", "flirt_number"];
+
+export function worldSocialInteractionTree(context, label, { npc = null, state = null } = {}) {
   const venue = context?.venue ?? "street";
-  const chatChildren = [
-    { id: "ws_chat_job", label: label("ws_chat_job"), action: "world_social", value: "chat_job" },
+  const vibe = npcSocialVibe(npc);
+  const stage = romanceStageFor(npc, context, state);
+  const baseSeed = fnv1a(String(npc?.companionId ?? npc?.id ?? npc?.presetId ?? "npc").replace(/^town_/, ""));
+  const turnSalt = Math.floor((state?.interactions ?? 0) / 2);
+
+  const leaf = (value, category) => ({
+    id: "ws_" + value,
+    label: label("ws_" + value),
+    action: "world_social",
+    value,
+    category,
+  });
+
+  // 1. Chat (always available; job + optional venue + 2–3 varied topics)
+  const chatChildren = [leaf("chat_job", "chat")];
+  if (venue !== "street") chatChildren.push(leaf("chat_venue", "chat"));
+  const extraChats = seededPickSubset(EXTRA_CHAT_POOL, venue === "street" ? 3 : 2, baseSeed ^ (turnSalt * 31 + 7));
+  for (const v of extraChats) chatChildren.push(leaf(v, "chat"));
+
+  // 2. Jokes (always available; 4 varied picks from 7-option pool)
+  const jokeCount = vibe === "playful" ? 5 : 4;
+  const jokeChildren = seededPickSubset(JOKE_POOL, jokeCount, baseSeed ^ (turnSalt * 53 + 19))
+    .map((v) => leaf(v, "joke"));
+
+  // 3. Be Silly (available for non-guarded right away, or after 1 interaction for guarded)
+  const branches = [
+    { id: "ws_chat", label: label("ws_chat"), category: "chat", children: chatChildren },
+    { id: "ws_joke", label: label("ws_joke"), category: "joke", children: jokeChildren },
   ];
-  if (venue !== "street") {
-    chatChildren.push({ id: "ws_chat_venue", label: label("ws_chat_venue"), action: "world_social", value: "chat_venue" });
+
+  if (vibe !== "guarded" || (state?.interactions ?? 0) >= 1) {
+    const sillyCount = vibe === "playful" ? 5 : 4;
+    const sillyChildren = seededPickSubset(SILLY_POOL, sillyCount, baseSeed ^ (turnSalt * 71 + 41))
+      .map((v) => leaf(v, "silly"));
+    branches.push({ id: "ws_silly", label: label("ws_silly"), category: "silly", children: sillyChildren });
   }
-  return [
-    { id: "ws_chat", label: label("ws_chat"), children: chatChildren },
-    {
-      id: "ws_flirt",
-      label: label("ws_flirt"),
-      children: [
-        { id: "ws_flirt_compliment", label: label("ws_flirt_compliment"), action: "world_social", value: "flirt_compliment" },
-        { id: "ws_flirt_pickup", label: label("ws_flirt_pickup"), action: "world_social", value: "flirt_pickup" },
-        { id: "ws_flirt_kiss", label: label("ws_flirt_kiss"), action: "world_social", value: "flirt_kiss" },
-      ],
-    },
-    {
-      id: "ws_silly",
-      label: label("ws_silly"),
-      children: [
-        { id: "ws_silly_robot", label: label("ws_silly_robot"), action: "world_social", value: "silly_robot" },
-        { id: "ws_silly_guitar", label: label("ws_silly_guitar"), action: "world_social", value: "silly_guitar" },
-        { id: "ws_silly_flex", label: label("ws_silly_flex"), action: "world_social", value: "silly_flex" },
-        { id: "ws_silly_bow", label: label("ws_silly_bow"), action: "world_social", value: "silly_bow" },
-        { id: "ws_silly_tantrum", label: label("ws_silly_tantrum"), action: "world_social", value: "silly_tantrum" },
-      ],
-    },
-    {
-      id: "ws_tease",
-      label: label("ws_tease"),
-      children: [
-        { id: "ws_tease_joke", label: label("ws_tease_joke"), action: "world_social", value: "tease_joke" },
-        { id: "ws_tease_high_five", label: label("ws_tease_high_five"), action: "world_social", value: "tease_high_five" },
-      ],
-    },
-  ];
+
+  // 4. Romance (scales with warmth & vibe! No blow-a-kiss/kiss at Stage 0 or Stage 1!)
+  if (stage >= 1) {
+    const romanceChildren = [];
+    if (stage === 1) {
+      const picks = seededPickSubset(LIGHT_FLIRT_POOL, 3, baseSeed ^ (turnSalt * 97 + 13));
+      for (const v of picks) romanceChildren.push(leaf(v, "romance"));
+    } else {
+      const lightPicks = seededPickSubset(LIGHT_FLIRT_POOL, 2, baseSeed ^ (turnSalt * 97 + 13));
+      const boldPicks = seededPickSubset(BOLD_ROMANCE_POOL, 3, baseSeed ^ (turnSalt * 113 + 29));
+      for (const v of [...lightPicks, ...boldPicks]) romanceChildren.push(leaf(v, "romance"));
+    }
+    branches.push({ id: "ws_flirt", label: label("ws_flirt"), category: "romance", children: romanceChildren });
+  }
+
+  return branches;
 }
 
 // --- Profession-flavored chat lines for menu-tree girls ---
@@ -421,6 +563,59 @@ const GIRL_JOB_LINES = Object.freeze({
     busy: [
       "Dough's rising at home, can't stop to chat!",
       "Picking up sugar and butter, excuse me dear.",
+    ],
+  },
+});
+
+const EXTRA_CHAT_LINES = Object.freeze({
+  chat_day: {
+    receptive: [
+      "Way better now that I'm off the clock. How's yours?",
+      "Honestly? Sunshine, good music, zero complaints.",
+    ],
+    busy: [
+      "Busy! Ask me again when the sun goes down.",
+      "Long day, short patience. No offense!",
+    ],
+  },
+  chat_style: {
+    receptive: [
+      "Oh, thank you! You actually noticed — rare around here.",
+      "I threw this on in five minutes. Okay, maybe thirty.",
+    ],
+    busy: [
+      "Thanks! Good eye, even while I'm power-walking.",
+      "Appreciate it — still gotta run though!",
+    ],
+  },
+  chat_tips: {
+    receptive: [
+      "Skip the tourist traps — hit Club Marea late or the pier at sunset.",
+      "Best milkshakes are at Seagrape Diner. Don't tell everyone.",
+    ],
+    busy: [
+      "Tip one: don't park in front of the marina. Tip two: let me pass.",
+      "Check the boardwalk after dark, that's all I've got time for!",
+    ],
+  },
+  chat_gossip: {
+    receptive: [
+      "Okay, don't repeat this, but half the yachts at the marina never leave port.",
+      "I heard somebody tried to race a jet ski on a moped yesterday. Classic Vice Key.",
+    ],
+    busy: [
+      "I have elite gossip, zero time to spill it on this sidewalk.",
+      "Catch me over a drink and I'll tell you everything.",
+    ],
+  },
+  chat_music: {
+    receptive: [
+      "Give me synthwave on the coast or live sax at Club Marea. Instant mood.",
+      "If the bass doesn't rattle the car mirrors, turn it up.",
+    ],
+    busy: [
+      "I've got a playlist stuck in my head right now, don't break my rhythm!",
+      "Ask the DJ at Bad Influence, I'm on errands!",
     ],
   },
 });
@@ -733,46 +928,77 @@ export function pickShortTextLine({ npc, interiorType = null, rng = Math.random,
   ], rng, lastLine);
 }
 
-// --- Resolution for radial menu choices (girls) ---
+// --- Resolution for expanded radial menu choices ---
 
-const FLIRT_LINES = Object.freeze({
-  compliment: {
+const JOKE_LINES = Object.freeze({
+  joke_bad: {
     receptive: [
-      "Okay, smooth. You've got my attention.",
-      "Stop, you're gonna make me blush. Keep going.",
-      "Now that's how you start a conversation.",
+      "That joke was terrible and I'm mad I laughed.",
+      "Booo — okay, tell me another one.",
     ],
     busy: [
-      "Thanks, I guess. Still walking though.",
-      "Sweet, but I've got places to be.",
-      "Flattery won't pause my errands, stranger.",
-    ],
-    lucky: [
-      "Alright, fine — that was actually kind of cute.",
+      "Wow. Even the seagulls groaned at that one.",
+      "Keep your day job, comedian.",
     ],
   },
-  pickup: {
+  joke_smart: {
     receptive: [
-      "Wow, that was shamelessly cheesy. Somehow it worked.",
-      "Did you practice that in the mirror? Because I'm laughing.",
-      "Ten out of ten for sheer nerve. Buy me a drink.",
+      "Ooh, clever! Didn't expect wordplay on Vice Key.",
+      "Wait, that actually took me a second — solid ten out of ten.",
     ],
     busy: [
-      "Sir, on a random sidewalk? Really?",
-      "Bold move trying that next to a parking meter.",
-      "Try me at Club Marea, not while I'm running errands.",
+      "Smart. Still walking though, professor.",
+      "Okay, that was mildly impressive.",
     ],
   },
-  kiss: {
+  joke_dark: {
     receptive: [
-      "Right back at you, troublemaker.",
-      "Ooh, confident. I like that.",
-      "Careful, I might actually remember your face.",
+      "Oh my god — I shouldn't be laughing at that!",
+      "Unfiltered! Okay, I like your sense of humor.",
     ],
     busy: [
-      "Whoa there, slow down Romeo. I'm busy.",
-      "Nice try. Catch me at a bar after dark.",
-      "I don't do sidewalk romance, sorry!",
+      "Yikes. Too dark for broad daylight, buddy.",
+      "Whoa — save that one for midnight at the dive bar.",
+    ],
+  },
+  joke_island: {
+    receptive: [
+      "Hahaha, why is that literally every tourist on this coast?",
+      "Stop, that's way too accurate for Vice Key.",
+    ],
+    busy: [
+      "Heard that one twice this week already!",
+      "Heh. Classic island humor, I'll give you half a point.",
+    ],
+  },
+  joke_roast: {
+    receptive: [
+      "Excuse me?! Bold move — now I'm definitely roasting you back.",
+      "Hahaha okay, you've got nerve. I respect it.",
+    ],
+    busy: [
+      "Bold of you to roast a stranger on the sidewalk.",
+      "Watch it, tough guy.",
+    ],
+  },
+  joke_face: {
+    receptive: [
+      "Pfft — stop making that face, I'm gonna spill my drink!",
+      "Zero dignity. Honestly hilarious.",
+    ],
+    busy: [
+      "Are you okay, or is your face stuck like that?",
+      "Heh — okay, you almost got a smile out of me.",
+    ],
+  },
+  joke_high_five: {
+    receptive: [
+      "Boom! Solid high five.",
+      "Clean slap! Good energy.",
+    ],
+    busy: [
+      "Leaving you hanging. Don't take it personally.",
+      "Not high-fiving strangers on the sidewalk, sorry!",
     ],
   },
 });
@@ -783,9 +1009,7 @@ const SILLY_LINES = Object.freeze({
       "Okay wait — you actually ate that robot dance!",
       "Not the robot! That's dangerously charming.",
     ],
-    crack: [
-      "Pfft — okay, fine, you got a laugh out of me.",
-    ],
+    crack: ["Pfft — okay, fine, you got a laugh out of me."],
     busy: [
       "Did you just do the robot in the middle of the street?",
       "I'm pretending I didn't see that. Good luck.",
@@ -796,9 +1020,7 @@ const SILLY_LINES = Object.freeze({
       "Encore! Somebody get this guy on stage at Club Marea!",
       "Air guitar solo? Zero dignity, maximum points.",
     ],
-    crack: [
-      "Hahaha okay, that shred face was actually hilarious.",
-    ],
+    crack: ["Hahaha okay, that shred face was actually hilarious."],
     busy: [
       "Sir, there is no band here. Please.",
       "You're blocking the sidewalk with an invisible guitar.",
@@ -809,12 +1031,8 @@ const SILLY_LINES = Object.freeze({
       "Okay, show-off. I see you've been lifting.",
       "Impressive — now carry my shopping bags.",
     ],
-    nurse: [
-      "Cute. I lift patients twice your size before lunch.",
-    ],
-    crack: [
-      "Hahaha, points for confidence, I'll give you that.",
-    ],
+    nurse: ["Cute. I lift patients twice your size before lunch."],
+    crack: ["Hahaha, points for confidence, I'll give you that."],
     busy: [
       "Put the guns away, champ. I'm walking here.",
       "Is this a beach or a crosswalk? Move along.",
@@ -825,9 +1043,7 @@ const SILLY_LINES = Object.freeze({
       "Why thank you, Your Highness. Very theatrical.",
       "A dramatic bow? Oh, you're trouble.",
     ],
-    crack: [
-      "Okay, that bow was weirdly polite. Nice.",
-    ],
+    crack: ["Okay, that bow was weirdly polite. Nice."],
     busy: [
       "Thank you, moving right along now.",
       "Very fancy. Still not stopping.",
@@ -838,36 +1054,116 @@ const SILLY_LINES = Object.freeze({
       "Are you seriously throwing a fake tantrum? Iconic.",
       "Drama queen energy — I kind of respect it.",
     ],
-    crack: [
-      "Stop it, you look ridiculous — why am I laughing?",
-    ],
+    crack: ["Stop it, you look ridiculous — why am I laughing?"],
     busy: [
       "Nope. Too much drama for a Tuesday.",
       "Deep breaths, buddy. I'm out.",
     ],
   },
-});
-
-const TEASE_LINES = Object.freeze({
-  joke: {
+  victory: {
     receptive: [
-      "That joke was terrible and I'm mad I laughed.",
-      "Booo — okay, tell me another one.",
-      "Dad-joke energy. Honestly, kind of endearing.",
+      "Whoa, big jump! What are we celebrating?",
+      "Ten out of ten landing. Love the energy!",
     ],
+    crack: ["Hahaha alright, that hop was actually cute."],
     busy: [
-      "Wow. Even the seagulls groaned at that one.",
-      "Keep your day job, comedian.",
+      "Easy there, kangaroo. Watch the sidewalk.",
+      "Too much energy for this hour.",
     ],
   },
-  high_five: {
+  pose: {
     receptive: [
-      "Boom! Solid high five.",
-      "Clean slap! Good energy.",
+      "Ooh, main-character pose! Work those angles.",
+      "Camera's not even on and you're serving looks.",
+    ],
+    crack: ["Okay, I respect the sheer drama of that pose."],
+    busy: [
+      "Strut somewhere else, superstar.",
+      "No runway here, keep moving!",
+    ],
+  },
+});
+
+const FLIRT_LINES = Object.freeze({
+  flirt_compliment: {
+    receptive: [
+      "Okay, smooth. You've got my attention.",
+      "Stop, you're gonna make me blush. Keep going.",
     ],
     busy: [
-      "Leaving you hanging. Don't take it personally.",
-      "Not high-fiving strangers on the sidewalk, sorry!",
+      "Thanks, I guess. Still walking though.",
+      "Sweet, but I've got places to be.",
+    ],
+    lucky: ["Alright, fine — that was actually kind of cute."],
+  },
+  flirt_pickup: {
+    receptive: [
+      "Wow, that was shamelessly cheesy. Somehow it worked.",
+      "Ten out of ten for sheer nerve. Buy me a drink.",
+    ],
+    busy: [
+      "Sir, on a random sidewalk? Really?",
+      "Try me at Club Marea, not while I'm running errands.",
+    ],
+  },
+  flirt_smooth: {
+    receptive: [
+      "Okay, now THAT was smooth. Where did you learn that?",
+      "Careful, you're dangerously good at this.",
+    ],
+    busy: [
+      "Smooth, I'll admit — still in a rush though.",
+      "Nice delivery. Wrong time, wrong sidewalk.",
+    ],
+  },
+  flirt_wink: {
+    receptive: [
+      "Did you just wink at me? Bold. I like it.",
+      "Careful with that wink, you might actually get lucky.",
+    ],
+    busy: [
+      "Got something in your eye, stranger?",
+      "Nice wink. Still walking!",
+    ],
+  },
+  flirt_blow_kiss: {
+    receptive: [
+      "Right back at you, troublemaker.",
+      "Caught it! Careful, I might keep it.",
+    ],
+    busy: [
+      "Whoa there, slow down Romeo.",
+      "Okay, bold — maybe catch me after dark.",
+    ],
+  },
+  flirt_kiss: {
+    receptive: [
+      "Mwah — okay, you definitely earned that one.",
+      "Smooth move. Don't let it go to your head!",
+    ],
+    busy: [
+      "Easy, Casanova! Buy me a drink first.",
+      "Bold move — I like the confidence though.",
+    ],
+  },
+  flirt_whisper: {
+    receptive: [
+      "Ooh, stop it — you're making me smile way too hard.",
+      "Okay, you officially won this conversation.",
+    ],
+    busy: [
+      "Smooth whisper, bad timing!",
+      "Save the sweet talk for the bar tonight.",
+    ],
+  },
+  flirt_number: {
+    receptive: [
+      "Maybe I'll give it to you — don't blow it now!",
+      "If you remember my name tomorrow, it's a deal.",
+    ],
+    busy: [
+      "Find me at Club Marea tonight and we'll talk!",
+      "You've got nerve — maybe next time we cross paths.",
     ],
   },
 });
@@ -891,6 +1187,7 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
       hearts: false,
       pairedHighFive: false,
       warm: receptive,
+      warmthDelta: receptive ? 1 : 0.5,
     };
   }
 
@@ -905,150 +1202,126 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
       hearts: false,
       pairedHighFive: false,
       warm: receptive,
+      warmthDelta: receptive ? 1 : 0.5,
     };
   }
 
-  if (value === "flirt_compliment") {
-    if (receptive) {
-      return {
-        line: pickLine(FLIRT_LINES.compliment.receptive, rng, lastLine),
-        playerEmote: "wave",
-        playerVoiceCue: "companion",
-        reactionDelayMs: 950,
-        npcEmote: "shy",
-        hearts: true,
-        pairedHighFive: false,
-        warm: true,
-      };
-    }
-    const lucky = rng() < 0.22;
+  if (Object.hasOwn(EXTRA_CHAT_LINES, value)) {
+    const bank = EXTRA_CHAT_LINES[value];
+    const styleBonus = value === "chat_style" && receptive;
     return {
-      line: pickLine(lucky ? FLIRT_LINES.compliment.lucky : FLIRT_LINES.compliment.busy, rng, lastLine),
-      playerEmote: "wave",
+      line: pickLine(receptive ? bank.receptive : bank.busy, rng, lastLine),
+      playerEmote: value === "chat_style" ? "wave" : "shrug",
       playerVoiceCue: "companion",
       reactionDelayMs: 950,
-      npcEmote: lucky ? "chuckle" : "shrug",
-      hearts: lucky,
+      npcEmote: styleBonus ? "shy" : (receptive ? "chuckle" : "shrug"),
+      hearts: styleBonus,
       pairedHighFive: false,
-      warm: lucky,
+      warm: receptive,
+      warmthDelta: receptive ? 1 : 0.5,
     };
   }
 
-  if (value === "flirt_pickup") {
-    if (receptive) {
-      return {
-        line: pickLine(FLIRT_LINES.pickup.receptive, rng, lastLine),
-        playerEmote: "sass",
-        playerVoiceCue: "companion",
-        reactionDelayMs: 1050,
-        npcEmote: "chuckle",
-        hearts: true,
-        pairedHighFive: false,
-        warm: true,
-      };
-    }
+  if (Object.hasOwn(JOKE_LINES, value)) {
+    const bank = JOKE_LINES[value];
+    const playerEmote = value === "joke_high_five" ? (receptive ? "cheer" : "wave")
+      : value === "joke_roast" ? "sass"
+      : value === "joke_face" ? "tantrum"
+      : "chuckle";
+    const cracked = !receptive && rng() < 0.3;
+    const warm = receptive || cracked;
     return {
-      line: pickLine(FLIRT_LINES.pickup.busy, rng, lastLine),
-      playerEmote: "sass",
-      playerVoiceCue: "companion",
-      reactionDelayMs: 1050,
-      npcEmote: "facepalm",
+      line: pickLine(receptive ? bank.receptive : bank.busy, rng, lastLine),
+      playerEmote,
+      playerVoiceCue: value === "joke_high_five" ? "cheer" : "companion",
+      reactionDelayMs: value === "joke_high_five" ? 850 : 1050,
+      npcEmote: value === "joke_high_five"
+        ? (receptive ? "cheer" : "shrug")
+        : (warm ? "chuckle" : (value === "joke_dark" ? "facepalm" : "clap")),
       hearts: false,
-      pairedHighFive: false,
-      warm: false,
-    };
-  }
-
-  if (value === "flirt_kiss") {
-    if (receptive) {
-      return {
-        line: pickLine(FLIRT_LINES.kiss.receptive, rng, lastLine),
-        playerEmote: "kiss",
-        playerVoiceCue: "companion",
-        reactionDelayMs: 1000,
-        npcEmote: "kiss",
-        hearts: true,
-        pairedHighFive: false,
-        warm: true,
-      };
-    }
-    return {
-      line: pickLine(FLIRT_LINES.kiss.busy, rng, lastLine),
-      playerEmote: "kiss",
-      playerVoiceCue: "companion",
-      reactionDelayMs: 1000,
-      npcEmote: "sass",
-      hearts: false,
-      pairedHighFive: false,
-      warm: false,
+      pairedHighFive: value === "joke_high_five" && receptive,
+      warm,
+      warmthDelta: warm ? 1 : 0.5,
     };
   }
 
   if (typeof value === "string" && value.startsWith("silly_")) {
-    const emote = value.slice(6); // robot, guitar, flex, bow, tantrum
-    const bank = SILLY_LINES[emote];
+    const key = value.slice(6); // robot, guitar, flex, bow, tantrum, victory, pose
+    const bank = SILLY_LINES[key];
+    const playerEmote = key === "pose" ? "sass" : key;
     if (bank) {
-      if (emote === "flex" && job.id === "nurse") {
+      if (key === "flex" && job.id === "nurse") {
         return {
           line: pickLine(bank.nurse, rng, lastLine),
-          playerEmote: emote,
+          playerEmote: "flex",
           playerVoiceCue: "cheer",
           reactionDelayMs: 1250,
           npcEmote: "sass",
           hearts: false,
           pairedHighFive: false,
           warm: receptive,
+          warmthDelta: receptive ? 1 : 0.5,
         };
       }
       if (receptive) {
         return {
           line: pickLine(bank.receptive, rng, lastLine),
-          playerEmote: emote,
+          playerEmote,
           playerVoiceCue: "cheer",
-          reactionDelayMs: 1300,
-          npcEmote: emote === "guitar" ? "cheer" : "chuckle",
+          reactionDelayMs: 1250,
+          npcEmote: (key === "guitar" || key === "victory") ? "cheer" : "chuckle",
           hearts: false,
           pairedHighFive: false,
           warm: true,
+          warmthDelta: 1,
         };
       }
       const cracked = rng() < 0.35;
       return {
         line: pickLine(cracked ? bank.crack : bank.busy, rng, lastLine),
-        playerEmote: emote,
+        playerEmote,
         playerVoiceCue: "cheer",
-        reactionDelayMs: 1250,
-        npcEmote: cracked ? "chuckle" : (emote === "tantrum" ? "sass" : "facepalm"),
+        reactionDelayMs: 1200,
+        npcEmote: cracked ? "chuckle" : (key === "tantrum" ? "sass" : "facepalm"),
         hearts: false,
         pairedHighFive: false,
         warm: cracked,
+        warmthDelta: cracked ? 1 : 0,
       };
     }
   }
 
-  if (value === "tease_joke") {
+  if (Object.hasOwn(FLIRT_LINES, value)) {
+    const bank = FLIRT_LINES[value];
+    const isBold = BOLD_ROMANCE_POOL.includes(value);
+    const playerEmote = (value === "flirt_blow_kiss" || value === "flirt_kiss") ? "kiss"
+      : (value === "flirt_pickup" || value === "flirt_wink") ? "sass"
+      : (value === "flirt_whisper" || value === "flirt_smooth") ? "bow"
+      : "wave";
+    if (receptive) {
+      return {
+        line: pickLine(bank.receptive, rng, lastLine),
+        playerEmote,
+        playerVoiceCue: "companion",
+        reactionDelayMs: 1000,
+        npcEmote: (value === "flirt_blow_kiss" || value === "flirt_kiss") ? "kiss" : "shy",
+        hearts: true,
+        pairedHighFive: false,
+        warm: true,
+        warmthDelta: isBold ? 1.5 : 1,
+      };
+    }
+    const lucky = value === "flirt_compliment" && rng() < 0.25;
     return {
-      line: pickLine(receptive ? TEASE_LINES.joke.receptive : TEASE_LINES.joke.busy, rng, lastLine),
-      playerEmote: "chuckle",
+      line: pickLine(lucky && bank.lucky ? bank.lucky : bank.busy, rng, lastLine),
+      playerEmote,
       playerVoiceCue: "companion",
-      reactionDelayMs: 1050,
-      npcEmote: receptive ? "chuckle" : "clap",
-      hearts: false,
+      reactionDelayMs: 1000,
+      npcEmote: lucky ? "chuckle" : (value === "flirt_pickup" ? "facepalm" : "sass"),
+      hearts: lucky,
       pairedHighFive: false,
-      warm: receptive,
-    };
-  }
-
-  if (value === "tease_high_five") {
-    return {
-      line: pickLine(receptive ? TEASE_LINES.high_five.receptive : TEASE_LINES.high_five.busy, rng, lastLine),
-      playerEmote: receptive ? "cheer" : "wave",
-      playerVoiceCue: "cheer",
-      reactionDelayMs: 850,
-      npcEmote: receptive ? "cheer" : "shrug",
-      hearts: false,
-      pairedHighFive: receptive,
-      warm: receptive,
+      warm: lucky,
+      warmthDelta: lucky ? 1 : 0,
     };
   }
 
@@ -1106,14 +1379,10 @@ export function createWeaponReactionThrottle({
       if (!kind || !npcId) return null;
       if (kind !== lastWeaponKind) {
         lastWeaponKind = kind;
-        // Switching to a different weapon class allows a quicker first reaction
-        // but still respects per-NPC cooldown.
         nextGlobalAt = Math.min(nextGlobalAt, now + 2500);
       }
       if (now < nextGlobalAt) return null;
       if ((perNpcUntil.get(npcId) ?? 0) > now) return null;
-      // Record a short per-NPC retry gate even on a miss so standing next to
-      // one person doesn't roll every frame.
       perNpcUntil.set(npcId, now + 9000);
       if (rng() >= chance) return null;
       nextGlobalAt = now + globalCooldownMs;

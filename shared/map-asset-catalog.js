@@ -1,7 +1,7 @@
 // Renderer-free inventory of placements that the map editor can replay.
 // Building and vehicle IDs come from the existing pure catalogs; the
 // standalone visual IDs have an exhaustive parity check with editor-assets.
-import { BUILDING_CATEGORIES, PRESETS } from "../buildings3d/recipes.js";
+import { BUILDING_CATEGORIES, LEGACY_PLACED_BUILDING_IDS, PRESETS } from "../buildings3d/recipes.js";
 import { DETAILED_HOME_ARCHETYPES } from "../buildings3d/house-details.js";
 import { PALM_FOLIAGE_PRESETS } from "../game3d/palm-foliage-presets.js";
 import { VEHICLE_IDS } from "./vehicle-catalog.js";
@@ -26,6 +26,7 @@ for (const [id, preset] of Object.entries(PRESETS)) {
   }
   if (DETAILED_HOME_ARCHETYPES.has(preset.archetype)) catalog.set(`house:detailed_${id}`, "building");
 }
+add("building",LEGACY_PLACED_BUILDING_IDS.map(id=>`house:${id}`));
 for (const [id, spec] of Object.entries(HARBOR_ASSETS)) catalog.set(`house:rh-${id}`, spec.tier ?? (spec.flat ? "flat" : "building"));
 for (const [id, spec] of Object.entries(MANGROVE_ASSETS)) catalog.set(`house:mb-${id}`, spec.flat ? "flat" : "building");
 add("building", ["house:random", "house:randomStilt", "house:randomTrailer", "house:randomShop", "house:randomCommercial", "house:randomAny"]);

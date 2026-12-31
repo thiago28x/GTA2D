@@ -2252,6 +2252,21 @@ PRESETS.pay_n_spray = {
   signText: "PAY N SPRAY",
 };
 
+// Compatibility for existing map placements, not a revival of the retired
+// models: preset lookups resolve, but catalogs/random generation never list them.
+export const LEGACY_PLACED_BUILDING_IDS = Object.freeze(["mansion_mediterranean", "mansion_colonial", "mansion_mega"]);
+for(const [key,label,variant,seed] of [
+  ["mansion_mediterranean","Mediterranean Mansion","mediterranean",1001],
+  ["mansion_colonial","Colonial Mansion","colonial",1002],
+  ["mansion_mega","Mega Palace Mansion","mega",1005],
+]){
+  Object.defineProperty(PRESETS,key,{value:Object.freeze({
+    archetype:"mansion",category:"rich",label,seed,palette:PALETTES.colonyDeco,
+    mansion:{variant},legacyPlacedMansion:true,roofStyle:"flat",
+    features:{acUnit:false,skylight:false,roofVent:false,yardBase:false},
+  }),enumerable:false});
+}
+
 const COMMERCIAL_SIGNS = ["MARKET", "DINER", "SURF", "SEAFOOD", "HARDWARE"];
 const BOATSHED_SIGNS = ["MARINA", "BOATS", "BAIT & DOCK", "CHARTERS"];
 

@@ -15,7 +15,7 @@ export function housingListing(definitions, account, publicCapacity, purchaseEna
       x:p.garagePoint.x,z:p.garagePoint.z,storyOnly:!!p.storyOnly,owned:!!deed,used:deed?.used??0,quoteVersion:propertyQuote(p)};
   });
   return {purchaseEnabled,premiumEnabled,money,heat,publicCapacity,
-    totalCapacity:publicCapacity+deeds.reduce((sum,d)=>sum+d.capacity,0),properties,deeds};
+    totalCapacity:publicCapacity===null?null:publicCapacity+deeds.reduce((sum,d)=>sum+d.capacity,0),properties,deeds};
 }
 export function sessionHousing({getMoney, debit, used=()=>0, onDeed=()=>{}}) {
   const accounts=new Map();

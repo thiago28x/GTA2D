@@ -45,7 +45,12 @@ export function createCharacterInteraction({canvas,camera,getTarget,getTargets,g
 
   function nodesForTarget(target) {
     if (!target || target.kind === "short_text") return [];
-    if (target.kind === "world_social") return worldSocialInteractionTree(target.context, label);
+    if (target.kind === "world_social") {
+      return worldSocialInteractionTree(target.context, label, {
+        npc: target.actor,
+        state: target.encounterState,
+      });
+    }
     return partyInteractionTree(target.member.actions, label, choiceLabel);
   }
 
@@ -112,14 +117,23 @@ export function createCharacterInteraction({canvas,camera,getTarget,getTargets,g
     projected.y+=target.seated ? .78 : 1.02;
     if(!projectOverlayPoint(projected,camera()) || Math.abs(projected.x)>1 || Math.abs(projected.y)>1)return null;
     const rect=canvas.getBoundingClientRect();
-    return {x:rect.left+(projected.x+1)*rect.width/2,y:rect.top+(1-projected.y)*rect.height/2};
+    return {x:rect.left+(projected.x+1)*rect.width/2,y:rect.top+(1-projected.y)*rect.height/2,rect};
   }
   function clamp(value,min,max) {return max<min ? (min+max)/2 : Math.max(min,Math.min(max,value));}
-  function place(point) {
+  function place(point,target) {
+    // Keep picking and occlusion aimed at the torso. Only the menu follows the head.
+    target.root.getWorldPosition(projected);
+    projected.y+=target.seated ? 1.55 : 2.05;
+    const headY=projectOverlayPoint(projected,camera())
+      ? point.rect.top+(1-projected.y)*point.rect.height/2 : point.y;
     const width=Math.min(352,window.innerWidth-16);
     const height=Math.min(184,window.innerHeight-16);
-    const x=clamp(point.x,8+width/2,window.innerWidth-8-width/2);
-    const y=clamp(point.y,8+height/2,window.innerHeight-8-height/2);
+    let x=clamp(point.x,8+width/2,window.innerWidth-8-width/2);
+    const y=clamp(headY-10-height/2,8+height/2,window.innerHeight-8-height/2);
+    if(headY<height+18){
+      if(point.x+56+width<=window.innerWidth-8)x=point.x+56+width/2;
+      else if(point.x-56-width>=8)x=point.x-56-width/2;
+    }
     root.style.transform="translate3d("+Math.round(x)+"px,"+Math.round(y)+"px,0) translate(-50%,-50%)";
   }
   function close(focus=true) {
@@ -172,6 +186,7 @@ export function createCharacterInteraction({canvas,camera,getTarget,getTargets,g
     root.classList.toggle("is-list",options.length>SLOTS.length);
     const center=document.createElement("div");
     center.className="character-interaction-center";
+    if(target.tone)center.dataset.tone=target.tone;
     const title=document.createElement("strong");
     title.textContent=target.member.name;
     center.append(title);
@@ -190,6 +205,7 @@ export function createCharacterInteraction({canvas,camera,getTarget,getTargets,g
       node.type="button";
       node.className="character-interaction-choice";
       node.textContent=option.label;
+      if(option.category)node.dataset.category=option.category;
       if(option.children)node.classList.add("is-branch");
       if(option.id==="__back")node.classList.add("is-back");
       const slot=SLOTS[i];
@@ -218,7 +234,7 @@ export function createCharacterInteraction({canvas,camera,getTarget,getTargets,g
     }
     tree.set(nodesForTarget(target));
     if(!tree.choices().length){close();return;}
-    place(point);
+    place(point,target);
     render(target,root.contains(document.activeElement));
   }
   function pointerDown(event) {
@@ -241,7 +257,7 @@ export function createCharacterInteraction({canvas,camera,getTarget,getTargets,g
     if(!point || !nodes.length)return false;
     openId=target.member.id;anchor=target.root;selectedIndex=0;nextOcclusionCheck=performance.now()+400;
     tree.reset();tree.set(nodes);
-    root.hidden=false;place(point);render(target,true);onOpen?.();
+    root.hidden=false;place(point,target);render(target,true);onOpen?.();
     return true;
   }
   function nearbyTarget(kindFilter=null){

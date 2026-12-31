@@ -50,6 +50,7 @@ export function validPropertyMarketStatus(data) {
   const previewOnly=data?.purchaseEnabled===false&&data.money===null&&data.heat===null;
   return Array.isArray(data?.properties)&&Array.isArray(data?.deeds)&&
     (propertyWalletKnown(data)||previewOnly)&&
-    [data.totalCapacity,data.publicCapacity].every(Number.isSafeInteger)&&
-    data.publicCapacity>=0&&data.totalCapacity>=data.publicCapacity;
+    ((data.publicCapacity===null&&data.totalCapacity===null)||
+      ([data.totalCapacity,data.publicCapacity].every(Number.isSafeInteger)&&
+        data.publicCapacity>=0&&data.totalCapacity>=data.publicCapacity));
 }

@@ -40,6 +40,20 @@ function setup(overrides = {}) {
     time(value) { time = value; }, inactive(value) { inactive = value; } };
 }
 
+test("capture mutes both music decks across unlock and restores them without changing volume", () => {
+  const { music, decks } = setup();
+  music.setVolume(0.6);
+  music.setMuted(true);
+  expect(decks).toHaveLength(0);
+  music.unlock(0.55);
+  expect(decks.map(deck => deck.muted)).toEqual([true, true]);
+  music.setMuted(false);
+  expect(decks.map(deck => deck.muted)).toEqual([false, false]);
+  music.setMuted(true);
+  expect(decks.map(deck => deck.muted)).toEqual([true, true]);
+  expect(music.volume).toBe(0.6);
+});
+
 test("music allocates lazily and fades only after the replacement actually starts", async () => {
   const f = setup();
   const { music } = f;
