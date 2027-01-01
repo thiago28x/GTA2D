@@ -251,6 +251,17 @@ export function hasCompanionSeat(id) {
   return Object.hasOwn(VEHICLE_SPECS, id) && CABIN_CATEGORIES.has(VEHICLE_SPECS[id].category) && !NO_PASSENGER_CABIN.has(id);
 }
 
+// Existing party members do not repeat the street introduction or car appraisal.
+const soloAircraft = new Set(["mustang","cropDuster"]);
+export function canCarryPartyMember(vehicle) {
+  if (!vehicle || vehicle.damage?.exploded || vehicle.sunk || vehicle.sinking) return false;
+  const id = vehicle.modelId ?? vehicle.carId ?? vehicle.spec?.id;
+  const category = VEHICLE_SPECS[id]?.category;
+  return hasCompanionSeat(id) || id==="quadBike" || category==="motorcycle" ||
+    category==="watercraft" || category==="emergency" ||
+    (category==="aircraft" && !soloAircraft.has(id));
+}
+
 // The authoritative model catalog marks the driver/passenger area, not
 // exposed cargo beds, decorative roll bars, or vehicles with a real canopy.
 export function isRooflessCompanionCar(car) {

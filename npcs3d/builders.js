@@ -1147,6 +1147,12 @@ export function buildNpc(configOrId = {}, options = {}) {
 
   function setPose(state = "walk", phase = 0, opts = {}) {
     setBasePose(state, phase, opts);
+    if (opts?.tandemPassenger) {
+      // Keep the saddle and lean of the vehicle pose, with arms around the driver.
+      leftArmPivot.rotation.set(-1.02,0,.21);
+      rightArmPivot.rotation.set(-1.02,0,-.21);
+      if (parts.leftElbow) parts.leftElbow.rotation.x = parts.rightElbow.rotation.x = -.36;
+    }
     if (opts && opts.weapon) {
       applyWeaponPoseOverlay(opts.weapon, state, phase);
     }

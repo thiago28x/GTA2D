@@ -131,6 +131,7 @@ export class DrivableVehicle {
       ...DEFAULT_VEHICLE_SPEC,
       id: catalogSpec.id || carId,
       category: catalogSpec.category,
+      enclosedCabin: catalogSpec.enclosedCabin,
       flight: catalogSpec.flight,
       maxSpeed: catalogSpec.maxSpeed,
       reverseMax: catalogSpec.reverseMax,

@@ -106,6 +106,11 @@ export const SEATED_VEHICLE_CONFIGS = {
     tagOffsetY: 1.95,
   },
 
+  // Open cabins without bespoke driver rigs.
+  ...Object.fromEntries(["batmobile66","jurassicJeep","mach5","shelbyCobra"].map(id=>[id,{
+    seatLocal:{x:-.10,y:id==="jurassicJeep" ? .68 : .48,z:-.32},
+    poseActive:"sit_speedboat",poseIdle:"sit_speedboat_idle",tagOffsetY:1.65,
+  }])),
   // Open-top regular cars
   redConvertible: {
     seatLocal: { x: -0.05, y: 0.54, z: -0.32 },
@@ -146,15 +151,16 @@ const FALLBACK_SEATED_CONFIG = {
  */
 export function isHiddenRiderVehicle(vehicle) {
   if (!vehicle) return true;
-  if (vehicle.category === "air" || vehicle.spec?.category === "air") return true;
-  const id = String(vehicle.carId || vehicle.spec?.id || "").toLowerCase();
+  const category = vehicle.category ?? vehicle.spec?.category;
+  if (category==="air" || category==="aircraft" || vehicle.spec?.enclosedCabin===true) return true;
+  const id = String(vehicle.carId || vehicle.modelId || vehicle.spec?.id || "").toLowerCase();
   if (!id) return false;
   return id.includes("heli") || id.includes("plane") || id.includes("aircraft") || id.includes("jet_plane");
 }
 
 export function getSeatedVehicleConfig(vehicle, { allowFallback = false } = {}) {
   if (!vehicle || isHiddenRiderVehicle(vehicle)) return null;
-  const model = vehicle.carId || vehicle.spec?.id || null;
+  const model = vehicle.carId || vehicle.modelId || vehicle.spec?.id || null;
   const carId = model === "wakeComplaint" ? "jetSki" : model;
   if (carId && SEATED_VEHICLE_CONFIGS[carId]) {
     return SEATED_VEHICLE_CONFIGS[carId];
@@ -164,4 +170,22 @@ export function getSeatedVehicleConfig(vehicle, { allowFallback = false } = {}) 
 
 export function isSeatedOpenVehicle(vehicle) {
   return Boolean(getSeatedVehicleConfig(vehicle));
+}
+
+// Model coordinates match the driver rig. Tandem riders sit aft, never at the controls.
+const tandem = new Set(["jetSki","wakeComplaint","quadBike","harleyCruiser","sportBike","dirtBike","scooter"]);
+const passengerSeats = {
+  airboat:{x:.48,y:.67,z:.32}, sailboat:{x:-.42,y:.98,z:.48},
+  slipHappens:{x:-.22,y:1.31,z:.51},
+};
+for (const id of tandem) {
+  const seat = SEATED_VEHICLE_CONFIGS[id==="wakeComplaint"?"jetSki":id].seatLocal;
+  passengerSeats[id] = {x:seat.x-.55,y:seat.y+.05,z:0,tandem:true};
+}
+for (const [id,{seatLocal}] of Object.entries(SEATED_VEHICLE_CONFIGS)) {
+  if (seatLocal.z < 0 && !passengerSeats[id]) passengerSeats[id] = {...seatLocal,z:-seatLocal.z};
+}
+export function openPassengerSeat(vehicle) {
+  const id = vehicle.carId ?? vehicle.modelId ?? vehicle.spec?.id;
+  return passengerSeats[id] ?? null;
 }

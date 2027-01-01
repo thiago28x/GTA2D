@@ -1,4 +1,5 @@
-import { tryPlayerMoveTo } from "./player-physics.js";
+import { PLAYER_MODE } from "./protocol.js";
+import { isPlayerInWater, tryPlayerMoveTo, findSafeVehicleExitPoint } from "./player-physics.js";
 import {
   FOLLOW_GAP, COMPANION_PICKUP, companionBoardingPath, companionBoardingPoint,
   companionExitPoints, followCompanionPoint, walkCompanionToDoor,
@@ -17,23 +18,50 @@ export function createPartyFollower(actor, map, collidersAt, regroup) {
     if (move.ok) point.elevY = move.elevY;
     return move.ok;
   }
+  let lastX, lastZ, lastElevation, swimming;
+  function animate(moving,dt) {
+    if (actor.x!==lastX || actor.z!==lastZ || actor.elevY!==lastElevation) {
+      swimming = !(actor.elevY > .05) && isPlayerInWater(actor.x,actor.z,undefined,map);
+      lastX=actor.x;
+      lastZ=actor.z;
+      lastElevation=actor.elevY;
+    }
+    actor.mode = swimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
+    actor.pose = swimming ? (moving ? "swim" : "swim_idle") : (moving ? "walk" : "idle");
+    actor.animPhase += dt * (swimming ? (moving ? 7.2 : 2.4) : (moving ? 6 : 2));
+  }
   function reset() {
     trail.length = stalled = 0;
-    anchorX = undefined;
+    lastX = anchorX = undefined;
     actor.elevY = 0;
   }
+  function waterRegroup(leader) {
+    for (const point of companionExitPoints(leader)) {
+      if (isPlayerInWater(point.x,point.z,undefined,map) &&
+          tryPlayerMoveTo(point.x,point.z,collidersAt(point.x,point.z),undefined,undefined,undefined,
+            {map,allowWater:true,fromX:leader.x,fromZ:leader.z}).ok) return point;
+    }
+    return {x:leader.x,z:leader.z};
+  }
   function follow(leader, dt) {
+    if (leader.animState === "falling") {
+      // The player falls independently. Wait at the landing site, not at flight altitude.
+      animate(false,dt);
+      return;
+    }
+    const inWater = leader.mode===PLAYER_MODE.SWIMMING;
+    options.allowWater = inWater || actor.mode===PLAYER_MODE.SWIMMING;
     const distance = Math.hypot(actor.x-leader.x,actor.z-leader.z);
     const last = trail.at(-1);
     if (!last || Math.hypot(last.x-leader.x,last.z-leader.z) >= spacing)
       trail.push({x:leader.x,z:leader.z});
     // Retain the last few steps into the stair entrance even at walking pace.
-    if (distance <= FOLLOW_GAP) {
+    const crossing = inWater !== (actor.mode===PLAYER_MODE.SWIMMING);
+    if (distance <= (crossing ? .35 : FOLLOW_GAP)) {
       while (trail.length > Math.ceil(FOLLOW_GAP/spacing)) trail.shift();
       stalled = 0;
       anchorX = undefined;
-      actor.pose = "idle";
-      actor.animPhase += dt*2;
+      animate(false,dt);
       return;
     }
     // Limit history to the same travel distance as long-range recovery.
@@ -46,11 +74,11 @@ export function createPartyFollower(actor, map, collidersAt, regroup) {
       anchorZ = actor.z;
     } else stalled += dt;
     if (distance > recoveryDistance || stalled > 2.5) {
-      const spot = leader.elevY > 0 ? {x:leader.x,z:leader.z,elevY:leader.elevY} : regroup(leader);
+      const spot = inWater ? waterRegroup(leader) : leader.elevY > 0 ? {x:leader.x,z:leader.z,elevY:leader.elevY} : regroup(leader);
       if (spot) {
         reset();
         Object.assign(actor,spot);
-        actor.pose = "idle";
+        animate(false,dt);
         return;
       }
     }
@@ -59,20 +87,33 @@ export function createPartyFollower(actor, map, collidersAt, regroup) {
     options.fromZ = actor.z;
     const target = trail[0] ?? leader;
     const moving = followCompanionPoint(actor,target,dt,canStep,null,0,distance);
-    actor.pose = moving ? "walk" : "idle";
-    actor.animPhase += dt * (moving ? 6 : 2);
+    animate(moving,dt);
   }
   return {follow,reset};
 }
 
-export function partyExitPoint(vehicle, safe) {
-  for (const point of companionExitPoints(vehicle)) if (safe(point)) return point;
+// Include the driver as an obstacle so both swimmers get distinct landing points.
+export function partyWaterExit(vehicle,leader,colliders,map) {
+  const driver = {x:leader.x,z:leader.z,halfW:.42,halfD:.42};
+  return findSafeVehicleExitPoint(vehicle,colliders,undefined,[driver],map,{preferWater:true});
+}
+
+export function partyExitPoint(vehicle, safe, driver=null) {
+  for (const point of companionExitPoints(vehicle)) {
+    if (driver && Math.hypot(point.x-driver.x,point.z-driver.z)<.85) continue;
+    if (safe(point)) return point;
+  }
   return null;
 }
 
 export function beginPartyBoarding(actor, vehicle, at) {
-  actor.pose = "walk";
   actor.elevY = 0;
+  const category = vehicle.spec?.category ?? vehicle.category;
+  if (category==="watercraft" || category==="aircraft") {
+    // Board directly from the swimmer's actual position, without a walk across water.
+    return {at,walkMs:0,direct:true};
+  }
+  actor.pose = "walk";
   return {...companionBoardingPath(actor,vehicle), at, start:{x:actor.x,z:actor.z}};
 }
 
@@ -80,13 +121,16 @@ export function passengerProgress(elapsed, walkMs, seatMs = COMPANION_PICKUP.sea
   return Math.min(1,Math.max(0,(elapsed-walkMs)/seatMs));
 }
 
-export function syncPartyRider(actor, vehicle) {
+export function syncPartyRider(actor, vehicle, dt=0) {
+  const speed = Math.abs(vehicle.speed || 0);
+  actor.animPhase += dt * (speed <= .8 ? 1.8 : 3.2 + Math.min(4,speed*.14));
   actor.x = vehicle.x;
   actor.z = vehicle.z;
   actor.heading = vehicle.heading;
 }
 
 export function advancePartyBoarding(actor, vehicle, board, now, dt) {
+  if (Math.abs(vehicle.speed)>3 && now-board.at < board.walkMs) board.at = now-board.walkMs;
   const elapsed = now-board.at;
   if (elapsed < board.walkMs) {
     walkCompanionToDoor(actor,vehicle,board,elapsed,dt);
@@ -96,13 +140,15 @@ export function advancePartyBoarding(actor, vehicle, board, now, dt) {
   const vehicleId = vehicle.netId ?? vehicle.id;
   actor.pose = "idle";
   if (t < 1) {
-    Object.assign(actor,companionBoardingPoint(vehicle,board.door));
+    if (!board.direct) Object.assign(actor,companionBoardingPoint(vehicle,board.door));
+    else if (actor.mode===PLAYER_MODE.SWIMMING) actor.pose="swim_idle";
     actor.heading = vehicle.heading+Math.PI/2;
     actor.companionBoarding = {vehicleId,t};
     return false;
   }
   actor.companionBoarding = null;
   actor.inVehicle = true;
+  actor.mode = PLAYER_MODE.IN_VEHICLE;
   actor.vehicleId = vehicleId;
   syncPartyRider(actor,vehicle);
   return true;
@@ -110,5 +156,6 @@ export function advancePartyBoarding(actor, vehicle, board, now, dt) {
 
 export function detachPartyRider(actor) {
   actor.inVehicle = false;
+  actor.mode = PLAYER_MODE.ON_FOOT;
   actor.vehicleId = actor.companionBoarding = null;
 }

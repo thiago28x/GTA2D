@@ -1,3 +1,5 @@
+import { poolSwimmerY } from "../shared/pool-depth.js";
+import { openPassengerSeat } from "../shared/rider-config.js";
 import { applyAmbientLifePose, clearAmbientLifePose } from "./ambient-life-pose.js";
 import { ambientPrecisionHands } from "../shared/ambient-life-activities.js";
 import { ambientTowelPose, nearestAmbientTowel } from "../shared/ambient-towel.js";
@@ -11,7 +13,7 @@ import { beachPedestrianLook } from "../npcs3d/presets.js";
 import { NpcAtlasCache } from "./npc-atlas-cache.js";
 import { activeCompanionEmote, companionEmote } from "./companion-emotes.js";
 import { fitCompanionSeat } from "../cars3d/passenger-seat.js";
-import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor, companionProfile, isRooflessCompanionCar } from "../shared/companions.js";
+import { COMPANION_PICKUP, companionBoardingPoint, companionPassengerDoor, companionProfile } from "../shared/companions.js";
 import { carReactionHeartProfile } from "../shared/night-workers.js";
 import { VEHICLE_STATE } from "../shared/protocol.js";
 import { createNameTag } from "./nametag.js";
@@ -38,7 +40,11 @@ const riderPoint = new THREE.Vector3();
 const passengerFits = new WeakMap();
 function passengerTransform(vehicle, outPoint = passengerPoint) {
   if (!passengerFits.has(vehicle)) {
-    passengerFits.set(vehicle, fitCompanionSeat(vehicle.carId, CAR_SPECS[vehicle.carId], vehicle.group.userData.carMeta));
+    const seat = openPassengerSeat(vehicle) ??
+      fitCompanionSeat(vehicle.carId, CAR_SPECS[vehicle.carId], vehicle.group.userData.carMeta);
+    // Enclosed service vehicles only need a target just inside the passenger door.
+    passengerFits.set(vehicle, seat ?? (vehicle.spec?.category==="emergency"
+      ? {x:0,y:.55,z:companionPassengerDoor(vehicle).side-.55} : null));
   }
   const seat = passengerFits.get(vehicle);
   if (!seat) return null;
@@ -46,7 +52,7 @@ function passengerTransform(vehicle, outPoint = passengerPoint) {
   // complete vehicle/door/wheel subtree first was redundant.
   if (vehicle.bodyGroup) vehicle.bodyGroup.localToWorld(outPoint.set(seat.x,seat.y,seat.z));
   else vehicle.group.localToWorld(outPoint.set(-seat.z,seat.y,seat.x));
-  return {position:outPoint,heading:vehicle.heading,pitch:-(vehicle.suspension?.pitch||0),roll:-(vehicle.suspension?.roll||0)};
+  return {position:outPoint,heading:vehicle.heading,tandem:seat.tandem,pitch:-(vehicle.suspension?.pitch||0)+(vehicle.wavePitch||0),roll:-(vehicle.suspension?.roll||0)+(vehicle.waveRoll||0)};
 }
 
 function aimPassengerDoor(vehicle, target) {
@@ -237,13 +243,16 @@ export class NpcRenderer {
       if (entry.fall && !npc.dead) clearNpcFall(entry);
       const vehicle = npc.inVehicle ? vehiclesById.get(npc.vehicleId) ?? null : null;
       const seated = vehicle && !overboardVehicleIds.has(vehicle.netId)
-        ? (npc.storyPassenger ? passengerTransform(vehicle)
-          : npc.companionId ? (isRooflessCompanionCar(vehicle) ? passengerTransform(vehicle) : null)
+        ? (npc.storyPassenger || npc.companionId ? (isSeatedOpenVehicle(vehicle) ? passengerTransform(vehicle) : null)
           : isSeatedOpenVehicle(vehicle) ? computeSeatedRiderWorldTransform(vehicle, riderPoint) : null)
         : null;
+      const swimming = npc.pose==="swim" || npc.pose==="swim_idle";
       const boardingVehicle = npc.companionBoarding && vehiclesById.get(npc.companionBoarding.vehicleId ?? npc.companionBoarding[0]);
       const boardingSeat = boardingVehicle && passengerTransform(boardingVehicle, boardingPassengerPoint);
-      if (!boardingSeat) entry.boardT = undefined;
+      if (entry.boardVehicle !== (boardingSeat ? boardingVehicle : undefined)) {
+        entry.boardT = undefined;
+        entry.boardVehicle = boardingSeat ? boardingVehicle : undefined;
+      }
       const visible = !npc.inVehicle || Boolean(seated) || Boolean(npc.ejection);
       entry.seated = Boolean(seated);
       entry.built.group.visible = visible;
@@ -265,7 +274,10 @@ export class NpcRenderer {
           entry.built.group.rotation.order = "YXZ";
           entry.built.group.rotation.set(seated.pitch, seated.heading, seated.roll);
           const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
-          entry.built.setPose(npc.companionId || npc.storyPassenger ? "sit_companion" : pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
+          const passenger = npc.companionId || npc.storyPassenger;
+          if (seated.tandem && pose) pose.tandemPassenger = true;
+          const state = passenger && !seated.tandem ? "sit_companion" : pose?.state || "sit_speedboat_idle";
+          entry.built.setPose(state,npc.animPhase || 0,pose || {});
         } else if (boardingSeat && !npc.dead) {
           // Keep the NPC visible while she ducks and moves in from the
           // passenger door. Predict only this brief cosmetic transition.
@@ -276,8 +288,10 @@ export class NpcRenderer {
           const slide = step*step*(3-2*step);
           const facing = Math.PI/2*(1-slide);
           const doorSpec = companionPassengerDoor(boardingVehicle);
-          const door = companionBoardingPoint(boardingVehicle,doorSpec);
-          const ground = surfaceHeight(door.x,door.z,this.map)+.04;
+          const watercraft = boardingVehicle.spec?.category==="watercraft";
+          const door = watercraft ? npc : companionBoardingPoint(boardingVehicle,doorSpec);
+          const ground = swimming ? poolSwimmerY(npc.x,npc.z,this.map) ?? -1.70
+            : surfaceHeight(door.x,door.z,this.map)+.04;
           const to = boardingSeat.position;
           entry.built.group.position.set(door.x+(to.x-door.x)*slide,ground+(to.y-ground)*slide,door.z+(to.z-door.z)*slide);
           entry.built.group.rotation.order = "YXZ";
@@ -287,10 +301,12 @@ export class NpcRenderer {
           // before it crosses the sill, but keep the door transition running.
           const side = doorSpec.side + ((door.x-to.x)*Math.cos(boardingVehicle.heading) +
             (to.z-door.z)*Math.sin(boardingVehicle.heading))*slide;
-          if (!npc.storyPassenger && !isRooflessCompanionCar(boardingVehicle) && side <= doorSpec.side-.22)
+          if (!isSeatedOpenVehicle(boardingVehicle) && side <= doorSpec.side-.22)
             entry.built.group.visible = false;
-          openingDoors.add(boardingVehicle);
-          aimPassengerDoor(boardingVehicle,t<.88?1:0);
+          if (!watercraft && !boardingSeat.tandem) {
+            openingDoors.add(boardingVehicle);
+            aimPassengerDoor(boardingVehicle,t<.88?1:0);
+          }
         } else if (npc.dead) {
           renderNpcFall(entry, npc, floor, now, newlySeen, isOnLandOrBridge(npc.x, npc.z, 0, this.map), this.map);
         } else if (npc.ejection?.variant === BOAT_OVERBOARD) {
@@ -303,7 +319,8 @@ export class NpcRenderer {
             if (p > 0 && p < 1) entry.built.group.position.y += 0.12 * 4 * p * (1 - p);
           }
         } else {
-          entry.built.group.position.set(npc.x, floor + NPC_FLOOR_OFFSET, npc.z);
+          entry.built.group.position.set(npc.x, swimming
+            ? poolSwimmerY(npc.x,npc.z,this.map) ?? -1.70 : floor + NPC_FLOOR_OFFSET, npc.z);
           entry.built.group.rotation.set(0, npc.heading, 0);
           if(benchPose&&(!entry.ambientBench||entry.ambientBench.map!==this.map)){
             const station=nearestAmbientBench(this.map,npc);
@@ -313,7 +330,7 @@ export class NpcRenderer {
           if(towelPose&&(!entry.ambientTowel||entry.ambientTowel.map!==this.map)){
             entry.ambientTowel={map:this.map,height:nearestAmbientTowel(this.map,npc)?.height};
           }else if(!towelPose&&entry.ambientTowel)entry.ambientTowel=null;
-          if ((npc.companionBusy && npc.pose!=="walk" || entry.worldSocialEmote) && activeCompanionEmote(entry.socialEmote,now,entry.built)) {
+          if (!swimming && (npc.companionBusy && npc.pose!=="walk" || entry.worldSocialEmote) && activeCompanionEmote(entry.socialEmote,now,entry.built)) {
             // The emote is private, transient and never overrides locomotion or a fall.
           } else {
             entry.worldSocialEmote = false;

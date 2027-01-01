@@ -151,3 +151,4 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Codex - aircraft exits, seaplane reboarding, helicopter wrecks and water sinking. Three room regressions passed. Owner visual review pending.
 - Codex polished 13 Poors exteriors. All built with finite geometry. Owner visual review pending. Concurrent map edits blocked pull and push.
 - Codex shared party follower and stairs. Stair and Luana tests pass. companion-flow bar entry fails at line 168 on baseline too. Owner visual review pending.
+- Codex party travel: swimming, mixed vehicle transfers, passenger doors and rider visibility. Three party-travel regressions passed. Owner visual review pending.

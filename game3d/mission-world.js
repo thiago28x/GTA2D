@@ -771,6 +771,12 @@ export class DocksideLoader {
     if (!van) return;
     const victim = chase?.bikers.find(b => b.id === chase.travisTarget && b.hp > 0);
     const shooting = !!victim && chase.phase === "chasing";
+    // Only the gunner leaning out of the window is visible after boarding.
+    if (!shooting && progress >= 1) {
+      actor.group.visible = false;
+      this.firing = false;
+      return;
+    }
     if (shooting && !this.pistol) {
       this.pistol = buildWeaponMesh("pistol");
       actor.parts.rightHandMount.add(this.pistol.group);

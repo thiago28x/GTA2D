@@ -1,5 +1,5 @@
-import { createPartyFollower, partyExitPoint, beginPartyBoarding, advancePartyBoarding, syncPartyRider, detachPartyRider } from  "../shared/party-follower.js";
-import { hasCompanionSeat } from "../shared/companions.js";
+import { createPartyFollower, partyWaterExit, partyExitPoint, beginPartyBoarding, advancePartyBoarding, syncPartyRider, detachPartyRider } from "../shared/party-follower.js";
+import { canCarryPartyMember } from "../shared/companions.js";
 import { canMoveTo } from "../shared/vehicle-physics.js";
 import { TRAVIS_CAR_MISSION } from "../shared/wake-up-broke.js";
 
@@ -13,10 +13,16 @@ export function createLuanaCompanion(bodies, entries, map, colliders) {
   const follower = createPartyFollower(body,map,()=>colliders,regroup);
 
   function exit(player) {
-    if (car) Object.assign(body,partyExitPoint(car,safe) ?? regroup(player));
+    if (car) Object.assign(body,player.isSwimming
+      ? partyWaterExit(car,player,colliders,map)
+      : partyExitPoint(car,safe,player) ?? regroup(player));
     car = board = null;
     detachPartyRider(body);
     follower.reset();
+    if (player.isSwimming) {
+      body.mode = "swim";
+      body.pose = "swim_idle";
+    } else body.pose = "idle";
   }
 
   function ride(vehicle,dt) {
@@ -25,11 +31,11 @@ export function createLuanaCompanion(bodies, entries, map, colliders) {
       follower.reset();
       board = beginPartyBoarding(body,car,0);
       // Restored story checkpoints may start across town.
-      elapsed = Math.hypot(body.x-car.x,body.z-car.z)>12 ? Infinity : 0;
+      const far = Math.hypot(body.x-car.x,body.z-car.z)>12;
+      elapsed = far ? (board.direct ? Infinity : board.walkMs) : 0;
     }
-    if (body.inVehicle) return syncPartyRider(body,car);
+    if (body.inVehicle) return syncPartyRider(body,car,dt);
     elapsed += dt*1000;
-    if (Math.abs(car.speed)>3) elapsed = Math.max(elapsed,board.walkMs);
     advancePartyBoarding(body,car,board,elapsed,dt);
   }
 
@@ -53,15 +59,14 @@ export function createLuanaCompanion(bodies, entries, map, colliders) {
         return;
       }
       if (!home) {
-        home = {x:body.x, z:body.z, heading:body.heading, pose:body.pose, floorY:body.floorY, elevY:body.elevY};
+        home = {x:body.x, z:body.z, heading:body.heading, pose:body.pose, mode:body.mode, floorY:body.floorY, elevY:body.elevY};
         body.floorY = null;
         body.storyPassenger = true;
       }
-      const vehicle = player.isInVehicle && !player.vehicle.damage?.exploded &&
-        hasCompanionSeat(player.vehicle.carId) ? player.vehicle : null;
+      const vehicle = player.isInVehicle && canCarryPartyMember(player.vehicle) ? player.vehicle : null;
       if (car && vehicle !== car) exit(player);
       if (vehicle) return ride(vehicle, dt);
-      if (player.isInVehicle) { body.pose = "idle"; return; }
+      if (player.isInVehicle) { body.pose = body.mode==="swim" ? "swim_idle" : "idle"; return; }
       follower.follow(player,dt);
     },
   };

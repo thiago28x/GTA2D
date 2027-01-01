@@ -1,10 +1,10 @@
-import { createPartyFollower, partyExitPoint, beginPartyBoarding, advancePartyBoarding, syncPartyRider, detachPartyRider } from "./party-follower.js";
+import { createPartyFollower, partyWaterExit, partyExitPoint, beginPartyBoarding, advancePartyBoarding, syncPartyRider, detachPartyRider } from "./party-follower.js";
 import {canTalk} from "./interior-life.js";
 import {INTERIOR_TYPES,isHomeInterior} from "./interiors.js";
 import {chooseDatePair,chooseDateDancePair,dateRoute,makeDateWalk,sampleDateWalk,insideWalkable,dateService,dateServingKind,dateIsFood} from "./date-venues.js";
 import {canMoveTo} from "./vehicle-physics.js";
 import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
-import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, followCompanionPoint} from "./companions.js";
+import {canCarryPartyMember, companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, followCompanionPoint} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,socialOutcome} from "./date-social.js";
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
@@ -73,17 +73,17 @@ export function createRoomCompanions(room) {
   };
   const vehicle = player => {
     const car = drivenCar(player);
-    return car?.state === VEHICLE_STATE.DRIVEN && !companionCarProblem(car,room.map) ? car : null;
+    return car?.state === VEHICLE_STATE.DRIVEN && canCarryPartyMember(car) ? car : null;
   };
   const safe = p => p && canMoveTo(p.x,p.z,room.colliderGrid.query(p.x,p.z,4),.40,.52,room.map);
-  const safeExit = car => partyExitPoint(car, p => {
-      if (!safe(p)) return false;
-      const blocked = room.vehicles.grid.queryRadius(p.x,p.z,3).some(id => {
-        const other = room.vehicles.get(id);
-        return other && other !== car && distance(other,p) < (other.spec?.radius ?? 1.45)+.4;
-      });
-      return !blocked;
-  });
+  const safeExit = (car,driver=null) => partyExitPoint(car, p => {
+    if (!safe(p)) return false;
+    const blocked = room.vehicles.grid.queryRadius(p.x,p.z,3).some(id => {
+      const other = room.vehicles.get(id);
+      return other && other !== car && distance(other,p) < (other.spec?.radius ?? 1.45)+.4;
+    });
+    return !blocked;
+  },driver);
 
   function availableSocial(player,s){
     if(!socialStages.has(s.stage) || s.car || s.npc.dead || missionOwnsAttention(player) ||
@@ -311,7 +311,6 @@ export function createRoomCompanions(room) {
     s.board=beginPartyBoarding(s.npc,car,now);
     s.npc.companionHidden=false;
     car.companionSeat=s.id;
-    s.npc.pose="walk";
     s.greetedAtBoard=Boolean(cue && reunion);
     return present(player,s,cue,null,{},reunion?{reunion}:undefined);
   }
@@ -330,6 +329,7 @@ export function createRoomCompanions(room) {
   function attemptDrop(player,s,leave=false) {
     const car = vehicle(player);
     if (!car || car !== s.car || Math.abs(car.speed) > MAX_DROP_SPEED) return present(player,s,"unsafe","unsafe");
+    if (car.altitude > 0) return present(player,s,"unsafe","unsafe");
     const p = safeExit(car);
     if (!p) return present(player,s,"unsafe","unsafe");
     const delta=recordRide(player,s);
@@ -554,9 +554,14 @@ export function createRoomCompanions(room) {
   function driverExit(player,car) {
     const s=sessions.get(player.id);
     if(!s || s.car!==car)return;
-    const p=safeExit(car) ?? streetPoint(player,player.heading);
-    if(!p && !s.invited) return release(player,s,{reason:"interrupted"});
-    return settleOutside(player,s,p,"following",null,recordRide(player,s));
+    const p=player.mode===PLAYER_MODE.SWIMMING
+      ? partyWaterExit(car,player,room.colliderGrid.query(car.x,car.z,12),room.map)
+      : safeExit(car,player) ?? streetPoint(player,player.heading);
+    settleOutside(player,s,p,"following",null,recordRide(player,s));
+    if (player.mode===PLAYER_MODE.SWIMMING) {
+      s.npc.mode=PLAYER_MODE.SWIMMING;
+      s.npc.pose="swim_idle";
+    }
   }
 
   async function order(player,s,visit,itemId) {
@@ -830,7 +835,7 @@ export function createRoomCompanions(room) {
         continue;
       }
       if (s.waitingForStoryPassenger && !p.interior) {
-        const point = streetPoint(p,p.heading);
+        const point = p.mode===PLAYER_MODE.SWIMMING ? {x:p.x,z:p.z} : streetPoint(p,p.heading);
         if (!point) continue;
         delete s.waitingForStoryPassenger;
         settleOutside(p,s,point);
@@ -846,7 +851,7 @@ export function createRoomCompanions(room) {
           if(moved)present(p,s);
         }
       }
-      if(s.npc.dead || p.pendingRespawn || p.storyFreeze || (!s.invited && p.mode===PLAYER_MODE.SWIMMING)){
+      if(s.npc.dead || p.pendingRespawn || p.storyFreeze){
         release(p,s,{reason:"interrupted",quiet:false});continue;
       }
       if(s.home){
@@ -944,23 +949,27 @@ export function createRoomCompanions(room) {
           continue;
         }
         const car=vehicle(p);
-        // Recover after a garage exit, swim, or unsupported vehicle. Wait for
-        // dry ground or a stopped, compatible cabin before rejoining.
-        if(s.invited && (s.npc.companionHidden || car && distance(s.npc,car)>COMPANION_PICKUP.radius)){
-          const point=car && !car.companionSeat && Math.abs(car.speed)<=MAX_DROP_SPEED
-            ? safeExit(car) : p.mode===PLAYER_MODE.ON_FOOT ? streetPoint(p,p.heading) : null;
-          if(point){Object.assign(s.npc,point);s.npc.companionHidden=false;}
-          else if(s.npc.companionHidden)continue;
-        }
-        if(car && !car.companionSeat && distance(car,s.npc)<=COMPANION_PICKUP.radius &&
-          Math.abs(car.speed)<=COMPANION_PICKUP.maxPickupSpeed){
+        // An established party stays together through transfers, even when
+        // the driver pulls away before the next simulation tick.
+        if(car && !car.companionSeat){
+          if(s.npc.companionHidden || distance(s.npc,car)>COMPANION_PICKUP.radius){
+            const point=safeExit(car) ?? {x:car.x,z:car.z};
+            Object.assign(s.npc,point);
+          }
           beginBoard(p,s,car,now);continue;
         }
+        if(s.npc.companionHidden && p.mode!==PLAYER_MODE.IN_VEHICLE){
+          if(p.animState==="falling")continue;
+          const point=p.mode===PLAYER_MODE.SWIMMING ? {x:p.x,z:p.z} : streetPoint(p,p.heading);
+          if(!point)continue;
+          Object.assign(s.npc,point);
+          s.npc.companionHidden=false;
+        }
         if(p.mode===PLAYER_MODE.IN_VEHICLE){
-          if(s.stage!=="waiting"){s.stage="waiting";s.autoWait=true;s.npc.pose="idle";present(p,s);}
+          if(s.stage!=="waiting"){s.stage="waiting";s.autoWait=true;s.npc.pose=s.npc.mode===PLAYER_MODE.SWIMMING?"swim_idle":"idle";present(p,s);}
           continue;
         }
-        if(p.mode===PLAYER_MODE.ON_FOOT){
+        if(p.mode===PLAYER_MODE.ON_FOOT || p.mode===PLAYER_MODE.SWIMMING){
           if(s.autoWait){s.autoWait=false;s.stage="following";present(p,s);}
           s.follower ??= createPartyFollower(s.npc, room.map,
             (x,z)=>room.colliderGrid.query(x,z,4), leader=>streetPoint(leader,leader.heading));
@@ -970,8 +979,8 @@ export function createRoomCompanions(room) {
       }
       const car=vehicle(p);
       if(car!==s.car || room.vehicles.get(s.car.netId)!==s.car){
-        if(s.invited)settleOutside(p,s,p.mode===PLAYER_MODE.ON_FOOT?streetPoint(p,p.heading):null);
-        else release(p,s,{reason:"interrupted"});
+        if (p.mode===PLAYER_MODE.SWIMMING) driverExit(p,s.car);
+        else settleOutside(p,s,p.mode===PLAYER_MODE.ON_FOOT?streetPoint(p,p.heading):null);
         continue;
       }
       const n=s.npc;
@@ -985,7 +994,7 @@ export function createRoomCompanions(room) {
         present(p,s,s.greetedAtBoard?null:"riding");
         continue;
       }
-      syncPartyRider(n,car);n.pose="sit_speedboat_idle";
+      syncPartyRider(n,car,dt);n.pose="sit_speedboat_idle";
       s.distance+=Math.min(distance(s.last,car),1.5);
       s.last={x:car.x,z:car.z};
       if(now>=s.nextReaction){
