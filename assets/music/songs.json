@@ -765,6 +765,268 @@
       ],
       "verdict": null,
       "notes": "Venue track: full inside, spatial/muffled near door. AAC 96kbps for lazy load."
+    },
+    {
+      "title": "Mangrove Morning",
+      "slot": "region:mangrove-bay-2:day",
+      "file": "regions/mangrove-bay/mangrove-morning.m4a",
+      "duration": "2:23",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Mangrove Morning\": sunny swamp boardwalk chill, 82 BPM, only four musical elements: fingerpicked acoustic guitar, soft marimba, warm upright bass, and gentle brushed drums with distant frogs and water texture. Sparse arrangement, few instruments, lots of space, happy morning fishing off a muddy dock, instrumental, seamless background loop, calm and unobtrusive, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 82,
+      "energy": 1,
+      "vibe": [
+        "swamp",
+        "boardwalk",
+        "chill"
+      ],
+      "scenarios": [
+        "chill"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Boardwalk Pickup",
+      "slot": "region:mangrove-bay-2:day",
+      "file": "regions/mangrove-bay/boardwalk-pickup.m4a",
+      "duration": "2:11",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Boardwalk Pickup\": swamp funk cruise, 104 BPM, only four musical elements: muted funk guitar chops, bouncy electric bass, tight drums with handclaps, and a cheerful harmonica riff. Sparse arrangement, few instruments, lots of space, driving a beat-up pickup past boardwalk shacks, instrumental, seamless background loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 104,
+      "energy": 2,
+      "vibe": [
+        "swamp-funk",
+        "pickup",
+        "harmonica"
+      ],
+      "scenarios": [
+        "cruise"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Muddy Dock Funk",
+      "slot": "region:mangrove-bay-2:day",
+      "file": "regions/mangrove-bay/muddy-dock-funk.m4a",
+      "duration": "2:35",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Muddy Dock Funk\": upbeat bayou funk, 118 BPM, only four musical elements: slap bassline, funky drum groove, wah guitar chops, and bright organ stabs. Sparse arrangement, few instruments, lots of space, busy happy fishing dock at noon, danceable, instrumental, seamless background loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 118,
+      "energy": 3,
+      "vibe": [
+        "bayou-funk",
+        "dock",
+        "danceable"
+      ],
+      "scenarios": [
+        "groove"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Firefly Bayou",
+      "slot": "region:mangrove-bay-2:night",
+      "file": "regions/mangrove-bay/firefly-bayou.m4a",
+      "duration": "2:35",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Firefly Bayou\": warm bayou night chill, 78 BPM, only four musical elements: soft Rhodes chords, fretless bass, sparse rimshot groove, and crickets with gentle water texture. Sparse arrangement, few instruments, lots of space, fireflies over still mangrove water, cozy and happy, instrumental, seamless background loop, calm and unobtrusive, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 78,
+      "energy": 1,
+      "vibe": [
+        "bayou",
+        "fireflies",
+        "chill"
+      ],
+      "scenarios": [
+        "chill"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Dock Row Lanterns",
+      "slot": "region:mangrove-bay-2:night",
+      "file": "regions/mangrove-bay/dock-row-lanterns.m4a",
+      "duration": "2:15",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Dock Row Lanterns\": joyful zydeco night groove, 96 BPM, only four musical elements: cheerful accordion riff, walking bassline, shuffle drums, and acoustic guitar chops. Sparse arrangement, few instruments, lots of space, lantern-lit dock row party at night, danceable, instrumental, seamless background loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 96,
+      "energy": 3,
+      "vibe": [
+        "zydeco",
+        "lanterns",
+        "danceable"
+      ],
+      "scenarios": [
+        "cruise"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Swamp Pursuit",
+      "slot": "region:mangrove-bay-2:heat",
+      "file": "regions/mangrove-bay/swamp-pursuit.m4a",
+      "duration": "4:16",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Swamp Pursuit\": jungle drum and bass police chase through the swamp, 150 BPM, only four musical elements: driving sub bass, chopped breakbeats, a tense banjo riff, and distant frog and water texture. Sparse arrangement, few instruments, lots of space, urgent but fun muddy dock pursuit, instrumental, seamless background loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 150,
+      "energy": 5,
+      "vibe": [
+        "jungle-dnb",
+        "banjo",
+        "chase"
+      ],
+      "scenarios": [
+        "heat"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Dry Dock Coffee",
+      "slot": "region:rust-harbor-3:day",
+      "file": "regions/rust-harbor/dry-dock-coffee.m4a",
+      "duration": "3:19",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Dry Dock Coffee\": lo-fi industrial morning chill, 88 BPM, only four musical elements: warm Rhodes chords, muted electric bass, soft lo-fi drums, and distant harbor crane and seagull texture. Sparse arrangement, few instruments, lots of space, coffee on a dry dock at sunrise, happy and calm, instrumental, seamless background loop, unobtrusive, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 88,
+      "energy": 1,
+      "vibe": [
+        "lo-fi",
+        "industrial",
+        "chill"
+      ],
+      "scenarios": [
+        "chill"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Container Yard Cruise",
+      "slot": "region:rust-harbor-3:day",
+      "file": "regions/rust-harbor/container-yard-cruise.m4a",
+      "duration": "3:00",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Container Yard Cruise\": industrial funk cruise, 108 BPM, only four musical elements: slap bassline, tight drum groove, chorus guitar chops, and metallic container percussion. Sparse arrangement, few instruments, lots of space, cruising between colorful shipping containers, instrumental, seamless background loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 108,
+      "energy": 2,
+      "vibe": [
+        "industrial-funk",
+        "containers"
+      ],
+      "scenarios": [
+        "cruise"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Muscle Car Avenue",
+      "slot": "region:rust-harbor-3:day",
+      "file": "regions/rust-harbor/muscle-car-avenue.m4a",
+      "duration": "2:28",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Muscle Car Avenue\": surf rockabilly driving groove, 124 BPM, only four musical elements: twangy surf guitar riff, driving upright bass, punchy drums, and handclaps. Sparse arrangement, few instruments, lots of space, heavy muscle cars cruising a harbor avenue, danceable and happy, instrumental, seamless background loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 124,
+      "energy": 3,
+      "vibe": [
+        "surf",
+        "rockabilly",
+        "muscle-cars"
+      ],
+      "scenarios": [
+        "groove"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Harbor Fog Lanterns",
+      "slot": "region:rust-harbor-3:night",
+      "file": "regions/rust-harbor/harbor-fog-lanterns.m4a",
+      "duration": "2:28",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Harbor Fog Lanterns\": warm harbor night ambient, 80 BPM, only four musical elements: Juno synth pads, fretless bassline, sparse rimshot groove, and a distant soft foghorn with ocean texture. Sparse arrangement, few instruments, lots of space, lanterns glowing through harbor fog, cozy and happy, instrumental, seamless background loop, calm and unobtrusive, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 80,
+      "energy": 1,
+      "vibe": [
+        "harbor",
+        "fog",
+        "ambient"
+      ],
+      "scenarios": [
+        "chill"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Electric Avenue Nights",
+      "slot": "region:rust-harbor-3:night",
+      "file": "regions/rust-harbor/electric-avenue-nights.m4a",
+      "duration": "3:10",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Electric Avenue Nights\": electro funk night cruise, 112 BPM, only four musical elements: funky synth bassline, LinnDrum groove, chorus guitar chops, and warm synth pads. Sparse arrangement, few instruments, lots of space, neon industrial avenue at night, danceable, instrumental, seamless background loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 112,
+      "energy": 3,
+      "vibe": [
+        "electro-funk",
+        "neon",
+        "industrial"
+      ],
+      "scenarios": [
+        "cruise"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
+    },
+    {
+      "title": "Rust Harbor Chase",
+      "slot": "region:rust-harbor-3:heat",
+      "file": "regions/rust-harbor/rust-harbor-chase.m4a",
+      "duration": "2:06",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Rust Harbor Chase\": industrial drum and bass police chase, 156 BPM, only four musical elements: distorted driving bass, fast chopped breakbeats, metallic synth stabs, and distant harbor siren texture kept very quiet. Sparse arrangement, few instruments, lots of space, urgent container yard pursuit, instrumental, seamless background loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 156,
+      "energy": 5,
+      "vibe": [
+        "industrial-dnb",
+        "chase"
+      ],
+      "scenarios": [
+        "heat"
+      ],
+      "verdict": null,
+      "notes": "Map identity track. AAC 96kbps lazy load."
     }
   ],
   "verdictScale": "good | ok | bad | null (not rated yet). notes: free text, e.g. 'instruments clash', 'too busy', 'perfect loop'.",

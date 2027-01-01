@@ -7283,6 +7283,7 @@ function tick(now) {
     wantedStars: policeView.wantedStars,
     vehicleSpeed: player.isInVehicle && player.vehicle ? player.vehicle.speed : 0,
     nearCollectible: Boolean(nearbyCollectingPickup()),
+    regionId: activeRegionId,
     swimming: Boolean(player.isSwimming),
   });
   worldVehicles.updateCloseups(dt, player, activeVehicle,

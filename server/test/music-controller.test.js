@@ -384,3 +384,14 @@ test("collecting fruit switches outdoor music to the chill pool", () => {
   expect(f.music.scenario).toBe("chill");
   expect(f.caption.value).toBe("Foggy Boulevard");
 });
+
+test("map 2 and map 3 use their own region music pools", () => {
+  const mangrove = setup({ tracks: undefined });
+  mangrove.music.unlock(0.55, undefined, false, { regionId: "mangrove-bay-2" });
+  expect(mangrove.caption.value).toBe("Mangrove Morning");
+  mangrove.music.update(0.55, undefined, 1000, false, { regionId: "mangrove-bay-2", wantedStars: 4 });
+  expect(mangrove.caption.value).toBe("Swamp Pursuit");
+  const rust = setup({ tracks: undefined });
+  rust.music.unlock(0.95, undefined, false, { regionId: "rust-harbor-3", nearCollectible: true });
+  expect(rust.caption.value).toBe("Harbor Fog Lanterns");
+});

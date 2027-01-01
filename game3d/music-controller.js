@@ -190,6 +190,56 @@ const MUSIC_TRACKS = {
   ],
 };
 
+// Per-map identity pools. A region pool replaces the default outdoor pool
+// for that period; scenario energy still steers inside the pool.
+const REGION_TRACKS = {
+  "mangrove-bay-2": {
+    morning: [{ id: "mangrove-morning", title: "Mangrove Morning", energy: 1,
+      src: new URL("../assets/music/regions/mangrove-bay/mangrove-morning.m4a", import.meta.url).href }],
+    day: [
+      { id: "mangrove-morning", title: "Mangrove Morning", energy: 1,
+        src: new URL("../assets/music/regions/mangrove-bay/mangrove-morning.m4a", import.meta.url).href },
+      { id: "mangrove-boardwalk-pickup", title: "Boardwalk Pickup", energy: 2,
+        src: new URL("../assets/music/regions/mangrove-bay/boardwalk-pickup.m4a", import.meta.url).href },
+      { id: "mangrove-muddy-dock-funk", title: "Muddy Dock Funk", energy: 3,
+        src: new URL("../assets/music/regions/mangrove-bay/muddy-dock-funk.m4a", import.meta.url).href },
+      { id: "mangrove-swamp-pursuit", title: "Swamp Pursuit", energy: 5,
+        src: new URL("../assets/music/regions/mangrove-bay/swamp-pursuit.m4a", import.meta.url).href },
+    ],
+    night: [
+      { id: "mangrove-firefly-bayou", title: "Firefly Bayou", energy: 1,
+        src: new URL("../assets/music/regions/mangrove-bay/firefly-bayou.m4a", import.meta.url).href },
+      { id: "mangrove-dock-row-lanterns", title: "Dock Row Lanterns", energy: 3,
+        src: new URL("../assets/music/regions/mangrove-bay/dock-row-lanterns.m4a", import.meta.url).href },
+      { id: "mangrove-swamp-pursuit", title: "Swamp Pursuit", energy: 5,
+        src: new URL("../assets/music/regions/mangrove-bay/swamp-pursuit.m4a", import.meta.url).href },
+    ],
+  },
+  "rust-harbor-3": {
+    morning: [{ id: "rust-dry-dock-coffee", title: "Dry Dock Coffee", energy: 1,
+      src: new URL("../assets/music/regions/rust-harbor/dry-dock-coffee.m4a", import.meta.url).href }],
+    day: [
+      { id: "rust-dry-dock-coffee", title: "Dry Dock Coffee", energy: 1,
+        src: new URL("../assets/music/regions/rust-harbor/dry-dock-coffee.m4a", import.meta.url).href },
+      { id: "rust-container-yard-cruise", title: "Container Yard Cruise", energy: 2,
+        src: new URL("../assets/music/regions/rust-harbor/container-yard-cruise.m4a", import.meta.url).href },
+      { id: "rust-muscle-car-avenue", title: "Muscle Car Avenue", energy: 3,
+        src: new URL("../assets/music/regions/rust-harbor/muscle-car-avenue.m4a", import.meta.url).href },
+      { id: "rust-harbor-chase", title: "Rust Harbor Chase", energy: 5,
+        src: new URL("../assets/music/regions/rust-harbor/rust-harbor-chase.m4a", import.meta.url).href },
+    ],
+    night: [
+      { id: "rust-harbor-fog-lanterns", title: "Harbor Fog Lanterns", energy: 1,
+        src: new URL("../assets/music/regions/rust-harbor/harbor-fog-lanterns.m4a", import.meta.url).href },
+      { id: "rust-electric-avenue-nights", title: "Electric Avenue Nights", energy: 3,
+        src: new URL("../assets/music/regions/rust-harbor/electric-avenue-nights.m4a", import.meta.url).href },
+      { id: "rust-harbor-chase", title: "Rust Harbor Chase", energy: 5,
+        src: new URL("../assets/music/regions/rust-harbor/rust-harbor-chase.m4a", import.meta.url).href },
+    ],
+  },
+};
+MUSIC_TRACKS.regions = REGION_TRACKS;
+
 // Scenario energy per outdoor track (catalog + prompts: assets/music/songs.json).
 // chill 1-2: fruit/beach/islet. cruise: default. groove/tension 3-4: fast
 // driving, wanted 1-2. heat 4+: wanted 3+, shooting, full chase.
@@ -334,8 +384,9 @@ export function createMusicController({
     } else {
       const nextPeriod = outdoorPeriod(time);
       const activeScenario = resolveScenario(context, timestamp);
-      const choices = scenarioPool(tracks[nextPeriod], activeScenario);
-      const key = `${nextPeriod}:${activeScenario}`;
+      const regionPool = tracks.regions?.[context.regionId]?.[nextPeriod];
+      const choices = scenarioPool(regionPool?.length ? regionPool : tracks[nextPeriod], activeScenario);
+      const key = `${context.regionId ?? "default"}:${nextPeriod}:${activeScenario}`;
       if (station !== `outdoor:${key}`) {
         if (heard.has(key)) indexes[key] = ((indexes[key] ?? 0) + 1) % choices.length;
         heard.add(key);
