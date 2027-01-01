@@ -169,7 +169,7 @@ test("only Jake's car can be repainted and handed off; Redban's offer survives t
     expect(initial.missions.offer).toBeNull();
     action("finish_intro", WAKE_UP_BROKE);
     const take = (await getStep(0)).objective;
-    expect(take).toMatchObject({ vehicleModel: WAKE_CAR_ID });
+    expect(take).toMatchObject({ mode: "foot", kind: "reach_zone" });
     const yellow = vehicle(WAKE_CAR_ID);
     const id = yellow.netId;
     expect(yellow.colorHex).toBe(WAKE_CAR_PAINT);

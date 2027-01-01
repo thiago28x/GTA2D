@@ -1,5 +1,6 @@
 // Vice Key mission text source pairs. Match original copy, not translated titles or IDs.
 export const VICE_KEY_MISSION_COPY = [
+  ["Walk with Luana to Jake's blue stilt house.", "Vá a pé com Luana até a casa azul do Jake.", "Ve a pie con Luana a la casa azul de Jake.", "Vai a piedi con Luana alla casa blu di Jake."],
   ["Missions", "Missões", "Misiones", "Missioni"],
   ["Current mission", "Missão atual", "Misión actual", "Missione attuale"],
   ["Drop Mrs. Alvarez at the Seagrape Diner", "Deixe a Sra. Alvarez no Seagrape Diner", "Deja a la señora Alvarez en Seagrape Diner", "Lascia la signora Alvarez al Seagrape Diner"],

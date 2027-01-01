@@ -1,5 +1,7 @@
 # Turbo Vice performance decisions (living log)
 
+Wake Up Broke companion (2027-01-01). Reuse Luana's existing named body and pause its patrol during the job. One articulated passenger remains visible in the closed cabin. Follow collision probes only run while walking and chatter checks are throttled. Lifecycle tested, hardware frame cost and appearance unmeasured.
+
 Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.
 
 Printed shirts, 2026-12-31. Tropical torso faces use twice the texel resolution per axis and a shared 12x14 sleeve print per palette. This increases atlas memory for printed shirts. Materials remain cached without extra geometry or per-frame painting. Sleeve reuse checked. Hardware timing and visual review pending.

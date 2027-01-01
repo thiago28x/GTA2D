@@ -73,6 +73,7 @@ import { createDocksidePhone } from "./dockside-phone.js";
 import { createCharacterInteraction } from "./character-interaction.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
 import { updateNamedNpcRoutines } from "./named-npc-routine.js";
+import { createLuanaCompanion } from "./luana-companion.js";
 import { atFoam, foamLocations, FOAM_PRICE } from "../shared/sudden-foam.js";
 import { isRoadMissionCar } from "../shared/missions.js";
 import { resprayGarage } from "../shared/pay-n-spray-location.js";
@@ -152,6 +153,7 @@ import { createFriendsPanel } from "./friends.js";
 import { createPlayerInteractionsUI, statRows } from "./player-interactions.js";
 import { createNpcChat } from "./npc-chat.js";
 import { createWorldSpeech, NPC_SPEECH_PRIMARY_RADIUS } from "./world-speech.js";
+import { createLuanaCarBanter } from "./luana-car-banter.js";
 import { createShopMenu } from "./shop-menu.js";
 import { shopForAnchor } from "../shared/items-catalog.js";
 import { createNpcPortraits } from "./npc-portraits.js";
@@ -2083,6 +2085,7 @@ const namedNpcBodies = namedNpcs()
   })
   .filter(Boolean);
 const namedNpcTags = new Map();
+const luanaCompanion = createLuanaCompanion(namedNpcBodies, npcRenderer.entries, regionMap, world.colliders);
 let lastIntroAck = -Infinity;
 const wakeIntro = wakeLayout ? createWakeIntro({
   renderer, layout: wakeLayout, map: regionMap, actors: namedNpcBodies, playerGroup: player.group,
@@ -2112,6 +2115,7 @@ const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
 }) : null;
 
 function syncNamedNpcs(now, dt = 0) {
+  luanaCompanion.update(missionState?.run, player, dt, wakeIntro?.playing || waitingForSpawn || interiorState);
   // Hide a named body while that NPC is the active mission passenger, so
   // Marta never stands at her trailer and rides in your cab at once.
   const passengerId = missionState?.run?.objective?.passenger?.npcId;
@@ -2126,7 +2130,7 @@ function syncNamedNpcs(now, dt = 0) {
     regionMap,
     pauseAll: Boolean(wakeIntro?.playing || interiorState || npcUi?.storyOpen),
   });
-  for (const body of bodies) body.animPhase = now / 1000;
+  for (const body of bodies) if (!body.storyPassenger) body.animPhase = now / 1000;
   const scenery = (interiorState || wakeIntro?.playing || travisCinematics?.hidesTravis)
     ? [] : waterfrontActivity(player.x, player.z, now);
   npcRenderer.sync(
@@ -2146,7 +2150,7 @@ function nearestNamedNpc(maxDist = 4) {
     ? (objective.interaction?.speaker?.npcId ?? objective.interaction?.npcId
       ?? missionState?.catalog?.find(m=>m.id===missionState?.run?.missionId)?.giver?.npcId) : null;
   for (const body of namedNpcBodies) {
-    if (body.npcId===missionActorId || (targetId && body.npcId !== targetId)) continue;
+    if (body.storyPassenger || body.npcId===missionActorId || (targetId && body.npcId !== targetId)) continue;
     const dist = Math.hypot(player.x - body.x, player.z - body.z);
     if (dist <= maxDist && (!best || dist < best.dist)) best = { ...body, dist };
   }
@@ -2168,6 +2172,9 @@ function companionVoiceCue(cue) {
 const worldSpeech = createWorldSpeech({
   npcChat, translate:t,
   resolveSpeaker(kind, message) {
+    if (kind === "companion" && message.kind === "luana_car")
+      return missionState?.run?.missionId === TRAVIS_CAR_MISSION && missionState.run.status === "active"
+        ? luanaCompanion.speaker : null;
     if(kind==="companion" && message.actorId){
       if(message.visitId!==interiorState?.visitId)return null;
       const entry=interiorWorld?.people?.actors.find(a=>a.actor.id===message.actorId && a.actor.companion);
@@ -2189,6 +2196,7 @@ const worldSpeech = createWorldSpeech({
       npcId:message.npcId, presetId:message.presetId },distance);
   },
 });
+const luanaCarBanter = createLuanaCarBanter(worldSpeech);
 const standMenu = createShopMenu({
   onBuy: (anchorId, itemId) => net.sendShopBuy(anchorId, itemId, crypto.randomUUID()),
 });
@@ -2647,6 +2655,8 @@ function applyMissionState(state, notify = false) {
     docksideLoader?.update(null);
   }
   const currentId = state?.run?.missionId;
+  if (currentId !== TRAVIS_CAR_MISSION || state.run.status !== "active" || state.playtestJump !== missionState?.playtestJump)
+    luanaCarBanter.reset();
   if (notify && state?.run?.status === "succeeded" && window.TurboAttribution) {
     window.TurboAttribution.trackMetaOnce("vk_meta_activated", "Activated", {}, true);
   }
@@ -7298,13 +7308,18 @@ function tick(now) {
         }
       }
     }
-    worldSpeech.update(renderer.camera,player,{
-      enabled:(!interiorState || Boolean(interiorState.cast)) && !pendingInteriorDoor && !pendingInteriorExit &&
-        settingsOverlay.hidden && !islandMap.open && renderer.mode!=="overview" && !cinematic &&
+    const luanaMission = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active" && !interiorState;
+    const luanaHandoff = luanaMission && missionState.travisScene?.phase === "travis_enter";
+    const speechEnabled = (!interiorState || Boolean(interiorState.cast)) && !pendingInteriorDoor && !pendingInteriorExit &&
+        settingsOverlay.hidden && !islandMap.open && renderer.mode!=="overview" && (!cinematic || luanaHandoff) &&
         !paintGarage?.active && !shopMenu.open && !homeMenuOpen() && !standMenu.open && !docksidePhone.isOpen &&
-        (!isTouchDevice || (touchOwner !== "overlay" && touchOwner !== "choice" && touchOwner !== "cinematic")),
+        (!isTouchDevice || (touchOwner !== "overlay" && touchOwner !== "choice" && (touchOwner !== "cinematic" || luanaHandoff)));
+    if (luanaMission && speechEnabled && !npcUi.dialogueOpen && !npcUi.storyOpen)
+      luanaCarBanter.update(now, run, player, luanaCompanion, GAME_LANGUAGE);
+    worldSpeech.update(renderer.camera,player,{
+      enabled:speechEnabled,
       allowNpc:!interiorState && !missionBlocksSocialMessages() && !companionUi.hasParty,
-      allowCompanion:!missionBlocksSocialMessages() && companionUi.hasParty,
+      allowCompanion:luanaMission || (!missionBlocksSocialMessages() && companionUi.hasParty),
       blockPrimary:npcUi.dialogueOpen || npcUi.storyOpen,
       blockAmbient:!routeChevron.el.hidden,
       primaryAmbient: !isTouchDevice,

@@ -42,6 +42,7 @@ export function resolveNavigationObjective({
   if (!objective) return null;
   if (run.missionId === TRAVIS_CAR_MISSION && run.status === "active" && !travisScene) {
     if (run.stepIndex === 0) {
+      if (objective.mode === "foot") return objective;
       if (storyCar && Number.isFinite(storyCar.x) && Number.isFinite(storyCar.z)) {
         return { ...objective, x: storyCar.x, z: storyCar.z, radius: objective.radius ?? 8, kind: "take_car" };
       }

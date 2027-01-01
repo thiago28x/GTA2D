@@ -86,6 +86,35 @@ export function companionBoardingPath(npc, car) {
   return {segments,length,walkMs,door:route.at(-1)};
 }
 
+const FOLLOW_GAP = 1.65;
+export function followCompanionPoint(actor,target,dt,canStand,catchUp=null) {
+  const dx=target.x-actor.x,dz=target.z-actor.z,d=Math.hypot(dx,dz);
+  if(d<=FOLLOW_GAP)return false;
+  if(d>12 && catchUp){Object.assign(actor,catchUp);return true;}
+  const h=Math.atan2(dx,dz), stride=Math.min(d-FOLLOW_GAP,dt*(d>5?5.1:2.9));
+  for(const off of [0,.48,-.48,.95,-.95,1.5,-1.5]){
+    const heading=h+off;
+    const next={x:actor.x+Math.sin(heading)*stride,z:actor.z+Math.cos(heading)*stride};
+    if(canStand(next)){Object.assign(actor,next,{heading});return true;}
+  }
+  return false;
+}
+
+export function walkCompanionToDoor(n,car,b,elapsed,dt) {
+  const progress=Math.max(0,elapsed/b.walkMs)*b.length;
+  let i=b.segments.findIndex(seg=>seg.span>0 && progress<seg.start+seg.span);
+  if(i<0)i=b.segments.length-1;
+  const leg=b.segments[i];
+  const from=i===0?b.start:companionBoardingPoint(car,b.segments[i-1].to);
+  const to=companionBoardingPoint(car,leg.to);
+  const t=leg.span>0?Math.min(1,(progress-leg.start)/leg.span):1;
+  const x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;
+  n.animPhase+=Math.min(5*dt,Math.hypot(n.x-x,n.z-z))*5.3;
+  n.x=x;n.z=z;
+  if(leg.span>0)n.heading=Math.atan2(to.x-from.x,to.z-from.z);
+  n.pose="walk";
+}
+
 // Drop-off still needs a safe position, but can use either side or the rear.
 export function* companionExitPoints(car) {
   const sin = Math.sin(car.heading), cos = Math.cos(car.heading);

@@ -112,7 +112,7 @@ export function updateNamedNpcRoutines(bodies, dt, { regionMap, pauseAll = false
   if (!dt || dt <= 0) return;
 
   for (const body of bodies) {
-    if (!ROUTINE_NPCS.has(body.npcId)) continue;
+    if (body.storyPassenger || !ROUTINE_NPCS.has(body.npcId)) continue;
 
     if (!body._routine) {
       body._routine = initRoutineState(body, regionMap);

@@ -210,7 +210,7 @@ export class NpcRenderer {
       let entry = this.entries.get(npc.id);
       const benchPose=outdoorVisible&&ambientBenchPose(npc.pose);
       const preciseHands=outdoorVisible&&ambientPrecisionHands(npc.pose);
-      const articulated = Boolean(benchPose||preciseHands||npc.dance||npc.companionBusy||(npc.companionId&&npc.inVehicle));
+      const articulated = Boolean(benchPose||preciseHands||npc.dance||npc.companionBusy||npc.storyPassenger||(npc.companionId&&npc.inVehicle));
       const outfitId=npc.companionBusy?readyOutfit(npc.outfitId):null;
       const newlySeen = !entry || entry.presetId !== npc.presetId || entry.outfitId!==outfitId;
       if (newlySeen || entry.articulated !== articulated) {
@@ -237,7 +237,8 @@ export class NpcRenderer {
       if (entry.fall && !npc.dead) clearNpcFall(entry);
       const vehicle = npc.inVehicle ? vehiclesById.get(npc.vehicleId) ?? null : null;
       const seated = vehicle && !overboardVehicleIds.has(vehicle.netId)
-        ? (npc.companionId ? (isRooflessCompanionCar(vehicle) ? passengerTransform(vehicle) : null)
+        ? (npc.storyPassenger ? passengerTransform(vehicle)
+          : npc.companionId ? (isRooflessCompanionCar(vehicle) ? passengerTransform(vehicle) : null)
           : isSeatedOpenVehicle(vehicle) ? computeSeatedRiderWorldTransform(vehicle, riderPoint) : null)
         : null;
       const boardingVehicle = npc.companionBoarding && vehiclesById.get(npc.companionBoarding[0]);
@@ -264,7 +265,7 @@ export class NpcRenderer {
           entry.built.group.rotation.order = "YXZ";
           entry.built.group.rotation.set(seated.pitch, seated.heading, seated.roll);
           const pose = getSeatedRiderPose(vehicle, vehicle.speed || 0, vehicle.suspension?.steerVisual || 0);
-          entry.built.setPose(npc.companionId ? "sit_companion" : pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
+          entry.built.setPose(npc.companionId || npc.storyPassenger ? "sit_companion" : pose?.state || "sit_speedboat_idle", npc.animPhase || 0, pose || {});
         } else if (boardingSeat && !npc.dead) {
           // Keep the NPC visible while she ducks and moves in from the
           // passenger door. Predict only this brief cosmetic transition.
@@ -286,7 +287,7 @@ export class NpcRenderer {
           // before it crosses the sill, but keep the door transition running.
           const side = doorSpec.side + ((door.x-to.x)*Math.cos(boardingVehicle.heading) +
             (to.z-door.z)*Math.sin(boardingVehicle.heading))*slide;
-          if (!isRooflessCompanionCar(boardingVehicle) && side <= doorSpec.side-.22)
+          if (!npc.storyPassenger && !isRooflessCompanionCar(boardingVehicle) && side <= doorSpec.side-.22)
             entry.built.group.visible = false;
           openingDoors.add(boardingVehicle);
           aimPassengerDoor(boardingVehicle,t<.88?1:0);

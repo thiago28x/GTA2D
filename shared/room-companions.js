@@ -3,7 +3,7 @@ import {INTERIOR_TYPES,isHomeInterior} from "./interiors.js";
 import {chooseDatePair,chooseDateDancePair,dateRoute,makeDateWalk,sampleDateWalk,insideWalkable,dateService,dateServingKind,dateIsFood} from "./date-venues.js";
 import {canMoveTo} from "./vehicle-physics.js";
 import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
-import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints, companionBoardingPath, companionBoardingPoint} from "./companions.js";
+import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints, companionBoardingPath, companionBoardingPoint, followCompanionPoint, walkCompanionToDoor} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,socialOutcome} from "./date-social.js";
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
@@ -20,7 +20,6 @@ export const companionOrderCost = unitPrice => unitPrice * 2;
 const MAX_DROP_SPEED = .6;
 const RIDE_MOVEMENT_MIN = 1; // exclude stationary boarding, not quick actual rides
 const PARTY_IDLE_MS = 12 * 60_000;
-const FOLLOW_GAP = 1.65;
 const ARRIVAL_RADIUS = 11;
 const COOLDOWN_MS = 25_000;
 const socialStages = new Set(["following","waiting","arrived","table","ordered","talked","browse","finish","home_guest"]);
@@ -808,19 +807,6 @@ export function createRoomCompanions(room) {
   }
   // Cheap local steering around a blocked straight path. Failed moves never
   // enter a collider; after a big catch-up, use a nearby verified safe point.
-  function followPoint(actor,target,dt,canStand,catchUp=null) {
-    const dx=target.x-actor.x,dz=target.z-actor.z,d=Math.hypot(dx,dz);
-    if(d<=FOLLOW_GAP)return false;
-    if(d>12 && catchUp){Object.assign(actor,catchUp);return true;}
-    const h=Math.atan2(dx,dz), stride=Math.min(d-FOLLOW_GAP,dt*(d>5?5.1:2.9));
-    for(const off of [0,.48,-.48,.95,-.95,1.5,-1.5]){
-      const heading=h+off;
-      const next={x:actor.x+Math.sin(heading)*stride,z:actor.z+Math.cos(heading)*stride};
-      if(canStand(next)){Object.assign(actor,next,{heading});return true;}
-    }
-    return false;
-  }
-
   function step(dt, now=Date.now()) {
     for(const [id,s] of sessions) {
       const p=room.players.get(id);
@@ -830,6 +816,25 @@ export function createRoomCompanions(room) {
         s.lastVisit=p.interior?.visitId;s.lastActive={x:current.x,z:current.z};s.idleSince=now;
       }
       if(s.npc.companionClaim!==s.id){release(p,s,{reason:"interrupted"});continue;}
+      const job = p.missions?.runner?.run;
+      const reserved = job?.status === "active" && job.mission.id === "get_travis_a_car";
+      if (reserved && !p.interior && !s.home && !s.npc.dead && !p.pendingRespawn) {
+        if (!s.waitingForStoryPassenger) {
+          clearSeats(s);
+          s.waitingForStoryPassenger = true;
+          s.npc.companionHidden = true;
+          s.stage = "waiting";
+          present(p,s);
+        }
+        s.idleSince = now;
+        continue;
+      }
+      if (s.waitingForStoryPassenger && !p.interior) {
+        const point = streetPoint(p,p.heading);
+        if (!point) continue;
+        delete s.waitingForStoryPassenger;
+        settleOutside(p,s,point);
+      }
       if(s.venue && s.visitId==null){
         const liveDoor=room.doorsById.get(s.venue.doorId);
         if(!liveDoor || liveDoor.type!==s.venue.type){
@@ -929,7 +934,7 @@ export function createRoomCompanions(room) {
           if(p.interior.busy)continue;
           if(s.actor && s.visitId===p.interior.visitId){
             const a=s.actor;
-            const moving=followPoint(a,current,dt,q=>freeInterior(p.interior,q,.25,a),distance(a,current)>12?insideSpot(p.interior):null);
+            const moving=followCompanionPoint(a,current,dt,q=>freeInterior(p.interior,q,.25,a),distance(a,current)>12?insideSpot(p.interior):null);
             if((moving || s.interiorMoving) && now>=(s.nextPose??0)){
               s.interiorMoving=moving;s.nextPose=now+170;
               try {p.sendFn(encodeMessage({type:S2C.PLAYER_EVENT,event:COMPANION_EVENT,
@@ -959,7 +964,7 @@ export function createRoomCompanions(room) {
           if(s.autoWait){s.autoWait=false;s.stage="following";present(p,s);}
           const n=s.npc;
           const catchUp=distance(n,p)>12?streetPoint(p,p.heading):null;
-          const moving=followPoint(n,p,dt,safe,catchUp);
+          const moving=followCompanionPoint(n,p,dt,safe,catchUp);
           n.pose=moving?"walk":"idle";
           n.animPhase+=dt*(moving?6:2);
         }
@@ -978,18 +983,7 @@ export function createRoomCompanions(room) {
         if(elapsed<b.walkMs){
           // Follow a short car-relative route; no navmesh, curb or traffic gate.
           // The endpoints track the car as the player creeps or turns.
-          const progress=Math.max(0,elapsed/b.walkMs)*b.length;
-          let i=b.segments.findIndex(seg=>seg.span>0 && progress<seg.start+seg.span);
-          if(i<0)i=b.segments.length-1;
-          const leg=b.segments[i];
-          const from=i===0?b.start:companionBoardingPoint(car,b.segments[i-1].to);
-          const to=companionBoardingPoint(car,leg.to);
-          const t=leg.span>0?Math.min(1,(progress-leg.start)/leg.span):1;
-          const x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;
-          n.animPhase+=Math.min(5*dt,distance(n,{x,z}))*5.3;
-          n.x=x;n.z=z;
-          if(leg.span>0)n.heading=Math.atan2(to.x-from.x,to.z-from.z);
-          n.pose="walk";
+          walkCompanionToDoor(n,car,b,elapsed,dt);
           continue;
         }
         const door=companionBoardingPoint(car,b.door);

@@ -185,7 +185,7 @@ export function createTravisCarCinematics({ renderer, getVehicle, getTravis, gro
   function updateReaction(now, reaction) {
     // Explicit venue/curbside actions use the single standard NPC box in
     // main.js. The original car/ride caption must not display them a second time.
-    if (reaction?.id?.startsWith("venue:")) {
+    if (reaction?.id?.startsWith("venue:") || reaction?.id === "luana-caminos:get_travis_a_car:2") {
       reactionId = reaction.id;
       reactionUntil = 0;
       toast.hidden = true;

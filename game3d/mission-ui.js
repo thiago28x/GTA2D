@@ -254,7 +254,7 @@ export class MissionHUD {
       updateText(this.requirement,requirement);
       this.requirement.hidden = !requirement;
       updateText(this.shortcutLabel,requirement || viceKeyText("Current mission"));
-      if (this.phoneObjectives && requirement && this.lastObjective && run?.status === "active") {
+      if (this.phoneObjectives && requirement && this.lastObjective && run?.status === "active" && run.missionId !== "get_travis_a_car") {
         this.onObjectiveNotice?.({
           ...this.lastObjective,
           requirement,
@@ -265,7 +265,7 @@ export class MissionHUD {
   }
 
   updateNotice(key, payload = null) {
-    if (this.phoneObjectives) {
+    if (this.phoneObjectives && payload?.mission?.id !== "get_travis_a_car") {
       this.banner.hidden = true;
       if (key !== this.noticeKey) {
         this.noticeKey = key;

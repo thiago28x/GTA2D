@@ -76,10 +76,12 @@ test("ordinary players own isolated story cars and resume an active mission afte
     expect(server.room.handleVehicleEnter(bob.id, own(alice.id).netId).ok).toBe(false);
     const active = receive(first.socket, x => x.type === S2C.MISSION_STATE && x.run?.missionId === "get_travis_a_car");
     send(first.socket, { type: C2S.MISSION_ACTION, action: "finish_intro", missionId: WAKE_UP_BROKE });
-    await active;
+    expect((await active).run.objective).toMatchObject({ mode: "foot", kind: "reach_zone" });
     const player = server.room.players.get(alice.id);
     const car = own(alice.id);
+    const atHouse = receive(first.socket, x => x.type === S2C.MISSION_STATE && x.run?.objective?.kind === "take_car");
     Object.assign(player, { x: car.x, z: car.z + 1 });
+    expect((await atHouse).run.objective).toMatchObject({ mode: "vehicle", vehicleModel: car.modelId });
     const advanced = receive(first.socket, x => x.type === S2C.MISSION_STATE && x.run?.stepIndex === 1);
     send(first.socket, { type: C2S.VEHICLE_ENTER, vehicleId: car.netId });
     await advanced;

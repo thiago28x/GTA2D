@@ -235,6 +235,7 @@ export function getMissionState(runner) {
   // Mission-local cargo is a projection of completed actions, not another
   // inventory or economic item. The saved step index is sufficient to
   // reconstruct its presence after reconnect and Studio checkpoint jumps.
+  const approachingJake = step?.modifiers?.travisStage === "take" && !run.travis?.atHouse;
   let cargo = false;
   if (status === "active") for (let i=0;i<stepIndex;i++) {
     const action = mission.steps[i]?.interaction?.action;
@@ -276,10 +277,13 @@ export function getMissionState(runner) {
         ...(step.modifiers.docksideStage === "meet" ? { kind: "talk", npcId: "redban" } : {}),
         ...(step.modifiers.docksideStage === "van" ? { kind: "take_car" } : {}),
       } : {}),
-      ...(step.modifiers?.travisStage === "take" ? { kind: "take_car" } : {}),
+      ...(approachingJake ? {
+        kind: "reach_zone", stepId: "take", mode: "foot",
+        label: "Walk with Luana to Jake's blue stilt house.",
+      } : step.modifiers?.travisStage === "take" ? { kind: "take_car", stepId: "take" } : {}),
       ...(step.passenger ? { passenger: resolveMissionNpc(step.passenger) } : {}),
-      ...(step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
-      ...(step.vehicleKind ? { vehicleKind: step.vehicleKind } : {}),
+      ...(!approachingJake && step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),
+      ...(!approachingJake && step.vehicleKind ? { vehicleKind: step.vehicleKind } : {}),
     } : null,
     remainingSec: limit === undefined || run.late ? null : Math.max(0, Math.ceil(limit - elapsed)),
     ...(run.late ? { late: true } : {}),
@@ -388,6 +392,13 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
   }
   if (mods.travisStage) {
     const target = runner.anchors[step.anchor];
+    // Keep the original checkpoint indices. Boarding directly between ticks
+    // still goes through the authoritative yellow truck identity check below.
+    if (mods.travisStage === "take" && !run.travis?.atHouse && !player.vehicleId && target &&
+        Math.hypot(player.x - target.x, player.z - target.z) <= target.radius) {
+      run.travis = { atHouse: true };
+      return true;
+    }
     const outcome = stepTravis?.(player, run, mods.travisStage, !!target && objectives[step.type](step, target, player));
     if (outcome?.failure) return failRun(run, outcome.failure);
     if (outcome?.complete) {
