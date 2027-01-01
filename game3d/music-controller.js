@@ -170,6 +170,44 @@ const MUSIC_TRACKS = {
   ],
 };
 
+// Scenario energy per outdoor track (catalog + prompts: assets/music/songs.json).
+// chill 1-2: fruit/beach/islet. cruise: default. groove/tension 3-4: fast
+// driving, wanted 1-2. heat 4+: wanted 3+, shooting, full chase.
+const TRACK_ENERGY = {
+  morning: 1, "morning-neon-skyline": 2,
+  day: 1, "day-neon-coastline-cruise": 3, "day-coral-aero": 1,
+  "day-psx-beach-circuit": 4, "day-jungle-coast-liquid": 4, "day-pastel-marina-funk": 2,
+  night: 2, "night-foggy-boulevard": 1, "night-magenta-dusk-roam": 2,
+  "night-midnight-highway": 3, "night-neon-drift": 3, "night-blade-driver": 4,
+  "night-midnight-juno-rain": 1, "night-aquarium-after-dark": 2,
+  "night-psx-neon-jungle": 4, "night-magenta-boardwalk": 3,
+};
+for (const pool of [MUSIC_TRACKS.morning, MUSIC_TRACKS.day, MUSIC_TRACKS.night]) {
+  for (const track of pool) track.energy = TRACK_ENERGY[track.id] ?? 2;
+}
+
+export const SCENARIO_ENERGY = { chill: 1, cruise: 2, groove: 3, tension: 3, heat: 4 };
+
+/** Desired outdoor scenario from live game context. Pure; hysteresis lives in the controller. */
+export function scenarioForContext({ wantedStars = 0, vehicleSpeed = 0, nearCollectible = false, swimming = false } = {}) {
+  if (wantedStars >= 3) return "heat";
+  if (wantedStars >= 1) return "tension";
+  if (Math.abs(vehicleSpeed) > 18) return "groove";
+  if (nearCollectible || swimming) return "chill";
+  return "cruise";
+}
+
+function scenarioPool(choices, scenario) {
+  if (scenario === "cruise") return choices;
+  const target = SCENARIO_ENERGY[scenario] ?? 2;
+  const pool = choices.filter(track => scenario === "chill"
+    ? (track.energy ?? 2) <= 1
+    : (track.energy ?? 2) >= target);
+  if (pool.length) return pool;
+  const relaxed = choices.filter(track => (track.energy ?? 2) <= 2);
+  return relaxed.length ? relaxed : choices;
+}
+
 const VOLUME_KEY = "turboHeatMusicVolume";
 const DEFAULT_VOLUME = 0.35;
 const CROSSFADE_MS = 3000;
@@ -204,6 +242,7 @@ export function createMusicController({
   const deckTracks = new WeakMap(), savedTimes = new Map();
   const isBeach = id => (tracks.beach ?? []).some(item => item.id === id);
   let period = null, station = null;
+  let scenario = "cruise", pendingScenario = null, pendingSince = 0;
   let decks, active = null, selected = null, pending = null, fade = null;
   let needsGesture = null;
   let enabled = true, unlocked = false, volume = DEFAULT_VOLUME;
@@ -213,7 +252,24 @@ export function createMusicController({
     if (Number.isFinite(saved)) volume = Math.max(0, Math.min(1, saved));
   } catch { /* Browser storage is optional. */ }
 
-  function select(time, interiorType, onWater = false) {
+  // Energy up switches now; energy down needs 12s of calm, so losing the
+  // cops for one second does not kill the chase track mid-pursuit.
+  function resolveScenario(context, timestamp) {
+    const desired = scenarioForContext(context);
+    if (!station || (SCENARIO_ENERGY[desired] ?? 2) >= (SCENARIO_ENERGY[scenario] ?? 2)) {
+      scenario = desired;
+      pendingScenario = null;
+    } else if (pendingScenario !== desired) {
+      pendingScenario = desired;
+      pendingSince = timestamp;
+    } else if (timestamp - pendingSince >= 12000) {
+      scenario = desired;
+      pendingScenario = null;
+    }
+    return scenario;
+  }
+
+  function select(time, interiorType, onWater = false, context = {}, timestamp = now()) {
     let track, nextStation;
     if (tracks.safehouse && isHomeInterior(interiorType)) {
       track = tracks.safehouse;
@@ -253,14 +309,16 @@ export function createMusicController({
       nextStation = "beach";
     } else {
       const nextPeriod = outdoorPeriod(time);
-      const choices = tracks[nextPeriod];
-      if (period !== nextPeriod) {
-        if (heard.has(nextPeriod)) indexes[nextPeriod] = (indexes[nextPeriod] + 1) % choices.length;
-        heard.add(nextPeriod);
+      const activeScenario = resolveScenario(context, timestamp);
+      const choices = scenarioPool(tracks[nextPeriod], activeScenario);
+      const key = `${nextPeriod}:${activeScenario}`;
+      if (station !== `outdoor:${key}`) {
+        if (heard.has(key)) indexes[key] = ((indexes[key] ?? 0) + 1) % choices.length;
+        heard.add(key);
         period = nextPeriod;
       }
-      track = choices[indexes[nextPeriod]];
-      nextStation = `outdoor:${nextPeriod}`;
+      track = choices[(indexes[key] ?? 0) % choices.length];
+      nextStation = `outdoor:${key}`;
     }
     station = nextStation;
     if (selected?.id === track.id) return false;
@@ -424,29 +482,30 @@ export function createMusicController({
       muted = value;
       if (decks) for (const player of decks) player.muted = muted;
     },
-    update(time, interiorType, timestamp = now(), onWater = false) {
+    get scenario() { return scenario; },
+    update(time, interiorType, timestamp = now(), onWater = false, context = {}) {
       if (pending && timestamp - pending.requestedAt >= PLAY_DEADLINE_MS) {
         settle(pending, new Error("Music did not start in time."));
       }
-      if (select(time, interiorType, onWater)) start();
+      if (select(time, interiorType, onWater, context, timestamp)) start();
       updateFade(timestamp);
     },
-    unlock(time, interiorType, onWater = false) {
+    unlock(time, interiorType, onWater = false, context = {}) {
       unlocked = true;
-      select(time, interiorType, onWater);
+      select(time, interiorType, onWater, context);
       start(true);
     },
     pause,
-    resume(time, interiorType, onWater = false) {
-      select(time, interiorType, onWater);
+    resume(time, interiorType, onWater = false, context = {}) {
+      select(time, interiorType, onWater, context);
       start();
     },
-    setEnabled(value, time, interiorType, onWater = false) {
+    setEnabled(value, time, interiorType, onWater = false, context = {}) {
       if (enabled === Boolean(value)) return;
       enabled = Boolean(value);
       updateToggle();
       if (!enabled) pause();
-      else { select(time, interiorType, onWater); start(true); }
+      else { select(time, interiorType, onWater, context); start(true); }
     },
     setVolume(value) {
       if (!Number.isFinite(value)) return;

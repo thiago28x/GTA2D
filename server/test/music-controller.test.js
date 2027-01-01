@@ -353,3 +353,34 @@ test("both aquarium interiors alternate between jungle-bass.m4a and aquarium.m4a
   expect(f.caption.value).toBe("Aquarium");
   expect(a.src).toContain("aquarium.m4a");
 });
+
+test("scenarioForContext maps wanted, speed and collecting to music energy", async () => {
+  const { scenarioForContext } = await import("../../game3d/music-controller.js");
+  expect(scenarioForContext({ wantedStars: 3 })).toBe("heat");
+  expect(scenarioForContext({ wantedStars: 1 })).toBe("tension");
+  expect(scenarioForContext({ vehicleSpeed: 25 })).toBe("groove");
+  expect(scenarioForContext({ nearCollectible: true })).toBe("chill");
+  expect(scenarioForContext({ swimming: true })).toBe("chill");
+  expect(scenarioForContext({})).toBe("cruise");
+  expect(scenarioForContext({ wantedStars: 5, nearCollectible: true })).toBe("heat");
+});
+
+test("wanted stars switch to heat tracks immediately and calm needs 12s to drop back", () => {
+  const f = setup({ tracks: undefined });
+  f.music.unlock(0.55);
+  expect(f.caption.value).toBe("Palm & Pastel");
+  f.music.update(0.55, undefined, 1000, false, { wantedStars: 3 });
+  expect(f.music.scenario).toBe("heat");
+  expect(f.caption.value).toBe("PSX Beach Circuit");
+  f.music.update(0.55, undefined, 2000, false, {});
+  expect(f.music.scenario).toBe("heat");
+  f.music.update(0.55, undefined, 15000, false, {});
+  expect(f.music.scenario).toBe("cruise");
+});
+
+test("collecting fruit switches outdoor music to the chill pool", () => {
+  const f = setup({ tracks: undefined });
+  f.music.unlock(0.95, undefined, false, { nearCollectible: true });
+  expect(f.music.scenario).toBe("chill");
+  expect(f.caption.value).toBe("Foggy Boulevard");
+});

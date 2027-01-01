@@ -7272,7 +7272,12 @@ function tick(now) {
     }
     renderer.hemiLight.intensity = roomAtmos.hemiIntensity;
   }
-  music.update(timeState.worldTime, interiorState?.type, now, isNavigatingWater());
+  music.update(timeState.worldTime, interiorState?.type, now, isNavigatingWater(), {
+    wantedStars: policeView.wantedStars,
+    vehicleSpeed: player.isInVehicle && player.vehicle ? player.vehicle.speed : 0,
+    nearCollectible: Boolean(nearbyCollectingPickup()),
+    swimming: Boolean(player.isSwimming),
+  });
   worldVehicles.updateCloseups(dt, player, activeVehicle,
     renderer.mode === "overview" || !graphicsQuality.profile.stockCloseups);
   harborAfterDark?.update(dt,timeState.worldTime,renderer.target);
