@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { buildNpc } from "../npcs3d/builders.js";
 import { getNpc } from "../shared/npc-registry.js";
 import { createNameTag } from "./nametag.js";
-import { LOAD_PAUSE_MS, LOAD_WALK_MS, UNLOAD_MS } from "../shared/dockside-mission.js";
+import { BOARD_SEAT_MS } from "../shared/boarding-timing.js";
+import { LOAD_PAUSE_MS, LOAD_WALK_MS, LOAD_SPRINT_MS, UNLOAD_MS } from "../shared/dockside-mission.js";
 import { DEFAULT_CAR_PARKING_SIZE, isCarParkingObjective } from "../shared/building-parking.js";
 import { boardingRoute, sampleBoardingRoute, vehicleLocalPoint, companionBoardingPoint } from "../shared/companions.js";
 import { buildWeaponMesh, getWeaponMuzzleWorldPosition } from "./weapon-models.js";
@@ -517,7 +518,6 @@ function smoothstep01(t) {
   return x * x * (3 - 2 * x);
 }
 
-const DOCKSIDE_WALK_MS = 2450;
 const DOCKSIDE_BOARD_ROUTE = [{side:1.32,along:-2.74},{side:1.21,along:.77}];
 
 /**
@@ -817,12 +817,12 @@ export class DocksideLoader {
     this.vanDoors.tick(dt, loadingDoors || unloadingDoors ? 1 : 0);
     const boardTime = elapsed - LOAD_WALK_MS - LOAD_PAUSE_MS;
     const boarding = this.stage === "load" && dockside.phase === "loading" && van && boardTime >= 0;
-    this.setPassengerDoor(boarding ? van : null, !!boarding && boardTime > 1800 && boardTime < 3150);
+    this.setPassengerDoor(boarding ? van : null, !!boarding && boardTime > LOAD_SPRINT_MS - 230 && boardTime < LOAD_SPRINT_MS + BOARD_SEAT_MS);
     if (this.stage === "delivery") this.seatTravis(van,dt,1,dockside.chase);
-    if (boarding && boardTime >= DOCKSIDE_WALK_MS) {
+    if (boarding && boardTime >= LOAD_SPRINT_MS) {
       this.animTime += dt;
       this.crate.visible = false;
-      this.seatTravis(van,dt,smoothstep01(passengerProgress(boardTime,DOCKSIDE_WALK_MS,600)));
+      this.seatTravis(van,dt,smoothstep01(passengerProgress(boardTime,LOAD_SPRINT_MS)));
       return;
     }
     if (this.postDelivery) {
@@ -917,7 +917,7 @@ export class DocksideLoader {
           if (!cached || Math.abs(cached.origin.side-start.side) > .001 ||
               Math.abs(cached.origin.along-start.along) > .001) {
             this.boardRoute = {...boardingRoute(start,DOCKSIDE_BOARD_ROUTE),
-              origin:start, walkMs:DOCKSIDE_WALK_MS};
+              origin:start, walkMs:LOAD_SPRINT_MS};
           }
           this.boardRoute.start = rear;
           target = sampleBoardingRoute(van,this.boardRoute,boardTime);
@@ -963,7 +963,8 @@ export class DocksideLoader {
     const ground = this.groundHeight?.(pos.x, pos.z) ?? 0;
     this.worker.group.position.set(pos.x, ground + 0.04, pos.z);
     this.crate.visible = carrying;
-    this.worker.setPose(walking ? "walk" : "idle", this.animTime * 1.7);
+    if (boarding) this.worker.setPose("run",this.animTime * 7.6);
+    else this.worker.setPose(walking ? "walk" : "idle", this.animTime * 1.7);
     this._applyCarryPose(carryAmount, dropAmount, walking);
   }
 }

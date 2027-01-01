@@ -130,7 +130,7 @@ export function beginPartyBoarding(actor, vehicle, at) {
     // Board directly from the swimmer's actual position, without a walk across water.
     return {at,walkMs:0,direct:true};
   }
-  actor.pose = "walk";
+  actor.pose = "run";
   return {...companionBoardingPath(actor,vehicle), at, start:{x:actor.x,z:actor.z}};
 }
 

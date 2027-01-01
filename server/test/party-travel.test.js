@@ -105,7 +105,11 @@ test("visible driver and passenger seats are distinct and car entry uses the pas
     const v={...vehicle("redHatchback"),heading};
     const n=companionBoardingPoint(v,{side:-1.5,along:0});
     const board=beginPartyBoarding(n,v,0);
+    advancePartyBoarding(n,v,board,board.walkMs/2,.05);
+    expect(n.pose).toBe("run");
+    expect(board.length/(board.walkMs/1000)).toBeGreaterThan(8);
     advancePartyBoarding(n,v,board,board.walkMs,.05);
     expect(vehicleLocalPoint(n,v).side).toBeGreaterThan(0);
+    expect(advancePartyBoarding(n,v,board,board.walkMs+300,.05)).toBe(true);
   }
 });

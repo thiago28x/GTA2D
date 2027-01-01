@@ -1,3 +1,4 @@
+import { BOARD_SEAT_MS } from "./boarding-timing.js";
 // Dockside Drop opening sequence: meet Redban in person, take his van,
 // get loaded at the fish packing warehouse, then deliver against the clock.
 // The room authority (shared/room-dockside.js) owns the van identity; this
@@ -16,10 +17,11 @@ export const WORKER_LOAD_LINE = "Leave it running. I'm riding shotgun.";
 
 export const TALK_RANGE = 3.4;
 export const TALK_LEAVE_RANGE = 8;
-// Worker sequence: walk crate to the van, load pause, walk around and board.
+// Worker sequence: walk crate to the van, load pause, sprint around and board.
 export const LOAD_WALK_MS = 3400;
 export const LOAD_PAUSE_MS = 1400;
-export const LOAD_TOTAL_MS = LOAD_WALK_MS * 2 + LOAD_PAUSE_MS;
+export const LOAD_SPRINT_MS = 560;
+export const LOAD_TOTAL_MS = LOAD_WALK_MS + LOAD_PAUSE_MS + LOAD_SPRINT_MS + BOARD_SEAT_MS + 250;
 export const UNLOAD_MS = 1400;
 const STOPPED_SPEED = 0.7;
 const DRIVE_OFF_SPEED = 4;

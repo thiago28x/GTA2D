@@ -1,3 +1,4 @@
+import { BOARD_SEAT_MS, BOARD_SPRINT_SPEED } from "./boarding-timing.js";
 import { evaluateNightWorkerApproach, isNightTime, NIGHT_WORKER_NAMES, NIGHT_WORKER_PRESET_IDS, NIGHT_WORKER_RADII } from "./night-workers.js";
 import { isOnLandOrBridge } from "./island-math.js";
 import { VEHICLE_SPECS } from "./vehicle-catalog.js";
@@ -35,7 +36,7 @@ export const COMPANION_SEAT_OVERRIDES = Object.freeze({
 
 export const COMPANION_PICKUP = Object.freeze({
   radius: NIGHT_WORKER_RADII.pullUp, maxPickupSpeed: 2,
-  minWalkMs: 1350, maxWalkMs: 3100, seatMs: 520,
+  minWalkMs: 90, maxWalkMs: 1500, seatMs: BOARD_SEAT_MS,
 });
 
 // +side is the model's +Z: the passenger side. At heading zero that is
@@ -90,7 +91,7 @@ export function boardingRoute(initial,route) {
     return {to,start,span};
   });
   const walkMs = Math.max(COMPANION_PICKUP.minWalkMs,
-    Math.min(COMPANION_PICKUP.maxWalkMs,length/3*1000));
+    Math.min(COMPANION_PICKUP.maxWalkMs,length/BOARD_SPRINT_SPEED*1000));
   return {segments,length,walkMs,door:route.at(-1)};
 }
 
@@ -128,10 +129,10 @@ export function sampleBoardingRoute(car,b,elapsed) {
 
 export function walkCompanionToDoor(n,car,b,elapsed,dt) {
   const {x,z,heading}=sampleBoardingRoute(car,b,elapsed);
-  n.animPhase+=Math.min(5*dt,Math.hypot(n.x-x,n.z-z))*5.3;
+  n.animPhase+=dt*7.6;
   n.x=x;n.z=z;
   if(heading!=null)n.heading=heading;
-  n.pose="walk";
+  n.pose="run";
 }
 
 // Drop-off still needs a safe position, but can use either side or the rear.

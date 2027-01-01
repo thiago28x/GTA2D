@@ -154,3 +154,4 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Codex party travel: swimming, mixed vehicle transfers, passenger doors and rider visibility. Three party-travel regressions passed. Owner visual review pending.
 - Codex party followers match player speed and run pose. Speed, stair and Luana tests passed. Owner visual review pending.
 - [x] OpenCode — cars.html split Boats & Aircraft lot into Watercraft (7) and Planes & Helicopters (9); performance filter split to match, hood-deformation exclusion updated. `showroom-layout.test.js` 2 pass. Uncommitted; owner visual review pending.
+- Codex passenger boarding sprint and quicker seating including Dockside. Three party travel tests passed. Owner visual review pending.
