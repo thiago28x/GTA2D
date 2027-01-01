@@ -1748,8 +1748,8 @@ export class NpcManager {
       if (entering && id === playerVehicleId) continue;
       if (traffic.has(id)) continue;
       const veh = this.drivableVehicles.find((v) => v.id === id);
-      if (veh?.riderDead) {
-        // Rider was shot down: the server owns the falling body already.
+      if (veh?.riderDead || veh?.damage?.exploded || veh?.netState === "wrecked") {
+        // A wreck's launch is not a rider ejection. Remove the seat occupant.
       } else if (veh && (Math.abs(veh.fallAngle || 0) > 0.15 || (veh.bounceY || 0) > 0.05)) {
         const vx = veh.bumpVx || Math.sin(veh.heading || 0);
         const vz = veh.bumpVz || Math.cos(veh.heading || 0);

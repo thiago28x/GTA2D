@@ -626,6 +626,19 @@ export class ShootingFxManager {
     this._tracerMesh.setColorAt(index, this._tracerColor.copy(tint).multiplyScalar(strength));
   }
 
+  finishRocket(shotId) {
+    const index = this.rockets.findIndex(r => r.projectile.shotId === shotId);
+    if (index >= 0) this._removeRocket(index);
+    this.addCameraShake(1.25);
+  }
+
+  _removeRocket(index) {
+    const r = this.rockets[index];
+    this.group.remove(r.built.group, r.light);
+    r.built.dispose();
+    this.rockets.splice(index, 1);
+  }
+
   update(dt = 0, rocketTargets = null) {
     const step = Math.max(0, Math.min(0.1, Number(dt) || 0));
 
@@ -731,7 +744,9 @@ export class ShootingFxManager {
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const r = this.rockets[i];
       const travel = Math.min(r.projectile.range - r.traveled, r.projectile.speed * step);
-      const targets = typeof rocketTargets === "function" ? rocketTargets() : rocketTargets;
+      // Room impacts use current traffic positions instead of interpolated meshes.
+      const authoritative = r.projectile.shotId != null;
+      const targets = authoritative ? null : typeof rocketTargets === "function" ? rocketTargets() : rocketTargets;
       const hit = targets && traceRocket(r.pos, r.projectile.dir, travel, targets);
       const move = hit?.distance ?? travel;
       r.pos.x += r.projectile.dir.x * move;
@@ -752,10 +767,8 @@ export class ShootingFxManager {
 
       if (hit || r.traveled >= r.projectile.range) {
         const impact = { x: r.pos.x, y: r.pos.y, z: r.pos.z, hitTarget: hit?.hitTarget };
-        this.group.remove(r.built.group);
-        this.group.remove(r.light);
-        r.built.dispose();
-        this.rockets.splice(i, 1);
+        this._removeRocket(i);
+        if (authoritative) continue;
 
         this.addCameraShake(1.25);
         if (typeof r.onDetonate === "function") {

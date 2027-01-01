@@ -43,6 +43,9 @@ import { VehicleRegistry, applyUpgradesToSpec } from "./vehicle-registry.js";
 import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import { playerLoadout } from "./weapons.js";
 import {createCollectionWildlife} from "./collection-wildlife.js";
+import { collectionProgressState, collectionSnapshot, planCharismaXpAward } from "./collection-delivery.js";
+import { companionForWorldNpc } from "./companions.js";
+import { resolveWorldSocialAction, worldSocialContext } from "./world-social.js";
 import {collectionBeachCollectors} from "./collection-interaction.js";
 import {collectionResult,collectionVisitDrops,handleCollectionAction} from "./room-collection-delivery.js";
 import { handlePickupClaim } from "./room-pickups.js";
@@ -1349,9 +1352,96 @@ export class GameRoom {
     if (!player || player.departing) return;
     if (message.action === "companion") return trackPlayerWork(this,player,this.companions.handle(player,message));
     if (message.action === "companion_find") return this.companions.find(player, message);
+    if (message.action === "world_social") return trackPlayerWork(this,player,this.handleWorldSocial(player,message));
     if (message.action === "contacts" && this.missions?.wakeUpBrokeInProgress(player)) return;
 
     this.npcs?.action(player, message);
+  }
+
+  async handleWorldSocial(player, message) {
+    if (!player || player.departing || player.mode === PLAYER_MODE.IN_VEHICLE || player.pendingRespawn) return;
+    const value = typeof message?.value === "string" ? message.value : "";
+    const rawNpcId = typeof message?.npcId === "string" ? message.npcId : "";
+    if (!value || !rawNpcId) return;
+    const cleanId = rawNpcId.replace(/^town_/, "");
+    let actor = null;
+    if (player.interior) {
+      actor = (player.interior.cast ?? []).find((a) => a.id === rawNpcId || a.id === cleanId) ?? null;
+      if (!actor && typeof message.presetId === "string") {
+        // Landmark/casino decorative guests are generated client-side in the interior;
+        // accept a synthetic actor descriptor only when the player is genuinely inside that interior.
+        actor = { id: cleanId, presetId: message.presetId, name: message.actorName ?? null, x: player.interior.position?.x ?? 0, z: player.interior.position?.z ?? 0 };
+      }
+    } else {
+      actor = this.police?.people?.npcs?.find((n) => n.id === cleanId || "town_" + n.id === rawNpcId) ?? null;
+      if (!actor || actor.dead || actor.inVehicle) return;
+      if (Math.hypot(actor.x - player.x, actor.z - player.z) > 6.5) return;
+    }
+    if (!actor) return;
+    const profile = companionForWorldNpc(this.map, actor, { interiorType: player.interior?.type ?? null });
+    const prevState = profile && this.npcs ? this.npcs.stateFor(player, profile.id) : null;
+    const encounterState = {
+      warmth: Number(prevState?.flags?.socialWarmth) || Number(message.warmth) || 0,
+      interactions: Number(prevState?.talkCount) || 0,
+      positives: Number(prevState?.flags?.socialPositives) || 0,
+      gotNumber: prevState?.flags?.gotNumber === true || prevState?.flags?.companionRide === true,
+    };
+    const context = worldSocialContext(actor, {
+      interiorType: player.interior?.type ?? null,
+      nearbyVenueType: typeof message.nearbyVenueType === "string" ? message.nearbyVenueType : null,
+    });
+    const outcome = resolveWorldSocialAction({
+      npc: profile ? { ...actor, companionId: profile.id } : actor,
+      value,
+      context,
+      state: encounterState,
+      lastLine: prevState?.lastLine ?? null,
+    });
+    if (!outcome) return;
+
+    let saved = null;
+    if (profile && this.npcs) {
+      saved = this.npcs.recordWorldSocial(player, profile, outcome);
+    }
+
+    let charismaXpAwarded = 0;
+    let collection = null;
+    if (outcome.sentiment === "positive") {
+      const xpNpcKey = profile?.id ?? cleanId;
+      if (this.store?.awardCharismaXp) {
+        const res = await this.store.awardCharismaXp(player.id, { npcId: xpNpcKey, actionValue: value });
+        if (res?.ok) {
+          charismaXpAwarded = res.awarded;
+          collection = res.collection;
+          player.collectionProgress = collection;
+        }
+      } else {
+        const currentState = collectionProgressState(player._collectionState ?? player.collectionProgress ?? {});
+        const planned = planCharismaXpAward(currentState, { npcId: xpNpcKey, actionValue: value });
+        charismaXpAwarded = planned.awarded;
+        player._collectionState = planned.state;
+        collection = collectionSnapshot(planned.state);
+        player.collectionProgress = collection;
+      }
+    }
+
+    this.npcs?.publish(player, {
+      worldSocial: {
+        npcId: rawNpcId,
+        companionId: profile?.id ?? null,
+        name: profile?.name ?? actor.name ?? null,
+        value,
+        ...outcome,
+        affection: saved?.state?.affection ?? 0,
+        warmth: saved?.state?.flags?.socialWarmth ?? encounterState.warmth,
+        positives: saved?.state?.flags?.socialPositives ?? encounterState.positives,
+        gotNumber: Boolean(outcome.gotNumber),
+        newContact: Boolean(saved?.newContact),
+        relationshipStatus: saved?.relationshipStatus ?? "stranger",
+        charismaXpAwarded,
+        collection,
+      },
+    });
   }
 
   async removePlayer(playerId) {

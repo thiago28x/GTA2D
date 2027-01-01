@@ -302,6 +302,17 @@ export class VehicleRegistry {
     }
 
     v.state = VEHICLE_STATE.WRECKED;
+    if (v.trafficData) {
+      v.riderDead = true;
+      v.riderHp = 0;
+    }
+    v.honk = 0;
+    if (v.damage?.exploded && !v.crushed && !isTwoWheeler(v) &&
+        !isWaterCapableVehicle(v.spec) && v.spec.category !== "aircraft") {
+      v.bounceVy = 12;
+      v.bounceY = 0;
+      v.spinVel = v.netId % 2 ? 1 : -1;
+    }
     if (v.modelId === "helicopter") {
       v.fallAngle = 1.28;
       v.dropSpeed = 0;
@@ -712,7 +723,7 @@ export class VehicleRegistry {
     const explosions = stepDamageAndExplosions(allVehicles, dt);
     for (let i = 0; i < explosions.length; i++) {
       const ev = explosions[i];
-      const v = this.vehicles.get(ev.id) || allVehicles.find((item) => item.netId === ev.id || item.id === ev.id);
+      const v = this.vehicles.get(ev.id);
       if (v) this.destroyVehicle(v, tick, playersMap);
     }
 
@@ -770,6 +781,18 @@ export class VehicleRegistry {
       if (v.state === VEHICLE_STATE.WRECKED) {
         v.speed = 0;
         v.trafficData = null;
+        // Use the existing replicated height and roll. Keep the wreck's road
+        // footprint fixed so it cannot coast through walls or resume its route.
+        if (v.bounceVy || v.bounceY) {
+          v.bounceY += (v.bounceVy - 11 * dt) * dt;
+          v.bounceVy -= 22 * dt;
+          if (v.bounceY <= 0) {
+            v.bounceY = 0;
+            v.bounceVy = v.bounceVy < -4 ? -v.bounceVy * 0.38 : 0;
+          }
+          v.fallAngle = v.spinVel * Math.min(0.95, v.bounceY * 0.32);
+          if (!v.bounceVy && !v.bounceY) v.spinVel = 0;
+        }
         if (v.ownedVehicleId) continue; // The ownership lifecycle releases its record and entity together.
         v.gcTimer = (v.gcTimer || 0) + dt;
         const far = !isVisible(v);

@@ -244,7 +244,7 @@ export function stepDamageAndExplosions(vehicles = [], dt = 0) {
       const falloff = Math.max(0.12, 1 - dist / radius);
       const blastDamage = Math.round(DAMAGE_DEFAULTS.EXPLOSION_MAX_DAMAGE * falloff);
       applyDirectDamage(other, blastDamage, { isBlast: true });
-      affectedIds.push(other.id);
+      affectedIds.push(other.id ?? other.netId);
 
       // Physical radial shockwave shove on nearby vehicles!
       const len = dist || 1;
@@ -261,7 +261,7 @@ export function stepDamageAndExplosions(vehicles = [], dt = 0) {
 
     events.push({
       type: "exploded",
-      id: src.id,
+      id: src.id ?? src.netId,
       x: src.x || 0,
       z: src.z || 0,
       radius,

@@ -210,15 +210,17 @@ export function createWorldSocialMemory({ maxEntries = 120 } = {}) {
   return {
     get(npc) {
       const k = keyFor(npc);
-      return k ? (map.get(k) ?? { warmth: 0, interactions: 0, lastLine: null }) : { warmth: 0, interactions: 0, lastLine: null };
+      return k ? (map.get(k) ?? { warmth: 0, interactions: 0, positives: 0, gotNumber: false, lastLine: null }) : { warmth: 0, interactions: 0, positives: 0, gotNumber: false, lastLine: null };
     },
-    record(npc, { delta = 0, line = null } = {}) {
+    record(npc, { delta = 0, positive = false, gotNumber = false, line = null } = {}) {
       const k = keyFor(npc);
-      if (!k) return { warmth: 0, interactions: 0, lastLine: line };
-      const prev = map.get(k) ?? { warmth: 0, interactions: 0, lastLine: null };
+      if (!k) return { warmth: 0, interactions: 0, positives: 0, gotNumber: false, lastLine: line };
+      const prev = map.get(k) ?? { warmth: 0, interactions: 0, positives: 0, gotNumber: false, lastLine: null };
       const next = {
         warmth: Math.max(0, Math.min(6, prev.warmth + delta)),
         interactions: prev.interactions + 1,
+        positives: prev.positives + (positive ? 1 : 0),
+        gotNumber: prev.gotNumber || Boolean(gotNumber),
         lastLine: line ?? prev.lastLine,
       };
       map.delete(k);
@@ -278,6 +280,15 @@ export const WORLD_SOCIAL_UI_COPY = Object.freeze({
   ws_flirt_kiss: ["Kiss", "Beijar", "Besar", "Bacia"],
   ws_flirt_whisper: ["Whisper something sweet", "Sussurrar algo doce", "Susurrar algo dulce", "Sussurra qualcosa di dolce"],
   ws_flirt_number: ["Ask for her number", "Pedir o número dela", "Pedir su número", "Chiedi il suo numero"],
+
+  // Relationship status badges & feedback pills
+  rel_stranger: ["Stranger", "Desconhecida", "Desconocida", "Sconosciuta"],
+  rel_acquaintance: ["Acquaintance", "Conhecida", "Conocida", "Conoscente"],
+  rel_fling: ["Fling", "Ficante", "Aventura", "Flirt"],
+  rel_dating: ["Dating", "Namorando", "Saliendo", "Insieme"],
+  rel_exclusive: ["Serious / Exclusive", "Sério / Exclusivo", "Serio / Exclusivo", "Relazione seria"],
+  ws_charisma_xp: ["+10 Charisma XP", "+10 XP de Carisma", "+10 XP de Carisma", "+10 XP Carisma"],
+  ws_contact_added: ["Added to Phone → Waifus!", "Adicionada em Celular → Waifus!", "¡Añadida a Teléfono → Waifus!", "Aggiunta a Telefono → Waifus!"],
 });
 
 const EXTRA_CHAT_POOL = ["chat_day", "chat_style", "chat_tips", "chat_gossip", "chat_music"];
@@ -333,7 +344,14 @@ export function worldSocialInteractionTree(context, label, { npc = null, state =
       for (const v of picks) romanceChildren.push(leaf(v, "romance"));
     } else {
       const lightPicks = seededPickSubset(LIGHT_FLIRT_POOL, 2, baseSeed ^ (turnSalt * 97 + 13));
-      const boldPicks = seededPickSubset(BOLD_ROMANCE_POOL, 3, baseSeed ^ (turnSalt * 113 + 29));
+      const boldOthers = seededPickSubset(
+        BOLD_ROMANCE_POOL.filter((v) => v !== "flirt_number"),
+        2,
+        baseSeed ^ (turnSalt * 113 + 29),
+      );
+      // Always guarantee "Ask for her number" is available at Stage 2 (3-6 positives)
+      // unless she already gave it to the player.
+      const boldPicks = state?.gotNumber ? boldOthers : [...boldOthers, "flirt_number"];
       for (const v of [...lightPicks, ...boldPicks]) romanceChildren.push(leaf(v, "romance"));
     }
     branches.push({ id: "ws_flirt", label: label("ws_flirt"), category: "romance", children: romanceChildren });
@@ -1168,9 +1186,75 @@ const FLIRT_LINES = Object.freeze({
   },
 });
 
-export function resolveWorldSocialAction({ npc, value, context, rng = Math.random, lastLine = null } = {}) {
+// --- Sims-style personality likes & dislikes ---
+// Making a dark joke to a shy/guarded personality drops reputation (--),
+// while hitting what her personality loves gives a strong boost (++).
+const VIBE_LIKES = Object.freeze({
+  guarded: new Set(["chat_day", "chat_music", "chat_style", "chat_job", "joke_smart", "flirt_compliment", "flirt_whisper", "flirt_smooth", "flirt_number"]),
+  playful: new Set(["joke_bad", "joke_smart", "joke_island", "joke_face", "joke_high_five", "silly_robot", "silly_guitar", "silly_victory", "flirt_number"]),
+  bold: new Set(["joke_dark", "joke_roast", "flirt_pickup", "flirt_wink", "flirt_blow_kiss", "flirt_kiss", "silly_pose", "flirt_number"]),
+  chill: new Set(["chat_venue", "chat_tips", "chat_music", "chat_job", "joke_island", "flirt_smooth", "flirt_compliment", "flirt_number"]),
+});
+
+const VIBE_DISLIKES = Object.freeze({
+  guarded: new Set(["joke_dark", "joke_roast", "flirt_pickup", "silly_tantrum"]),
+  playful: new Set(["silly_tantrum"]),
+  bold: new Set(["silly_tantrum", "joke_bad"]),
+  chill: new Set(["joke_dark", "silly_tantrum"]),
+});
+
+const NEGATIVE_REACTION_LINES = Object.freeze({
+  joke_dark: [
+    "Whoa... that's way too dark for me. Not cool.",
+    "Yikes. Definitely not my kind of humor.",
+  ],
+  joke_roast: [
+    "Excuse me? We barely even know each other.",
+    "Not funny — kind of rude, actually.",
+  ],
+  flirt_pickup: [
+    "Ugh, seriously? That line is painful.",
+    "Nope. Instant turn-off, sorry.",
+  ],
+  silly_tantrum: [
+    "Yeah, no. Too much drama for me.",
+    "Okay, that's just awkward. I'm stepping back.",
+  ],
+  joke_bad: [
+    "Oof. That was physically painful to hear.",
+    "Please never tell that joke again.",
+  ],
+});
+
+export function resolveWorldSocialAction({ npc, value, context, state = null, rng = Math.random, lastLine = null } = {}) {
   const receptive = context?.mood === "receptive";
   const job = npcJobForActor(npc);
+  const vibe = npcSocialVibe(npc);
+  const liked = VIBE_LIKES[vibe]?.has(value) ?? false;
+  const disliked = VIBE_DISLIKES[vibe]?.has(value) ?? false;
+
+  // Personality mismatch: e.g. dark joke or roast to a shy/guarded NPC -> reputation drop (--).
+  if (disliked && (!receptive || vibe === "guarded" || value === "joke_dark" || value === "silly_tantrum")) {
+    const playerEmote = value === "silly_tantrum" ? "tantrum"
+      : value === "flirt_pickup" || value === "joke_roast" ? "sass"
+      : "chuckle";
+    return {
+      line: pickLine(NEGATIVE_REACTION_LINES[value] ?? ["Yeah... let's not do that."], rng, lastLine),
+      playerEmote,
+      playerVoiceCue: "companion",
+      reactionDelayMs: 1000,
+      npcEmote: value === "joke_dark" || value === "joke_bad" ? "facepalm" : "sass",
+      hearts: false,
+      disgust: true,
+      pairedHighFive: false,
+      warm: false,
+      sentiment: "negative",
+      badge: "--",
+      affectionDelta: -4,
+      warmthDelta: -1,
+      gotNumber: false,
+    };
+  }
 
   if (value === "chat_job") {
     const bank = GIRL_JOB_LINES[job.id];
@@ -1178,47 +1262,65 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
     const fallback = receptive
       ? [`I work as a ${job.label.toLowerCase()}. Finally off the clock!`]
       : [`I'm a ${job.label.toLowerCase()}, and I'm kind of in a rush.`];
+    const positive = receptive || liked;
     return {
       line: pickLine(pool ?? fallback, rng, lastLine),
       playerEmote: "wave",
       playerVoiceCue: "companion",
       reactionDelayMs: 950,
-      npcEmote: receptive ? "chuckle" : "shrug",
+      npcEmote: positive ? "chuckle" : "shrug",
       hearts: false,
+      disgust: false,
       pairedHighFive: false,
-      warm: receptive,
-      warmthDelta: receptive ? 1 : 0.5,
+      warm: positive,
+      sentiment: positive ? "positive" : "neutral",
+      badge: positive ? "++" : "+",
+      affectionDelta: positive ? 4 : 1,
+      warmthDelta: positive ? 1 : 0.5,
+      gotNumber: false,
     };
   }
 
   if (value === "chat_venue") {
     const pool = GIRL_VENUE_LINES[context?.venue] ?? GIRL_VENUE_LINES.bar;
+    const positive = receptive || liked;
     return {
       line: pickLine(pool, rng, lastLine),
       playerEmote: "shrug",
       playerVoiceCue: "companion",
       reactionDelayMs: 950,
-      npcEmote: receptive ? "chuckle" : "shrug",
+      npcEmote: positive ? "chuckle" : "shrug",
       hearts: false,
+      disgust: false,
       pairedHighFive: false,
-      warm: receptive,
-      warmthDelta: receptive ? 1 : 0.5,
+      warm: positive,
+      sentiment: positive ? "positive" : "neutral",
+      badge: positive ? "++" : "+",
+      affectionDelta: positive ? 4 : 1,
+      warmthDelta: positive ? 1 : 0.5,
+      gotNumber: false,
     };
   }
 
   if (Object.hasOwn(EXTRA_CHAT_LINES, value)) {
     const bank = EXTRA_CHAT_LINES[value];
-    const styleBonus = value === "chat_style" && receptive;
+    const positive = receptive || liked;
+    const styleBonus = value === "chat_style" && positive;
     return {
-      line: pickLine(receptive ? bank.receptive : bank.busy, rng, lastLine),
+      line: pickLine(positive ? bank.receptive : bank.busy, rng, lastLine),
       playerEmote: value === "chat_style" ? "wave" : "shrug",
       playerVoiceCue: "companion",
       reactionDelayMs: 950,
-      npcEmote: styleBonus ? "shy" : (receptive ? "chuckle" : "shrug"),
+      npcEmote: styleBonus ? "shy" : (positive ? "chuckle" : "shrug"),
       hearts: styleBonus,
+      disgust: false,
       pairedHighFive: false,
-      warm: receptive,
-      warmthDelta: receptive ? 1 : 0.5,
+      warm: positive,
+      sentiment: positive ? "positive" : "neutral",
+      badge: positive ? "++" : "+",
+      affectionDelta: positive ? 4 : 1,
+      warmthDelta: positive ? 1 : 0.5,
+      gotNumber: false,
     };
   }
 
@@ -1228,20 +1330,25 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
       : value === "joke_roast" ? "sass"
       : value === "joke_face" ? "tantrum"
       : "chuckle";
-    const cracked = !receptive && rng() < 0.3;
-    const warm = receptive || cracked;
+    const cracked = !receptive && (liked || rng() < 0.35);
+    const positive = receptive || cracked;
     return {
-      line: pickLine(receptive ? bank.receptive : bank.busy, rng, lastLine),
+      line: pickLine(positive ? bank.receptive : bank.busy, rng, lastLine),
       playerEmote,
       playerVoiceCue: value === "joke_high_five" ? "cheer" : "companion",
       reactionDelayMs: value === "joke_high_five" ? 850 : 1050,
       npcEmote: value === "joke_high_five"
-        ? (receptive ? "cheer" : "shrug")
-        : (warm ? "chuckle" : (value === "joke_dark" ? "facepalm" : "clap")),
+        ? (positive ? "cheer" : "shrug")
+        : (positive ? "chuckle" : (value === "joke_dark" ? "facepalm" : "clap")),
       hearts: false,
-      pairedHighFive: value === "joke_high_five" && receptive,
-      warm,
-      warmthDelta: warm ? 1 : 0.5,
+      disgust: !positive && value === "joke_roast",
+      pairedHighFive: value === "joke_high_five" && positive,
+      warm: positive,
+      sentiment: positive ? "positive" : "negative",
+      badge: positive ? "++" : "--",
+      affectionDelta: positive ? (liked ? 5 : 4) : -2,
+      warmthDelta: positive ? 1 : -0.5,
+      gotNumber: false,
     };
   }
 
@@ -1258,12 +1365,17 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
           reactionDelayMs: 1250,
           npcEmote: "sass",
           hearts: false,
+          disgust: false,
           pairedHighFive: false,
           warm: receptive,
+          sentiment: receptive ? "positive" : "neutral",
+          badge: receptive ? "++" : "+",
+          affectionDelta: receptive ? 4 : 1,
           warmthDelta: receptive ? 1 : 0.5,
+          gotNumber: false,
         };
       }
-      if (receptive) {
+      if (receptive || liked) {
         return {
           line: pickLine(bank.receptive, rng, lastLine),
           playerEmote,
@@ -1271,9 +1383,14 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
           reactionDelayMs: 1250,
           npcEmote: (key === "guitar" || key === "victory") ? "cheer" : "chuckle",
           hearts: false,
+          disgust: false,
           pairedHighFive: false,
           warm: true,
+          sentiment: "positive",
+          badge: "++",
+          affectionDelta: liked ? 5 : 4,
           warmthDelta: 1,
+          gotNumber: false,
         };
       }
       const cracked = rng() < 0.35;
@@ -1284,9 +1401,14 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
         reactionDelayMs: 1200,
         npcEmote: cracked ? "chuckle" : (key === "tantrum" ? "sass" : "facepalm"),
         hearts: false,
+        disgust: !cracked,
         pairedHighFive: false,
         warm: cracked,
-        warmthDelta: cracked ? 1 : 0,
+        sentiment: cracked ? "positive" : "negative",
+        badge: cracked ? "++" : "--",
+        affectionDelta: cracked ? 3 : -2,
+        warmthDelta: cracked ? 1 : -0.5,
+        gotNumber: false,
       };
     }
   }
@@ -1298,17 +1420,24 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
       : (value === "flirt_pickup" || value === "flirt_wink") ? "sass"
       : (value === "flirt_whisper" || value === "flirt_smooth") ? "bow"
       : "wave";
-    if (receptive) {
+    const stage = romanceStageFor(npc, context, state);
+    const gotNumber = value === "flirt_number" && (receptive || stage >= 2 || (state?.warmth ?? 0) >= 2.5);
+    if (receptive || gotNumber || (liked && stage >= 1)) {
       return {
         line: pickLine(bank.receptive, rng, lastLine),
         playerEmote,
         playerVoiceCue: "companion",
         reactionDelayMs: 1000,
-        npcEmote: (value === "flirt_blow_kiss" || value === "flirt_kiss") ? "kiss" : "shy",
+        npcEmote: (value === "flirt_blow_kiss" || value === "flirt_kiss") ? "kiss" : (gotNumber ? "cheer" : "shy"),
         hearts: true,
+        disgust: false,
         pairedHighFive: false,
         warm: true,
+        sentiment: "positive",
+        badge: "♥ ++",
+        affectionDelta: gotNumber ? 8 : (isBold ? 6 : 4),
         warmthDelta: isBold ? 1.5 : 1,
+        gotNumber,
       };
     }
     const lucky = value === "flirt_compliment" && rng() < 0.25;
@@ -1319,9 +1448,14 @@ export function resolveWorldSocialAction({ npc, value, context, rng = Math.rando
       reactionDelayMs: 1000,
       npcEmote: lucky ? "chuckle" : (value === "flirt_pickup" ? "facepalm" : "sass"),
       hearts: lucky,
+      disgust: !lucky,
       pairedHighFive: false,
       warm: lucky,
-      warmthDelta: lucky ? 1 : 0,
+      sentiment: lucky ? "positive" : "negative",
+      badge: lucky ? "♥ ++" : "--",
+      affectionDelta: lucky ? 3 : -3,
+      warmthDelta: lucky ? 1 : -0.5,
+      gotNumber: false,
     };
   }
 

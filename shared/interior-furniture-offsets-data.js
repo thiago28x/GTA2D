@@ -2,8 +2,12 @@
 export default {
   "pawnShop": {
     "rear-console": [
-      -0.15,
-      1.07
+      1.35,
+      -0.81
+    ],
+    "rear-bookcase": [
+      1.72,
+      -0.62
     ]
   }
 };

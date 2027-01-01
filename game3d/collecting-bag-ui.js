@@ -272,7 +272,7 @@ export function createCollectingBag({canOpen=()=>true,buttonDock=null,onLocateSi
     for (const btn of root.querySelectorAll("[data-bag-tab]")) btn.setAttribute("aria-selected",String(btn.dataset.bagTab===activeTab));
     const entries=catalogEntries(),xp=collectionXp(progress),progressEl=root.querySelector("[data-progress]");
     progressEl.replaceChildren();
-    for(const [label,value] of [[bagText("discovered"),entries.filter(([id])=>discovered(id)).length+"/"+entries.length],[bagText("collector"),xp.collectorText],[bagText("mechanicTrack"),xp.mechanicText]]) {
+    for(const [label,value] of [[bagText("discovered"),entries.filter(([id])=>discovered(id)).length+"/"+entries.length],[bagText("collector"),xp.collectorText],[bagText("mechanicTrack"),xp.mechanicText],[bagText("charismaTrack"),xp.charismaText]]) {
       const group=addText(progressEl,"span",label+": ");addText(group,"b",String(value));
     }
     grid.replaceChildren();grid.classList.toggle("is-compendium",activeTab==="compendium");

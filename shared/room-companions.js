@@ -857,7 +857,9 @@ export function createRoomCompanions(room) {
           if(result.problem)homeInvitationResult(p,null,result.problem,s.home.visitId);
         }else if(result?.kind==="arrive"){
           setActor(p.interior,s,{...result.point,seat:0},"party_follow");
-          s.stage="home_guest";present(p,s,result.cue);
+          s.stage="home_guest";
+          room.npcs?.recordHomeVisit?.(p,s.profile);
+          present(p,s,result.cue);
         }else if(result?.kind==="actor"){
           if(s.home.leaving)s.stage="home_leaving";
           s.dirtyActor=true;present(p,s,result.cue,result.problem);

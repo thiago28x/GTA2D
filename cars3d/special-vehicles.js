@@ -2003,40 +2003,91 @@ function buildBmx(body, ctx) {
 // ------------------------------------------------------------- trucks/work
 
 function buildLifeguardTruck(body, ctx) {
-  const red = "#d8232a";
-  const white = "#f2efe6";
-  carWheels(body, ctx.wheels, ctx.textures, { frontX: 1.15, rearX: -1.15, z: 0.68, r: 0.31, width: 0.24, rim: "#3a4048" });
-  // Pickup body: hood, cab, open bed
-  const shell = profile(body, [[1.82, 0.42], [1.78, 0.78], [1.05, 0.86], [0.62, 1.28], [-0.28, 1.3], [-0.42, 0.88], [-1.72, 0.88], [-1.78, 0.4], [0.6, 0.32]], 1.58, red, { taper: 0.14, crown: 0.03 });
-  profile(body, [[1.8, 0.62], [0.4, 0.68], [-1.76, 0.68], [-1.76, 0.52], [0.8, 0.46]], 1.62, white, { taper: 0.08, crown: 0 });
+  const red = "#d8232a", white = "#f2efe6", dark = "#30363e";
+  carWheels(body, ctx.wheels, ctx.textures, {
+    frontX: 1.15, rearX: -1.15, z: 0.68, r: 0.31, width: 0.24,
+    rim: "#c3c9cc", stampedSteel: true,
+  });
+
+  // Square-body coastal utility pickup, with real openings above the tires.
+  // The side livery is painted into the existing body surface, not an
+  // overlapping second shell (which used to break up at the wheel wells).
+  const outline = [
+    [1.81, .42], [1.79, .75], [1.65, .81], [1.05, .86], [.62, 1.28],
+    [-.28, 1.30], [-.42, .88], [-1.69, .88], [-1.78, .81], [-1.78, .40],
+    [-1.52, .34], [-1.48, .46], [-1.39, .59], [-1.26, .66], [-1.04, .66],
+    [-.91, .59], [-.82, .46], [-.78, .34],
+    [.78, .34], [.82, .46], [.91, .59], [1.04, .66], [1.26, .66],
+    [1.39, .59], [1.48, .46], [1.52, .34],
+  ];
+  // The texture shares the shell's normalized side UVs. Symmetric rescue
+  // crosses and block stripes look correct from either side without decals.
+  const livery = signTexture((c, w, h) => {
+    const px = v => (v + 1.78) / 3.59 * w;
+    const py = v => (1.30 - v) / .96 * h;
+    c.fillStyle = red; c.fillRect(0, 0, w, h);
+    c.fillStyle = white; c.fillRect(0, py(.76), w, py(.64) - py(.76));
+    c.fillStyle = "#b51b23"; c.fillRect(0, py(.62), w, 2);
+    c.fillStyle = white;
+    c.fillRect(px(-.20), py(.84), px(.50)-px(-.20), py(.45)-py(.84));
+    c.fillStyle = red;
+    c.fillRect(px(.02), py(.71), px(.28)-px(.02), py(.61)-py(.71));
+    c.fillRect(px(.10), py(.79), px(.20)-px(.10), py(.53)-py(.79));
+    c.fillStyle = "#9d1d25";
+    c.fillRect(px(-.40), py(.85), 1, py(.37)-py(.85));
+    c.fillRect(px(.90), py(.85), 1, py(.39)-py(.85));
+    c.fillRect(px(-1.69), py(.86), 1, py(.41)-py(.86));
+  });
+  ctx.textures.push(livery);
+  const shell = createExtrudedCarBody(outline.map(([x,y])=>({x,y,tag:"roof"})),
+    1.58, mat(livery), mat(red), {
+      beltlineY: .79, cabinTaper: .14, roofCrown: .03, hoodCrown: 0,
+      noseTaper: .10, tailTaper: .10, noseRound: .02,
+    });
+  body.add(shell);
   addFittedCabGlass(body, "lifeguardTruck", shell, [
     { axis:"x", side:1, lower:[-.64,.64,.921], upper:[-.58,.58,1.229] },
     { axis:"x", side:-1, lower:[-.597,.597,.963], upper:[-.575,.575,1.243] },
     ...[-1,1].map(side=>({ axis:"z", side, lower:[-.193,.904,.932], upper:[-.193,.604,1.237] })),
   ]);
-  box(body, 1.25, 0.07, 1.34, "#2b2f36", -1.08, 0.9, 0); // bed floor
+
+  // A recognizable pickup grille, paired headlamps and impact bumpers.
+  box(body, .07, .22, .91, dark, 1.79, .63, 0);
+  box(body, .075, .045, .88, "#a3acb0", 1.795, .68, 0);
+  box(body, .075, .035, .88, "#a3acb0", 1.795, .59, 0);
+  box(body, .13, .13, 1.57, dark, 1.81, .39, 0);
+  box(body, .10, .045, 1.35, "#a0a8ab", 1.82, .46, 0);
+  box(body, .04, .075, .22, white, 1.895, .39, 0);
+  box(body, .13, .12, 1.55, dark, -1.79, .39, 0);
+  box(body, .07, .25, 1.40, "#c82128", -1.74, .92, 0); // tailgate
+  box(body, .040, .065, .24, dark, -1.785, .96, 0);
+  box(body, 1.24, .07, 1.32, "#353b43", -1.05, .9, 0); // ribbed bed liner
   for (const s of [-1, 1]) {
-    box(body, 1.3, 0.2, 0.09, red, -1.08, 0.98, s * 0.74);
-    // White door panel with red cross
-    box(body, 0.62, 0.44, 0.03, white, 0.12, 0.66, s * 0.81);
-    box(body, 0.3, 0.1, 0.035, red, 0.12, 0.66, s * 0.82);
-    box(body, 0.1, 0.3, 0.035, red, 0.12, 0.66, s * 0.82);
-    cylX(body, 0.08, 0.07, "#ffe9a8", 1.8, 0.64, s * 0.52, 10);
+    box(body, 1.27, .20, .09, red, -1.05, .98, s*.74);
+    box(body, 1.26, .035, .095, dark, -1.05, 1.095, s*.74);
+    box(body, .08, .13, .22, "#fff0bf", 1.79, .69, s*.62);
+    box(body, .085, .055, .22, "#e8a02d", 1.79, .56, s*.62);
+    box(body, .065, .19, .13, "#9d1620", -1.78, .68, s*.67);
+    box(body, .068, .045, .13, "#f2efe6", -1.78, .62, s*.67);
+    // Mirror housing, door handle, running board and wheel-arch accents.
+    box(body, .10, .10, .075, dark, .72, 1.00, s*.76);
+    box(body, .075, .14, .12, dark, .74, 1.035, s*.83);
+    box(body, .105, .028, .024, dark, -.12, .85, s*.787);
+    box(body, 1.16, .055, .085, dark, .03, .35, s*.76);
   }
-  box(body, 0.14, 0.18, 1.6, "#2b2f36", 1.84, 0.38, 0);
-  // Lightbar + rescue board on a bed rack + rescue can
-  box(body, 0.22, 0.1, 0.95, DARK, 0.16, 1.38, 0);
-  box(body, 0.2, 0.11, 0.4, "#ef302c", 0.16, 1.44, -0.26);
-  box(body, 0.2, 0.11, 0.4, "#ef302c", 0.16, 1.44, 0.26);
+  // Low-profile emergency lightbar with a pale separator.
+  box(body, .22, .075, .98, dark, .14, 1.37, 0);
+  for(const s of [-1,1]) box(body, .20, .105, .42, "#ef302c", .14, 1.435, s*.255);
+  box(body, .20, .065, .10, "#e5e5dc", .14, 1.415, 0);
   for (const px of [-0.62, -1.55]) {
-    for (const s of [-1, 1]) tube(body, px, 0.92, s * 0.62, px, 1.34, s * 0.62, 0.026, STEEL);
-    tube(body, px, 1.327, -0.62, px, 1.327, 0.62, 0.026, STEEL);
+    for (const s of [-1, 1]) tube(body, px, .92, s*.62, px, 1.34, s*.62, .026, STEEL);
+    tube(body, px, 1.327, -.62, px, 1.327, .62, .026, STEEL);
   }
-  profile(body, [[-0.35, 1.4], [-1.75, 1.42], [-1.95, 1.36], [-0.55, 1.32]], 0.52, "#f2b705", { taper: 0.3, crown: 0.02 });
-  box(body, 1.1, 0.03, 0.14, red, -1.12, 1.45, 0);
-  const canGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.42, 9);
-  canGeo.rotateZ(Math.PI / 2);
-  addMesh(body, canGeo, mat(red), -1.05, 1.02, 0.3);
+  profile(body, [[-.35,1.40],[-1.75,1.42],[-1.95,1.36],[-.55,1.32]], .52, "#f2b705", {taper:.3,crown:.02});
+  for (const px of [-.62,-1.55]) box(body,.075,.025,.58,dark,px,1.445,0);
+  const canGeo = new THREE.CylinderGeometry(.09,.09,.42,9);
+  canGeo.rotateZ(Math.PI/2);
+  addMesh(body,canGeo,mat(red),-1.05,1.02,.30);
 }
 
 function buildRepoTruck(body, ctx) {

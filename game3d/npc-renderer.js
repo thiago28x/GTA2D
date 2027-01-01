@@ -114,7 +114,7 @@ export class NpcRenderer {
     this.onWaterImpact = onWaterImpact;
   }
 
-  playSocialEmote(id, clip, { hearts = false } = {}) {
+  playSocialEmote(id, clip, { hearts = false, disgust = false } = {}) {
     const entry = this.entries.get(id);
     if (!entry || !clip) return false;
     const now = performance.now() / 1000;
@@ -124,6 +124,9 @@ export class NpcRenderer {
       const p = entry.built.group.position;
       this._spawnHeart(p.x, p.y, p.z, now, { colors: ["#ff4f8b", "#ff7aa8", "#ff2f73"], spreadX: 0.44, spreadZ: 0.34 });
       this._spawnHeart(p.x, p.y + 0.15, p.z, now + 0.08, { colors: ["#ff4f8b", "#ff7aa8", "#ff2f73"], spreadX: 0.48, spreadZ: 0.36 });
+    } else if (disgust) {
+      const p = entry.built.group.position;
+      this._spawnDisgust(p.x, p.y, p.z, now);
     }
     return true;
   }

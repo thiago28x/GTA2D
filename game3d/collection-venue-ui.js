@@ -6,15 +6,17 @@ const int = value => Number.isSafeInteger(Number(value)) ? Number(value) : 0;
 export function collectionXp(progress = {}) {
   const collector=int(progress.collectorXP ?? progress.collectorXp ?? progress.xp?.collector ?? progress.collector ?? 0);
   const mechanic=int(progress.mechanicXP ?? progress.mechanicXp ?? progress.xp?.mechanic ?? progress.mechanic ?? 0);
+  const charisma=int(progress.charismaXP ?? progress.charismaXp ?? progress.xp?.charisma ?? progress.charisma ?? 0);
   const tier=(xp,thresholds,rank,next)=>{
     const fallback=thresholds.filter(n=>xp>=n).length;
     const index=Number.isSafeInteger(rank)&&rank>=1?rank:fallback;
     const nextXp=Number.isFinite(next)&&next>xp?next:thresholds.find(n=>n>xp);
     return bagText("levelShort")+" "+index+" · "+xp+(nextXp?"/"+nextXp:"")+" XP";
   };
-  return {collector,mechanic,
+  return {collector,mechanic,charisma,
     collectorText:tier(collector,[0,100,250,500,1000],progress.collectorRank,progress.collectorNextXP),
-    mechanicText:tier(mechanic,[0,75,180,350,700],progress.mechanicRank,progress.mechanicNextXP)};
+    mechanicText:tier(mechanic,[0,75,180,350,700],progress.mechanicRank,progress.mechanicNextXP),
+    charismaText:tier(charisma,[0,80,200,400,800],progress.charismaRank,progress.charismaNextXP)};
 }
 export function collectionDiscoveries(progress = {}) {
   const source = progress.discoveries ?? progress.discovered ?? progress.discoveredItems ?? progress.items ?? [];

@@ -131,10 +131,25 @@ function companionName(first, key) {
   const b = (a + 1 + Math.floor(hash / count) % (count - 1)) % count;
   return first + " " + companionSurnames[a] + " " + companionSurnames[b];
 }
+const EXCLUDED_COMPANION_PRESETS = new Set(["grandma_hat", "beach_aunt", "landmark_chapel_visitor"]);
 export function isCivilianCompanionPreset(id) {
   const preset = NPC_PRESETS_BY_ID[id];
-  return Boolean(preset && !preset.storyline && (SOCIAL_CIVILIAN_PRESETS.has(id) ||
-    ((preset.body === "glam" || preset.body === "woman") && preset.topStyle === "bikiniTop" && preset.bottomStyle === "bikiniBottom")));
+  if (!preset || preset.storyline || EXCLUDED_COMPANION_PRESETS.has(id)) return false;
+  if (typeof id === "string" && id.startsWith("casino_staff_")) return false;
+  return Boolean(SOCIAL_CIVILIAN_PRESETS.has(id) ||
+    preset.body === "glam" ||
+    (preset.body === "woman" && (preset.topStyle === "bikiniTop" || String(id).startsWith("landmark_") || String(id).startsWith("casino_"))));
+}
+export function companionForWorldNpc(map, npc, { interiorType = null } = {}) {
+  if (!npc) return null;
+  if (typeof npc.companionId === "string" && companionProfile(npc.companionId)) {
+    return companionProfile(npc.companionId);
+  }
+  const presetId = npc.presetId ?? npc.bodyPreset;
+  if (!isCivilianCompanionPreset(presetId)) return null;
+  const rawId = String(npc.wireId ?? npc.id ?? "npc").replace(/^town_/, "");
+  const slot = interiorType ? `${interiorType}_${rawId}` : rawId;
+  return companionForCivilian(map, slot, presetId);
 }
 function profileHash(key) {
   let hash = 2166136261;

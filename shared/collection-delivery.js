@@ -8,6 +8,8 @@ export const COLLECTION_PROGRESS_KEY = "collection:venue-progress:v2";
 export const COLLECTION_CASH_DAILY_CAP = 400; // one Alvarez fare, across all sinks/player/regions
 export const COLLECTION_SINK_DAILY_CAP = 16;
 export const COLLECTION_BEACH_DAILY_CAP = 8;
+export const CHARISMA_XP_PER_ACTION = 10;
+export const CHARISMA_NPC_DAILY_CAP = 50;
 export const COLLECTION_ACTIONS = Object.freeze(["sale","donation","recipe","wardrobe"]);
 export const collectionDeliveryKey = ({playerId,nonce}) => "collection-delivery:"+playerId+":"+nonce;
 export const deliveryReason = action => "collection_"+action;
@@ -17,16 +19,29 @@ const dayAt = now => new Date(now).toISOString().slice(0,10);
 const asCount=value=>Number.isSafeInteger(value)&&value>=0?value:0;
 const record=value=>value && typeof value==="object"&&!Array.isArray(value)?value:{};
 const stringList=value=>Array.isArray(value)?[...new Set(value.filter(isCollectionItem))]:[];
+function cleanCharismaDaily(raw) {
+  const out = {};
+  for (const [npcId, entry] of Object.entries(record(raw))) {
+    if (!npcId || typeof entry !== "object" || !entry) continue;
+    const xp = asCount(entry.xp);
+    const actions = Array.isArray(entry.actions)
+      ? [...new Set(entry.actions.filter((a) => typeof a === "string" && a.length > 0))].slice(0, 20)
+      : [];
+    if (xp > 0 || actions.length > 0) out[npcId] = { xp, actions };
+  }
+  return out;
+}
+
 export function collectionProgressState(raw={},now=Date.now()) {
   if(typeof raw==="string"){try{raw=JSON.parse(raw);}catch{raw={};}}
   raw=record(raw);
   const day=dayAt(now), oldDay=record(raw.daily);
   return {
-    collectorXP:asCount(raw.collectorXP),mechanicXP:asCount(raw.mechanicXP),
+    collectorXP:asCount(raw.collectorXP),mechanicXP:asCount(raw.mechanicXP),charismaXP:asCount(raw.charismaXP),
     discoveries:stringList(raw.discoveries),ownedClothes:stringList(raw.ownedClothes),
     deliveries:Object.fromEntries(Object.entries(record(raw.deliveries)).filter(([k,v])=>k.includes(":")&&asCount(v)>0)),
-    daily:oldDay.day===day?{day,cash:asCount(oldDay.cash),units:{...record(oldDay.units)},completed:{...record(oldDay.completed)}}
-      :{day,cash:0,units:{},completed:{}},
+    daily:oldDay.day===day?{day,cash:asCount(oldDay.cash),units:{...record(oldDay.units)},completed:{...record(oldDay.completed)},charismaByNpc:cleanCharismaDaily(oldDay.charismaByNpc)}
+      :{day,cash:0,units:{},completed:{},charismaByNpc:{}},
   };
 }
 
@@ -36,7 +51,11 @@ export function collectionProgressState(raw={},now=Date.now()) {
 const stableHash=str=>{let x=2166136261;for(const c of str)x=Math.imul(x^c.charCodeAt(0),16777619);return x>>>0;};
 // Both disciplines progress through real delivered items. Rank affects the
 // contracts an institution offers, never movement, damage or arbitrary stats.
-export const COLLECTION_RANK_THRESHOLDS=Object.freeze({collector:Object.freeze([0,100,250,500,1000]),mechanic:Object.freeze([0,75,180,350,700])});
+export const COLLECTION_RANK_THRESHOLDS=Object.freeze({
+  collector:Object.freeze([0,100,250,500,1000]),
+  mechanic:Object.freeze([0,75,180,350,700]),
+  charisma:Object.freeze([0,80,200,400,800]),
+});
 export function collectionRank(track,xp){
   const levels=COLLECTION_RANK_THRESHOLDS[track]??COLLECTION_RANK_THRESHOLDS.collector;
   let rank=1;for(let i=1;i<levels.length;i++)if(xp>=levels[i])rank=i+1;
@@ -62,10 +81,43 @@ export function collectionCommissions(state) {
   });
 }
 
+export function planCharismaXpAward(state, { npcId, actionValue, amount = CHARISMA_XP_PER_ACTION } = {}) {
+  const cleanNpc = typeof npcId === "string" ? npcId.trim() : "";
+  const cleanAction = typeof actionValue === "string" ? actionValue.trim() : "";
+  if (!cleanNpc || !cleanAction || !Number.isSafeInteger(amount) || amount <= 0) {
+    return { awarded: 0, state };
+  }
+  const byNpc = state.daily?.charismaByNpc ?? {};
+  const entry = byNpc[cleanNpc] ?? { xp: 0, actions: [] };
+  if (entry.actions.includes(cleanAction) || entry.xp >= CHARISMA_NPC_DAILY_CAP) {
+    return { awarded: 0, state };
+  }
+  const awarded = Math.min(amount, CHARISMA_NPC_DAILY_CAP - entry.xp);
+  const nextState = {
+    ...state,
+    charismaXP: (state.charismaXP || 0) + awarded,
+    daily: {
+      ...state.daily,
+      charismaByNpc: {
+        ...byNpc,
+        [cleanNpc]: {
+          xp: entry.xp + awarded,
+          actions: [...entry.actions, cleanAction],
+        },
+      },
+    },
+  };
+  return { awarded, state: nextState };
+}
+
 export function collectionSnapshot(state,knownItems=[]){
   const {daily,...publicState}=state;
-  const collector=collectionRank("collector",state.collectorXP), mechanic=collectionRank("mechanic",state.mechanicXP);
-  return {...publicState,collectorRank:collector.rank,collectorNextXP:collector.nextXP,mechanicRank:mechanic.rank,mechanicNextXP:mechanic.nextXP,discoveries:[...new Set([...publicState.discoveries,...knownItems.filter(isCollectionItem)])].sort(),
+  const collector=collectionRank("collector",state.collectorXP), mechanic=collectionRank("mechanic",state.mechanicXP),
+    charisma=collectionRank("charisma",state.charismaXP);
+  return {...publicState,collectorRank:collector.rank,collectorNextXP:collector.nextXP,
+    mechanicRank:mechanic.rank,mechanicNextXP:mechanic.nextXP,
+    charismaRank:charisma.rank,charismaNextXP:charisma.nextXP,
+    discoveries:[...new Set([...publicState.discoveries,...knownItems.filter(isCollectionItem)])].sort(),
     dailyCash:daily.cash,dailyCap:COLLECTION_CASH_DAILY_CAP,dailyUnits:{...daily.units},
     day:daily.day,commissions:collectionCommissions(state)};
 }

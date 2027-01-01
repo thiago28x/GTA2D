@@ -254,7 +254,12 @@ export class WorldVehiclesManager {
         v.bumpVz = 0;
         v.targetBumpX = 0;
         v.targetBumpZ = 0;
+        v.driverNetId = 0;
+        v.speedMultiplier = 0;
         if (!v.damage?.exploded) {
+          v.x = sv.x;
+          v.z = sv.z;
+          v.heading = sv.h;
           v.damage.exploded = true;
           v.damage.stage = "wrecked";
           v.damage.hp = 0;

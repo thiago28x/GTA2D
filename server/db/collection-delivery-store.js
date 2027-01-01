@@ -1,5 +1,5 @@
 import { COLLECTION_PROGRESS_KEY,collectionProgressState,collectionSnapshot,validCollectionRequest,
-  collectionReceiptMatches,planCollectionDelivery,collectionDeliveryKey,deliveryReason,deliveryResult,isCollectionItem } from "../../shared/collection-delivery.js";
+  collectionReceiptMatches,planCollectionDelivery,planCharismaXpAward,collectionDeliveryKey,deliveryReason,deliveryResult,isCollectionItem } from "../../shared/collection-delivery.js";
 
 const fail=code=>({ok:false,code,error:code});
 async function stateAt(tx,id,now){
@@ -34,6 +34,16 @@ export const pgCollectionDeliveryMethods={
         state.discoveries.push(itemId);await writeState(tx,playerId,state);
       }
       return {ok:true,collection:collectionSnapshot(state,await known(tx,playerId))};
+    });
+  },
+  async awardCharismaXp(playerId, { npcId, actionValue, amount } = {}) {
+    return this.sql.begin(async tx => {
+      const [player] = await tx`SELECT id FROM players WHERE id=${playerId} FOR UPDATE`;
+      if (!player) return fail("PLAYER_NOT_FOUND");
+      const state = await stateAt(tx, playerId, await clock(tx));
+      const planned = planCharismaXpAward(state, { npcId, actionValue, amount });
+      if (planned.awarded > 0) await writeState(tx, playerId, planned.state);
+      return { ok: true, awarded: planned.awarded, collection: collectionSnapshot(planned.state, await known(tx, playerId)) };
     });
   },
   async applyCollectionDelivery(request){

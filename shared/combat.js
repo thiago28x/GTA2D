@@ -79,7 +79,7 @@ export class Combat {
     return list;
   }
 
-  attack(p, { weaponId, heading }) {
+  attack(p, { weaponId, heading, shotId }) {
     if (weaponId === "tankCannon") return this.fireTankCannon(p, heading);
     if (
       typeof weaponId !== "string" ||
@@ -122,7 +122,8 @@ export class Combat {
         }
       }
     }
-    if (result.projectile) this.rockets.push({ ...result.projectile, p, ...origin });
+    if (result.projectile) this.rockets.push({ ...result.projectile, p, ...origin,
+      shotId: Number.isSafeInteger(shotId) ? shotId : undefined });
     for (const hit of result.hits) {
       if (hit.targetType !== "fruitTree") continue;
       const event = this.fruitTrees.hit(hit.targetId,weaponId,this.time);
@@ -303,8 +304,14 @@ export class Combat {
       if (!impact && r.range > 0) return true;
       this.room.bumpStat?.(r.p, "explosionsCaused");
       this.room.police.report(r.p, WANTED_POINTS.explosion);
-      this.apply(r.p, resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback),
-        false, true, r.weaponId === "rpg" ? impact?.ref : null);
+      const hits = resolveExplosion(r, r.splashRadius, r.damage, targets, r.knockback);
+      this.apply(r.p, hits, false, true, r.weaponId === "rpg" ? impact?.ref : null);
+      if (r.weaponId === "rpg" && r.shotId != null) {
+        r.p.sendFn?.(encodeMessage({ type: S2C.PLAYER_EVENT, event: "rocketImpact",
+          shotId: r.shotId, x: r.x, z: r.z, radius: r.splashRadius,
+          hit: hits.length > 0, wreck: impact?.ref?.damage?.burnTimer === 0 &&
+            impact.ref.damage.stage === "burning" ? impact.ref.netId : undefined }));
+      }
       return false;
     });
   }

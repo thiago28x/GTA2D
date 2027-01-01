@@ -172,7 +172,7 @@ import {
   worldSocialContext,
 } from "../shared/world-social.js";
 import { RemotePlayersManager } from "./remote-players.js";
-import { createNameTag, syncNamedNpcNameTags, updateNameTags } from "./nametag.js";
+import { createNameTag, projectOverlayPoint, syncNamedNpcNameTags, updateNameTags } from "./nametag.js";
 import { API_URL, getToken, redirectToLanding } from "./auth.js";
 import { isBundledCapacitorOrigin, isInteriorEnterable } from "../shared/platform-runtime.js";
 import { createGarageUI } from "./garage-ui.js";
@@ -2402,12 +2402,45 @@ function runWorldSocialShortTalk(npc, { interior = false } = {}) {
 }
 
 let pendingWorldSocialReaction = null;
+let pendingWorldSocialState = null;
+const worldSocialProj = new THREE.Vector3();
 
 function cancelPendingWorldSocialReaction() {
   if (pendingWorldSocialReaction) {
     clearTimeout(pendingWorldSocialReaction);
     pendingWorldSocialReaction = null;
   }
+  pendingWorldSocialState = null;
+}
+
+function spawnWorldSocialFloat(root, { badge, sentiment, hearts = false } = {}) {
+  if (!root || !badge || !renderer?.camera) return;
+  root.getWorldPosition(worldSocialProj);
+  worldSocialProj.y += 1.65;
+  if (!projectOverlayPoint(worldSocialProj, renderer.camera)) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = rect.left + (worldSocialProj.x + 1) * rect.width / 2;
+  const y = rect.top + (1 - worldSocialProj.y) * rect.height / 2;
+  const el = document.createElement("div");
+  const cls = sentiment === "negative" ? "is-negative"
+    : hearts ? "is-romance"
+    : sentiment === "positive" ? "is-positive"
+    : "is-neutral";
+  el.className = "world-social-float " + cls;
+  el.textContent = badge;
+  el.style.left = Math.round(x) + "px";
+  el.style.top = Math.round(y) + "px";
+  document.body.append(el);
+  setTimeout(() => el.remove(), 1400);
+}
+
+function showWorldSocialPill(text, { isContact = false } = {}) {
+  if (!text) return;
+  const el = document.createElement("div");
+  el.className = "world-social-pill" + (isContact ? " is-contact" : "");
+  el.textContent = text;
+  document.body.append(el);
+  setTimeout(() => el.remove(), 2500);
 }
 
 function runWorldSocialAction(target, value) {
@@ -2418,11 +2451,33 @@ function runWorldSocialAction(target, value) {
     npc,
     value,
     context: target.context,
+    state: mem,
     lastLine: mem.lastLine ?? (lastStreetNpcId === npc.id ? lastStreetLine : null),
   });
   if (!outcome) return false;
   cancelPendingWorldSocialReaction();
-  worldSocialMemory.record(npc, { delta: outcome.warmthDelta ?? 0, line: outcome.line });
+
+  // Send authoritative world_social request to server / solo room so relationship,
+  // Phone > Waifus contact unlock, and Charisma XP persist cleanly.
+  const nearbyVenueType = interiorState ? null : nearbySocialVenueTag(npc.x ?? 0, npc.z ?? 0);
+  const sent = net.sendNpcAction("world_social", npc.id, {
+    value,
+    presetId: npc.presetId,
+    actorName: target.member?.name ?? null,
+    nearbyVenueType,
+    warmth: mem.warmth,
+  });
+
+  const activeRequest = { npcId: npc.id, value, fallback: outcome, server: null };
+  pendingWorldSocialState = activeRequest;
+  if (!sent) {
+    worldSocialMemory.record(npc, {
+      delta: outcome.warmthDelta ?? 0,
+      positive: outcome.sentiment === "positive",
+      gotNumber: outcome.gotNumber,
+      line: outcome.line,
+    });
+  }
   lastStreetNpcId = npc.id;
   lastStreetLine = outcome.line;
 
@@ -2459,10 +2514,12 @@ function runWorldSocialAction(target, value) {
     }
   }
 
-  // Step 3: After the player performs the action, the NPC reacts with her emote + voice + textbox.
+  // Step 3: After the player performs the action, the NPC reacts with her emote + floating ++/-- + voice + textbox.
   const delayMs = outcome.reactionDelayMs ?? 950;
   pendingWorldSocialReaction = setTimeout(() => {
     pendingWorldSocialReaction = null;
+    const resolved = activeRequest.server ?? outcome;
+    if (pendingWorldSocialState === activeRequest) pendingWorldSocialState = null;
     if ((interiorState?.visitId ?? null) !== visitId || player.isInVehicle || player.isSwimming ||
       missionBlocksSocialMessages()) return;
     if (interiorState) {
@@ -2471,16 +2528,26 @@ function runWorldSocialAction(target, value) {
       const dist = Math.hypot((liveEntry.actor.x ?? 0) - player.x, (liveEntry.actor.z ?? 0) - player.z);
       if (dist > 6.5) return;
       interiorWorld.people.respond(npc.id, player);
-      if (outcome.npcEmote) interiorWorld.people.playSocialEmote(npc.id, outcome.npcEmote);
-      npcUi.showTalk({ ok: true, card: { name: target.member.name, portrait: npc.portrait }, line: outcome.line, remaining: [], venue: interiorState.label },
+      if (resolved.npcEmote) interiorWorld.people.playSocialEmote(npc.id, resolved.npcEmote);
+      spawnWorldSocialFloat(liveEntry.built?.group, resolved);
+      npcUi.showTalk({ ok: true, card: { name: resolved.name || target.member.name, portrait: npc.portrait }, line: resolved.line, remaining: [], venue: interiorState.label },
         () => getMeshPortrait(npc.id));
-      sfxNpcVoice({ cue: outcome.warm ? "greet" : "companion", npcId: npc.id, presetId: npc.presetId }, dist);
+      sfxNpcVoice({ cue: resolved.warm ? "greet" : "companion", npcId: npc.id, presetId: npc.presetId }, dist);
     } else {
       const liveNpc = [...npcManager.npcs, ...policeView.people].find((n) => n.id === npc.id);
       if (!liveNpc || liveNpc.dead || liveNpc.inVehicle) return;
       if (Math.hypot(liveNpc.x - player.x, liveNpc.z - player.z) > 6.5) return;
-      if (outcome.npcEmote) npcRenderer.playSocialEmote(liveNpc.id, outcome.npcEmote, { hearts: outcome.hearts });
-      worldSpeech.talk(liveNpc, outcome.line);
+      if (resolved.npcEmote) {
+        npcRenderer.playSocialEmote(liveNpc.id, resolved.npcEmote, { hearts: resolved.hearts, disgust: resolved.disgust });
+      }
+      const entry = npcRenderer.entries.get(liveNpc.id);
+      if (entry?.built?.group) spawnWorldSocialFloat(entry.built.group, resolved);
+      worldSpeech.talk(liveNpc, resolved.line);
+    }
+    if (resolved.newContact) {
+      showWorldSocialPill(`♥ ${resolved.name ? resolved.name + " · " : ""}${t("Added to Phone → Waifus!")} (${t("Fling")})`, { isContact: true });
+    } else if (resolved.charismaXpAwarded > 0) {
+      showWorldSocialPill(`+${resolved.charismaXpAwarded} ${t("Charisma XP")}`);
     }
   }, delayMs);
 
@@ -2709,6 +2776,13 @@ const net = new NetClient({
     updatePeoplePanel();
   },
   onPlayerEvent(msg) {
+    if (msg.event === "rocketImpact") {
+      shootingFx.finishRocket(msg.shotId);
+      if (msg.hit) shootingFx.triggerHitMarker(false);
+      // A tracked wreck plays its own fireball on the state transition.
+      if (!msg.wreck || !worldVehicles.get(msg.wreck)) triggerWorldExplosion(msg.x, msg.z, msg.radius);
+      return;
+    }
     if(msg.event==="collection_result"){
       if(msg.ok){
         if(msg.itemId&&Number.isInteger(msg.itemQuantity))collectingBag.setItemQuantity(msg.itemId,msg.itemQuantity);
@@ -2807,7 +2881,23 @@ const net = new NetClient({
   },
   onNpcState(msg) {
     setWakeContacts(msg.contacts ?? []);
-    if(msg.companionSaved)docksidePhone.refreshWaifuContacts();
+    if(msg.companionSaved || msg.worldSocial?.newContact)docksidePhone.refreshWaifuContacts();
+    if (msg.worldSocial) {
+      const ws = msg.worldSocial;
+      if (ws.collection) {
+        collectingBag.syncProgress(ws.collection);
+        collectionVenue.syncProgress(ws.collection);
+      }
+      if (pendingWorldSocialState && pendingWorldSocialState.npcId === ws.npcId && pendingWorldSocialState.value === ws.value) {
+        pendingWorldSocialState.server = ws;
+      }
+      worldSocialMemory.record({ id: ws.npcId, companionId: ws.companionId }, {
+        delta: ws.warmthDelta ?? 0,
+        positive: ws.sentiment === "positive",
+        gotNumber: ws.gotNumber,
+        line: ws.line,
+      });
+    }
     if (msg.talk) {
       const { talk } = msg;
       if (pendingStreetTalk?.npcId === talk.npcId) {
@@ -3683,6 +3773,7 @@ updateControlsHud();
 const loadout = createLoadout({ owned:STARTER_WEAPONS });
 player.setEquippedWeapon(loadout.selected);
 const shootingFx = new ShootingFxManager(outdoorEffects);
+let rocketSequence = 0;
 const _muzzleVec = new THREE.Vector3();
 
 let reloadState = null; // { weaponId, elapsed, duration }
@@ -5366,7 +5457,10 @@ function attemptFire() {
 
   aimAssist.preview = assisted;
   shootingFx.setHitMarkerPosition(assisted?.screen.x ?? pointerAim.clientX, assisted?.screen.y ?? pointerAim.clientY);
-  net.sendAttack(weaponId, aimHeading);
+  if (weaponId === "rpg" && result.projectile && net.isOnline) {
+    result.projectile.shotId = ++rocketSequence;
+  }
+  net.sendAttack(weaponId, aimHeading, result.projectile?.shotId);
   player.triggerWeaponAttack(weapon);
   playWeaponSound(weaponId, "shot");
 

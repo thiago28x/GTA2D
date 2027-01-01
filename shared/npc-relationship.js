@@ -10,6 +10,7 @@
  */
 
 export const RELATIONSHIP_STAGES = ["stranger", "talking", "friend"];
+export const COMPANION_RELATIONSHIP_STATUSES = Object.freeze(["stranger", "acquaintance", "fling", "dating", "exclusive"]);
 export const TALK_COOLDOWN_MS = 60_000;
 export const TALK_RANGE = 4.5; // metres, server-validated proximity
 const MAX_MEMORIES = 12;
@@ -38,6 +39,16 @@ export function stageFor(state) {
   if (state.talkCount === 0) return "stranger";
   if (state.affection >= FRIEND_AFFECTION && state.trust >= FRIEND_TRUST) return "friend";
   return "talking";
+}
+
+export function companionRelationshipStatus(state) {
+  const flags = state?.flags ?? {};
+  const datesCompleted = Number(flags.datesCompleted) || 0;
+  if (flags.homeVisit === true || datesCompleted >= 2) return "exclusive";
+  if (datesCompleted >= 1 || ["diner_date", "bar_date", "shop_date"].includes(flags.companionMemory)) return "dating";
+  if (flags.gotNumber === true || flags.companionRide === true) return "fling";
+  if ((state?.talkCount || 0) > 0 || (state?.affection || 0) > 0) return "acquaintance";
+  return "stranger";
 }
 
 /** Hearts 0-5 for UI, from affection 0-100. */

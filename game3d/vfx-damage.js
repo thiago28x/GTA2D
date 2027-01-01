@@ -30,7 +30,7 @@ export class DamageVfxManager {
     this._scorches = [];
     this._splashes = [];
     this._emitTimers = new Map();
-    this._charredMeshes = new WeakSet();
+
   }
 
   _spawnParticle({
@@ -427,21 +427,22 @@ export class DamageVfxManager {
   /**
    * Darkens/chars a wrecked vehicle's 3D meshes once when it explodes.
    */
-  _charVehicleGroup(group) {
-    if (!group || this._charredMeshes.has(group)) return;
-    this._charredMeshes.add(group);
-    group.traverse((obj) => {
+  _charVehicleGroup(v) {
+    if (v.restorePaint) return;
+    // Batched shells carry paint in vertex colors. Replace the shader input
+    // entirely, leaving the shared buffers and original materials untouched.
+    const soot = new THREE.MeshLambertMaterial({ color: 0x171514, side: THREE.DoubleSide });
+    const originals = new Map();
+    v.group.traverse(obj => {
       if (!obj.isMesh || !obj.material) return;
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const m of mats) {
-        if (m && m.color) {
-          m.color.multiplyScalar(0.24);
-        }
-        if (m && m.emissive) {
-          m.emissive.setHex(0x000000);
-        }
-      }
+      originals.set(obj, obj.material);
+      obj.material = Array.isArray(obj.material) ? obj.material.map(() => soot) : soot;
     });
+    v.restorePaint = () => {
+      for (const [mesh, material] of originals) mesh.material = material;
+      soot.dispose();
+      v.restorePaint = null;
+    };
   }
 
   /**
@@ -455,11 +456,12 @@ export class DamageVfxManager {
       const v = vehicles[i];
       if (!v || !v.damage) continue;
       const stage = v.damage.stage;
+      if (v.restorePaint && stage !== "wrecked") v.restorePaint();
       if (stage === "intact") continue;
 
       activeIds.add(v.id);
       if (stage === "wrecked" && v.group) {
-        this._charVehicleGroup(v.group);
+        this._charVehicleGroup(v);
       }
 
       const prevTimer = this._emitTimers.get(v.id) ?? 0;
@@ -552,10 +554,18 @@ export class DamageVfxManager {
           });
         }
       } else if (stage === "wrecked") {
-        timer = 0.28;
+        const airborne = v.bounceY > 0.08;
+        const y = (v.group?.position.y ?? 0) + 0.85;
+        timer = airborne ? 0.055 : 0.28;
+        if (airborne) {
+          this._spawnParticle({
+            x: hx, y, z: hz, vx: 0, vy: 3.5, vz: 0,
+            size: 0.72, grow: 0.3, color: 0xff6512, emissive: true, maxLife: 0.34,
+          });
+        }
         this._spawnParticle({
           x: v.x + (Math.random() - 0.5) * 0.9,
-          y: 0.85,
+          y,
           z: v.z + (Math.random() - 0.5) * 0.9,
           vx: (Math.random() - 0.5) * 0.5,
           vy: 1.2 + Math.random() * 0.5,

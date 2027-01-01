@@ -504,6 +504,7 @@ export class DrivableVehicle {
   }
 
   dispose() {
+    this.restorePaint?.();
     this.disposeDeformation();
     this._disposeLightRig?.();
     this.yachtWake?.dispose();

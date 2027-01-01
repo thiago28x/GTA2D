@@ -2,7 +2,7 @@ import {
   getNpc, namedNpcs, npcCardSummary, npcDialogueLine, npcSpawnPosition,
 } from "./npc-registry.js";
 import {
-  TALK_RANGE, applyTalk, defaultNpcState, heartsFor, stageFor,
+  TALK_RANGE, addMemory, applyTalk, companionRelationshipStatus, defaultNpcState, heartsFor, stageFor,
 } from "./npc-relationship.js";
 import { encodeMessage, S2C } from "./protocol.js";
 import { companionProfile } from "./companions.js";
@@ -88,11 +88,12 @@ export class NpcService {
       };
     });
     for (const state of player.npcs.states.values()) {
-      if (state.flags?.companionRide!==true || !player.npcs.durableContacts.has(state.npcId)) continue;
+      if ((state.flags?.companionRide!==true && state.flags?.gotNumber!==true) || !player.npcs.durableContacts.has(state.npcId)) continue;
       const card = companionProfile(state.npcId);
       if (!card) continue;
       contacts.push({id:card.id,name:card.name,bodyPreset:card.presetId,role:"Companion",tier:1,
         jobId:card.jobId??null,job:NPC_JOB_BY_ID[card.jobId]?.label??null,
+        relationshipStatus:companionRelationshipStatus(state),
         stage:stageFor(state),affection:state.affection,trust:state.trust,
         hearts:state.affection > 0 ? Math.max(1,heartsFor(state)) : 0,
         talkCount:state.talkCount,met:true,
@@ -190,14 +191,63 @@ export class NpcService {
       (venue && companionHistory(before.flags).some(entry=>entry.id===outingId)))return null;
     const at=Date.now();
     const flags=addCompanionMemory(before.flags,{id:outingId,venue,activity,at,warm,discovered});
+    const isDate=["diner_date","bar_date","shop_date"].includes(memory);
+    const datesCompleted=(Number(before.flags?.datesCompleted)||0)+(isDate?1:0);
     const state={...before,affection:Math.min(100,before.affection+affection),
       trust:Math.min(100,before.trust+trust),talkCount:before.talkCount+1,
-      flags:{...flags,companionRide:true,companionMemory:memory,
+      flags:{...flags,companionRide:true,companionMemory:memory,datesCompleted,
         ...(venue ? {companionLastVenue:venue} : {}),
         companionLastOuting:outingId,companionLastAt:at}};
+    state.flags.relationshipStatus=companionRelationshipStatus(state);
     state.stage=stageFor(state);
     this.queueCompanionState(player,profile,state,{earned:!before.flags?.companionRide});
     return {affection:state.affection-before.affection,trust:state.trust-before.trust};
+  }
+
+  recordHomeVisit(player,profile) {
+    if(!player.npcs?.ready || player.npcs.detached || !profile?.id) return null;
+    const before=this.stateFor(player,profile.id);
+    if(before.flags?.homeVisit===true) return before;
+    let state={...before,flags:{...before.flags,homeVisit:true}};
+    state.flags.relationshipStatus=companionRelationshipStatus(state);
+    state=addMemory(state,"Visited your home.");
+    this.queueCompanionState(player,profile,state);
+    return state;
+  }
+
+  recordWorldSocial(player,profile,outcome) {
+    if(!player.npcs?.ready || player.npcs.detached || !profile?.id || !outcome) return null;
+    const before=this.stateFor(player,profile.id);
+    const wasContact=before.flags?.companionRide===true || before.flags?.gotNumber===true;
+    const deltaAff=Number(outcome.affectionDelta)||0;
+    const deltaWarmth=Number(outcome.warmthDelta)||0;
+    const nextWarmth=Math.max(0,Math.min(6,(Number(before.flags?.socialWarmth)||0)+deltaWarmth));
+    const nextPositives=(Number(before.flags?.socialPositives)||0)+(outcome.sentiment==="positive"?1:0);
+    const gotNumber=Boolean(outcome.gotNumber) || before.flags?.gotNumber===true;
+    let state={
+      ...before,
+      affection:Math.max(0,Math.min(100,before.affection+deltaAff)),
+      trust:Math.max(0,Math.min(100,before.trust+(gotNumber && !wasContact ? 8 : (deltaAff>0 ? 1 : 0)))),
+      talkCount:before.talkCount+1,
+      lastTalkedAt:Date.now(),
+      lastLine:outcome.line ?? before.lastLine,
+      flags:{
+        ...before.flags,
+        socialWarmth:nextWarmth,
+        socialPositives:nextPositives,
+        ...(gotNumber ? { gotNumber:true, companionRide:true } : {}),
+      },
+    };
+    state.flags.relationshipStatus=companionRelationshipStatus(state);
+    state.stage=stageFor(state);
+    const newContact=Boolean(outcome.gotNumber && !wasContact);
+    if(newContact) state=addMemory(state,"Gave you her number.");
+    player.npcs.states.set(profile.id, state);
+    if(gotNumber || wasContact || state.affection > 0) {
+      if(gotNumber) player.npcs.durableContacts.add(profile.id);
+      this.queueRelationship(player, state);
+    }
+    return { state, newContact, relationshipStatus: state.flags.relationshipStatus };
   }
 
   async detach(player) {

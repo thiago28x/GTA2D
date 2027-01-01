@@ -7,6 +7,13 @@ import { waifuText } from "./waifu-copy.js";
  */
 
 const STAGE_LABEL = { stranger: "Stranger", talking: "Talking", friend: "Friend" };
+const RELATIONSHIP_STATUS_LABEL = {
+  stranger: "Stranger",
+  acquaintance: "Acquaintance",
+  fling: "Fling",
+  dating: "Dating",
+  exclusive: "Serious / Exclusive",
+};
 const DATE_PREFERENCES = { diner: "diner dates", bar: "bar dates" };
 const TALK_PREFERENCES = { day:"talking about her day",joke:"funny stories",
   music:"talking about music",food:"talking about food",plans:"making plans together" };
@@ -51,7 +58,10 @@ function appendCompanionDetails(body, contact) {
   score.setAttribute("aria-label", t(`${hearts} of 5 hearts`));
   score.textContent = "\u2665".repeat(hearts) + "\u2661".repeat(5 - hearts);
   const stats = document.createElement("span");
-  stats.textContent = t(`Affection ${contact.affection}/100`) + " \u00b7 " + t(`Trust ${contact.trust}/100`);
+  const statusLabel = contact.relationshipStatus && RELATIONSHIP_STATUS_LABEL[contact.relationshipStatus]
+    ? t(RELATIONSHIP_STATUS_LABEL[contact.relationshipStatus]) + " \u00b7 "
+    : "";
+  stats.textContent = statusLabel + t(`Affection ${contact.affection}/100`) + " \u00b7 " + t(`Trust ${contact.trust}/100`);
   const { favorite, preferred, lastOuting,lastVenue } = contact.companion;
   const preferences = [DATE_PREFERENCES[favorite], TALK_PREFERENCES[preferred]].filter(Boolean).map(label => t(label));
   if (preferences.length) {
