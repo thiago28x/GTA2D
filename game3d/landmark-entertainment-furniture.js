@@ -1,6 +1,8 @@
 // Physical entertainment fixtures share the same metre-scaled mesh recipe
 // between the pocket rooms and the Furniture Studio catalog.
 import * as THREE from "three";
+import {buildArcadeCabinet,buildArcadeScreens} from "./arcade-cabinet.js";
+import {isArcadeCabinetType} from "../shared/arcade-cabinets.js";
 
 const ink="#302b3e", noir="#262b36", brass="#c09a68", gold="#ecd29c",
   cream="#f7e3ba", velvet="#884654", rose="#ba7481", tile="#427f81", glass="#88acae",
@@ -412,31 +414,6 @@ function rentalWall(b,p){
     }
   }
 }
-function arcade(b,p){
-  const C=scaled(b,p),col=p.variant==="fruit"?"#a87586":p.variant==="racer"?"#777d9a":tile;
-  C(.98,.076,.94,0,.038,0,ink);
-  C(.90,.48,.91,0,.29,-.025,col);
-  C(.93,.418,.71,0,.748,-.103,col);
-  C(.964,.112,.73,0,.934,-.08,shadow);
-  C(.809,.082,.042,0,.944,.288,ink);
-  for(const s of [-1,1]){
-    C(.041,.381,.029,s*.405,.749,.263,gold,glowing);
-    C(.022,.30,.05,s*.34,.313,.438,chrome);
-  }
-  C(.73,.253,.039,0,.748,.271,ink);
-  C(.62,.206,.026,0,.748,.303,glass,{glow:.58});
-  for(let i=0;i<4;i++){
-    const x=(i-1.5)*.13,z=.332;
-    C(.049,.045,.015,x,.757+(i%2)*.03,z,i%2?rose:gold,glowing);
-  }
-  C(.822,.086,.312,0,.554,.342,chrome,{rotX:.09});
-  b.cyl(.047,.052,.067,-p.w*.21,p.h*.608,p.d*.40,ink);
-  b.cyl(.015,.015,.093,-p.w*.21,p.h*.648,p.d*.40,brass,{rotZ:.16});
-  b.sphere(.036,.036,.036,-p.w*.214,p.h*.682,p.d*.40,rose);
-  for(let i=0;i<4;i++)b.cyl(.031,.031,.022,p.w*(.045+(i%2)*.147),p.h*.608,p.d*(.32+Math.floor(i/2)*.19),stripes[i],glowing);
-  C(.28,.15,.045,0,.29,.427,shadow);
-  C(.135,.018,.020,0,.323,.46,chrome);
-}
 function dinerBooth(b,p){
   const {w,d,h}=p, C=scaled(b,p),col=p.color??"#b96d6f";
   for(const s of [-1,1]){
@@ -520,7 +497,7 @@ export function buildEntertainmentFurniture(type,b,p){
     case "bowBallRack":ballRack(b,p);break;
     case "bowShoeDesk":desk(b,p,"bow");break;
     case "bowShoeWall":rentalWall(b,p);break;
-    case "bowArcade":arcade(b,p);break;
+    case "arcadeCabinet":case "bowArcade":buildArcadeCabinet(b,p);break;
     case "bowDinerBooth":dinerBooth(b,p);break;
     case "bowDinerCounter":concessions(b,p,true);break;
     case "bowTrophyCase":trophyCase(b,p);break;
@@ -650,37 +627,6 @@ function paintFilm(im,time){
   }
   im.texture.needsUpdate=true;
 }
-function paintArcade(im,time,variant,index){
-  const {ctx:c,w,h}=im,t=time+index*.71;
-  c.fillStyle="#28324d";c.fillRect(0,0,w,h);
-  if(variant==="racer"){
-    poly(c,[[w*.40,7],[w*.60,7],[w*.93,h-1],[w*.06,h-1]],"#69758a");
-    for(let i=0;i<6;i++){
-      const y=(i*7+t*9)%h,sz=1+y*.1;
-      c.fillStyle="#f6d6a3";c.fillRect(w/2-sz*.5,y,sz,1+y*.09);
-    }
-    c.fillStyle="#d39587";c.fillRect(w*.46+Math.sin(t)*6,h*.65,7,9);
-    c.fillStyle="#a9deca";c.fillRect(w*.46+Math.sin(t)*6+1,h*.65+2,5,3);
-  }else if(variant==="fruit"){
-    const palette=["#d28a8e","#f4cd86","#79cbae"];
-    for(let i=0;i<8;i++){
-      const x=4+i*7,y=8+(i*4+Math.floor(t*4))%25;
-      disc(c,x,y,2,palette[i%3]);c.fillStyle="#a6dc8a";c.fillRect(x,y-3,3,1);
-    }
-    disc(c,w/2+Math.sin(t*1.5)*13,h-8,4,"#f2ce9c");
-  }else{
-    for(let i=0;i<16;i++){
-      c.fillStyle="#c5c8ad";c.fillRect((i*7)%w,(i*9+t*8)%h,1,1);
-    }
-    for(let i=0;i<5;i++)poly(c,[[6+i*12+Math.sin(t)*2,11],[9+i*12+Math.sin(t)*2,17],[3+i*12+Math.sin(t)*2,17]],"#8cc6b0");
-    const x=w/2+Math.sin(t*.9)*18;
-    poly(c,[[x,h-10],[x+4,h-4],[x-4,h-4]],"#e5a1a0");
-    c.fillStyle="#e8d2a1";c.fillRect(x,h-12-((t*14)%20),1,3);
-  }
-  c.fillStyle="#d5c89d";c.font="bold 5px sans-serif";c.textAlign="left";
-  c.fillText(String(Math.floor(t*3)%9999).padStart(4,"0"),2,6);
-  im.texture.needsUpdate=true;
-}
 function paintScores(im,lanes,startNumber,time){
   const {ctx:c,w,h}=im;
   c.fillStyle="#263244";c.fillRect(0,0,w,h);
@@ -705,7 +651,7 @@ function paintScores(im,lanes,startNumber,time){
 function makeMotionMaterial(color,extra={}){return new THREE.MeshBasicMaterial({color,toneMapped:false,...extra});}
 
 export function buildEntertainmentMotion(parent,plan,props,projectionParent=null){
-  if(!props.some(p=>["cinemaScreen","cinemaProjector","bowLane","bowScoreboard","bowArcade"].includes(p.type)))return null;
+  if(!props.some(p=>["cinemaScreen","cinemaProjector","bowLane","bowScoreboard"].includes(p.type)||isArcadeCabinetType(p.type)))return null;
   const root=new THREE.Group();root.name="Entertainment props motion";parent.add(root);
   const wingReels=projectionParent?new THREE.Group():null;
   if(wingReels){wingReels.name="West projection booth reels";projectionParent.add(wingReels);}
@@ -726,17 +672,16 @@ export function buildEntertainmentMotion(parent,plan,props,projectionParent=null
   function mesh(parent,geometry,material,x,y,z,sx=1,sy=1,sz=1){
     const node=new THREE.Mesh(geometry,material);node.position.set(x,y,z);node.scale.set(sx,sy,sz);parent.add(node);return node;
   }
+  const arcadeScreens=buildArcadeScreens(root,props.filter(p=>isArcadeCabinetType(p.type)));
   props.forEach((p,i)=>{
-    if(p.type==="cinemaScreen"||p.type==="bowArcade"||p.type==="bowScoreboard"){
+    if(p.type==="cinemaScreen"||p.type==="bowScoreboard"){
       const g=sub(p),film=p.type==="cinemaScreen",score=p.type==="bowScoreboard";
-      const im=imageTexture(film?192:score?128:64,film?96:score?36:36);tex(im.texture);
+      const im=imageTexture(film?192:128,film?96:36);tex(im.texture);
       const paint=mat(makeMotionMaterial("#ffffff",{map:im.texture}));
       if(film){
         const s=screenSize(p);mesh(g,surface,paint,0,s.y,s.z+.004,s.width,s.height);
-      }else if(score){
-        mesh(g,surface,paint,0,p.h*.526,p.d*.651,p.w*.861,p.h*.73);
       }else{
-        mesh(g,surface,paint,0,p.h*.748,p.d*.351,p.w*.60,p.h*.192);
+        mesh(g,surface,paint,0,p.h*.526,p.d*.651,p.w*.861,p.h*.73);
       }
       displays.push({p,im,i,stamp:-1});
     }else if(p.type==="cinemaProjector"){
@@ -822,16 +767,16 @@ export function buildEntertainmentMotion(parent,plan,props,projectionParent=null
         l.next=time+6.4+(l.p.number*2.1+l.serial*1.9)%9;
       }
     }
+    arcadeScreens?.update(time);
     for(const {pivot,s} of reels)pivot.rotation.z=s*(-elapsed*1.32);
     for(const d of displays){
       const stamp=Math.floor(elapsed*(d.p.type==="bowScoreboard"?2:8));
       if(stamp===d.stamp)continue;
       d.stamp=stamp;
       if(d.p.type==="cinemaScreen")paintFilm(d.im,elapsed);
-      else if(d.p.type==="bowArcade")paintArcade(d.im,elapsed,d.p.variant,d.i);
       else paintScores(d.im,lanes,d.p.number,elapsed);
     }
   }
-  return {update,activate,trigger:(kind,fixture,time)=>activate(fixture,kind,time),
-    dispose(){root.removeFromParent();wingReels?.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());maps.forEach(t=>t.dispose());}};
+  return {update,activate,arcadeScreens,trigger:(kind,fixture,time)=>activate(fixture,kind,time),
+    dispose(){arcadeScreens?.dispose();root.removeFromParent();wingReels?.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());maps.forEach(t=>t.dispose());}};
 }

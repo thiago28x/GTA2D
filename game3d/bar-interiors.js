@@ -3,6 +3,8 @@ import {BAR_COUNTER_SURFACE_Y} from "../shared/bar-layouts.js";
 import { parrot, anchorBadge } from "../buildings3d/bar-emblems.js";
 import { createSignLettering } from "../buildings3d/world-sign.js";
 import { barFloor } from "./bar-floor.js";
+import { buildArcadeCabinet, buildArcadeScreens, workshopArcadePainter } from "./arcade-cabinet.js";
+import { ARCADE_CABINET_SIZE } from "../shared/arcade-cabinets.js";
 
 const ink = 0x24192e, timber = 0x593032, brass = 0xe09647, ivory = 0xffebc1;
 const red = 0xce3e3a, jade = 0x18796d, cyan = 0x56f0fc, pink = 0xff4486;
@@ -282,7 +284,7 @@ export function buildBar(type, plan, group) {
     }
   }
 
-  for (const [kind,x,z,w,d,angle] of plan.fixtures) {
+  for (const [kind,x,z,w,d,angle,variant] of plan.fixtures) {
     shop.at(x,z,angle);
     switch (kind) {
       case "counter": {
@@ -422,12 +424,14 @@ export function buildBar(type, plan, group) {
         ball(.13,1.115,.92,.18,.18,.18,ivory);
         box(-.72,1.07,.29,.046,.05,2.45,ivory,.082);
         break;
-      case "arcade":
-      case "jukebox": {
-        const juke = kind === "jukebox", c = juke?brass:z< -1?cyan:pink;
-        stampJukebox(shop, w, style.trim, c, juke);
+      case "arcadeCabinet":
+        // The shared cabinet, same mesh/screens as Split Decision Lanes.
+        buildArcadeCabinet(workshopArcadePainter(shop),
+          { w, d, h: ARCADE_CABINET_SIZE.h, variant });
         break;
-      }
+      case "jukebox":
+        stampJukebox(shop, w, style.trim, brass, true);
+        break;
       case "tank":
         box(0,.58,0,w,1.15,d,style.trim);
         box(0,1.72,-.05,w,1.22,d-.12,0x125271);
@@ -542,10 +546,14 @@ export function buildBar(type, plan, group) {
       disc(x,y,-2.45,.298,.094,ivory);
     }
   }
+  const arcadeScreens = buildArcadeScreens(group, plan.fixtures
+    .filter(([kind]) => kind === "arcadeCabinet")
+    .map(([,x,z,w,d,angle,variant]) => ({ x, z, w, d, heading: angle, variant })));
   const animateMesh = shop.finish();
-  const animate = animateMesh || flickers.length
+  const animate = animateMesh || flickers.length || arcadeScreens
     ? (time) => {
       animateMesh?.(time);
+      arcadeScreens?.update(time);
       for (const f of flickers) {
         const wave = 1 + f.amp * (0.65 * Math.sin(time * 5.2 + f.phase) + 0.35 * Math.cos(time * 8.7 + f.phase * 1.4));
         if (f.lamp) f.lamp.intensity = f.base * wave;
@@ -553,5 +561,8 @@ export function buildBar(type, plan, group) {
       }
     }
     : null;
-  return {map, animate, dispose:() => emblems.forEach(texture => texture.dispose())};
+  return {map, animate, arcadeScreens, dispose:() => {
+    arcadeScreens?.dispose();
+    emblems.forEach(texture => texture.dispose());
+  }};
 }

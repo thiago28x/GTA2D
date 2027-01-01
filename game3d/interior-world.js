@@ -621,6 +621,12 @@ export class InteriorWorld {
     if (animateJukebox) this.bar = { animate: animateJukebox, dispose() {} };
   }
 
+  // Playable arcade cabinets in the room currently built, whichever system
+  // built it (bar fixtures or landmark furniture). Null when none placed.
+  arcadeScreens() {
+    return this.bar?.arcadeScreens ?? this.homeRoom?.landmarkVisuals?.arcadeScreens ?? null;
+  }
+
   makeItRain(player, multiplier = 1) {
     if (!this.group.visible || !this.cashRain || !isBarInterior(this.type)) return false;
     this.cashRain.trigger(player, multiplier);

@@ -108,7 +108,7 @@ const laneProps=laneCenterX.map((x,i)=>p("bowLane",x,laneZ,0,{
   number:i+1,color:i%2?"#bd8d5b":"#d0a36e",spots:[spot("bowl",0,9.44,PI)],
 }));
 const alleyShelves=[-4.55,-2.74,-.93,.88,2.69,4.50].map((z,i)=>
-  p("bowArcade",12.91,z,-PI/2,{variant:["space","racer","fruit"][i%3],spots:[spot("arcade",0,.91,PI)]}));
+  p("arcadeCabinet",12.91,z,-PI/2,{variant:["space","racer","fruit"][i%3],spots:[spot("arcade",0,.91,PI)]}));
 const booth=(x,z,heading)=>p("bowDinerBooth",x,z,heading,{
   spots:[
     seated("eat",0,-.68,0,.47,{x:1.02,z:-.68}),
