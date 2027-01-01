@@ -82,9 +82,10 @@ export function buildPorchCottage(recipe, textures) {
   // Keep the authored roof and prop anchors on detailed and custom homes.
   const varyRoof = !recipe.details && !recipe.exteriorLook && !recipe.npcProperty &&
     (recipe.label === "Cottage" || recipe.label === "Farmhouse");
-  const frontGable = varyRoof && !isFarmhouse && recipe.seed % 2 !== 0;
+  const sidePorch = varyRoof && !isFarmhouse && recipe.seed % 5 === 0;
+  const frontGable = sidePorch || varyRoof && !isFarmhouse && recipe.seed % 2 !== 0;
   const mainRoof = createGableRoof({
-    width: w,
+    width: sidePorch ? w*.54 : w,
     depth: d + (isFarmhouse ? 0 : cfg.porchDepth),
     ridgeHeight: roofH,
     overhangX: 0.34,
@@ -95,7 +96,7 @@ export function buildPorchCottage(recipe, textures) {
     gableWallMaterial: wallMat,
     ridgeAxis: frontGable ? "z" : "x",
   });
-  mainRoof.position.set(0, slabH + wallH, isFarmhouse ? 0 : cfg.porchDepth * 0.5);
+  mainRoof.position.set(sidePorch ? w*.23 : 0, slabH + wallH, isFarmhouse ? 0 : cfg.porchDepth * 0.5);
   root.add(mainRoof);
 
   if (varyRoof) {
@@ -107,7 +108,22 @@ export function buildPorchCottage(recipe, textures) {
       root.add(part);
       return part;
     };
-    if (frontGable) {
+    if (sidePorch) {
+      // The sitting room fills the right side of the deck. A lower shed roof
+      // runs from the gable shoulder to the open entry on the left.
+      trim(w*.23,-wallH/2,front-cfg.porchDepth/2,w*.54,wallH,cfg.porchDepth,wallMat);
+      const wing = createLeanToRoof({
+        width:d+cfg.porchDepth+.62,depth:w*.46+.86,slopeDrop:.47,thickness:.11,
+        roofMaterial:roofMat,trimMaterial:roofTrimMat,
+        fillMaterial:wallMat,fillWidth:d+cfg.porchDepth,
+      });
+      wing.rotation.y=-Math.PI/2;
+      wing.position.set(-w*.27+.11,eave-.04,mainRoof.position.z);
+      root.add(wing);
+      trim(-w*.27,.08,front,w*.46,.17,.17);
+      trim(w*.23,.04,front,w*.54,.13,.13);
+      for(let i=0;i<4;i++) trim(w*.23,.43+i*.15,front+.04,.82-i*.1,.075,.1,railMat);
+    } else if (frontGable) {
       // King-post truss spanning the veranda, with an inset louvered vent.
       trim(0,.04,front,w,.14,.16);
       for (const side of [-1,1]) {
@@ -163,23 +179,25 @@ export function buildPorchCottage(recipe, textures) {
 
   // Porch posts along +Z front edge
   const postY = isFarmhouse ? wallH - 0.36 : wallH;
-  const postXs = [-w * 0.46, -w * 0.05, w * 0.46];
+  const postXs = sidePorch ? [-w*.46,-w*.055] : [-w * 0.46, -w * 0.05, w * 0.46];
   for (const px of postXs) {
     const post = createWorldBox(0.15, postY, 0.15, railMat);
     post.position.set(px, 0.18 + postY * 0.5, d * 0.5 + pDepth - 0.1);
     root.add(post);
   }
 
-  // Porch railing on right half of porch (leaving left opening for front step)
-  const rightRailLen = w * 0.5;
-  const frontRail = createRailing({
-    length: rightRailLen,
-    height: 0.72,
-    material: railMat,
-    slatted: !isFarmhouse,
-  });
-  frontRail.position.set(w * 0.21, 0.18, d * 0.5 + pDepth - 0.1);
-  root.add(frontRail);
+  if (!sidePorch) {
+    // Porch railing on right half of porch (leaving left opening for front step)
+    const rightRailLen = w * 0.5;
+    const frontRail = createRailing({
+      length: rightRailLen,
+      height: 0.72,
+      material: railMat,
+      slatted: !isFarmhouse,
+    });
+    frontRail.position.set(w * 0.21, 0.18, d * 0.5 + pDepth - 0.1);
+    root.add(frontRail);
+  }
 
   const sideRailR = createRailing({
     length: pDepth - 0.12,
@@ -188,7 +206,7 @@ export function buildPorchCottage(recipe, textures) {
     slatted: !isFarmhouse,
   });
   sideRailR.rotation.y = Math.PI / 2;
-  sideRailR.position.set(w * 0.46, 0.18, porchZ);
+  sideRailR.position.set((sidePorch ? -1 : 1) * w * 0.46, 0.18, porchZ);
   root.add(sideRailR);
 
   // Front concrete step mat
@@ -222,7 +240,7 @@ export function buildPorchCottage(recipe, textures) {
   root.add(door);
 
   const porchWin = createWindow({ hasAC: false });
-  porchWin.position.set(w * 0.22, slabH + 1.15, d * 0.5);
+  porchWin.position.set(w * 0.22, slabH + 1.15, d * 0.5 + (sidePorch ? pDepth : 0));
   root.add(porchWin);
   addViceKeyWallDetail(root, recipe.exteriorLook, w * .22, slabH + .43, d * .5);
 
@@ -304,7 +322,7 @@ export function buildPorchCottage(recipe, textures) {
     vent.position.set(w * 0.28, slabH + wallH + roofH * 0.55, 0.55);
     if (varyRoof) {
       vent.position.z = isFarmhouse ? -d*.225 : mainRoof.position.z-d*.27;
-      const run = frontGable ? .56 : Math.abs(vent.position.z-mainRoof.position.z)/(d*.5+mainRoof.position.z);
+      const run = sidePorch ? .05/.27 : frontGable ? .56 : Math.abs(vent.position.z-mainRoof.position.z)/(d*.5+mainRoof.position.z);
       vent.position.y=slabH+wallH+roofH*(1-run);
     }
     vent.userData.buildingProp = "vent";
@@ -313,7 +331,7 @@ export function buildPorchCottage(recipe, textures) {
   if (f.tvAntenna || isFarmhouse) {
     const dish = createSatelliteDish();
     dish.position.set(-w * 0.15, slabH + wallH + roofH + 0.04, -0.15);
-    if (varyRoof) dish.position.set(frontGable ? 0 : -w*.15,slabH+wallH+roofH+.12,mainRoof.position.z);
+    if (varyRoof) dish.position.set(frontGable ? mainRoof.position.x : -w*.15,slabH+wallH+roofH+.12,mainRoof.position.z);
     dish.userData.buildingProp = "dish";
     root.add(dish);
   }

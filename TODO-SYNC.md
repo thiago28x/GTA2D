@@ -7,6 +7,9 @@ As of 2026-12-23 · Vice Key (Map 1)
 ## Next / blockers
 - [x] Codex added Luana to Wake Up Broke. Follow/boarding, reconnect and Travis-to-Redban flow passed. Owner visual review pending.
 - [x] Codex Dockside chase. Chrome memory room drive, cargo loss/retry and $750 win, 4 kills, 39% cargo. Three focused checks passed. Check frame stalls and offline Solo on device.
+- [x] Codex varied Map 2/3 vegetation, housing and industry. Fruit anchors, 1,003 mesh builds and map equivalence passed. Owner visual review pending.
+- [x] Codex added Lowbank gallery cottages to Map 2. Mesh split, parking and pedestrian routes passed. Owner visual review pending.
+- [x] Codex split Map 3 duplexes into Sawtooth, Saltbox and Twin Gable. Map equivalence, listing photos and parking passed.
 - [x] Codex added regional crops, wild hive hosts, pine nuts and berries. Three harvest tests passed. Maps unchanged. Owner visual review pending.
 - [x] Codex added ten regional tree brushes. Cross-map save validation and Chrome brush selection on Vice Key plus Esc passed. Maps unchanged.
 - [x] Codex added eight optional Mangrove Bay plants. Editor mesh reuse and in-memory Map 2 round trip passed. Maps unchanged. Owner visual review pending.

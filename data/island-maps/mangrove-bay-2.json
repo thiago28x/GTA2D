@@ -13406,7 +13406,7 @@
         "z": 0
       },
       "assetType": "house:mb-stilt",
-      "seed": 2203
+      "seed": 2208
     },
     {
       "id": "mb-waterside-shack-3",
@@ -13766,7 +13766,7 @@
         "z": 0
       },
       "assetType": "house:mb-stilt",
-      "seed": 2225
+      "seed": 2230
     },
     {
       "id": "mb-cove-cottage",
@@ -17171,7 +17171,7 @@
     {
       "id": "mb-plant-12-24",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17181,13 +17181,13 @@
       ],
       "rotY": 1.24,
       "scale": 0.97,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 8036
     },
     {
       "id": "mb-plant-12-25",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17197,7 +17197,7 @@
       ],
       "rotY": 2.41,
       "scale": 0.76,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 8037
     },
     {
@@ -17299,7 +17299,7 @@
     {
       "id": "mb-plant-12-45",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17309,7 +17309,7 @@
       ],
       "rotY": 0.69,
       "scale": 1.03,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 8057
     },
     {
@@ -17331,7 +17331,7 @@
     {
       "id": "mb-plant-12-50",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17341,7 +17341,7 @@
       ],
       "rotY": 0.26,
       "scale": 0.87,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 8062
     },
     {
@@ -17491,7 +17491,7 @@
     {
       "id": "mb-plant-13-3",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17501,7 +17501,7 @@
       ],
       "rotY": 2.17,
       "scale": 0.92,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 8166
     },
     {
@@ -17539,7 +17539,7 @@
     {
       "id": "mb-plant-13-8",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17549,7 +17549,7 @@
       ],
       "rotY": 1.74,
       "scale": 0.76,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 8171
     },
     {
@@ -17747,7 +17747,7 @@
     {
       "id": "mb-plant-13-24",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17757,7 +17757,7 @@
       ],
       "rotY": 1.62,
       "scale": 0.97,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 8187
     },
     {
@@ -17779,7 +17779,7 @@
     {
       "id": "mb-plant-13-28",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17789,13 +17789,13 @@
       ],
       "rotY": 0.02,
       "scale": 1.03,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 8191
     },
     {
       "id": "mb-plant-13-29",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17805,7 +17805,7 @@
       ],
       "rotY": 1.19,
       "scale": 0.81,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 8192
     },
     {
@@ -17859,7 +17859,7 @@
     {
       "id": "mb-plant-13-33",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17869,13 +17869,13 @@
       ],
       "rotY": 5.87,
       "scale": 0.87,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 8196
     },
     {
       "id": "mb-plant-13-34",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -17885,7 +17885,7 @@
       ],
       "rotY": 0.76,
       "scale": 0.65,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 8197
     },
     {
@@ -18931,7 +18931,7 @@
     {
       "id": "mb-plant-16-25",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -18941,7 +18941,7 @@
       ],
       "rotY": 3.93,
       "scale": 0.76,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 8641
     },
     {
@@ -19091,7 +19091,7 @@
     {
       "id": "mb-plant-17-45",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -19101,7 +19101,7 @@
       ],
       "rotY": 2.59,
       "scale": 1.03,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 8812
     },
     {
@@ -19379,7 +19379,7 @@
     {
       "id": "mb-plant-19-3",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -19389,7 +19389,7 @@
       ],
       "rotY": 4.45,
       "scale": 0.92,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 9072
     },
     {
@@ -19443,7 +19443,7 @@
     {
       "id": "mb-plant-19-7",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -19453,13 +19453,13 @@
       ],
       "rotY": 2.85,
       "scale": 0.97,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 9076
     },
     {
       "id": "mb-plant-19-8",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Saw palmetto",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -19469,7 +19469,7 @@
       ],
       "rotY": 4.02,
       "scale": 0.76,
-      "assetType": "rust-scrub",
+      "assetType": "bay-palmetto",
       "seed": 9077
     },
     {
@@ -19507,7 +19507,7 @@
     {
       "id": "mb-plant-19-12",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -19517,7 +19517,7 @@
       ],
       "rotY": 2.42,
       "scale": 0.81,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 9081
     },
     {
@@ -19571,7 +19571,7 @@
     {
       "id": "mb-plant-19-17",
       "source": "added",
-      "name": "Salt meadow scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -19581,7 +19581,7 @@
       ],
       "rotY": 1.99,
       "scale": 0.65,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 9086
     },
     {
@@ -21448,7 +21448,7 @@
     {
       "id": "mb-sawgrass-crooked-scrub-04",
       "source": "added",
-      "name": "Salt-tolerant marsh scrub",
+      "name": "Red hibiscus",
       "category": "foliage",
       "deleted": false,
       "pos": [
@@ -21458,7 +21458,7 @@
       ],
       "rotY": -1.016,
       "scale": 1.02,
-      "assetType": "rust-scrub",
+      "assetType": "bay-hibiscus",
       "seed": 50876
     },
     {

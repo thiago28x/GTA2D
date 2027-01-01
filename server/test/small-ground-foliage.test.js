@@ -1,8 +1,9 @@
 import {expect,mock,test} from "bun:test";
+import {TREE_CROP_SIZE} from "../../shared/fruit-tree-config.js";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
 mock.module("three",()=>THREE);
 const {batchSmallGroundFoliage}=await import("../../game3d/foliage-instances.js");
-const {createGroundBush,createGrassTuftCluster}=await import("../../game3d/foliage.js");
+const {createGroundBush,createGrassTuftCluster,createMangroveTree}=await import("../../game3d/foliage.js");
 const {createPottedShrub}=await import("../../buildings3d/props.js");
 const {DrawDistanceManager}=await import("../../game3d/culling.js");
 const drawTriangles=root=>{
@@ -63,4 +64,17 @@ test("small static grass, potted shrubs and generated bushes batch without chang
   const generated=batches.batches;
   batches.dispose();batches.dispose();
   expect(generated.every(m=>!m.parent)).toBe(true);
+});
+
+test("mangroves expose repeatable local fruit anchors inside the tree bounds",()=>{
+  for(const seed of [12,13,14]){
+    const tree=createMangroveTree(seed);
+    const bounds=new THREE.Box3().setFromObject(tree);
+    const anchors=tree.userData.fruitPoints;
+    expect(anchors).toHaveLength(TREE_CROP_SIZE);
+    expect(anchors).toEqual(createMangroveTree(seed).userData.fruitPoints);
+    for(const point of anchors){
+      expect(bounds.containsPoint(new THREE.Vector3(...point))).toBe(true);
+    }
+  }
 });

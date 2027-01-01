@@ -11221,7 +11221,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-terminal-lights-3",
@@ -11245,7 +11245,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-terminal-lights-4",
@@ -11725,7 +11725,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-dock-light-b",
@@ -11749,7 +11749,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-manifest-warehouse",
@@ -11989,7 +11989,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-icewater-cans-0",
@@ -12901,7 +12901,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-salvage-back-light",
@@ -13362,7 +13362,7 @@
     {
       "id": "rh-shift-home-0",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13380,13 +13380,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 5
     },
     {
       "id": "rh-shift-home-1",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13404,13 +13404,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 6
     },
     {
       "id": "rh-shift-home-2",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13428,13 +13428,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 7
     },
     {
       "id": "rh-shift-home-3",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13452,13 +13452,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 8
     },
     {
       "id": "rh-shift-home-4",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13476,13 +13476,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 9
     },
     {
       "id": "rh-shift-home-5",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13500,13 +13500,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 10
     },
     {
       "id": "rh-shift-home-6",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13524,13 +13524,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 11
     },
     {
       "id": "rh-shift-home-7",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13548,13 +13548,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 12
     },
     {
       "id": "rh-shift-home-8",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13572,13 +13572,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 13
     },
     {
       "id": "rh-shift-home-9",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13596,13 +13596,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 14
     },
     {
       "id": "rh-shift-home-10",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13620,13 +13620,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 15
     },
     {
       "id": "rh-shift-home-11",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13644,13 +13644,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 16
     },
     {
       "id": "rh-shift-home-12",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13668,13 +13668,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 17
     },
     {
       "id": "rh-shift-home-13",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13692,13 +13692,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 18
     },
     {
       "id": "rh-shift-home-14",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13716,13 +13716,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 19
     },
     {
       "id": "rh-shift-home-15",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13740,13 +13740,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 20
     },
     {
       "id": "rh-shift-home-16",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13764,13 +13764,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 21
     },
     {
       "id": "rh-shift-home-17",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13788,13 +13788,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 22
     },
     {
       "id": "rh-shift-home-18",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13812,13 +13812,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 23
     },
     {
       "id": "rh-shift-home-19",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13836,13 +13836,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 24
     },
     {
       "id": "rh-shift-home-20",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13860,13 +13860,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 25
     },
     {
       "id": "rh-shift-home-21",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -13884,7 +13884,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 26
     },
     {
@@ -15165,7 +15165,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-mill-lights-2",
@@ -15189,7 +15189,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-mill-lights-3",
@@ -15237,7 +15237,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-mill-lights-5",
@@ -15261,7 +15261,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-little-hook-signal",
@@ -18509,7 +18509,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-grayside-light-3",
@@ -18533,7 +18533,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-grayside-light-4",
@@ -18581,7 +18581,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-grayside-light-6",
@@ -18605,7 +18605,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-east-address-1",
@@ -19138,7 +19138,7 @@
     {
       "id": "rh-east-home-1",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19156,13 +19156,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 33
     },
     {
       "id": "rh-east-home-2",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19180,13 +19180,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 34
     },
     {
       "id": "rh-east-home-3",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19204,13 +19204,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 35
     },
     {
       "id": "rh-east-home-4",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19228,13 +19228,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 36
     },
     {
       "id": "rh-east-home-5",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19252,13 +19252,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 37
     },
     {
       "id": "rh-east-home-6",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19276,13 +19276,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 38
     },
     {
       "id": "rh-east-home-7",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19300,13 +19300,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 39
     },
     {
       "id": "rh-east-home-8",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19324,13 +19324,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 40
     },
     {
       "id": "rh-east-home-9",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19348,13 +19348,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 41
     },
     {
       "id": "rh-east-home-10",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19372,13 +19372,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 42
     },
     {
       "id": "rh-east-home-11",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19396,13 +19396,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 43
     },
     {
       "id": "rh-east-home-12",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19420,13 +19420,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 44
     },
     {
       "id": "rh-east-home-13",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19444,13 +19444,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 45
     },
     {
       "id": "rh-east-home-14",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19468,13 +19468,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 46
     },
     {
       "id": "rh-east-home-15",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19492,13 +19492,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 47
     },
     {
       "id": "rh-east-home-16",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19516,13 +19516,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 48
     },
     {
       "id": "rh-east-home-17",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19540,13 +19540,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 49
     },
     {
       "id": "rh-east-home-18",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19564,13 +19564,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 50
     },
     {
       "id": "rh-east-home-19",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19588,13 +19588,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 51
     },
     {
       "id": "rh-east-home-20",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19612,13 +19612,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 52
     },
     {
       "id": "rh-east-home-21",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19636,13 +19636,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 53
     },
     {
       "id": "rh-east-home-22",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19660,13 +19660,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 54
     },
     {
       "id": "rh-east-home-23",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19684,13 +19684,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 55
     },
     {
       "id": "rh-east-home-24",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19708,13 +19708,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 56
     },
     {
       "id": "rh-east-home-25",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Saltbox Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19732,13 +19732,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-saltbox",
       "seed": 57
     },
     {
       "id": "rh-east-home-26",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Twin Gable Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19756,13 +19756,13 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-twin-gable",
       "seed": 58
     },
     {
       "id": "rh-east-home-27",
       "source": "added",
-      "name": "Workers’ Duplex",
+      "name": "Sawtooth Duplex",
       "category": "building",
       "deleted": false,
       "pos": [
@@ -19780,7 +19780,7 @@
         "x": 0,
         "z": 0
       },
-      "assetType": "house:rh-duplex",
+      "assetType": "house:rh-duplex-sawtooth",
       "seed": 59
     },
     {
@@ -20333,7 +20333,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-shale-yard-light-3",
@@ -20357,7 +20357,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-shale-yard-light-4",
@@ -20405,7 +20405,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-shale-yard-light-6",
@@ -20429,7 +20429,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-shale-freight-cans-1",
@@ -50653,7 +50653,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-deepwater-yard-light-3",
@@ -50677,7 +50677,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-deepwater-yard-light-4",
@@ -50725,7 +50725,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-deepwater-yard-light-6",
@@ -50749,7 +50749,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-deepwater-short-fence-1",

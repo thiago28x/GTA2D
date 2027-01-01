@@ -29,6 +29,11 @@ export function buildMangroveAsset(spec,seed=1){
   };
   const b=(x,y,z,a,yw,zw,col)=>add(box,col,x,y,z,a,yw,zw);
   const cy=(x,y,z,a,b,col)=>add(cylinder,col,x,y,z,a,b,a);
+  // Even Lowbank seeds use the gallery plan, retaining the same property and lot.
+  if(spec===bay.stilt && seed%2===0){
+    lowbankGallery(g,b,spec,plank);
+    return g;
+  }
   if(["fishshop","bayhome","netshed"].includes(kind)){
     const home=kind==="bayhome",shed=kind==="netshed",floor=spec.compactHome ? .49 : home ? .72 : .30;
     // Wall top meets the roof eave underside exactly for every footprint:
@@ -38,7 +43,38 @@ export function buildMangroveAsset(spec,seed=1){
     if(home){
       for(const x of [-w*.414,w*.414])for(const z of [-d*.41,d*.41])b(x,floor*.45,z,.28,floor,d*.05,neutral);
     }else b(0,floor*.5,0,w+.17,floor,d+.2,neutral);
-    b(0,floor+wall/2,0,w,wall,d,plank);
+    // Recess the left wall within the original floor and roof perimeter.
+    const veranda=spec===bay.home && seed%2!==0;
+    const workshop=spec===bay.mender && seed%2===0;
+    const inset=veranda?1.25:workshop?2.28:0;
+    b(inset/2,floor+wall/2,0,w-inset,wall,d,plank);
+    if(inset){
+      const edge=-w/2;
+      b(edge+inset/2,floor+.24,0,inset,.05,d,plank);
+      b(edge+.08,floor+wall-.10,0,.19,.20,d,neutral);
+      for(const z of [-face+.1,0,face-.1])
+        b(edge+.08,floor+wall/2,z,.15,wall,.15,neutral);
+      if(veranda){
+        for(const y of [.49,1.02])b(edge+.08,floor+y,0,.11,.11,d,trim);
+        for(const z of [-d*.25,d*.25]){
+          b(edge+inset,2.15,z,.17,1.41,1.25,trim);
+          b(edge+inset-.09,2.15,z,.11,1.16,1.02,navy);
+          b(edge+inset-.16,2.15,z,.08,1.18,.08,trim);
+        }
+      }else{
+        // Leave the net bench visible through both sides of the work bay.
+        b(edge+inset/2,floor+wall/2,-face+.08,inset,wall,.16,plank);
+        for(const x of [edge+.39,edge+inset-.39])
+          b(x,.80,face-.52,.12,.82,.48,neutral);
+        b(edge+inset/2,1.2,face-.52,inset-.28,.13,.72,plank);
+        b(edge+inset/2,floor+wall-.06,-face+.24,inset,.15,.19,neutral);
+        for(let i=0;i<5;i++){
+          const x=edge+.54+.30*i;
+          b(x,(floor+wall+1.62)/2,-face+.24,.035,floor+wall-1.62,.035,trim);
+          cy(x,1.62,-face+.24,.19,.28,i%2?quiet:tin);
+        }
+      }
+    }
     b(0,floor+.12,0,w+.25,.24,d+.25,spec.premium?"#e4e0c9":trim);
     if(home){
       bayCottageRoof(g,b,spec,seed,floor+wall,plank);
@@ -46,7 +82,7 @@ export function buildMangroveAsset(spec,seed=1){
       marketRoof(g,b,cy,spec,seed,floor+wall);
     }
     // Keep the glazing clear of the off-center door and its approach.
-    const windows=spec.compactShop||spec.compactHome?[-w*.26]:home?[-w*.32,-w*.03]:[-w*.31,w*.31];
+    const windows=workshop?[]:veranda?[-w*.22,-w*.01]:spec.compactShop||spec.compactHome?[-w*.26]:home?[-w*.32,-w*.03]:[-w*.31,w*.31];
     for(const x of windows){
       b(x,2.03,face+.06,w*(spec.premium?.24:.18),spec.premium?1.46:.96,.16,trim);
       b(x,2.03,face+.16,w*(spec.premium?.207:.145),spec.premium?1.13:.68,.11,navy);
@@ -81,9 +117,9 @@ export function buildMangroveAsset(spec,seed=1){
         // versions of the larger parking-lot shops. Keep their porch in bounds
         // and let visible work goods identify them without new signboards.
         if(spec.compactShop==="mender"){
-          b(-w*.25,1.38,face+.16,1.55,.11,.23,neutral);
+          if(!workshop)b(-w*.25,1.38,face+.16,1.55,.11,.23,neutral);
           for(const [i,pigment] of ["#4e6554","#899478","#b6a681"].entries())
-            cy(-w*.25+(i-1)*.42,1.59,face+.22,.33,.26,pigment);
+            cy(-w*.25+(i-1)*.42,workshop?1.39:1.59,face+(workshop?-.52:.22),.33,.26,pigment);
         }else if(spec.compactShop==="weaver"){
           for(const [i,pigment] of ["#9d6e55","#dac59d","#739486"].entries())
             b(-w*.25+(i-1)*.31,1.9,face+.22,.22,.48,.056,pigment);
@@ -94,14 +130,22 @@ export function buildMangroveAsset(spec,seed=1){
         }
         const depth=home?1.23:1.68;
         b(-w*.08,floor+.06,face+depth*.53,w*.87,.13,depth,plank);
-        for(const x of [-w*.42,w*.30])b(x,floor+1.17,face+depth*.87,.11,2.38,.11,neutral);
-        for(let j=0;j<9;j++){
-          const x=-w*.44+j*w*.093,o=b(x,floor+2.50,face+depth*.53,w*.093,.12,depth,j%3===0?trim:(spec.band??navy));
-          o.rotation.x=.11;
+        if(veranda){
+          b(-w*.075,floor+2.50,face+.64,w*.88,.13,1.51,navy).rotation.x=.11;
+          b(-w*.075,floor+2.42,face+1.36,w*.88,.17,.13,trim);
+          for(const x of [-w*.49,-w*.20,w*.34])
+            b(x,floor+1.23,face+1.18,.15,2.46,.15,trim);
+          for(const y of [.37,.94])b(-w*.215,floor+y,face+1.18,w*.55,.1,.12,trim);
+        }else{
+          for(const x of [-w*.42,w*.30])b(x,floor+1.17,face+depth*.87,.11,2.38,.11,neutral);
+          for(let j=0;j<9;j++){
+            const x=-w*.44+j*w*.093,o=b(x,floor+2.50,face+depth*.53,w*.093,.12,depth,j%3===0?trim:(spec.band??navy));
+            o.rotation.x=.11;
+          }
         }
         if(home){
           for(let j=0;j<3;j++)b(w*.20,.12+j*.16,face+1.7-j*.18,1.78,.23,.61,neutral);
-          cy(-w*.32,floor+.35,face+1.12,.41,.57,"#9d6f55");
+          cy(-w*.32,floor+.35,face+(veranda?.72:1.12),.41,.57,"#9d6f55");
         }
       }
     }
@@ -191,6 +235,67 @@ export function buildMangroveAsset(spec,seed=1){
     add(flat,plank,0,.031,0,1,1,1,true,false);
   }
   return g;
+}
+
+// A tall net loft beside a lower, recessed living wing. The long roof
+// shelters the gallery all the way to the original stair landing.
+function lowbankGallery(group,b,{w,d},plank){
+  const front=d/2, floor=.72, split=-.85, inset=1.25;
+  const left=w/2+split, right=w-left, loftX=-right/2, hallX=left/2;
+  for(const x of [-w/2+.24,split,w/2-.24]){
+    for(const z of [-front+.24,front-.24]) b(x,floor/2,z,.26,floor,.26,neutral);
+  }
+  b(0,floor,0,w+.16,.22,d+.16,trim);
+  b(loftX,2.36,0,left,3.28,d,plank);
+  b(hallX,2.06,-inset/2,right,2.68,d-inset,plank);
+
+  // The two ridges run at right angles. Stop the lower one at the loft wall.
+  function roof(x,z,length,span,eave,rise,across,finish){
+    const attic=createGableEndWalls(length,span,rise,plank);
+    attic.position.set(x,eave,z);
+    if(!across) attic.rotation.y=Math.PI/2;
+    group.add(attic);
+    const pitch=Math.atan2(rise,span/2), run=span/2+.22;
+    const slope=run/Math.cos(pitch), y=eave+rise+.08-run*Math.tan(pitch)/2;
+    for(const side of [-1,1]){
+      const offset=side*run/2;
+      if(across){
+        b(x,y,z+offset,length+.3,.16,slope+.04,finish).rotation.x=side*pitch;
+        b(x,eave-.04,z+side*run,length+.32,.18,.1,trim);
+      }else{
+        b(x+offset,y,z,slope+.04,.16,length+.42,finish).rotation.z=-side*pitch;
+        b(x+offset,y,front+.21,slope+.06,.19,.1,trim).rotation.z=-side*pitch;
+      }
+    }
+    b(x,eave+rise+.16,z,across?length+.34:.16,.12,across?.16:length+.45,navy);
+  }
+  roof(loftX,0,d,left,4,1.14,false,roofMat);
+  roof(hallX,.55,right,d+1.1,3.4,.57,true,tin);
+  for(let i=0;i<3;i++) b(loftX,4.28+i*.13,front+.04,1.02-i*.2,.07,.09,dark);
+
+  function sash(x,z,width){
+    b(x,2.11,z+.05,width,1.22,.12,trim);
+    b(x,2.11,z+.12,width-.18,1.04,.06,navy);
+    b(x,2.11,z+.16,.07,1.06,.04,trim);
+    b(x,1.48,z+.13,width+.18,.1,.3,trim);
+  }
+  sash(loftX,front,2.18);
+  for(const side of [-1,1]) b(loftX+side*1.31,2.11,front+.07,.38,1.21,.11,navy);
+  const door=w*.2, wall=front-inset;
+  sash(.15,wall,1.32);
+  sash(3.29,wall,1.32);
+  b(door,1.89,wall+.06,1.2,2.18,.14,trim);
+  b(door,1.85,wall+.15,1,2.08,.08,dark);
+  b(door,2.26,wall+.2,.71,.83,.05,navy);
+  b(hallX,floor,front+.61,right,.22,1.22,plank);
+  for(const x of [split+.1,door-.98,door+.98,w/2-.1]){
+    b(x,1.7,front+1.04,.15,3.4,.15,neutral);
+  }
+  for(const [a,c] of [[split+.1,door-.98],[door+.98,w/2-.1]]){
+    for(const y of [1.05,1.64,3.25]) b((a+c)/2,y,front+1.04,c-a,.1,.13,trim);
+    b((a+c)/2,1.34,front+1.04,Math.hypot(c-a,.59),.09,.09,neutral).rotation.z=Math.atan2(.59,c-a);
+  }
+  for(let i=0;i<4;i++) b(door,.1+i*.2,front+1.84-i*.21,1.78,.2,.32,neutral);
 }
 
 // Rotate a solid gable to face the water. Continuous tin slopes share the

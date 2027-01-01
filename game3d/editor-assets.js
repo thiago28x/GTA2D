@@ -383,6 +383,9 @@ assetByType.set("house:randomAny", {
 export function createAssetObject(assetType, seed = 1, props, offsets, shopSignText, accent, { regionId, stableId, shopMassing, trackEditorResources = false } = {}) {
   const def = assetByType.get(assetType);
   if (!def) return null;
+  if (regionId === "vice-key-1" && assetType === "rust-oak") {
+    return { def, obj: createHarborPlant("classicOak", seed) };
+  }
   if (regionId === "vice-key-1" && def.makeColorVariant) {
     let colorSeed = seed ?? 1;
     // Old hand placements often saved the same default seed. Their IDs give

@@ -44,7 +44,7 @@ function buildingFilter(rec, mission) {
   const harbor = getHarborAsset(rec.assetType);
   if (harbor) {
     const id = rec.assetType.slice(9);
-    if (["loft", "tenement", "duplex", "panel", "highrise"].includes(id)) return "residential";
+    if (harbor.kind === "duplex" || ["loft", "tenement", "panel", "highrise"].includes(id)) return "residential";
     if (["customs", "gate"].includes(id) || harbor.kind === "prison") return "civic";
     if (id === "drydock") return "marina";
     if (["shop", "fuel", "shed"].includes(harbor.kind) || id === "bond") return "commercial";

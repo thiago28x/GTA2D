@@ -3,6 +3,7 @@ import * as THREE from "three";
 const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const rushColors = ["#56642c", "#75813b", "#867b36", "#545a2e", "#a19457"].map(hex => new THREE.Color(hex));
 const padColors = ["#617b32", "#829143", "#4e6d3e", "#899651", "#556d36"].map(hex => new THREE.Color(hex));
+const bloom = new THREE.Color("#e1c997");
 const rust = new THREE.Color("#756135");
 const padVein = new THREE.Color("#a8a563");
 
@@ -37,11 +38,12 @@ function builder() {
 // without additional terrain or shadow geometry. Local X follows the bank.
 export function createEmergentRushes(seed = 1) {
   const rand = seeded(seed), geo = builder(), count = 11 + Math.floor(rand() * 6);
+  const flowering = seed % 4 === 1;
   for (let i = 0; i < count; i++) {
     const x = (rand() - .5) * 1.65, z = (rand() - .5) * .61;
     const angle = rand() * Math.PI * 2;
     const dx = Math.sin(angle), dz = Math.cos(angle);
-    const height = .64 + rand() * 1.09;
+    const height = (.64 + rand() * 1.09) * (flowering ? 1 - .45 * Math.abs(x) : 1);
     const spread = .11 + rand() * .56;
     const width = .037 + rand() * .048;
     const color = rushColors[Math.floor(rand() * rushColors.length)];
@@ -55,6 +57,16 @@ export function createEmergentRushes(seed = 1) {
     geo.tri(a,b,c); geo.tri(a,c,d); geo.tri(b,t,c); geo.tri(c,t,d);
     if (i % 5 === 0) {
       const sx = x + dx * spread, sz = z + dz * spread;
+      if (flowering) {
+        // Fan of pale florets meeting at the blade tip, in the same batch.
+        for (let j = 0; j < 5; j++) {
+          const a = j * Math.PI * .4, px = Math.cos(a), pz = Math.sin(a);
+          const y = height + .14 + .04 * (j % 2);
+          geo.tri(t, geo.point(sx + .12*px, y, sz + .12*pz, bloom),
+            geo.point(sx - .05*pz, height + .1, sz + .05*px, bloom, .79));
+        }
+        continue;
+      }
       const l = geo.point(sx - .039, height * .88, sz, rust);
       const r = geo.point(sx + .039, height * .89, sz, rust, .88);
       const cap = geo.point(sx + .016, height + .13, sz + .018, rust, 1.16);
