@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { PRESETS } from "../../buildings3d/recipes.js";
 import { getApproxBuildingSize } from "../../shared/island-layout.js";
 import { createPartyFollower } from "../../shared/party-follower.js";
-import { stepPlayerOnFoot } from "../../shared/player-physics.js";
+import { DEFAULT_PLAYER_SPEC, stepPlayerOnFoot } from "../../shared/player-physics.js";
 import { packPedestrian, unpackPedestrian } from "../../shared/police-wire.js";
 
 test("party follower walks up and down stilt stairs and replicates height without teleporting", () => {
@@ -19,7 +19,7 @@ test("party follower walks up and down stilt stairs and replicates height withou
       stepPlayerOnFoot(leader,input,.05,{azimuth:0,colliders});
       const x=npc.x,z=npc.z;
       follower.follow(leader,.05);
-      expect(Math.hypot(npc.x-x,npc.z-z)).toBeLessThanOrEqual(.256);
+      expect(Math.hypot(npc.x-x,npc.z-z)).toBeLessThanOrEqual(DEFAULT_PLAYER_SPEC.walkSpeed*.05+1e-6);
     }
   };
   walk({left:true},32);
@@ -29,4 +29,19 @@ test("party follower walks up and down stilt stairs and replicates height withou
   walk({right:true},48);
   walk({},55);
   expect(npc.elevY).toBe(0);
+});
+
+test("followers maintain their gap through walking, sprinting and walking again",()=>{
+  const leader={x:0,z:0,mode:"foot",heading:0};
+  const npc={x:0,z:-2,animPhase:0};
+  const follower=createPartyFollower(npc,null,()=>[],()=>{throw Error("unexpected regroup")});
+  for(const [pose,speed] of [["walk",2],["run",DEFAULT_PLAYER_SPEC.runSpeed],["walk",DEFAULT_PLAYER_SPEC.walkSpeed]]){
+    Object.assign(leader,{animState:pose,speed});
+    for(let tick=0;tick<40;tick++){
+      leader.z+=speed*.05;
+      follower.follow(leader,.05);
+      expect(leader.z-npc.z).toBeCloseTo(2,5);
+      expect(npc.pose).toBe(pose);
+    }
+  }
 });

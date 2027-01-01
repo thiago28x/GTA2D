@@ -4,7 +4,7 @@ import {INTERIOR_TYPES,isHomeInterior} from "./interiors.js";
 import {chooseDatePair,chooseDateDancePair,dateRoute,makeDateWalk,sampleDateWalk,insideWalkable,dateService,dateServingKind,dateIsFood} from "./date-venues.js";
 import {canMoveTo} from "./vehicle-physics.js";
 import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
-import {canCarryPartyMember, companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, followCompanionPoint} from "./companions.js";
+import {canCarryPartyMember, companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionTravelDistance, followCompanionPoint} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,socialOutcome} from "./date-social.js";
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
@@ -939,11 +939,11 @@ export function createRoomCompanions(room) {
           if(p.interior.busy)continue;
           if(s.actor && s.visitId===p.interior.visitId){
             const a=s.actor;
-            const moving=followCompanionPoint(a,current,dt,q=>freeInterior(p.interior,q,.25,a),distance(a,current)>12?insideSpot(p.interior):null);
+            const moving=followCompanionPoint(a,current,companionTravelDistance(current,dt),q=>freeInterior(p.interior,q,.25,a),distance(a,current)>12?insideSpot(p.interior):null);
             if((moving || s.interiorMoving) && now>=(s.nextPose??0)){
               s.interiorMoving=moving;s.nextPose=now+170;
               try {p.sendFn(encodeMessage({type:S2C.PLAYER_EVENT,event:COMPANION_EVENT,
-                partyPose:{id:a.id,visitId:s.visitId,x:a.x,z:a.z,heading:a.heading,moving}}));}catch{}
+                partyPose:{id:a.id,visitId:s.visitId,x:a.x,z:a.z,heading:a.heading,moving,running:moving && current.animState==="run"}}));}catch{}
             }
           }
           continue;

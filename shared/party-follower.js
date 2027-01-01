@@ -2,7 +2,7 @@ import { PLAYER_MODE } from "./protocol.js";
 import { isPlayerInWater, tryPlayerMoveTo, findSafeVehicleExitPoint } from "./player-physics.js";
 import {
   FOLLOW_GAP, COMPANION_PICKUP, companionBoardingPath, companionBoardingPoint,
-  companionExitPoints, followCompanionPoint, walkCompanionToDoor,
+  companionExitPoints, companionTravelDistance, followCompanionPoint, walkCompanionToDoor,
 } from "./companions.js";
 
 // One state per follower. The caller owns invitations, seat reservations and
@@ -19,7 +19,7 @@ export function createPartyFollower(actor, map, collidersAt, regroup) {
     return move.ok;
   }
   let lastX, lastZ, lastElevation, swimming;
-  function animate(moving,dt) {
+  function animate(moving,dt,running=false) {
     if (actor.x!==lastX || actor.z!==lastZ || actor.elevY!==lastElevation) {
       swimming = !(actor.elevY > .05) && isPlayerInWater(actor.x,actor.z,undefined,map);
       lastX=actor.x;
@@ -27,8 +27,8 @@ export function createPartyFollower(actor, map, collidersAt, regroup) {
       lastElevation=actor.elevY;
     }
     actor.mode = swimming ? PLAYER_MODE.SWIMMING : PLAYER_MODE.ON_FOOT;
-    actor.pose = swimming ? (moving ? "swim" : "swim_idle") : (moving ? "walk" : "idle");
-    actor.animPhase += dt * (swimming ? (moving ? 7.2 : 2.4) : (moving ? 6 : 2));
+    actor.pose = swimming ? (moving ? "swim" : "swim_idle") : (moving ? (running ? "run" : "walk") : "idle");
+    actor.animPhase += dt * (swimming ? (moving ? 7.2 : 2.4) : (moving ? (running ? 7.6 : 8.32) : 1.4));
   }
   function reset() {
     trail.length = stalled = 0;
@@ -57,7 +57,8 @@ export function createPartyFollower(actor, map, collidersAt, regroup) {
       trail.push({x:leader.x,z:leader.z});
     // Retain the last few steps into the stair entrance even at walking pace.
     const crossing = inWater !== (actor.mode===PLAYER_MODE.SWIMMING);
-    if (distance <= (crossing ? .35 : FOLLOW_GAP)) {
+    const gap = crossing ? .35 : FOLLOW_GAP;
+    if (distance <= gap + 1e-6) {
       while (trail.length > Math.ceil(FOLLOW_GAP/spacing)) trail.shift();
       stalled = 0;
       anchorX = undefined;
@@ -68,7 +69,7 @@ export function createPartyFollower(actor, map, collidersAt, regroup) {
     while (trail.length > Math.ceil(recoveryDistance/spacing)) trail.shift();
     while (trail.length && Math.hypot(actor.x-trail[0].x,actor.z-trail[0].z) < .22)
       trail.shift();
-    if (anchorX == null || Math.hypot(actor.x-anchorX,actor.z-anchorZ) > .9) {
+    if (anchorX == null || Math.hypot(actor.x-anchorX,actor.z-anchorZ) > Math.min(.9,leader.speed || .9)) {
       stalled = 0;
       anchorX = actor.x;
       anchorZ = actor.z;
@@ -82,12 +83,28 @@ export function createPartyFollower(actor, map, collidersAt, regroup) {
         return;
       }
     }
-    options.elevY = actor.elevY;
-    options.fromX = actor.x;
-    options.fromZ = actor.z;
-    const target = trail[0] ?? leader;
-    const moving = followCompanionPoint(actor,target,dt,canStep,null,0,distance);
-    animate(moving,dt);
+    // Spend the whole stride across trail turns, even when one frame spans
+    // several samples. Probe each short step for stair height and collision.
+    let remaining = Math.min(distance-gap,companionTravelDistance(leader,dt));
+    let moving = false;
+    while (remaining > 1e-6) {
+      const target = trail[0] ?? leader;
+      const span = Math.hypot(target.x-actor.x,target.z-actor.z);
+      if (span < 1e-6) {
+        if (!trail.length) break;
+        trail.shift();
+        continue;
+      }
+      options.elevY = actor.elevY;
+      options.fromX = actor.x;
+      options.fromZ = actor.z;
+      const step = Math.min(remaining,span,spacing);
+      if (!followCompanionPoint(actor,target,step,canStep,null,0)) break;
+      moving = true;
+      remaining -= step;
+      if (step===span && Math.hypot(target.x-actor.x,target.z-actor.z)>1e-6) break;
+    }
+    animate(moving,dt,leader.animState==="run");
   }
   return {follow,reset};
 }

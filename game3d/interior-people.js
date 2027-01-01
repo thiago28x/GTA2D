@@ -118,6 +118,7 @@ export class InteriorPeople {
     if(!entry)return;
     Object.assign(entry.actor, {x:pose.x,z:pose.z,heading:pose.heading});
     entry.partyMoving=pose.moving;
+    entry.partyRunning=pose.running;
   }
 
   respond(id, player) {
@@ -212,7 +213,11 @@ export class InteriorPeople {
         actor.elevY=interiorFloorHeight(this.floorProfile,g.position.x,g.position.z);
         g.position.y=actor.elevY+(actor.seat||NPC_FLOOR_OFFSET);
       }
-      built.setPose(actor.routine==="party_follow" && partyMoving ? "walk" : "idle",actor.routine==="party_follow" ? time*6+i : time+i);
+      if (actor.routine==="party_follow") {
+        const running = partyMoving && entry.partyRunning;
+        entry.partyPhase = (entry.partyPhase ?? i) + dt*(running ? 7.6 : partyMoving ? 8.32 : 1.4);
+        built.setPose(running ? "run" : partyMoving ? "walk" : "idle",entry.partyPhase);
+      } else built.setPose("idle",time+i);
       if(standingWeight>0 && previous!=="shower"){
         if(previous==="sleep")reclineOnBed(p,standingWeight);
         else applyFurnitureSeat(p,previousFit,standingWeight);

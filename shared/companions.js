@@ -95,11 +95,17 @@ export function boardingRoute(initial,route) {
 }
 
 export const FOLLOW_GAP = 1.65;
-export function followCompanionPoint(actor,target,dt,canStand,catchUp=null,gap=FOLLOW_GAP,leaderDistance=null) {
+// Once the leader stops, finish closing any remaining gap at a walk.
+export function companionTravelDistance(leader,dt) {
+  const speed = leader.speed;
+  return dt * (Number.isFinite(speed) && speed>0 ? speed : 2.9);
+}
+
+export function followCompanionPoint(actor,target,travel,canStand,catchUp=null,gap=FOLLOW_GAP) {
   const dx=target.x-actor.x,dz=target.z-actor.z,d=Math.hypot(dx,dz);
   if(d<=gap)return false;
   if(d>12 && catchUp){Object.assign(actor,catchUp);return true;}
-  const h=Math.atan2(dx,dz), stride=Math.min(d-gap,dt*((leaderDistance ?? d)>5?5.1:2.9));
+  const h=Math.atan2(dx,dz), stride=Math.min(d-gap,travel);
   for(const off of [0,.48,-.48,.95,-.95,1.5,-1.5]){
     const heading=h+off;
     const next={x:actor.x+Math.sin(heading)*stride,z:actor.z+Math.cos(heading)*stride};
