@@ -8,7 +8,17 @@ import { createRoadPavementTest } from "../../shared/road-furniture.js";
 mock.module("three", () => THREE);
 const { EditorMotionPreview } = await import("../../game3d/editor-motion-preview.js");
 const { buildRoadAndPoleGroups } = await import("../../game3d/island.js");
-const { createLeafyTree } = await import("../../game3d/foliage.js");
+const { createLeafyTree, createMangroveTree } = await import("../../game3d/foliage.js");
+
+test("mangroves expose finite harvest points on the returned tree", () => {
+  const points = createMangroveTree(42).userData.fruitPoints;
+  expect(points.length).toBeGreaterThan(0);
+  for (const point of points) {
+    expect(point).toHaveLength(3);
+    expect(point.every(Number.isFinite)).toBe(true);
+  }
+});
+
 const preview = new EditorMotionPreview(new THREE.Scene());
 const stroke = (roads = new EditorRoadFootprints(), records = []) =>
   createFoliageClearance(roads, records, obj => preview.bounds(obj), rec => rec.category === "foliage");

@@ -5235,9 +5235,9 @@
       {
         "id": "mb2-west-heron-walk",
         "name": "Heronbank arrival court walk",
+        "width": 1.55,
         "surface": "gravel",
         "color": "Sand",
-        "width": 1.55,
         "points": [
           [
             -57.37,
@@ -5252,9 +5252,9 @@
       {
         "id": "mb2-west-lowbank-walk",
         "name": "Lowbank cottage side walk",
+        "width": 1.45,
         "surface": "gravel",
         "color": "Sand",
-        "width": 1.45,
         "points": [
           [
             -21.96,
@@ -5269,9 +5269,9 @@
       {
         "id": "mbd-nw-mb-weaver-11-entry",
         "name": "Cove Sailcloth entry",
+        "width": 1.28,
         "surface": "gravel",
         "color": "Sand",
-        "width": 1.28,
         "points": [
           [
             -38.773,
@@ -5286,9 +5286,9 @@
       {
         "id": "mbd-nw-three-sips-14-entry",
         "name": "Three Sips entry",
+        "width": 1.28,
         "surface": "gravel",
         "color": "Sand",
-        "width": 1.28,
         "points": [
           [
             -98.181,
@@ -9633,7 +9633,7 @@
     {
       "id": "lot-19-cottage-4110",
       "source": "default",
-      "name": "Porch Cottage #4110",
+      "name": "Cottage #4110",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -9731,7 +9731,7 @@
     {
       "id": "lot-20-cottage-4101",
       "source": "default",
-      "name": "Porch Cottage #4101",
+      "name": "Cottage #4101",
       "category": "building",
       "deleted": true,
       "pos": [
@@ -11759,6 +11759,20 @@
       "scale": 0.839
     },
     {
+      "id": "foliage-shrub-42",
+      "source": "default",
+      "name": "Foliage 59",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -86.586,
+        0,
+        -15.364
+      ],
+      "rotY": 0,
+      "scale": 1.055
+    },
+    {
       "id": "foliage-shrub-46",
       "source": "default",
       "name": "Prop 1",
@@ -13100,6 +13114,20 @@
         -12.694
       ],
       "rotY": 4.451,
+      "scale": 1
+    },
+    {
+      "id": "foliage-tuft-151",
+      "source": "default",
+      "name": "Foliage 158",
+      "category": "foliage",
+      "deleted": true,
+      "pos": [
+        -96.825,
+        0,
+        -38.576
+      ],
+      "rotY": 2.996,
       "scale": 1
     },
     {
@@ -16953,7 +16981,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -51.82,
         0,
@@ -16969,7 +16997,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -49.83,
         0,
@@ -16985,7 +17013,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -56.54,
         0,
@@ -17001,7 +17029,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -47.4,
         0,
@@ -17017,7 +17045,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -53.61,
         0,
@@ -17049,7 +17077,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -48.4,
         0,
@@ -17113,7 +17141,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -49.03,
         0,
@@ -17337,7 +17365,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -49,
         0,
@@ -17785,7 +17813,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         52.96,
         0,
@@ -17897,7 +17925,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         46.08,
         0,
@@ -18873,7 +18901,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -107.78,
         0,
@@ -18921,7 +18949,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -109.89,
         0,
@@ -18969,7 +18997,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -110.86,
         0,
@@ -19017,7 +19045,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -112.66,
         0,
@@ -19033,7 +19061,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         -92.38,
         0,
@@ -19081,7 +19109,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         32.45,
         0,
@@ -19097,7 +19125,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         35.51,
         0,
@@ -19113,7 +19141,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         38.44,
         0,
@@ -19289,7 +19317,7 @@
       "source": "added",
       "name": "Salt meadow scrub",
       "category": "foliage",
-      "deleted": true,
+      "deleted": false,
       "pos": [
         44.33,
         0,
@@ -21498,13 +21526,19 @@
       "seed": 84799,
       "parkingSpots": [
         {
-          "label": "Egret Blind Airboat",
-          "offset": [-2.7, 2],
+          "id": "spot-1",
+          "offset": [
+            -2.7,
+            2
+          ],
           "headingOffset": 0,
-          "spawnChance": 1,
-          "respawnDelay": 0,
+          "label": "Egret Blind Airboat",
           "allowedCategories": [],
-          "allowedModels": ["airboat"]
+          "allowedModels": [
+            "airboat"
+          ],
+          "spawnChance": 1,
+          "respawnDelay": 0
         }
       ]
     },
@@ -23049,8 +23083,7 @@
       "source": "added",
       "name": "Lowbank Wash House",
       "category": "building",
-      "assetType": "house:mb-laundry",
-      "seed": 28100,
+      "deleted": false,
       "pos": [
         -102.3,
         0,
@@ -23059,8 +23092,15 @@
       "rotY": 0.92,
       "scale": 0.91,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-laundry",
+      "seed": 28100,
       "parkingSpots": []
     },
     {
@@ -23068,8 +23108,7 @@
       "source": "added",
       "name": "Hammock Ridge Porch House",
       "category": "building",
-      "assetType": "house:mb-home",
-      "seed": 28153,
+      "deleted": false,
       "pos": [
         13.74,
         0,
@@ -23078,8 +23117,15 @@
       "rotY": -0.11,
       "scale": 0.96,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-home",
+      "seed": 28153,
       "parkingSpots": []
     },
     {
@@ -23087,8 +23133,7 @@
       "source": "added",
       "name": "Hammock Ridge Veranda Home",
       "category": "building",
-      "assetType": "house:mb-ridge",
-      "seed": 28206,
+      "deleted": false,
       "pos": [
         28.24,
         0,
@@ -23097,8 +23142,15 @@
       "rotY": 0.38,
       "scale": 0.88,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-ridge",
+      "seed": 28206,
       "parkingSpots": []
     },
     {
@@ -23106,8 +23158,7 @@
       "source": "added",
       "name": "Fish Shack",
       "category": "building",
-      "assetType": "house:fishStand",
-      "seed": 28259,
+      "deleted": false,
       "pos": [
         -61.03,
         0,
@@ -23116,8 +23167,15 @@
       "rotY": 2.92,
       "scale": 0.98,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:fishStand",
+      "seed": 28259,
       "parkingSpots": []
     },
     {
@@ -23125,8 +23183,7 @@
       "source": "added",
       "name": "Juice Bar Stand",
       "category": "building",
-      "assetType": "house:juiceStand",
-      "seed": 28312,
+      "deleted": false,
       "pos": [
         -107.41,
         0,
@@ -23135,8 +23192,15 @@
       "rotY": -2.78,
       "scale": 0.91,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:juiceStand",
+      "seed": 28312,
       "parkingSpots": []
     },
     {
@@ -23144,8 +23208,7 @@
       "source": "added",
       "name": "Cottage",
       "category": "building",
-      "assetType": "house:ref1",
-      "seed": 28365,
+      "deleted": false,
       "pos": [
         -30.7,
         0,
@@ -23154,8 +23217,15 @@
       "rotY": 0.04,
       "scale": 0.96,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref1",
+      "seed": 28365,
       "parkingSpots": []
     },
     {
@@ -23163,8 +23233,7 @@
       "source": "added",
       "name": "Gulfstream",
       "category": "building",
-      "assetType": "house:trailer_gulfstream",
-      "seed": 28418,
+      "deleted": false,
       "pos": [
         -42.15,
         0,
@@ -23173,8 +23242,15 @@
       "rotY": 0.04,
       "scale": 0.88,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:trailer_gulfstream",
+      "seed": 28418,
       "parkingSpots": []
     },
     {
@@ -23182,142 +23258,151 @@
       "source": "added",
       "name": "Ebb Tide side-yard picnic table",
       "category": "prop",
-      "assetType": "picnic",
-      "seed": 30311,
+      "deleted": false,
       "pos": [
         -27.4,
         0,
         -35.3
       ],
       "rotY": -0.26,
-      "scale": 1.05
+      "scale": 1.05,
+      "assetType": "picnic",
+      "seed": 30311
     },
     {
       "id": "mb2-west-ebb-planter",
       "source": "added",
       "name": "Ebb Tide side-yard shrub pot",
       "category": "prop",
-      "assetType": "shrubPot",
-      "seed": 30382,
+      "deleted": false,
       "pos": [
         -25.9,
         0,
         -37
       ],
       "rotY": 0.12,
-      "scale": 1.28
+      "scale": 1.28,
+      "assetType": "shrubPot",
+      "seed": 30382
     },
     {
       "id": "mb2-west-ridge-wash-pot",
       "source": "added",
       "name": "Wash House porch planter",
       "category": "prop",
-      "assetType": "shrubPot",
-      "seed": 30453,
+      "deleted": false,
       "pos": [
         -99.1,
         0,
         -21.7
       ],
       "rotY": -0.36,
-      "scale": 1.35
+      "scale": 1.35,
+      "assetType": "shrubPot",
+      "seed": 30453
     },
     {
       "id": "mb2-west-ridge-supply-pot",
       "source": "added",
       "name": "Cove Supply porch planter",
       "category": "prop",
-      "assetType": "shrubPot",
-      "seed": 30524,
+      "deleted": false,
       "pos": [
         -85,
         0,
         -35
       ],
       "rotY": 0.17,
-      "scale": 1.2
+      "scale": 1.2,
+      "assetType": "shrubPot",
+      "seed": 30524
     },
     {
       "id": "mb2-west-heron-table",
       "source": "added",
       "name": "Heronbank arrival court picnic table",
       "category": "prop",
-      "assetType": "picnic",
-      "seed": 30595,
+      "deleted": false,
       "pos": [
         -54.4,
         0,
         -42
       ],
       "rotY": -0.53,
-      "scale": 1.05
+      "scale": 1.05,
+      "assetType": "picnic",
+      "seed": 30595
     },
     {
       "id": "mb2-west-heron-planter",
       "source": "added",
       "name": "Heronbank court shrub pot",
       "category": "prop",
-      "assetType": "shrubPot",
-      "seed": 30666,
+      "deleted": false,
       "pos": [
         -55.8,
         0,
         -41
       ],
       "rotY": -0.39,
-      "scale": 1.24
+      "scale": 1.24,
+      "assetType": "shrubPot",
+      "seed": 30666
     },
     {
       "id": "mb2-west-dock-traps",
       "source": "added",
       "name": "Dock Row stacked crab pots",
       "category": "prop",
-      "assetType": "prop:fishing-traps",
-      "seed": 30737,
+      "deleted": false,
       "pos": [
         -85.8,
         0,
         31.1
       ],
       "rotY": 1.05,
-      "scale": 1
+      "scale": 1,
+      "assetType": "prop:fishing-traps",
+      "seed": 30737
     },
     {
       "id": "mb2-west-dock-crates",
       "source": "added",
       "name": "Dock Row landing crates",
       "category": "prop",
-      "assetType": "crates",
-      "seed": 30808,
+      "deleted": false,
       "pos": [
         -83.95,
         0,
         29.85
       ],
       "rotY": -0.54,
-      "scale": 1
+      "scale": 1,
+      "assetType": "crates",
+      "seed": 30808
     },
     {
       "id": "mb2-west-lowbank-planter",
       "source": "added",
       "name": "Lowbank bend potted porch shrub",
       "category": "prop",
-      "assetType": "shrubPot",
-      "seed": 30879,
+      "deleted": false,
       "pos": [
         -26,
         0,
         17.2
       ],
       "rotY": 0.37,
-      "scale": 1.2
+      "scale": 1.2,
+      "assetType": "shrubPot",
+      "seed": 30879
     },
     {
       "id": "mb2-east-quietwater-line",
-      "name": "Clothesline",
       "source": "added",
+      "name": "Clothesline",
       "category": "prop",
-      "assetType": "clothesline",
+      "deleted": false,
       "pos": [
         53.5,
         0,
@@ -23325,14 +23410,15 @@
       ],
       "rotY": 0.4,
       "scale": 0.97,
+      "assetType": "clothesline",
       "seed": 2016
     },
     {
       "id": "mb2-east-quietwater-chair",
-      "name": "Lawn chair",
       "source": "added",
+      "name": "Lawn chair",
       "category": "prop",
-      "assetType": "lawnChair",
+      "deleted": false,
       "pos": [
         55.5,
         0,
@@ -23340,14 +23426,15 @@
       ],
       "rotY": 0.74,
       "scale": 1.12,
+      "assetType": "lawnChair",
       "seed": 2063
     },
     {
       "id": "mb2-east-bay-laurel-planter",
-      "name": "Potted shrub",
       "source": "added",
+      "name": "Potted shrub",
       "category": "prop",
-      "assetType": "shrubPot",
+      "deleted": false,
       "pos": [
         54.5,
         0,
@@ -23355,14 +23442,15 @@
       ],
       "rotY": 2.15,
       "scale": 1.18,
+      "assetType": "shrubPot",
       "seed": 2110
     },
     {
       "id": "mb2-east-bay-laurel-blossom",
-      "name": "Bush",
       "source": "added",
+      "name": "Bush",
       "category": "foliage",
-      "assetType": "bush",
+      "deleted": false,
       "pos": [
         46,
         0,
@@ -23370,14 +23458,15 @@
       ],
       "rotY": 1.15,
       "scale": 1.52,
+      "assetType": "bush",
       "seed": 2157
     },
     {
       "id": "mb2-east-east-row-potted-porch",
-      "name": "Potted shrub",
       "source": "added",
+      "name": "Potted shrub",
       "category": "prop",
-      "assetType": "shrubPot",
+      "deleted": false,
       "pos": [
         71.5,
         0,
@@ -23385,14 +23474,15 @@
       ],
       "rotY": -2.94,
       "scale": 1.11,
+      "assetType": "shrubPot",
       "seed": 2204
     },
     {
       "id": "mb2-east-buttonwood-upper-blossom",
-      "name": "Bush",
       "source": "added",
+      "name": "Bush",
       "category": "foliage",
-      "assetType": "bush",
+      "deleted": false,
       "pos": [
         94.5,
         0,
@@ -23400,14 +23490,15 @@
       ],
       "rotY": 1.25,
       "scale": 1.48,
+      "assetType": "bush",
       "seed": 2251
     },
     {
       "id": "mb2-east-buttonwood-lower-blossom",
-      "name": "Bush",
       "source": "added",
+      "name": "Bush",
       "category": "foliage",
-      "assetType": "bush",
+      "deleted": false,
       "pos": [
         94,
         0,
@@ -23415,14 +23506,15 @@
       ],
       "rotY": 2.14,
       "scale": 1.02,
+      "assetType": "bush",
       "seed": 2298
     },
     {
       "id": "mb2-east-bayfront-table",
-      "name": "Picnic table",
       "source": "added",
+      "name": "Picnic table",
       "category": "prop",
-      "assetType": "picnic",
+      "deleted": false,
       "pos": [
         81.5,
         0,
@@ -23430,14 +23522,15 @@
       ],
       "rotY": -0.13,
       "scale": 1.03,
+      "assetType": "picnic",
       "seed": 2345
     },
     {
       "id": "mb2-east-bayfront-clay-pot",
-      "name": "Potted shrub",
       "source": "added",
+      "name": "Potted shrub",
       "category": "prop",
-      "assetType": "shrubPot",
+      "deleted": false,
       "pos": [
         81.5,
         0,
@@ -23445,14 +23538,15 @@
       ],
       "rotY": 1.54,
       "scale": 1.14,
+      "assetType": "shrubPot",
       "seed": 2392
     },
     {
       "id": "mb2-east-gullhaven-planter",
-      "name": "Potted shrub",
       "source": "added",
+      "name": "Potted shrub",
       "category": "prop",
-      "assetType": "shrubPot",
+      "deleted": false,
       "pos": [
         95.5,
         0,
@@ -23460,42 +23554,15 @@
       ],
       "rotY": -0.82,
       "scale": 1.39,
+      "assetType": "shrubPot",
       "seed": 2439
-    },
-    {
-      "id": "foliage-shrub-42",
-      "source": "default",
-      "name": "Foliage 59",
-      "category": "foliage",
-      "deleted": true,
-      "pos": [
-        -86.58595156669617,
-        0,
-        -15.363800159655511
-      ],
-      "rotY": 0,
-      "scale": 1.054520394676365
-    },
-    {
-      "id": "foliage-tuft-151",
-      "source": "default",
-      "name": "Foliage 158",
-      "category": "foliage",
-      "deleted": true,
-      "pos": [
-        -96.82450766069815,
-        0,
-        -38.575928047299385
-      ],
-      "rotY": 2.995785526514837,
-      "scale": 1
     },
     {
       "id": "mbd-civic-west",
       "source": "added",
       "name": "Lowbank Police Post",
       "category": "building",
-      "assetType": "house:policeStation",
+      "deleted": false,
       "pos": [
         -65.59,
         0,
@@ -23503,10 +23570,16 @@
       ],
       "rotY": -0.54,
       "scale": 0.83,
-      "seed": 35100,
       "pad": {
-        "mode": "auto"
+        "mode": "auto",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:policeStation",
+      "seed": 35100,
       "parkingSpots": []
     },
     {
@@ -23514,7 +23587,7 @@
       "source": "added",
       "name": "Mangrove Bay Clinic",
       "category": "building",
-      "assetType": "house:hospital",
+      "deleted": false,
       "pos": [
         40.54,
         0,
@@ -23522,10 +23595,16 @@
       ],
       "rotY": -1.18,
       "scale": 0.9,
-      "seed": 35101,
       "pad": {
-        "mode": "auto"
+        "mode": "auto",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:hospital",
+      "seed": 35101,
       "parkingSpots": []
     },
     {
@@ -23533,8 +23612,7 @@
       "source": "added",
       "name": "Dayboat Fish Market",
       "category": "building",
-      "assetType": "house:viceNetMarket",
-      "seed": 50481,
+      "deleted": false,
       "pos": [
         -26.627,
         0,
@@ -23542,18 +23620,24 @@
       ],
       "rotY": 0.425,
       "scale": 0.95,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:viceNetMarket",
+      "seed": 50481,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-weaver-2",
       "source": "added",
       "name": "Cove Sailcloth",
       "category": "building",
-      "assetType": "house:mb-weaver",
-      "seed": 50481,
+      "deleted": false,
       "pos": [
         -77.651,
         0,
@@ -23561,18 +23645,24 @@
       ],
       "rotY": -2.576,
       "scale": 0.95,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-weaver",
+      "seed": 50481,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-mender-3",
       "source": "added",
       "name": "Lowbank Net Mender",
       "category": "building",
-      "assetType": "house:mb-mender",
-      "seed": 50481,
+      "deleted": false,
       "pos": [
         -34.584,
         0,
@@ -23580,18 +23670,24 @@
       ],
       "rotY": 0.419,
       "scale": 0.95,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-mender",
+      "seed": 50481,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-bindery-4",
       "source": "added",
       "name": "Reed & Paper",
       "category": "building",
-      "assetType": "house:mb-bindery",
-      "seed": 50481,
+      "deleted": false,
       "pos": [
         -49.764,
         0,
@@ -23599,18 +23695,24 @@
       ],
       "rotY": 1.23,
       "scale": 0.8,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-bindery",
+      "seed": 50481,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-couture-5",
       "source": "added",
       "name": "Lagoon Atelier",
       "category": "building",
-      "assetType": "house:mb-couture",
-      "seed": 50481,
+      "deleted": false,
       "pos": [
         -19.133,
         0,
@@ -23618,18 +23720,24 @@
       ],
       "rotY": 0.308,
       "scale": 0.86,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-couture",
+      "seed": 50481,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-brain-freeze-bureau-6",
       "source": "added",
       "name": "Brain Freeze Bureau",
       "category": "building",
-      "assetType": "house:brain_freeze_bureau",
-      "seed": 50481,
+      "deleted": false,
       "pos": [
         -82.474,
         0,
@@ -23637,18 +23745,24 @@
       ],
       "rotY": -2.332,
       "scale": 0.86,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:brain_freeze_bureau",
+      "seed": 50481,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-vice-pearl-bakery-7",
       "source": "added",
       "name": "Pearl Bakery & Coffee",
       "category": "building",
-      "assetType": "house:vicePearlBakery",
-      "seed": 50481,
+      "deleted": false,
       "pos": [
         -59.892,
         0,
@@ -23656,18 +23770,24 @@
       ],
       "rotY": 0.354,
       "scale": 0.8,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:vicePearlBakery",
+      "seed": 50481,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-weaver-8",
       "source": "added",
       "name": "Cove Sailcloth",
       "category": "building",
-      "assetType": "house:mb-weaver",
-      "seed": 50482,
+      "deleted": false,
       "pos": [
         -74.303,
         0,
@@ -23675,18 +23795,24 @@
       ],
       "rotY": -0.087,
       "scale": 0.95,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-weaver",
+      "seed": 50482,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-mender-9",
       "source": "added",
       "name": "Lowbank Net Mender",
       "category": "building",
-      "assetType": "house:mb-mender",
-      "seed": 50482,
+      "deleted": false,
       "pos": [
         -72.905,
         0,
@@ -23694,18 +23820,24 @@
       ],
       "rotY": -2.672,
       "scale": 0.86,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-mender",
+      "seed": 50482,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-bindery-10",
       "source": "added",
       "name": "Reed & Paper",
       "category": "building",
-      "assetType": "house:mb-bindery",
-      "seed": 50482,
+      "deleted": false,
       "pos": [
         -66.64,
         0,
@@ -23713,18 +23845,24 @@
       ],
       "rotY": 0.946,
       "scale": 0.86,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-bindery",
+      "seed": 50482,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-weaver-11",
       "source": "added",
       "name": "Cove Sailcloth",
       "category": "building",
-      "assetType": "house:mb-weaver",
-      "seed": 50483,
+      "deleted": false,
       "pos": [
         -41.828,
         0,
@@ -23732,18 +23870,24 @@
       ],
       "rotY": 0.512,
       "scale": 0.8,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-weaver",
+      "seed": 50483,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-mender-12",
       "source": "added",
       "name": "Lowbank Net Mender",
       "category": "building",
-      "assetType": "house:mb-mender",
-      "seed": 50483,
+      "deleted": false,
       "pos": [
         -29.684,
         0,
@@ -23751,18 +23895,24 @@
       ],
       "rotY": 1.579,
       "scale": 0.8,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-mender",
+      "seed": 50483,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-mb-mender-13",
       "source": "added",
       "name": "Lowbank Net Mender",
       "category": "building",
-      "assetType": "house:mb-mender",
-      "seed": 50484,
+      "deleted": false,
       "pos": [
         -86.988,
         0,
@@ -23770,18 +23920,24 @@
       ],
       "rotY": -2.224,
       "scale": 0.8,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:mb-mender",
+      "seed": 50484,
+      "parkingSpots": []
     },
     {
       "id": "mbd-nw-three-sips-14",
       "source": "added",
       "name": "Three Sips",
       "category": "building",
-      "assetType": "house:three_sips",
-      "seed": 50481,
+      "deleted": false,
       "pos": [
         -98.15,
         0,
@@ -23789,18 +23945,24 @@
       ],
       "rotY": -0.871,
       "scale": 0.82,
-      "parkingSpots": [],
       "pad": {
-        "mode": "hidden"
-      }
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
+      },
+      "assetType": "house:three_sips",
+      "seed": 50481,
+      "parkingSpots": []
     },
     {
       "id": "mbd-sw-01",
       "source": "added",
       "name": "Button Shell Porch Cottage",
       "category": "building",
-      "assetType": "house:ref1",
-      "seed": 44795,
+      "deleted": false,
       "pos": [
         -101.01,
         0,
@@ -23809,8 +23971,15 @@
       "rotY": -2.735,
       "scale": 0.94,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref1",
+      "seed": 44795,
       "parkingSpots": []
     },
     {
@@ -23818,8 +23987,7 @@
       "source": "added",
       "name": "Oyster Tin Pocket House",
       "category": "building",
-      "assetType": "house:mb-pocket",
-      "seed": 44567,
+      "deleted": false,
       "pos": [
         -115.59,
         0,
@@ -23828,8 +23996,15 @@
       "rotY": 2.726,
       "scale": 1,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-pocket",
+      "seed": 44567,
       "parkingSpots": []
     },
     {
@@ -23837,8 +24012,7 @@
       "source": "added",
       "name": "Kingfisher Bungalow",
       "category": "building",
-      "assetType": "house:ref6",
-      "seed": 44985,
+      "deleted": false,
       "pos": [
         -89.67,
         0,
@@ -23847,8 +24021,15 @@
       "rotY": 1.465,
       "scale": 0.88,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref6",
+      "seed": 44985,
       "parkingSpots": []
     },
     {
@@ -23856,8 +24037,7 @@
       "source": "added",
       "name": "Sandbar Porch Cottage",
       "category": "building",
-      "assetType": "house:ref1",
-      "seed": 46468,
+      "deleted": false,
       "pos": [
         -27.57,
         0,
@@ -23866,8 +24046,15 @@
       "rotY": -3.097,
       "scale": 0.94,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref1",
+      "seed": 46468,
       "parkingSpots": []
     },
     {
@@ -23875,8 +24062,7 @@
       "source": "added",
       "name": "Milkglass Pocket House",
       "category": "building",
-      "assetType": "house:mb-pocket",
-      "seed": 46112,
+      "deleted": false,
       "pos": [
         -48.09,
         0,
@@ -23885,8 +24071,15 @@
       "rotY": 1.446,
       "scale": 1,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-pocket",
+      "seed": 46112,
       "parkingSpots": []
     },
     {
@@ -23894,8 +24087,7 @@
       "source": "added",
       "name": "Tea Olive Netter’s Stilt House",
       "category": "building",
-      "assetType": "house:ref3",
-      "seed": 46159,
+      "deleted": false,
       "pos": [
         -51.33,
         0,
@@ -23904,8 +24096,15 @@
       "rotY": 0.405,
       "scale": 0.85,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref3",
+      "seed": 46159,
       "parkingSpots": []
     },
     {
@@ -23913,8 +24112,7 @@
       "source": "added",
       "name": "Cattail Pocket House",
       "category": "building",
-      "assetType": "house:mb-pocket",
-      "seed": 46263,
+      "deleted": false,
       "pos": [
         -29.19,
         0,
@@ -23923,8 +24121,15 @@
       "rotY": 0.044,
       "scale": 1,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-pocket",
+      "seed": 46263,
       "parkingSpots": []
     },
     {
@@ -23932,8 +24137,7 @@
       "source": "added",
       "name": "Sprat Pocket House",
       "category": "building",
-      "assetType": "house:mb-pocket",
-      "seed": 45860,
+      "deleted": false,
       "pos": [
         -69.15,
         0,
@@ -23942,8 +24146,15 @@
       "rotY": 0.165,
       "scale": 1,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-pocket",
+      "seed": 45860,
       "parkingSpots": []
     },
     {
@@ -23951,8 +24162,7 @@
       "source": "added",
       "name": "Marsh Wren Single-Wide",
       "category": "building",
-      "assetType": "house:randomTrailer",
-      "seed": 45717,
+      "deleted": false,
       "pos": [
         -51.33,
         0,
@@ -23961,8 +24171,15 @@
       "rotY": 3.054,
       "scale": 0.96,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:randomTrailer",
+      "seed": 45717,
       "parkingSpots": []
     },
     {
@@ -23970,8 +24187,7 @@
       "source": "added",
       "name": "Copper Kettle Bungalow",
       "category": "building",
-      "assetType": "house:ref6",
-      "seed": 44794,
+      "deleted": false,
       "pos": [
         -109.65,
         0,
@@ -23980,17 +24196,23 @@
       "rotY": -2.99,
       "scale": 0.88,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref6",
+      "seed": 44794,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-01-ref1",
       "source": "added",
-      "category": "building",
       "name": "Front Porch Cottage · Shell Hammock",
-      "assetType": "house:ref1",
-      "seed": 4203,
+      "category": "building",
+      "deleted": false,
       "pos": [
         4.3,
         0,
@@ -23999,17 +24221,23 @@
       "rotY": -1.9,
       "scale": 0.86,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref1",
+      "seed": 4203,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-02-home",
       "source": "added",
-      "category": "building",
       "name": "Hammock Ridge Porch House · Shell Hammock",
-      "assetType": "house:mb-home",
-      "seed": 4274,
+      "category": "building",
+      "deleted": false,
       "pos": [
         2.292,
         0,
@@ -24018,17 +24246,23 @@
       "rotY": -1.571,
       "scale": 0.97,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-home",
+      "seed": 4274,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-03-ref1",
       "source": "added",
-      "category": "building",
       "name": "Front Porch Cottage · Shell Hammock",
-      "assetType": "house:ref1",
-      "seed": 4345,
+      "category": "building",
+      "deleted": false,
       "pos": [
         1.6,
         0,
@@ -24037,17 +24271,23 @@
       "rotY": -1.05,
       "scale": 0.86,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref1",
+      "seed": 4345,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-04-ridge",
       "source": "added",
-      "category": "building",
       "name": "Hammock Ridge Veranda Home · Mangrove Main",
-      "assetType": "house:mb-ridge",
-      "seed": 4416,
+      "category": "building",
+      "deleted": false,
       "pos": [
         106.718,
         0,
@@ -24056,17 +24296,23 @@
       "rotY": -0.261,
       "scale": 0.81,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-ridge",
+      "seed": 4416,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-05-stilt",
       "source": "added",
-      "category": "building",
       "name": "Lowbank Raised Cottage · Heron Walk",
-      "assetType": "house:mb-stilt",
-      "seed": 4487,
+      "category": "building",
+      "deleted": false,
       "pos": [
         28.383,
         0,
@@ -24075,17 +24321,23 @@
       "rotY": 0.175,
       "scale": 0.81,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-stilt",
+      "seed": 4487,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-06-ref4",
       "source": "added",
-      "category": "building",
       "name": "Brick Chimney Cottage · Mangrove Main",
-      "assetType": "house:ref4",
-      "seed": 4558,
+      "category": "building",
+      "deleted": false,
       "pos": [
         48.001,
         0,
@@ -24094,17 +24346,23 @@
       "rotY": -2.722,
       "scale": 0.97,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref4",
+      "seed": 4558,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-07-couture",
       "source": "added",
-      "category": "building",
       "name": "Lagoon Atelier · Bayfront Loop",
-      "assetType": "house:mb-couture",
-      "seed": 4629,
+      "category": "building",
+      "deleted": false,
       "pos": [
         85.437,
         0,
@@ -24113,17 +24371,23 @@
       "rotY": -2.567,
       "scale": 0.89,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-couture",
+      "seed": 4629,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-08-home",
       "source": "added",
-      "category": "building",
       "name": "Hammock Ridge Porch House · Mangrove Main",
-      "assetType": "house:mb-home",
-      "seed": 4700,
+      "category": "building",
+      "deleted": false,
       "pos": [
         88.894,
         0,
@@ -24132,17 +24396,23 @@
       "rotY": -0.206,
       "scale": 0.81,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:mb-home",
+      "seed": 4700,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-09-ref4",
       "source": "added",
-      "category": "building",
       "name": "Brick Chimney Cottage · Mangrove Main",
-      "assetType": "house:ref4",
-      "seed": 4771,
+      "category": "building",
+      "deleted": false,
       "pos": [
         75.45,
         0,
@@ -24151,17 +24421,23 @@
       "rotY": -0.199,
       "scale": 0.97,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref4",
+      "seed": 4771,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-10-ref1",
       "source": "added",
-      "category": "building",
       "name": "Front Porch Cottage · Heron Walk",
-      "assetType": "house:ref1",
-      "seed": 4842,
+      "category": "building",
+      "deleted": false,
       "pos": [
         28.664,
         0,
@@ -24170,17 +24446,23 @@
       "rotY": -2.967,
       "scale": 0.81,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref1",
+      "seed": 4842,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-11-ref3",
       "source": "added",
-      "category": "building",
       "name": "Bayou Cabin · Heron Walk",
-      "assetType": "house:ref3",
-      "seed": 4913,
+      "category": "building",
+      "deleted": false,
       "pos": [
         45.805,
         0,
@@ -24189,17 +24471,23 @@
       "rotY": -2.918,
       "scale": 0.81,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref3",
+      "seed": 4913,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-12-ref1",
       "source": "added",
-      "category": "building",
       "name": "Front Porch Cottage · Mangrove Main",
-      "assetType": "house:ref1",
-      "seed": 4984,
+      "category": "building",
+      "deleted": false,
       "pos": [
         16.85,
         0,
@@ -24208,17 +24496,23 @@
       "rotY": 3.106,
       "scale": 0.89,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref1",
+      "seed": 4984,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-13-ref1",
       "source": "added",
-      "category": "building",
       "name": "Front Porch Cottage · Heron Walk",
-      "assetType": "house:ref1",
-      "seed": 5055,
+      "category": "building",
+      "deleted": false,
       "pos": [
         36.209,
         0,
@@ -24227,17 +24521,23 @@
       "rotY": 0.223,
       "scale": 0.81,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref1",
+      "seed": 5055,
       "parkingSpots": []
     },
     {
       "id": "mbd-east-14-ref3",
       "source": "added",
-      "category": "building",
       "name": "Bayou Cabin · Heron Walk",
-      "assetType": "house:ref3",
-      "seed": 5126,
+      "category": "building",
+      "deleted": false,
       "pos": [
         54.452,
         0,
@@ -24246,9 +24546,1072 @@
       "rotY": -1.806,
       "scale": 0.81,
       "pad": {
-        "mode": "hidden"
+        "mode": "hidden",
+        "setback": 0.2,
+        "width": 1,
+        "depth": 1,
+        "x": 0,
+        "z": 0
       },
+      "assetType": "house:ref3",
+      "seed": 5126,
       "parkingSpots": []
+    },
+    {
+      "id": "added-313-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56.5,
+        0,
+        111.5
+      ],
+      "rotY": 5.217,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 97203
+    },
+    {
+      "id": "added-314-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55,
+        0,
+        113.5
+      ],
+      "rotY": 4.642,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 21007
+    },
+    {
+      "id": "added-315-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        63.5,
+        0,
+        113.5
+      ],
+      "rotY": 6.182,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 68884
+    },
+    {
+      "id": "added-316-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        66,
+        0,
+        112.5
+      ],
+      "rotY": 5.252,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 29044
+    },
+    {
+      "id": "added-317-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        72.5,
+        0,
+        117.5
+      ],
+      "rotY": 5.605,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 89532
+    },
+    {
+      "id": "added-318-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        75.5,
+        0,
+        114.5
+      ],
+      "rotY": 6.266,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 40097
+    },
+    {
+      "id": "added-319-bay-gumbo-limbo",
+      "source": "added",
+      "name": "Gumbo limbo",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        85.5,
+        0,
+        113
+      ],
+      "rotY": 3.134,
+      "scale": 1,
+      "assetType": "bay-gumbo-limbo",
+      "seed": 16562
+    },
+    {
+      "id": "added-320-bay-gumbo-limbo",
+      "source": "added",
+      "name": "Gumbo limbo",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        57.5,
+        0,
+        92
+      ],
+      "rotY": 0.375,
+      "scale": 1,
+      "assetType": "bay-gumbo-limbo",
+      "seed": 78464
+    },
+    {
+      "id": "added-321-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58.5,
+        0,
+        89
+      ],
+      "rotY": 1.429,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 70464
+    },
+    {
+      "id": "added-322-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62.5,
+        0,
+        96.5
+      ],
+      "rotY": 0.815,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 99786
+    },
+    {
+      "id": "added-323-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        68,
+        0,
+        94
+      ],
+      "rotY": 5.37,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 65574
+    },
+    {
+      "id": "added-324-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58,
+        0,
+        77.5
+      ],
+      "rotY": 2.294,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 83431
+    },
+    {
+      "id": "added-325-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        62,
+        0,
+        80
+      ],
+      "rotY": 4.825,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 49696
+    },
+    {
+      "id": "added-326-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        63,
+        0,
+        72.5
+      ],
+      "rotY": 4.019,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 89908
+    },
+    {
+      "id": "added-327-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        70,
+        0,
+        74.5
+      ],
+      "rotY": 3.234,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 77086
+    },
+    {
+      "id": "added-328-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        67.5,
+        0,
+        71
+      ],
+      "rotY": 3.378,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 60338
+    },
+    {
+      "id": "added-329-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        73.5,
+        0,
+        74
+      ],
+      "rotY": 1.34,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 35267
+    },
+    {
+      "id": "added-330-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        98,
+        0,
+        9.5
+      ],
+      "rotY": 3.648,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 62385
+    },
+    {
+      "id": "added-331-bay-black-mangrove",
+      "source": "added",
+      "name": "Black mangrove",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        100,
+        0,
+        9.5
+      ],
+      "rotY": 1.98,
+      "scale": 1,
+      "assetType": "bay-black-mangrove",
+      "seed": 47253
+    },
+    {
+      "id": "added-332-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        96.5,
+        0,
+        15.5
+      ],
+      "rotY": 5.156,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 88758
+    },
+    {
+      "id": "added-333-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        46,
+        0,
+        34
+      ],
+      "rotY": 1.587,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 5033
+    },
+    {
+      "id": "added-334-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        60.5,
+        0,
+        40
+      ],
+      "rotY": 5.742,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 66386
+    },
+    {
+      "id": "added-335-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        60.5,
+        0,
+        42
+      ],
+      "rotY": 4.932,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 70929
+    },
+    {
+      "id": "added-336-bay-gumbo-limbo",
+      "source": "added",
+      "name": "Gumbo limbo",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76,
+        0,
+        40
+      ],
+      "rotY": 4.655,
+      "scale": 1,
+      "assetType": "bay-gumbo-limbo",
+      "seed": 66671
+    },
+    {
+      "id": "added-337-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        95.5,
+        0,
+        37.5
+      ],
+      "rotY": 4.448,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 50267
+    },
+    {
+      "id": "added-338-bay-gumbo-limbo",
+      "source": "added",
+      "name": "Gumbo limbo",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        128,
+        0,
+        32.5
+      ],
+      "rotY": 0.663,
+      "scale": 1,
+      "assetType": "bay-gumbo-limbo",
+      "seed": 6229
+    },
+    {
+      "id": "added-339-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        135,
+        0,
+        35
+      ],
+      "rotY": 2.506,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 44095
+    },
+    {
+      "id": "added-340-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        134,
+        0,
+        37
+      ],
+      "rotY": 5.766,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 32442
+    },
+    {
+      "id": "added-341-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        137.5,
+        0,
+        38
+      ],
+      "rotY": 3.131,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 54189
+    },
+    {
+      "id": "added-342-bay-gumbo-limbo",
+      "source": "added",
+      "name": "Gumbo limbo",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        139.5,
+        0,
+        34
+      ],
+      "rotY": 4.368,
+      "scale": 1,
+      "assetType": "bay-gumbo-limbo",
+      "seed": 64268
+    },
+    {
+      "id": "added-343-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        140,
+        0,
+        25.5
+      ],
+      "rotY": 3.765,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 59742
+    },
+    {
+      "id": "added-344-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        138,
+        0,
+        25
+      ],
+      "rotY": 1.13,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 66960
+    },
+    {
+      "id": "added-345-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        134,
+        0,
+        23.5
+      ],
+      "rotY": 0.973,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 57614
+    },
+    {
+      "id": "added-346-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        47.5,
+        0,
+        10
+      ],
+      "rotY": 2.907,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 48680
+    },
+    {
+      "id": "added-347-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58,
+        0,
+        17.5
+      ],
+      "rotY": -0.183,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 38922
+    },
+    {
+      "id": "added-348-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        80,
+        0,
+        -15
+      ],
+      "rotY": -0.216,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 50387
+    },
+    {
+      "id": "added-349-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        53,
+        0,
+        -1.5
+      ],
+      "rotY": 5.394,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 62930
+    },
+    {
+      "id": "added-350-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        40,
+        0,
+        -9.5
+      ],
+      "rotY": 3.382,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 52902
+    },
+    {
+      "id": "added-351-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        49.5,
+        0,
+        8.5
+      ],
+      "rotY": 2.227,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 97974
+    },
+    {
+      "id": "added-352-bay-gumbo-limbo",
+      "source": "added",
+      "name": "Gumbo limbo",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        57,
+        0,
+        14
+      ],
+      "rotY": 0.931,
+      "scale": 1,
+      "assetType": "bay-gumbo-limbo",
+      "seed": 28927
+    },
+    {
+      "id": "added-353-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59,
+        0,
+        10.5
+      ],
+      "rotY": 2.12,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 69788
+    },
+    {
+      "id": "added-354-bay-gumbo-limbo",
+      "source": "added",
+      "name": "Gumbo limbo",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        53.5,
+        0,
+        2
+      ],
+      "rotY": 5.955,
+      "scale": 1,
+      "assetType": "bay-gumbo-limbo",
+      "seed": 24523
+    },
+    {
+      "id": "added-355-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        60.5,
+        0,
+        5
+      ],
+      "rotY": 1.827,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 40092
+    },
+    {
+      "id": "added-356-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59.5,
+        0,
+        7
+      ],
+      "rotY": 4.429,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 29013
+    },
+    {
+      "id": "added-357-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        51.5,
+        0,
+        7
+      ],
+      "rotY": 3.668,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 99862
+    },
+    {
+      "id": "added-358-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        54,
+        0,
+        6
+      ],
+      "rotY": 0.98,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 63906
+    },
+    {
+      "id": "added-359-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        50.5,
+        0,
+        2.5
+      ],
+      "rotY": 4.145,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 6187
+    },
+    {
+      "id": "added-360-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        55,
+        0,
+        8
+      ],
+      "rotY": 2.468,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 64775
+    },
+    {
+      "id": "added-361-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        60.5,
+        0,
+        18
+      ],
+      "rotY": 1.256,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 26747
+    },
+    {
+      "id": "added-362-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        92.5,
+        0,
+        -37.5
+      ],
+      "rotY": 2.023,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 60710
+    },
+    {
+      "id": "added-363-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        92,
+        0,
+        -39.5
+      ],
+      "rotY": 4.762,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 70488
+    },
+    {
+      "id": "added-364-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        92,
+        0,
+        -46
+      ],
+      "rotY": 1.766,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 24312
+    },
+    {
+      "id": "added-365-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        93.5,
+        0,
+        -47.5
+      ],
+      "rotY": 5.561,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 76918
+    },
+    {
+      "id": "added-366-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        97.5,
+        0,
+        -42.5
+      ],
+      "rotY": 3.716,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 53598
+    },
+    {
+      "id": "added-367-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        112.5,
+        0,
+        -22
+      ],
+      "rotY": 4.389,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 43056
+    },
+    {
+      "id": "added-368-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        110,
+        0,
+        -32.5
+      ],
+      "rotY": 1.147,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 5506
+    },
+    {
+      "id": "added-369-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        103.5,
+        0,
+        -7
+      ],
+      "rotY": 2.435,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 16945
+    },
+    {
+      "id": "added-370-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        110.5,
+        0,
+        -3.5
+      ],
+      "rotY": 3.999,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 64811
+    },
+    {
+      "id": "added-371-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        107.5,
+        0,
+        -4.5
+      ],
+      "rotY": 2.793,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 16345
+    },
+    {
+      "id": "added-372-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        105.5,
+        0,
+        1
+      ],
+      "rotY": 6.199,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 34516
+    },
+    {
+      "id": "added-373-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        99,
+        0,
+        7.5
+      ],
+      "rotY": 1.505,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 77507
+    },
+    {
+      "id": "added-374-bay-buttonwood",
+      "source": "added",
+      "name": "Silver buttonwood",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -24.5,
+        0,
+        49
+      ],
+      "rotY": 0.115,
+      "scale": 1,
+      "assetType": "bay-buttonwood",
+      "seed": 63462
+    },
+    {
+      "id": "added-375-bay-cypress",
+      "source": "added",
+      "name": "Bald cypress",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -21,
+        0,
+        46
+      ],
+      "rotY": 4.171,
+      "scale": 1,
+      "assetType": "bay-cypress",
+      "seed": 86579
+    },
+    {
+      "id": "added-376-mangrove-tree",
+      "source": "added",
+      "name": "Mangrove tree with exposed roots",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -11.5,
+        0,
+        49.5
+      ],
+      "rotY": 5.382,
+      "scale": 1,
+      "assetType": "mangrove-tree",
+      "seed": 72745
+    },
+    {
+      "id": "added-377-bay-gumbo-limbo",
+      "source": "added",
+      "name": "Gumbo limbo",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -9.5,
+        0,
+        51.5
+      ],
+      "rotY": 1.16,
+      "scale": 1,
+      "assetType": "bay-gumbo-limbo",
+      "seed": 66687
+    },
+    {
+      "id": "added-378-bay-sea-grape",
+      "source": "added",
+      "name": "Sea grape",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -8.5,
+        0,
+        47.5
+      ],
+      "rotY": 4.815,
+      "scale": 1,
+      "assetType": "bay-sea-grape",
+      "seed": 84063
     }
   ]
 }

@@ -13054,11 +13054,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -242,
+        -72,
         0,
-        21
+        27.5
       ],
-      "rotY": 0,
+      "rotY": -3.142,
       "scale": 1,
       "pad": {
         "mode": "hidden",
@@ -13141,30 +13141,6 @@
         "z": 0
       },
       "assetType": "house:rh-pawn",
-      "seed": 1
-    },
-    {
-      "id": "rh-burnoff-forecourt",
-      "source": "added",
-      "name": "Freight Apron",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        -242,
-        0,
-        31
-      ],
-      "rotY": 0,
-      "scale": 0.78,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:rh-yard",
       "seed": 1
     },
     {
@@ -13950,9 +13926,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -191,
+        -193,
         0,
-        54
+        58
       ],
       "rotY": 2.59,
       "scale": 1.18,
@@ -19832,30 +19808,6 @@
       "seed": 1
     },
     {
-      "id": "rh-east-freight-apron-2",
-      "source": "added",
-      "name": "Freight Apron",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        134,
-        0,
-        409
-      ],
-      "rotY": 0,
-      "scale": 0.74,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:rh-yard",
-      "seed": 1
-    },
-    {
       "id": "rh-east-freight-apron-3",
       "source": "added",
       "name": "Freight Apron",
@@ -21510,9 +21462,9 @@
       "category": "foliage",
       "deleted": false,
       "pos": [
-        -426.465,
+        -413.5,
         0,
-        411.933
+        420.5
       ],
       "rotY": 0.89,
       "scale": 1.03,
@@ -25220,30 +25172,6 @@
       ],
       "rotY": 0,
       "scale": 1,
-      "pad": {
-        "mode": "hidden",
-        "setback": 0.2,
-        "width": 1,
-        "depth": 1,
-        "x": 0,
-        "z": 0
-      },
-      "assetType": "house:rh-lotstripe",
-      "seed": 1
-    },
-    {
-      "id": "rh-street-surface-12",
-      "source": "added",
-      "name": "Striped Parking Lay-by",
-      "category": "flat",
-      "deleted": false,
-      "pos": [
-        131,
-        0,
-        413
-      ],
-      "rotY": 0,
-      "scale": 0.9,
       "pad": {
         "mode": "hidden",
         "setback": 0.2,
@@ -53918,6 +53846,4886 @@
       "scale": 1,
       "assetType": "house:parkingSmall",
       "seed": 8441
+    },
+    {
+      "id": "added-1-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        312,
+        0,
+        175
+      ],
+      "rotY": 0.142,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 35822
+    },
+    {
+      "id": "added-2-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        313,
+        0,
+        181.5
+      ],
+      "rotY": 4.984,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 59696
+    },
+    {
+      "id": "added-3-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        318,
+        0,
+        181.5
+      ],
+      "rotY": 3.217,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 13434
+    },
+    {
+      "id": "added-4-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        320.5,
+        0,
+        183
+      ],
+      "rotY": 3.405,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 76612
+    },
+    {
+      "id": "added-5-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        329.5,
+        0,
+        178.5
+      ],
+      "rotY": 4.881,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 18197
+    },
+    {
+      "id": "added-6-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        333,
+        0,
+        178
+      ],
+      "rotY": 5.959,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 45953
+    },
+    {
+      "id": "added-7-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        340,
+        0,
+        180.5
+      ],
+      "rotY": 5.007,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 24239
+    },
+    {
+      "id": "added-8-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        345.5,
+        0,
+        188.5
+      ],
+      "rotY": 1.996,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 1891
+    },
+    {
+      "id": "added-9-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        352,
+        0,
+        187.5
+      ],
+      "rotY": 3.279,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 74810
+    },
+    {
+      "id": "added-10-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        359.5,
+        0,
+        184.5
+      ],
+      "rotY": 3.75,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 35847
+    },
+    {
+      "id": "added-11-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        359,
+        0,
+        188.5
+      ],
+      "rotY": 1.754,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 59395
+    },
+    {
+      "id": "added-12-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        364,
+        0,
+        180.5
+      ],
+      "rotY": 3.224,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 63629
+    },
+    {
+      "id": "added-13-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        364.5,
+        0,
+        186.5
+      ],
+      "rotY": 5.211,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 19884
+    },
+    {
+      "id": "added-14-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        369,
+        0,
+        184.5
+      ],
+      "rotY": 5.469,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 51373
+    },
+    {
+      "id": "added-15-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        300,
+        0,
+        201
+      ],
+      "rotY": 1.107,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 83177
+    },
+    {
+      "id": "added-16-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        304,
+        0,
+        200
+      ],
+      "rotY": 5.236,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 63702
+    },
+    {
+      "id": "added-17-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        312.5,
+        0,
+        211
+      ],
+      "rotY": 4.315,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 46201
+    },
+    {
+      "id": "added-18-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        322,
+        0,
+        206.5
+      ],
+      "rotY": 0.041,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 85584
+    },
+    {
+      "id": "added-19-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        330.5,
+        0,
+        208.5
+      ],
+      "rotY": 3.697,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 3611
+    },
+    {
+      "id": "added-20-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        341,
+        0,
+        212.5
+      ],
+      "rotY": 3.239,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 86547
+    },
+    {
+      "id": "added-21-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        346,
+        0,
+        213
+      ],
+      "rotY": 2.05,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 58522
+    },
+    {
+      "id": "added-22-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        355,
+        0,
+        208
+      ],
+      "rotY": 4.281,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 50072
+    },
+    {
+      "id": "added-23-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        355,
+        0,
+        211.5
+      ],
+      "rotY": 1.419,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 22755
+    },
+    {
+      "id": "added-24-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        361.5,
+        0,
+        207
+      ],
+      "rotY": 3.304,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 87945
+    },
+    {
+      "id": "added-25-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        361.5,
+        0,
+        214.5
+      ],
+      "rotY": 1.357,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 48048
+    },
+    {
+      "id": "added-26-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        368,
+        0,
+        212.5
+      ],
+      "rotY": 1.841,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 36844
+    },
+    {
+      "id": "added-27-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        416,
+        0,
+        204
+      ],
+      "rotY": 0.301,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 57874
+    },
+    {
+      "id": "added-28-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        424,
+        0,
+        207.5
+      ],
+      "rotY": 1.252,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 53651
+    },
+    {
+      "id": "added-29-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        431,
+        0,
+        207
+      ],
+      "rotY": 0.256,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 88472
+    },
+    {
+      "id": "added-30-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        441,
+        0,
+        221
+      ],
+      "rotY": 4.756,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 19470
+    },
+    {
+      "id": "added-31-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        438.5,
+        0,
+        229
+      ],
+      "rotY": 6.265,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 66931
+    },
+    {
+      "id": "added-32-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        445.5,
+        0,
+        229.5
+      ],
+      "rotY": 5.381,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 64184
+    },
+    {
+      "id": "added-33-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        450.5,
+        0,
+        237.5
+      ],
+      "rotY": 0.421,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 58301
+    },
+    {
+      "id": "added-34-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        453.5,
+        0,
+        233.5
+      ],
+      "rotY": 0.003,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 86184
+    },
+    {
+      "id": "added-35-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        448,
+        0,
+        231.5
+      ],
+      "rotY": 4.783,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 56164
+    },
+    {
+      "id": "added-36-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        440.5,
+        0,
+        232.5
+      ],
+      "rotY": 3.649,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 15633
+    },
+    {
+      "id": "added-37-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        434.5,
+        0,
+        231
+      ],
+      "rotY": 2.399,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 38759
+    },
+    {
+      "id": "added-38-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        426.5,
+        0,
+        225
+      ],
+      "rotY": 1.547,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 30806
+    },
+    {
+      "id": "added-39-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        422,
+        0,
+        222.5
+      ],
+      "rotY": 1.511,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 26058
+    },
+    {
+      "id": "added-40-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        410,
+        0,
+        221.5
+      ],
+      "rotY": 3.634,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 69591
+    },
+    {
+      "id": "added-41-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        393,
+        0,
+        191.5
+      ],
+      "rotY": 2.511,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 86549
+    },
+    {
+      "id": "added-42-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        399,
+        0,
+        206
+      ],
+      "rotY": 1.273,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 921
+    },
+    {
+      "id": "added-43-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        401.5,
+        0,
+        198.5
+      ],
+      "rotY": 6.056,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 9122
+    },
+    {
+      "id": "added-44-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        412.5,
+        0,
+        205.5
+      ],
+      "rotY": 3.793,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 80866
+    },
+    {
+      "id": "added-45-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        411,
+        0,
+        208.5
+      ],
+      "rotY": 4.96,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 9630
+    },
+    {
+      "id": "added-46-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        418.5,
+        0,
+        216
+      ],
+      "rotY": 1.687,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 90116
+    },
+    {
+      "id": "added-47-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        342.5,
+        0,
+        277.5
+      ],
+      "rotY": 3.346,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 24025
+    },
+    {
+      "id": "added-48-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        346.5,
+        0,
+        279
+      ],
+      "rotY": 6.112,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 11922
+    },
+    {
+      "id": "added-49-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        343.5,
+        0,
+        296.5
+      ],
+      "rotY": 4.49,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 94841
+    },
+    {
+      "id": "added-50-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        390,
+        0,
+        284
+      ],
+      "rotY": 0.027,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 35111
+    },
+    {
+      "id": "added-51-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        382.5,
+        0,
+        275.5
+      ],
+      "rotY": 3.502,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 97532
+    },
+    {
+      "id": "added-52-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        391,
+        0,
+        287
+      ],
+      "rotY": 1.967,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 42842
+    },
+    {
+      "id": "added-53-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        392,
+        0,
+        257
+      ],
+      "rotY": 0.106,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 41838
+    },
+    {
+      "id": "added-54-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        402.5,
+        0,
+        258.5
+      ],
+      "rotY": 0.24,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 81046
+    },
+    {
+      "id": "added-55-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        462,
+        0,
+        352
+      ],
+      "rotY": 2.767,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 93649
+    },
+    {
+      "id": "added-56-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        462.5,
+        0,
+        364.5
+      ],
+      "rotY": 3.278,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 98392
+    },
+    {
+      "id": "added-57-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        455,
+        0,
+        389.5
+      ],
+      "rotY": 3.878,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 49506
+    },
+    {
+      "id": "added-58-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        451,
+        0,
+        395
+      ],
+      "rotY": 1.956,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 87825
+    },
+    {
+      "id": "added-59-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        442,
+        0,
+        405.5
+      ],
+      "rotY": 5.51,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 93779
+    },
+    {
+      "id": "added-60-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        455.5,
+        0,
+        372
+      ],
+      "rotY": 5.767,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 64870
+    },
+    {
+      "id": "added-61-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        455,
+        0,
+        392.5
+      ],
+      "rotY": 2.693,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 50742
+    },
+    {
+      "id": "added-62-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        444.5,
+        0,
+        414
+      ],
+      "rotY": 0.689,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 13874
+    },
+    {
+      "id": "added-63-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        429.5,
+        0,
+        440.5
+      ],
+      "rotY": 6.157,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 21867
+    },
+    {
+      "id": "added-64-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        424.5,
+        0,
+        444
+      ],
+      "rotY": 6.047,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 30859
+    },
+    {
+      "id": "added-65-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        417.5,
+        0,
+        448.5
+      ],
+      "rotY": 5.981,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 3419
+    },
+    {
+      "id": "added-66-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        404,
+        0,
+        453
+      ],
+      "rotY": 5.789,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 40655
+    },
+    {
+      "id": "added-67-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        391,
+        0,
+        446
+      ],
+      "rotY": 3.793,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 77411
+    },
+    {
+      "id": "added-68-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        390,
+        0,
+        454.5
+      ],
+      "rotY": 2.939,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 42543
+    },
+    {
+      "id": "added-69-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        380,
+        0,
+        451.5
+      ],
+      "rotY": 3.88,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 66830
+    },
+    {
+      "id": "added-70-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        369.5,
+        0,
+        458
+      ],
+      "rotY": 1.346,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 67374
+    },
+    {
+      "id": "added-71-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        361,
+        0,
+        466
+      ],
+      "rotY": 4.803,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 67424
+    },
+    {
+      "id": "added-72-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        364.5,
+        0,
+        462.5
+      ],
+      "rotY": 2.005,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 35259
+    },
+    {
+      "id": "added-73-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        358.5,
+        0,
+        465
+      ],
+      "rotY": 4.785,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 36072
+    },
+    {
+      "id": "added-74-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        332,
+        0,
+        451.5
+      ],
+      "rotY": 5.845,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 97998
+    },
+    {
+      "id": "added-75-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        310,
+        0,
+        456.5
+      ],
+      "rotY": 1.604,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 93655
+    },
+    {
+      "id": "added-76-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        303,
+        0,
+        462
+      ],
+      "rotY": 1.058,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 57612
+    },
+    {
+      "id": "added-77-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        301.5,
+        0,
+        450.5
+      ],
+      "rotY": 3.271,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 98398
+    },
+    {
+      "id": "added-78-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        232.5,
+        0,
+        412
+      ],
+      "rotY": 2.32,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 78723
+    },
+    {
+      "id": "added-79-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        263.5,
+        0,
+        418
+      ],
+      "rotY": 2.488,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 43283
+    },
+    {
+      "id": "added-80-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        278,
+        0,
+        417
+      ],
+      "rotY": 4.929,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 97785
+    },
+    {
+      "id": "added-81-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        268.5,
+        0,
+        396
+      ],
+      "rotY": 0.524,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 53447
+    },
+    {
+      "id": "added-82-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        246.5,
+        0,
+        388
+      ],
+      "rotY": 1.526,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 5750
+    },
+    {
+      "id": "added-83-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        245.5,
+        0,
+        390.5
+      ],
+      "rotY": 0.14,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 42005
+    },
+    {
+      "id": "added-84-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        213,
+        0,
+        392
+      ],
+      "rotY": 4.571,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 96796
+    },
+    {
+      "id": "added-85-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        234,
+        0,
+        404.5
+      ],
+      "rotY": 2.279,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 27308
+    },
+    {
+      "id": "added-86-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        231.5,
+        0,
+        405
+      ],
+      "rotY": 1.097,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 91088
+    },
+    {
+      "id": "added-87-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        223.5,
+        0,
+        401.5
+      ],
+      "rotY": 2.388,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 19806
+    },
+    {
+      "id": "added-88-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        215,
+        0,
+        382
+      ],
+      "rotY": 3.086,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 6280
+    },
+    {
+      "id": "added-89-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        220.5,
+        0,
+        388
+      ],
+      "rotY": 5.462,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 70906
+    },
+    {
+      "id": "added-90-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        211,
+        0,
+        382
+      ],
+      "rotY": 2.611,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 90885
+    },
+    {
+      "id": "added-91-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        228.5,
+        0,
+        380.5
+      ],
+      "rotY": 2.286,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 96246
+    },
+    {
+      "id": "added-92-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        239.5,
+        0,
+        378
+      ],
+      "rotY": 0.89,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 73653
+    },
+    {
+      "id": "added-93-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        244.5,
+        0,
+        388
+      ],
+      "rotY": 5.546,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 31130
+    },
+    {
+      "id": "added-94-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        261.5,
+        0,
+        383
+      ],
+      "rotY": 5.409,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 78627
+    },
+    {
+      "id": "added-95-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        255.5,
+        0,
+        387
+      ],
+      "rotY": 4.847,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 18593
+    },
+    {
+      "id": "added-96-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        266.5,
+        0,
+        383
+      ],
+      "rotY": 2.537,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 59576
+    },
+    {
+      "id": "added-97-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        270.5,
+        0,
+        379.5
+      ],
+      "rotY": 3.317,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 96406
+    },
+    {
+      "id": "added-98-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        262.5,
+        0,
+        374.5
+      ],
+      "rotY": 4.726,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 76948
+    },
+    {
+      "id": "added-99-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        257.5,
+        0,
+        384.5
+      ],
+      "rotY": 2.901,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 74748
+    },
+    {
+      "id": "added-100-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        256.5,
+        0,
+        377
+      ],
+      "rotY": 2.965,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 16220
+    },
+    {
+      "id": "added-101-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        219,
+        0,
+        348.5
+      ],
+      "rotY": 3.103,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 10188
+    },
+    {
+      "id": "added-102-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        222.5,
+        0,
+        343.5
+      ],
+      "rotY": 3.031,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 43194
+    },
+    {
+      "id": "added-103-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        217.5,
+        0,
+        353.5
+      ],
+      "rotY": 1.68,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 33767
+    },
+    {
+      "id": "added-104-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        241,
+        0,
+        360
+      ],
+      "rotY": 1.98,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 15808
+    },
+    {
+      "id": "added-105-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        250,
+        0,
+        360
+      ],
+      "rotY": 5.086,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 318
+    },
+    {
+      "id": "added-106-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        253,
+        0,
+        361
+      ],
+      "rotY": 3.733,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 72906
+    },
+    {
+      "id": "added-107-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        256.5,
+        0,
+        364
+      ],
+      "rotY": 1.122,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 74602
+    },
+    {
+      "id": "added-108-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        264.5,
+        0,
+        349
+      ],
+      "rotY": 1.569,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 8250
+    },
+    {
+      "id": "added-109-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        190.5,
+        0,
+        342.5
+      ],
+      "rotY": 1.497,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 1400
+    },
+    {
+      "id": "added-110-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        189,
+        0,
+        346.5
+      ],
+      "rotY": 2.82,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 77525
+    },
+    {
+      "id": "added-111-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        196.5,
+        0,
+        352.5
+      ],
+      "rotY": 2.924,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 12820
+    },
+    {
+      "id": "added-112-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        178.5,
+        0,
+        357.5
+      ],
+      "rotY": 6.124,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 35532
+    },
+    {
+      "id": "added-113-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        172,
+        0,
+        359
+      ],
+      "rotY": 5.947,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 72139
+    },
+    {
+      "id": "added-114-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        156,
+        0,
+        357
+      ],
+      "rotY": 3.831,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 5256
+    },
+    {
+      "id": "added-115-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        160.5,
+        0,
+        360.5
+      ],
+      "rotY": 5.697,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 96113
+    },
+    {
+      "id": "added-116-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        143,
+        0,
+        363.5
+      ],
+      "rotY": 0.992,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 88738
+    },
+    {
+      "id": "added-117-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        135,
+        0,
+        352.5
+      ],
+      "rotY": 1.714,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 6913
+    },
+    {
+      "id": "added-118-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        128.5,
+        0,
+        353.5
+      ],
+      "rotY": 1.431,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 29589
+    },
+    {
+      "id": "added-119-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        122,
+        0,
+        350.5
+      ],
+      "rotY": 5.296,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 19519
+    },
+    {
+      "id": "added-120-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        104.5,
+        0,
+        343.5
+      ],
+      "rotY": 0.553,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 2302
+    },
+    {
+      "id": "added-121-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        96.5,
+        0,
+        362
+      ],
+      "rotY": 3.333,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 13583
+    },
+    {
+      "id": "added-122-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        86,
+        0,
+        356.5
+      ],
+      "rotY": 2.888,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 5509
+    },
+    {
+      "id": "added-123-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        83,
+        0,
+        353.5
+      ],
+      "rotY": 4.699,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 36607
+    },
+    {
+      "id": "added-124-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        86.5,
+        0,
+        361
+      ],
+      "rotY": 0.781,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 24471
+    },
+    {
+      "id": "added-125-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        115,
+        0,
+        292.5
+      ],
+      "rotY": 4.839,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 46568
+    },
+    {
+      "id": "added-126-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        133.5,
+        0,
+        309.5
+      ],
+      "rotY": 3.425,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 27426
+    },
+    {
+      "id": "added-127-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        148,
+        0,
+        305.5
+      ],
+      "rotY": 2.085,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 75954
+    },
+    {
+      "id": "added-128-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        153.5,
+        0,
+        302
+      ],
+      "rotY": 1.736,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 75383
+    },
+    {
+      "id": "added-129-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        160,
+        0,
+        295.5
+      ],
+      "rotY": 0.869,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 18730
+    },
+    {
+      "id": "added-130-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        184,
+        0,
+        303
+      ],
+      "rotY": 0.074,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 59519
+    },
+    {
+      "id": "added-131-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        190.5,
+        0,
+        298
+      ],
+      "rotY": 4.207,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 79371
+    },
+    {
+      "id": "added-132-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        185.5,
+        0,
+        312
+      ],
+      "rotY": 2.568,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 70289
+    },
+    {
+      "id": "added-133-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        172.5,
+        0,
+        303.5
+      ],
+      "rotY": 3.677,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 22937
+    },
+    {
+      "id": "added-134-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        150,
+        0,
+        314.5
+      ],
+      "rotY": 1.571,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 69482
+    },
+    {
+      "id": "added-135-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        139,
+        0,
+        308.5
+      ],
+      "rotY": 1.315,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 44105
+    },
+    {
+      "id": "added-136-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        111.5,
+        0,
+        307.5
+      ],
+      "rotY": 5.87,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 73077
+    },
+    {
+      "id": "added-137-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        113.5,
+        0,
+        304
+      ],
+      "rotY": 3.068,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 96398
+    },
+    {
+      "id": "added-138-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        106.5,
+        0,
+        304
+      ],
+      "rotY": 2.73,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 18707
+    },
+    {
+      "id": "added-139-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        57,
+        0,
+        277.5
+      ],
+      "rotY": 0.156,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 2587
+    },
+    {
+      "id": "added-140-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        42.5,
+        0,
+        286
+      ],
+      "rotY": 0.208,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 15231
+    },
+    {
+      "id": "added-141-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        42,
+        0,
+        282.5
+      ],
+      "rotY": 3.252,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 40916
+    },
+    {
+      "id": "added-142-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        57.5,
+        0,
+        301
+      ],
+      "rotY": 2.357,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 7508
+    },
+    {
+      "id": "added-143-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        69,
+        0,
+        298.5
+      ],
+      "rotY": 4.566,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 19508
+    },
+    {
+      "id": "added-144-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76,
+        0,
+        293.5
+      ],
+      "rotY": 3.516,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 84141
+    },
+    {
+      "id": "added-145-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        83,
+        0,
+        268
+      ],
+      "rotY": 1.431,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 31450
+    },
+    {
+      "id": "added-146-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        88.5,
+        0,
+        269.5
+      ],
+      "rotY": 2.523,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 38139
+    },
+    {
+      "id": "added-147-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        85,
+        0,
+        256
+      ],
+      "rotY": 1.187,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 78452
+    },
+    {
+      "id": "added-148-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        74,
+        0,
+        231.5
+      ],
+      "rotY": 1.453,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 56077
+    },
+    {
+      "id": "added-149-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        90.5,
+        0,
+        220.5
+      ],
+      "rotY": 4.466,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 23348
+    },
+    {
+      "id": "added-150-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        71,
+        0,
+        225
+      ],
+      "rotY": 6.038,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 10838
+    },
+    {
+      "id": "added-151-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        47,
+        0,
+        234.5
+      ],
+      "rotY": 1.202,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 89172
+    },
+    {
+      "id": "added-152-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        51.5,
+        0,
+        250.5
+      ],
+      "rotY": 5.554,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 82198
+    },
+    {
+      "id": "added-153-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        39,
+        0,
+        256.5
+      ],
+      "rotY": 2.225,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 34419
+    },
+    {
+      "id": "added-154-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        48.5,
+        0,
+        257.5
+      ],
+      "rotY": 1.147,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 34416
+    },
+    {
+      "id": "added-155-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        46,
+        0,
+        278
+      ],
+      "rotY": 4.297,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 22026
+    },
+    {
+      "id": "added-156-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        61,
+        0,
+        278
+      ],
+      "rotY": 5.553,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 79635
+    },
+    {
+      "id": "added-157-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56.5,
+        0,
+        246
+      ],
+      "rotY": 4.47,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 4669
+    },
+    {
+      "id": "added-158-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        51.5,
+        0,
+        267.5
+      ],
+      "rotY": 0.734,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 46230
+    },
+    {
+      "id": "added-159-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        58.5,
+        0,
+        280
+      ],
+      "rotY": 0.298,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 81531
+    },
+    {
+      "id": "added-160-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        78,
+        0,
+        283
+      ],
+      "rotY": 0.788,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 51325
+    },
+    {
+      "id": "added-161-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        84.5,
+        0,
+        269.5
+      ],
+      "rotY": 5.036,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 41516
+    },
+    {
+      "id": "added-162-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        79.5,
+        0,
+        247
+      ],
+      "rotY": 4.28,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 55086
+    },
+    {
+      "id": "added-163-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        76,
+        0,
+        233
+      ],
+      "rotY": 6.108,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 75668
+    },
+    {
+      "id": "added-164-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        61,
+        0,
+        229
+      ],
+      "rotY": 0.765,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 30271
+    },
+    {
+      "id": "added-165-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        53.5,
+        0,
+        226
+      ],
+      "rotY": 5.659,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 56189
+    },
+    {
+      "id": "added-166-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        52.5,
+        0,
+        216.5
+      ],
+      "rotY": 3.408,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 20341
+    },
+    {
+      "id": "added-167-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        56,
+        0,
+        214
+      ],
+      "rotY": 5.279,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 39920
+    },
+    {
+      "id": "added-168-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        59,
+        0,
+        195
+      ],
+      "rotY": 3.066,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 29493
+    },
+    {
+      "id": "added-169-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        66,
+        0,
+        191
+      ],
+      "rotY": 3.134,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 99849
+    },
+    {
+      "id": "added-170-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        144,
+        0,
+        244.5
+      ],
+      "rotY": 1.728,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 45147
+    },
+    {
+      "id": "added-171-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        134,
+        0,
+        244
+      ],
+      "rotY": 5.414,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 9566
+    },
+    {
+      "id": "added-172-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        127,
+        0,
+        255
+      ],
+      "rotY": 4.835,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 36118
+    },
+    {
+      "id": "added-173-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        110.5,
+        0,
+        253.5
+      ],
+      "rotY": 2.159,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 57997
+    },
+    {
+      "id": "added-174-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        134,
+        0,
+        247
+      ],
+      "rotY": 0.093,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 20701
+    },
+    {
+      "id": "added-175-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        176,
+        0,
+        254
+      ],
+      "rotY": 5.414,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 73280
+    },
+    {
+      "id": "added-176-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        188,
+        0,
+        251.5
+      ],
+      "rotY": 2.202,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 50200
+    },
+    {
+      "id": "added-177-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        183,
+        0,
+        249.5
+      ],
+      "rotY": 5.719,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 81772
+    },
+    {
+      "id": "added-178-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        184,
+        0,
+        227.5
+      ],
+      "rotY": 1.222,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 46465
+    },
+    {
+      "id": "added-179-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        158,
+        0,
+        224.5
+      ],
+      "rotY": 0.694,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 4364
+    },
+    {
+      "id": "added-180-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        147.5,
+        0,
+        218.5
+      ],
+      "rotY": 1.684,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 88071
+    },
+    {
+      "id": "added-181-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        130,
+        0,
+        221
+      ],
+      "rotY": 3.879,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 92692
+    },
+    {
+      "id": "added-182-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        109,
+        0,
+        224.5
+      ],
+      "rotY": 0.408,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 9692
+    },
+    {
+      "id": "added-183-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        155,
+        0,
+        228
+      ],
+      "rotY": 4.381,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 10199
+    },
+    {
+      "id": "added-184-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        194.5,
+        0,
+        226.5
+      ],
+      "rotY": 3.399,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 99752
+    },
+    {
+      "id": "added-185-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        193,
+        0,
+        235
+      ],
+      "rotY": 4.338,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 55226
+    },
+    {
+      "id": "added-186-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        198,
+        0,
+        236
+      ],
+      "rotY": 2.486,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 81413
+    },
+    {
+      "id": "added-187-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        192.5,
+        0,
+        259
+      ],
+      "rotY": 1.192,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 889
+    },
+    {
+      "id": "added-188-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        190.5,
+        0,
+        247
+      ],
+      "rotY": 5.858,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 55808
+    },
+    {
+      "id": "added-189-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        193.5,
+        0,
+        245
+      ],
+      "rotY": 0.672,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 70480
+    },
+    {
+      "id": "added-190-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        185.5,
+        0,
+        229.5
+      ],
+      "rotY": 2.998,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 43091
+    },
+    {
+      "id": "added-191-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        180,
+        0,
+        218
+      ],
+      "rotY": 0.435,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 2663
+    },
+    {
+      "id": "added-192-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        179.5,
+        0,
+        223
+      ],
+      "rotY": 2.153,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 40736
+    },
+    {
+      "id": "added-193-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        142,
+        0,
+        217.5
+      ],
+      "rotY": 5.299,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 38212
+    },
+    {
+      "id": "added-194-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        189.5,
+        0,
+        227.5
+      ],
+      "rotY": 4.569,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 95794
+    },
+    {
+      "id": "added-195-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        197.5,
+        0,
+        218
+      ],
+      "rotY": -0.019,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 14249
+    },
+    {
+      "id": "added-196-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        196,
+        0,
+        232
+      ],
+      "rotY": 3.608,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 69101
+    },
+    {
+      "id": "added-197-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        216,
+        0,
+        224.5
+      ],
+      "rotY": 0.106,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 8960
+    },
+    {
+      "id": "added-198-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        221.5,
+        0,
+        227.5
+      ],
+      "rotY": 0.069,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 34007
+    },
+    {
+      "id": "added-199-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        210.5,
+        0,
+        241
+      ],
+      "rotY": 3.172,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 34337
+    },
+    {
+      "id": "added-200-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        214.5,
+        0,
+        242.5
+      ],
+      "rotY": 6.136,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 70061
+    },
+    {
+      "id": "added-201-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        224,
+        0,
+        246.5
+      ],
+      "rotY": 5.128,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 37268
+    },
+    {
+      "id": "added-202-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        229.5,
+        0,
+        254
+      ],
+      "rotY": 0.594,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 57956
+    },
+    {
+      "id": "added-203-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        251.5,
+        0,
+        253
+      ],
+      "rotY": 3.745,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 12480
+    },
+    {
+      "id": "added-204-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        257.5,
+        0,
+        258
+      ],
+      "rotY": 2.587,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 51579
+    },
+    {
+      "id": "added-205-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        257.5,
+        0,
+        260
+      ],
+      "rotY": 3.769,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 9132
+    },
+    {
+      "id": "added-206-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        260,
+        0,
+        254
+      ],
+      "rotY": 3.173,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 42074
+    },
+    {
+      "id": "added-207-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        245.5,
+        0,
+        231.5
+      ],
+      "rotY": 2.975,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 74012
+    },
+    {
+      "id": "added-208-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        244,
+        0,
+        234
+      ],
+      "rotY": 0.595,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 13157
+    },
+    {
+      "id": "added-209-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        248,
+        0,
+        235.5
+      ],
+      "rotY": 3.357,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 51187
+    },
+    {
+      "id": "added-210-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        236,
+        0,
+        222
+      ],
+      "rotY": 6.224,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 62702
+    },
+    {
+      "id": "added-211-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        227,
+        0,
+        222
+      ],
+      "rotY": 0.132,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 71761
+    },
+    {
+      "id": "added-212-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        230,
+        0,
+        224.5
+      ],
+      "rotY": 2.901,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 97722
+    },
+    {
+      "id": "added-213-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        216.5,
+        0,
+        227.5
+      ],
+      "rotY": 3.615,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 95875
+    },
+    {
+      "id": "added-214-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        287,
+        0,
+        308.5
+      ],
+      "rotY": 1.398,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 68949
+    },
+    {
+      "id": "added-215-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        294.5,
+        0,
+        281
+      ],
+      "rotY": 4.828,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 27935
+    },
+    {
+      "id": "added-216-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        279.5,
+        0,
+        277.5
+      ],
+      "rotY": 3.649,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 77696
+    },
+    {
+      "id": "added-217-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        279,
+        0,
+        271
+      ],
+      "rotY": 0.526,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 95662
+    },
+    {
+      "id": "added-218-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        279.5,
+        0,
+        258
+      ],
+      "rotY": 5.38,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 25054
+    },
+    {
+      "id": "added-219-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        286.5,
+        0,
+        240.5
+      ],
+      "rotY": 3.047,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 37595
+    },
+    {
+      "id": "added-220-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        293,
+        0,
+        233.5
+      ],
+      "rotY": 4.406,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 99891
+    },
+    {
+      "id": "added-221-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        311,
+        0,
+        236.5
+      ],
+      "rotY": 3.592,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 79871
+    },
+    {
+      "id": "added-222-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        317,
+        0,
+        239.5
+      ],
+      "rotY": 3.318,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 60576
+    },
+    {
+      "id": "added-223-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        322,
+        0,
+        252
+      ],
+      "rotY": 3.779,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 79801
+    },
+    {
+      "id": "added-224-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        331,
+        0,
+        252
+      ],
+      "rotY": 0.649,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 10846
+    },
+    {
+      "id": "added-225-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        335,
+        0,
+        251.5
+      ],
+      "rotY": 4.754,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 13124
+    },
+    {
+      "id": "added-226-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        339.5,
+        0,
+        246
+      ],
+      "rotY": 1.419,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 59186
+    },
+    {
+      "id": "added-227-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        328,
+        0,
+        249.5
+      ],
+      "rotY": 2.295,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 99431
+    },
+    {
+      "id": "added-228-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        316.5,
+        0,
+        250
+      ],
+      "rotY": 2.719,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 26344
+    },
+    {
+      "id": "added-229-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        319,
+        0,
+        241.5
+      ],
+      "rotY": 0.182,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 70639
+    },
+    {
+      "id": "added-230-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        318,
+        0,
+        247
+      ],
+      "rotY": 1.758,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 47961
+    },
+    {
+      "id": "added-231-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        306,
+        0,
+        250.5
+      ],
+      "rotY": 1.588,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 30826
+    },
+    {
+      "id": "added-232-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        303.5,
+        0,
+        237
+      ],
+      "rotY": 5.862,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 70069
+    },
+    {
+      "id": "added-233-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        283,
+        0,
+        231
+      ],
+      "rotY": 2.784,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 23051
+    },
+    {
+      "id": "added-234-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        285,
+        0,
+        229
+      ],
+      "rotY": 5.739,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 79761
+    },
+    {
+      "id": "added-235-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        285.5,
+        0,
+        235
+      ],
+      "rotY": 1.116,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 38611
+    },
+    {
+      "id": "added-236-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        290.5,
+        0,
+        235.5
+      ],
+      "rotY": 2.935,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 59507
+    },
+    {
+      "id": "added-237-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        297.5,
+        0,
+        231.5
+      ],
+      "rotY": 1.073,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 56134
+    },
+    {
+      "id": "added-238-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        297,
+        0,
+        238
+      ],
+      "rotY": 4.276,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 12295
+    },
+    {
+      "id": "added-239-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        297.5,
+        0,
+        235
+      ],
+      "rotY": 5.752,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 6209
+    },
+    {
+      "id": "added-240-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        305.5,
+        0,
+        237.5
+      ],
+      "rotY": 5.554,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 85982
+    },
+    {
+      "id": "added-241-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        310,
+        0,
+        240.5
+      ],
+      "rotY": 5.031,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 51798
+    },
+    {
+      "id": "added-242-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        316,
+        0,
+        242.5
+      ],
+      "rotY": 3.525,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 30749
+    },
+    {
+      "id": "added-243-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        322,
+        0,
+        240.5
+      ],
+      "rotY": 3.594,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 66101
+    },
+    {
+      "id": "added-244-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        316,
+        0,
+        237
+      ],
+      "rotY": 2.677,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 6634
+    },
+    {
+      "id": "added-245-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        309,
+        0,
+        235.5
+      ],
+      "rotY": 4.611,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 39459
+    },
+    {
+      "id": "added-246-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        306.5,
+        0,
+        232
+      ],
+      "rotY": 5.71,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 34716
+    },
+    {
+      "id": "added-247-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        299,
+        0,
+        237.5
+      ],
+      "rotY": 2.011,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 64961
+    },
+    {
+      "id": "added-248-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        301,
+        0,
+        233.5
+      ],
+      "rotY": 5.884,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 37407
+    },
+    {
+      "id": "added-249-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        294,
+        0,
+        236
+      ],
+      "rotY": 1.524,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 74425
+    },
+    {
+      "id": "added-250-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        288.5,
+        0,
+        236
+      ],
+      "rotY": 0.667,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 95690
+    },
+    {
+      "id": "added-251-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        286.5,
+        0,
+        238
+      ],
+      "rotY": 4.23,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 46547
+    },
+    {
+      "id": "added-252-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        294.5,
+        0,
+        241
+      ],
+      "rotY": 1.933,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 10688
+    },
+    {
+      "id": "added-253-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        296.5,
+        0,
+        243.5
+      ],
+      "rotY": 2.236,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 58790
+    },
+    {
+      "id": "added-254-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        304.5,
+        0,
+        241
+      ],
+      "rotY": 5.545,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 22987
+    },
+    {
+      "id": "added-255-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        309.5,
+        0,
+        243.5
+      ],
+      "rotY": 1.603,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 69961
+    },
+    {
+      "id": "added-256-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        300,
+        0,
+        240
+      ],
+      "rotY": 1.153,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 68894
+    },
+    {
+      "id": "added-257-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        301,
+        0,
+        243
+      ],
+      "rotY": 0.445,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 9553
+    },
+    {
+      "id": "added-258-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        301.5,
+        0,
+        238.5
+      ],
+      "rotY": 4.671,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 37291
+    },
+    {
+      "id": "added-259-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        297,
+        0,
+        240.5
+      ],
+      "rotY": 3.798,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 29834
+    },
+    {
+      "id": "added-260-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        299,
+        0,
+        242.5
+      ],
+      "rotY": 5.693,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 46613
+    },
+    {
+      "id": "added-261-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        312.5,
+        0,
+        238.5
+      ],
+      "rotY": 0.796,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 1191
+    },
+    {
+      "id": "added-262-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        314.5,
+        0,
+        240
+      ],
+      "rotY": 1.859,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 31704
+    },
+    {
+      "id": "added-263-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        305,
+        0,
+        243.5
+      ],
+      "rotY": 2.528,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 10942
+    },
+    {
+      "id": "added-264-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        440.5,
+        0,
+        363.5
+      ],
+      "rotY": 4.698,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 88142
+    },
+    {
+      "id": "added-265-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        436,
+        0,
+        366
+      ],
+      "rotY": 1.701,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 53934
+    },
+    {
+      "id": "added-266-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        435,
+        0,
+        381.5
+      ],
+      "rotY": 6.238,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 52919
+    },
+    {
+      "id": "added-267-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        428,
+        0,
+        389
+      ],
+      "rotY": 2.469,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 33033
+    },
+    {
+      "id": "added-268-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        427,
+        0,
+        397
+      ],
+      "rotY": 5.022,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 44848
+    },
+    {
+      "id": "added-269-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        421.5,
+        0,
+        403
+      ],
+      "rotY": 4.156,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 88853
+    },
+    {
+      "id": "added-270-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        428.5,
+        0,
+        401.5
+      ],
+      "rotY": 4.426,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 37996
+    },
+    {
+      "id": "added-271-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        439.5,
+        0,
+        401
+      ],
+      "rotY": 3.049,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 79220
+    },
+    {
+      "id": "added-272-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        441,
+        0,
+        396
+      ],
+      "rotY": 5.546,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 96688
+    },
+    {
+      "id": "added-273-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        432.5,
+        0,
+        391.5
+      ],
+      "rotY": 2.276,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 90390
+    },
+    {
+      "id": "added-274-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        425,
+        0,
+        394
+      ],
+      "rotY": 0.96,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 88781
+    },
+    {
+      "id": "added-275-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        418.5,
+        0,
+        396
+      ],
+      "rotY": 4.972,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 7783
+    },
+    {
+      "id": "added-276-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        425.5,
+        0,
+        381.5
+      ],
+      "rotY": 4.705,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 76295
+    },
+    {
+      "id": "added-277-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        431,
+        0,
+        378
+      ],
+      "rotY": 6.087,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 86185
+    },
+    {
+      "id": "added-278-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        436.5,
+        0,
+        368
+      ],
+      "rotY": 2.371,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 95315
+    },
+    {
+      "id": "added-279-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        438.5,
+        0,
+        357.5
+      ],
+      "rotY": 2.597,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 57857
+    },
+    {
+      "id": "added-280-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        440.5,
+        0,
+        353
+      ],
+      "rotY": 3.021,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 16379
+    },
+    {
+      "id": "added-281-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        426,
+        0,
+        340.5
+      ],
+      "rotY": 4.425,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 4664
+    },
+    {
+      "id": "added-282-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        426.5,
+        0,
+        346
+      ],
+      "rotY": 0.149,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 76848
+    },
+    {
+      "id": "added-283-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        423.5,
+        0,
+        352.5
+      ],
+      "rotY": 5.686,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 40999
+    },
+    {
+      "id": "added-284-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        417,
+        0,
+        364
+      ],
+      "rotY": 3.863,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 55308
+    },
+    {
+      "id": "added-285-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        194.5,
+        0,
+        383
+      ],
+      "rotY": 5.774,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 53776
+    },
+    {
+      "id": "added-286-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        197,
+        0,
+        383
+      ],
+      "rotY": 0.639,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 22219
+    },
+    {
+      "id": "added-287-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        198.5,
+        0,
+        394
+      ],
+      "rotY": 3.159,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 89868
+    },
+    {
+      "id": "added-288-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        195,
+        0,
+        395.5
+      ],
+      "rotY": 4.366,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 57484
+    },
+    {
+      "id": "added-289-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        197,
+        0,
+        399.5
+      ],
+      "rotY": 4.142,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 64018
+    },
+    {
+      "id": "added-290-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        192.5,
+        0,
+        403
+      ],
+      "rotY": 4.136,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 34388
+    },
+    {
+      "id": "added-291-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        196,
+        0,
+        405
+      ],
+      "rotY": 4.535,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 70130
+    },
+    {
+      "id": "added-292-rust-shore-pine",
+      "source": "added",
+      "name": "Shore pine",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        198.5,
+        0,
+        409
+      ],
+      "rotY": 3.159,
+      "scale": 1,
+      "assetType": "rust-shore-pine",
+      "seed": 47561
+    },
+    {
+      "id": "added-293-rust-poplar",
+      "source": "added",
+      "name": "Harbor poplar",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        195.5,
+        0,
+        412.5
+      ],
+      "rotY": 0.766,
+      "scale": 1,
+      "assetType": "rust-poplar",
+      "seed": 66780
+    },
+    {
+      "id": "added-294-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        208.5,
+        0,
+        386.5
+      ],
+      "rotY": -1.554,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 58993
+    },
+    {
+      "id": "added-295-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        214,
+        0,
+        389.5
+      ],
+      "rotY": 5.786,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 82654
+    },
+    {
+      "id": "added-296-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        213.5,
+        0,
+        395
+      ],
+      "rotY": 1.981,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 4739
+    },
+    {
+      "id": "added-297-rust-black-spruce",
+      "source": "added",
+      "name": "Black spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        210.5,
+        0,
+        407.5
+      ],
+      "rotY": 2.741,
+      "scale": 1,
+      "assetType": "rust-black-spruce",
+      "seed": 48394
+    },
+    {
+      "id": "added-298-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        213.5,
+        0,
+        412.5
+      ],
+      "rotY": 2.62,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 7136
+    },
+    {
+      "id": "added-299-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        214,
+        0,
+        415
+      ],
+      "rotY": 4.082,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 74895
+    },
+    {
+      "id": "added-300-rust-oak",
+      "source": "added",
+      "name": "Harbor oak",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        215,
+        0,
+        417.5
+      ],
+      "rotY": 5.386,
+      "scale": 1,
+      "assetType": "rust-oak",
+      "seed": 90501
+    },
+    {
+      "id": "added-301-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        210.5,
+        0,
+        339
+      ],
+      "rotY": 1.152,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 9431
+    },
+    {
+      "id": "added-302-rust-blue-spruce",
+      "source": "added",
+      "name": "Blue spruce",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        215.5,
+        0,
+        350.5
+      ],
+      "rotY": 2.927,
+      "scale": 1,
+      "assetType": "rust-blue-spruce",
+      "seed": 51094
+    },
+    {
+      "id": "added-303-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        218.5,
+        0,
+        358
+      ],
+      "rotY": 3.571,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 28451
+    },
+    {
+      "id": "added-304-rust-tamarack",
+      "source": "added",
+      "name": "Tamarack",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        212.5,
+        0,
+        363.5
+      ],
+      "rotY": 2.348,
+      "scale": 1,
+      "assetType": "rust-tamarack",
+      "seed": 67012
+    },
+    {
+      "id": "added-305-rust-balsam-fir",
+      "source": "added",
+      "name": "Balsam fir",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        213.5,
+        0,
+        365.5
+      ],
+      "rotY": 1.392,
+      "scale": 1,
+      "assetType": "rust-balsam-fir",
+      "seed": 5376
     }
   ],
   "pedestrians": {

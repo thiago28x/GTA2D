@@ -385,7 +385,7 @@ export function createMangroveTree(seed=1) {
     o.quaternion.setFromUnitVectors(up,delta.normalize());
     o.castShadow=true;g.add(o);
   }
-  group.userData.fruitPoints=[];
+  g.userData.fruitPoints=[];
   const bough=[.13,1.56+r()*.32,-.14];
   for(let i=0;i<6;i++){
     const a=i*2.39996+r()*.36,radius=.42+r()*.45;
@@ -395,7 +395,7 @@ export function createMangroveTree(seed=1) {
   for(let i=0;i<6;i++){
     const a=i*2.39996,radius=.47+r()*.81,tx=Math.cos(a)*radius,tz=Math.sin(a)*radius;
     const ty=2.11+(i%3)*.33+r()*.36;
-    group.userData.fruitPoints.push([tx,ty-(i%2 ? .5 : .68),tz]);
+    g.userData.fruitPoints.push([tx,ty-(i%2 ? .5 : .68),tz]);
     limb(bough,[tx,ty-.29,tz],.98);
     const leaves=new THREE.Mesh(i%2?s.canopySmallGeo:s.canopyMidGeo,shades[i%4]);
     leaves.position.set(tx,ty,tz);leaves.scale.set(.94+r()*.47,.61+r()*.29,.90+r()*.38);
