@@ -81,6 +81,9 @@ export function buildMobileHome(recipe, textures) {
   const deck = createWorldBox(deckW, 0.14, deckD, deckMat, 1.4);
   deck.position.set(deckX, skirtH, d * 0.5 + deckD * 0.5);
   root.add(deck);
+  for (const x of [deckX - .85, deckX + .85]) {
+    trailerBox(detail, .19, skirtH - .06, .24, skirtMat, x, (skirtH - .06) / 2, d * .5 + .87);
+  }
 
   const rail = createRailing({
     length: deckW - 0.9,
@@ -124,17 +127,21 @@ export function buildMobileHome(recipe, textures) {
   // Shade the entry, but keep the entry deck and doorway in their original positions.
   const miniAwning=trailerBox(root,1.44,.062,.51,stripeMat,deckX-.2,skirtH+1.86,d*.5+.23);
   miniAwning.rotation.x=.18;
+  for (const offset of [-.48, 0, .48]) {
+    const stripe = trailerBox(detail,.18,.018,.5,narrowFascia,deckX-.2+offset,skirtH+1.895,d*.5+.236);
+    stripe.rotation.x=miniAwning.rotation.x;
+  }
   trailerBox(root,1.44,.088,.049,narrowFascia,deckX-.2,skirtH+1.789,d*.5+.47);
   for (const x of [deckX-.80,deckX+.4]) {
-    const brace=trailerBox(detail,.041,.39,.045,trimMat,x,skirtH+1.72,d*.5+.19);
-    brace.rotation.x=.69;
+    const brace=trailerBox(detail,.041,.51,.045,trimMat,x,skirtH+1.65,d*.5+.18);
+    brace.rotation.x=.83;
   }
   trailerBox(detail,.19,.22,.095,trimMat,deckX+.34,skirtH+1.5,d*.5+.048);
   trailerBox(detail,.145,.129,.099,createPixelMaterial("#c9ac76"),deckX+.34,skirtH+1.49,d*.5+.080);
 
   // Roof vents & propane tank
   const vent = createRoofVent();
-  vent.position.set(-w * 0.22, skirtH + wallH + roofH * 0.6, 0.2);
+  vent.position.set(-w * 0.22, skirtH + wallH + roofH * (1 - .4 / d), 0.2);
   vent.userData.buildingProp = "vent";
   if (recipe.props?.roofVent !== false) root.add(vent);
   const patch=trailerBox(detail,.43,.025,.29,narrowFascia,w*.29,skirtH+wallH+roofH*.5+.112,-d*.25);
@@ -165,7 +172,7 @@ export function buildTinwaterTrailer(spec, seed) {
   const variant=Math.abs(seed)%shades.length;
   const paint=shades[variant], stripe=shades[(variant+2)%shades.length];
   // Harbor assets own their material maps through their own mesh lifecycle.
-  const metal=(color,seam,opts)=>paintedTrailerMetal(color,seam,[],{seed,...opts});
+  const metal=(color,seam,opts)=>paintedTrailerMetal(color,seam,[],{seed,fasteners:false,...opts});
   const siding=metal(paint,"#6c7668",{repeat:4,rough:true});
   const roof=metal("#737f78","#505952",{repeat:5,vertical:true,rough:true});
   const dark=createPixelMaterial("#414c4c"), pale=createPixelMaterial("#b9b09a");

@@ -46,7 +46,7 @@ export function trailerGable(root, {
 // Painted/scratched sheet metal, not a pile of thin geometry for every seam.
 // Two repeat bands are deliberately muted to avoid shimmer at map-view scale.
 export function paintedTrailerMetal(color, seam, textures, {
-  seed = 1, vertical = false, repeat = 3, aluminum = false, rough = false
+  seed = 1, vertical = false, repeat = 3, aluminum = false, rough = false, fasteners = true
 } = {}) {
   const canvas = document.createElement("canvas");
   canvas.width = 128; canvas.height = 64;
@@ -69,6 +69,25 @@ export function paintedTrailerMetal(color, seam, textures, {
     ctx.globalAlpha = (rough ? .15 : .11) * rand();
     const x = rand()*128, y = rand()*64;
     ctx.fillRect(x,y,1+rand()*(rough ? 9 : 5),1+rand()*2);
+  }
+  // Paired pixels catch light at the fasteners. Only a few bleed rust.
+  for (let seamAt = 0; fasteners && seamAt < span; seamAt += step) {
+    for (let along = 6; along < (vertical ? 64 : 128); along += 16) {
+      const x = vertical ? seamAt + 3 : along;
+      const y = vertical ? along : seamAt + 3;
+      if (rand() < (aluminum ? .07 : rough ? .38 : .19)) {
+        ctx.fillStyle = "#904623";
+        ctx.globalAlpha = .36;
+        ctx.fillRect(x, y, 2, 3);
+        ctx.globalAlpha = .23;
+        ctx.fillRect(x, y + 3, 1, 1 + Math.floor(rand() * 5));
+      }
+      ctx.globalAlpha = .52;
+      ctx.fillStyle = "#403e37";
+      ctx.fillRect(x, y, 1, 1);
+      ctx.fillStyle = "#fff0cf";
+      ctx.fillRect(x, y + 1, 1, 1);
+    }
   }
   ctx.globalAlpha = 1;
   const wash = ctx.createLinearGradient(0,0,0,64);

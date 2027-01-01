@@ -130,3 +130,4 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Editor semantic search (OpenCode): `3a2f0b0d` added a small curated `assetType`-keyed tag table in `shared/asset-search-tags.js` for 12 uniquely named venues (e.g. barber/hair/salon, mod shop/tuning); wired into both asset palette and Find Object with tokenized matching + generic-label row meta, no map renames. 35 editor tests pass, 0 fail. Committed on local `dev` (not pushed).
 
 - Codex - aircraft exits, seaplane reboarding, helicopter wrecks and water sinking. Three room regressions passed. Owner visual review pending.
+- Codex polished 13 Poors exteriors. All built with finite geometry. Owner visual review pending. Concurrent map edits blocked pull and push.

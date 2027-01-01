@@ -152,11 +152,19 @@ export function buildTravisMotorhome() {
     const zs = [s * .075, s * 1.52];
     const glass = [[5.081, 2.97, zs[0]], [5.081, 2.97, zs[1]],
       [4.849, 3.69, zs[1] * .91], [4.849, 3.69, zs[0]]];
-    panel(g, m.rubber, glass.map(([x, y, z]) => [x - .012, y + .045, z * 1.05]), true);
+    // Expand the gasket along the rake and seat it behind the glass.
+    panel(g, m.rubber, glass.map(([x, y, z]) => {
+      const dy = y < 3.3 ? -.045 : .045;
+      return [x - .01 - dy * .322, y + dy, z * 1.05];
+    }), true);
     panel(g, m.glass, glass, true);
     panel(g, m.reflection, [
-      [5.043, 3.091, zs[0]], [5.043, 3.091, s * .48],
-      [4.887, 3.575, s * .80], [4.887, 3.575, s * .53],
+      [5.052, 3.091, zs[0]], [5.052, 3.091, s * .48],
+      [4.896, 3.575, s * .80], [4.896, 3.575, s * .53],
+    ], true);
+    panel(g, m.rubber, [
+      [5.082, 3.03, s * .25], [5.033, 3.18, s * 1.30],
+      [5.019, 3.225, s * 1.30], [5.068, 3.075, s * .25],
     ], true);
     box(g, m.steel, [.15, .52, .70], [5.13, 1.49, s * 1.18]);
     box(g, light("#f3d9a6"), [.14, .26, .48], [5.225, 1.57, s * 1.20]);
@@ -196,7 +204,9 @@ export function buildTravisMotorhome() {
   box(g, m.roof, [1.61, .28, 1.22], [-1.30, 4.19, 0]);
   box(g, m.steel, [1.30, .07, .97], [-1.30, 4.34, 0]);
   for (let i = 0; i < 5; i++) box(g, m.rubber, [1.12, .026, .043], [-1.30, 4.385, -.35 + i * .16]);
-  box(g, m.roof, [.77, .17, .64], [2.23, 4.12, 0]);
+  box(g, m.cladding, [.89, .08, .76], [2.23, 4.08, 0]);
+  box(g, m.roof, [.77, .17, .64], [2.23, 4.18, 0]);
+  box(g, m.reflection, [.58, .025, .45], [2.23, 4.27, 0]);
   round(g, m.steel, .038, .50, [-3.66, 4.27, .52], "y", 6);
   box(g, m.steel, [.77, .042, .044], [-3.66, 4.54, .52]);
   return g;

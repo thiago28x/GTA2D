@@ -115,9 +115,9 @@ function steps(g, x, z, topY, ry = 0) {
   }
   return s;
 }
-function lawnChair(g, x, z, ry, color = "#e8e4da") {
+function lawnChair(g, x, z, ry, color = "#e8e4da", floorY = 0.1) {
   const c = new THREE.Group();
-  c.position.set(x, 0.1, z); c.rotation.y = ry; g.add(c);
+  c.position.set(x, floorY, z); c.rotation.y = ry; g.add(c);
   box(c, 0.55, 0.07, 0.5, M(color), 0, 0.34, 0);
   const back = box(c, 0.55, 0.62, 0.07, M(color), 0, 0.66, -0.27);
   back.rotation.x = -0.22;
@@ -125,9 +125,9 @@ function lawnChair(g, x, z, ry, color = "#e8e4da") {
     cyl(c, 0.025, 0.025, 0.36, M("#c8cdd2"), lx, 0.17, lz, 6);
   }
 }
-function cooler(g, x, z, ry = 0, color = "#2c6ea8") {
+function cooler(g, x, z, ry = 0, color = "#2c6ea8", floorY = 0.1) {
   const c = new THREE.Group();
-  c.position.set(x, 0.1, z); c.rotation.y = ry; g.add(c);
+  c.position.set(x, floorY, z); c.rotation.y = ry; g.add(c);
   box(c, 0.62, 0.42, 0.4, M(color), 0, 0.21, 0);
   box(c, 0.66, 0.1, 0.44, M("#f2f2ee"), 0, 0.46, 0);
 }
@@ -270,6 +270,11 @@ function singleWide(g, detail, metal, prop, v) {
   trailerDoor(g, detail, -2.6, 1.72, 0.98, v.door);
   for (const wx of [-4.0, -0.9, 1.3, 3.6]) trailerWindow(g, detail, wx, 2.05, 0.98);
   for (const wx of [-3.4, 0.4, 3.2]) trailerWindow(g, detail, wx, 2.05, -2.18, 0.8, 0.7, Math.PI);
+  trailerWindow(g, detail, 4.825, 2.06, -0.6, 1.27, 0.69, Math.PI / 2, v.trim);
+  // A short sloping rain hood over the exposed landing.
+  const hood = box(g, 1.74, .075, .86, M(v.stripe), -2.6, 2.71, 1.35);
+  hood.rotation.x = .22;
+  box(detail, 1.76, .1, .055, M(v.trim), -2.6, 2.59, 1.77);
   // small front deck + steps
   box(g, 2.4, 0.16, 1.5, M(v.wood[0]), -2.6, 0.72, 1.85);
   for (const [lx, lz] of [[-3.7, 2.5], [-1.5, 2.5]]) cyl(g, 0.06, 0.06, 0.72, M(v.wood[1]), lx, 0.36, lz, 6);
@@ -318,13 +323,16 @@ function doubleWide(g, detail, metal, prop, v) {
   }
   // covered front porch
   box(g, 5.6, 0.18, 1.9, M(v.wood[0]), 0.4, 0.78, 2.55);
-  const pr = box(g, 5.9, 0.12, 2.2, M(v.roof[1]), 0.4, 3.0, 2.6);
+  const pr = box(g, 5.9, 0.12, 2.2, roofMat, 0.4, 3.0, 2.6);
   pr.rotation.x = 0.16;
-  for (const px of [-2.2, 0.4, 3.0]) cyl(g, 0.07, 0.07, 2.15, M("#f2f2ee"), px, 1.9, 3.4, 8);
+  box(g, 5.94, .16, .11, M(v.trim), .4, 2.77, 3.62);
+  // Leave a clear path from the stairs to the door.
+  for (const px of [-2.2, 3.0]) box(g, .14, 2.78, .14, M(v.wood[1]), px, 1.45, 3.44);
   steps(g, 0.4, 3.65, 0.78);
-  prop("lawnChair", () => lawnChair(g, -1.5, 2.7, 0.2, v.chair1));
-  prop("lawnChair", () => lawnChair(g, 2.3, 2.7, -0.3, v.chair2));
-  prop("cooler", () => cooler(detail, 1.35, 2.85, 0.2, v.cooler));
+  const deckY = .78 + .09;
+  prop("lawnChair", () => lawnChair(g, -1.5, 2.7, 0.2, v.chair1, deckY));
+  prop("lawnChair", () => lawnChair(g, 2.3, 2.7, -0.3, v.chair2, deckY));
+  prop("cooler", () => cooler(detail, 1.35, 2.85, 0.2, v.cooler, deckY));
   // kiddie pool with inflatable flamingo
   prop("pool", () => {
     cyl(g, 1.05, 1.05, 0.32, M("#2c9ed8"), -4.4, 0.26, 3.2, 20);
@@ -335,7 +343,7 @@ function doubleWide(g, detail, metal, prop, v) {
   prop("shed", () => shed(g, 5.6, -2.2, -0.2, v.shed));
   prop("propaneTank", () => place(g, createPropaneTank(), -5.7, -1.6));
   prop("dish", () => dish(detail, -3.4, 3.89, -0.79));
-  prop("acUnit", () => acUnit(g, 4.9, 0.1, 0.9));
+  prop("acUnit", () => acUnit(g, 4.8, 0.1, 1.93));
   prop("mailbox", () => mailbox(detail, -6.1, 4.4));
   prop("wheelieBins", () => place(detail, createWheelieBins(), 6.0, 1.8, 0.3));
   prop("dogHouse", () => dogHouse(detail, -5.9, 0.6, 0.9));
@@ -349,9 +357,10 @@ function gulfstream(g, detail, metal, prop, v) {
   const siding = metal(v.siding[0], v.siding[1], { repeat: 2, rough: true });
   const top = metal(v.roof[0], v.roof[1], { repeat: 2 });
   trailerShell(g, [[-4.2, 0.82, 2.75, 1.13], [-3.9, 0.64, 3.02, 1.29], [3.02, 0.64, 3.02, 1.30], [3.4, 0.72, 2.8, 1.18]], -0.7, siding, top);
-  box(g, 7.26, 0.28, 2.57, M(v.stripe), -0.40, 1.30, -0.7);
-  box(g, 7.15, 0.115, 2.60, M(v.stripe2 || v.rug), -0.42, 1.53, -0.7);
-  box(g, 6.95, 0.065, 2.62, M(v.trim), -0.40, 1.11, -0.7);
+  // Keep paint proud of the widest siding and step it back before the bevels.
+  box(g, 6.91, 0.28, 2.622, M(v.stripe), -0.44, 1.30, -0.7);
+  box(g, 6.63, 0.115, 2.622, M(v.stripe2 || v.rug), -0.52, 1.53, -0.7);
+  box(g, 6.35, 0.065, 2.622, M(v.trim), -0.34, 1.11, -0.7);
   for (const side of [-1, 1]) {
     box(g, 2.04, 0.115, 0.085, M("#81877a"), -1.05, 0.80, -0.7 + side * 1.33);
     for (const off of [-0.98, 0.98]) {
@@ -373,8 +382,12 @@ function gulfstream(g, detail, metal, prop, v) {
   beam(g, V(3.4, 0.72, -1.5), V(4.9, 0.55, -0.7), 0.06, M("#3a3e46"));
   beam(g, V(3.4, 0.72, 0.1), V(4.9, 0.55, -0.7), 0.06, M("#3a3e46"));
   cyl(g, 0.05, 0.05, 0.6, M("#8a929c"), 4.75, 0.3, -0.7, 6);
-  cyl(g, 0.17, 0.17, 0.62, M("#e8e4da"), 4.15, 0.95, -1.0, 12);
-  cyl(g, 0.17, 0.17, 0.62, M("#e8e4da"), 4.15, 0.95, -0.42, 12);
+  box(g, 0.41, 0.06, 1.04, M("#3a3e46"), 4.15, 0.65, -0.7);
+  for (const z of [-1.0, -0.42]) {
+    cyl(g, 0.17, 0.17, 0.49, M("#e8e4da"), 4.15, 0.925, z, 12);
+    cyl(detail, 0.09, 0.17, 0.09, M("#c8cdd2"), 4.15, 1.215, z, 12);
+    cyl(detail, 0.085, 0.085, 0.08, M("#81877a"), 4.15, 1.30, z, 8);
+  }
   for (const bx of [-3.9, 2.9]) cyl(g, 0.09, 0.13, 0.65, M("#8a929c"), bx, 0.42, 0.35, 8); // stabilizers
   steps(g, 1.9, 0.95, 0.68);
   prop("awning", () => awning(g, detail, -0.9, 2.78, 0.6, 6.4, v.awning, 1.9));
@@ -384,8 +397,8 @@ function gulfstream(g, detail, metal, prop, v) {
   prop("cooler", () => cooler(detail, 0.15, 1.9, -0.3, v.cooler));
   prop("bbqGrill", () => place(detail, createBbqGrill(), 1.2, 2.2, 0.2));
   prop("flamingoOrnament", () => place(detail, createFlamingoOrnament(), -4.4, 2.6, 0.4));
-  prop("acUnit", () => acUnit(g, -1.6, 3.02, -0.7));
-  prop("dish", () => dish(detail, 2.6, 2.95, -0.9));
+  prop("acUnit", () => acUnit(g, -1.6, 2.896, -0.7));
+  prop("dish", () => dish(detail, 2.6, 2.90, -0.9));
   prop("tireStack", () => tireStack(detail, -4.9, -1.8, 2));
   prop("mailbox", () => mailbox(detail, -5.4, 3.7));
   prop("stringLights", () => stringLights(detail, V(-3.9, 2.45, 2.35), V(2.1, 2.45, 2.35)));
@@ -423,6 +436,14 @@ function airstream(g, detail, metal, prop, v) {
     trailerWindow(g, detail, wx, 2.05, 0.588, 0.97, 0.66);
     trailerWindow(g, detail, wx + 0.38, 2.05, -1.99, 0.91, 0.64, Math.PI);
   }
+  // Rear picture window with a half-drawn sun blind and a faded spare cover.
+  box(g, .055, .63, 1.48, trim, -4.38, 1.98, -.7);
+  box(g, .042, .52, 1.36, wrap, -4.416, 1.98, -.7);
+  box(detail, .035, .18, 1.33, M("#bda986"), -4.447, 2.14, -.7);
+  box(detail, .04, .03, 1.36, trim, -4.452, 2.05, -.7);
+  cyl(g, .385, .385, .23, M("#383b39"), -4.46, 1.22, -.7, 16, 0, Math.PI/2);
+  cyl(g, .35, .35, .06, M("#c0b69e"), -4.57, 1.22, -.7, 16, 0, Math.PI/2);
+  box(detail, .027, .065, .61, M(v.stripe), -4.61, 1.22, -.7);
   reflectors(g, -4.39, 1.19, -0.7, -1);
   for (const wx of [-1.5, -0.6]) { wheel(g, wx, 0.62, 0.36); wheel(g, wx, -2.02, 0.36); }
   beam(g, V(3.6, 0.7, -1.4), V(5.0, 0.52, -0.7), 0.06, M("#3a3e46"));
@@ -447,8 +468,14 @@ function classC(g, detail, metal, prop, v) {
   const roof = metal(v.roof[0], v.roof[1], { repeat: 2 });
   trailerShell(g, [[-4.39, 0.79, 3.13, 1.24], [-4.12, 0.70, 3.24, 1.35], [2.24, 0.70, 3.24, 1.35]], -0.7, shell, roof);
   trailerShell(g, [[2.20, 2.19, 3.24, 1.35], [3.64, 2.2, 3.24, 1.34], [3.99, 2.28, 3.00, 1.24]], -0.7, shell, roof);
-  box(g, 6.55, 0.34, 2.70, M(v.stripe), -1.08, 1.48, -0.7);
-  box(g, 6.47, 0.112, 2.72, M(v.stripe2 || v.rug), -1.08, 1.78, -0.7);
+  box(g, 6.3, 0.34, 2.72, M(v.stripe), -0.96, 1.48, -0.7);
+  box(g, 6.3, 0.112, 2.72, M(v.stripe2 || v.rug), -0.96, 1.78, -0.7);
+  for (const side of [-1, 1]) {
+    const z = -0.7 + side * 1.36;
+    const kick = box(g, 0.13, 0.78, 0.025, M(v.stripe), 1.83, 1.97, z);
+    kick.rotation.z = -0.62;
+    box(detail, 0.15, 0.064, 0.03, M("#b77b42"), 2.08, 2.31, z);
+  }
   trailerWindow(g, detail, 3.33, 2.74, 0.645, 0.59, 0.48);
   trailerWindow(g, detail, 3.99, 2.67, -0.7, 1.43, 0.49, Math.PI / 2);
   // Cab and hood are separated, with sloping windshield, quarter glass and grille.
@@ -493,8 +520,8 @@ function classC(g, detail, metal, prop, v) {
   prop("cooler", () => cooler(detail, -0.3, 2.0, 0.2, v.cooler));
   prop("bbqGrill", () => place(detail, createBbqGrill(), 0.7, 2.3, -0.3));
   prop("propaneTank", () => place(g, createPropaneTank(), -5.1, 0.9));
-  prop("acUnit", () => acUnit(g, -1.8, 3.22, -0.7));
-  prop("dish", () => dish(detail, 0.6, 3.22, -0.9));
+  prop("acUnit", () => acUnit(g, -1.8, 3.108, -0.7));
+  prop("dish", () => dish(detail, 0.6, 3.112, -0.9));
   prop("mailbox", () => mailbox(detail, -5.6, 3.7));
   prop("stringLights", () => stringLights(detail, V(-4.4, 2.72, 2.5), V(1.4, 2.72, 2.5)));
 }
@@ -519,7 +546,10 @@ function containerHome(g, detail, metal, prop, v) {
   box(g, 3.4, 1.7, 0.1, M("#2c2118"), -1.9, 2.0, 0.57);
   box(g, 3.2, 1.5, 0.12, M("#33566e"), -1.9, 2.0, 0.58);
   for (const mx of [-2.95, -1.9, -0.85]) box(g, 0.08, 1.5, 0.13, M(roofTint), mx, 2.0, 0.59);
-  box(g, 1.1, 0.9, 0.12, M("#9ad4e8"), -2.6, 2.25, 0.6);
+  // Faded blinds behind the outside panes, leaving both middle panes clear.
+  box(detail, .49, .94, .035, M(v.trim), -3.22, 2.27, .635);
+  box(detail, .49, .53, .035, M(v.trim), -.58, 2.475, .635);
+  box(g, 3.52, .095, .23, M(v.wood[1]), -1.9, 1.18, .65);
   trailerWindow(g, detail, -4.62, 2.1, -0.9, 0.85, 0.75, -Math.PI / 2);
   // end doors (container originals)
   box(g, 0.1, 2.3, 1.3, sheet, 3.62, 1.8, -1.6);
@@ -532,12 +562,14 @@ function containerHome(g, detail, metal, prop, v) {
   // deck + pergola
   box(g, 7.6, 0.18, 2.2, M(v.wood[0]), -0.5, 0.62, 1.75);
   for (const px of [-4.1, -0.5, 3.1]) cyl(g, 0.07, 0.07, 2.5, M(v.wood[1]), px, 1.95, 2.75, 8);
+  box(g, 7.56, .16, .15, M(v.wood[1]), -.5, 3.12, 2.75);
   for (let i = 0; i < 7; i++) box(g, 0.14, 0.09, 2.5, M(v.wood[0]), -4.1 + i * 1.2, 3.24, 1.7);
   steps(g, 2.2, 3.0, 0.62);
-  prop("lawnChair", () => lawnChair(g, -2.4, 1.9, 0.3, v.chair1));
-  prop("lawnChair", () => lawnChair(g, -1.3, 2.0, -0.1, v.chair2));
-  prop("cooler", () => cooler(detail, -0.2, 1.85, 0.4, v.cooler));
-  prop("bbqGrill", () => place(detail, createBbqGrill(), 1.0, 2.1, 0.2));
+  const deckY = .62 + .09;
+  prop("lawnChair", () => lawnChair(g, -2.4, 1.9, 0.3, v.chair1, deckY));
+  prop("lawnChair", () => lawnChair(g, -1.3, 2.0, -0.1, v.chair2, deckY));
+  prop("cooler", () => cooler(detail, -0.2, 1.85, 0.4, v.cooler, deckY));
+  prop("bbqGrill", () => place(detail, createBbqGrill(), 1.0, 2.1, 0.2, deckY));
   // planter boxes with green blobs
   for (const px of [-3.8, 3.3]) {
     box(g, 1.1, 0.42, 0.5, M(v.planterColor), px, 0.32, 3.3);
@@ -655,7 +687,6 @@ function teardropCamp(g, detail, metal, prop, v) {
     fender.scale.z = 3.1;
     fender.castShadow = true;
     g.add(fender);
-    box(detail, .05, .095, .19, M("#bb4136"), -3.41, .88, -.9 + side*.61);
   }
   trailerDoor(g, detail, -1.81, 1.31, .072, v.door, 0, .57, 1.16);
   box(g, .62, .085, .46, frame, -1.81, .37, .24);
@@ -682,6 +713,10 @@ function teardropCamp(g, detail, metal, prop, v) {
   const hatch = box(g, 1.02, 0.07, 1.64, M("#b6b4a0"), -3.41, 1.93, -0.9);
   hatch.rotation.z = -0.14;
   box(g, 0.49, 0.65, 1.58, M("#876d51"), -3.15, 0.98, -0.9);
+  // Keep the tail lamps clear of both galley doors on a steel kick rail.
+  box(g, .14, .15, 1.66, frame, -3.39, .675, -.9);
+  for (const side of [-1, 1])
+    box(detail, .05, .095, .19, M("#bb4136"), -3.47, .675, -.9 + side*.61);
   box(g, 0.59, 0.09, 1.64, M("#aea28a"), -3.28, 1.31, -0.9);
   // Two chipped enamel cups by the stove.
   for (const [z, enamel] of [[-1.44,paint],[-1.23,trim]]) {

@@ -12,6 +12,7 @@ import {
   createDrivewayTexture,
   pickDrivewayColor,
   createPixelMaterial,
+  shadeHex,
 } from "../textures.js";
 import {
   createGroundPad, createWorldBox,
@@ -34,6 +35,26 @@ import {
   createPottedShrub,
   createLawnChair,
 } from "../props.js";
+
+// Follow the four-pixel boards in the existing wall tile. Keep wear on its
+// own seed so a new paint chip never moves a chair or changes a prop roll.
+function weatherSiding(texture, color, seed, vertical) {
+  const ctx = texture.image.getContext("2d");
+  const random = createVariationRng(seed + 913);
+  const chip = shadeHex(color, .14);
+  const grain = shadeHex(color, -.13, -.25);
+  for (let i = 0; i < 8; i++) {
+    const board = i * 4 + 1;
+    const start = Math.floor(random() * 26);
+    const length = 2 + Math.floor(random() * 5);
+    ctx.fillStyle = grain;
+    if (vertical) ctx.fillRect(board, start, 1, length);
+    else ctx.fillRect(start, board, length, 1);
+    ctx.fillStyle = chip;
+    if (vertical) ctx.fillRect(board + 1, start + 1, 1, 2);
+    else ctx.fillRect(start + 1, board + 1, 2, 1);
+  }
+}
 
 /**
  * Archetype: Elevated Stilt Houses (References #2 & #3)
@@ -71,6 +92,7 @@ export function buildStiltHouse(recipe, textures) {
   const wallTex = isBayou || isJake
     ? createWoodPlankTexture(pal.wall, recipe.seed + 11)
     : createSidingTexture(pal.wall, recipe.seed + 11);
+  weatherSiding(wallTex, pal.wall, recipe.seed, isBayou || isJake);
   const deckTex = createWoodPlankTexture(pal.deckWood || "#9d683d", recipe.seed + 33);
   const roofTex = isBayou || isJake
     ? createPatchedCorrugatedTexture(pal.roof, pal.rustPatch || "#a85a32", recipe.seed + 22)
@@ -192,8 +214,8 @@ export function buildStiltHouse(recipe, textures) {
       win.rotation.y = ry;
       root.add(win);
       for (const side of [-1, 1]) {
-        const shutter = createWorldBox(0.3, 0.98, 0.06, shutterMat);
-        const off = side * 0.56;
+        const shutter = createWorldBox(0.24, 0.98, 0.06, shutterMat);
+        const off = side * 0.52;
         shutter.position.set(
           x + (ry === 0 ? off : 0),
           y,
@@ -205,16 +227,23 @@ export function buildStiltHouse(recipe, textures) {
     };
 
     // Front wall: shutter windows, sliding door onto the deck, AC unit
-    addShutterWindow(-w * 0.34, floorY + 1.25, d * 0.5);
-    addShutterWindow(-w * 0.08, floorY + 1.25, d * 0.5, 0, f.acUnit);
     const sliderAt = jakeUpperSlider(cfg);
+    // Keep every shutter inside the facade and clear of the slider.
+    const windowPitch = (sliderAt.x - .635 + w * .5) / 3;
+    for (let i = 0; i < 3; i++) {
+      addShutterWindow(-w * .5 + (i + .5) * windowPitch, floorY + 1.25, d * .5, 0, i === 1 && f.acUnit);
+    }
     const slider = createWorldBox(1.15, 1.85, 0.09, createPixelMaterial("#31424e"));
     slider.position.set(sliderAt.x, floorY + 0.95, sliderAt.z);
     root.add(slider);
     const sliderFrame = createWorldBox(1.27, 0.1, 0.11, createPixelMaterial("#e8e4da"));
     sliderFrame.position.set(sliderAt.x, floorY + 1.92, sliderAt.z);
     root.add(sliderFrame);
-    addShutterWindow(w * 0.44, floorY + 1.25, d * 0.5);
+    for (const dx of [-.59, 0, .59]) {
+      const stile = createWorldBox(.065, 1.87, .11, sliderFrame.material);
+      stile.position.set(sliderAt.x + dx, floorY + .935, sliderAt.z);
+      root.add(stile);
+    }
     // Side walls
     addShutterWindow(-w * 0.5, floorY + 1.25, 0.5, -Math.PI / 2);
     addShutterWindow(-w * 0.5, floorY + 1.25, -0.9, -Math.PI / 2);
@@ -592,6 +621,16 @@ export function buildStiltHouse(recipe, textures) {
       root.add(win);
     }
 
+    // A scrap of the patched roof folded into a rain hood for both windows.
+    const hoodW = w * .28 + 1.12;
+    const hood = createWorldBox(hoodW, .065, .51, roofMat);
+    hood.position.set(-w * .14, floorY + 1.76, d * .5 + .22);
+    hood.rotation.x = .24;
+    root.add(hood);
+    const lip = createWorldBox(hoodW, .09, .05, stiltMat);
+    lip.position.set(hood.position.x, hood.position.y - .09, hood.position.z + .24);
+    root.add(lip);
+
     // Roof vents
     if (f.roofVent) {
       const v1 = createRoofVent();
@@ -633,9 +672,10 @@ export function buildStiltHouse(recipe, textures) {
 
     // Roof skylight & vent pipe
     if (f.skylight) {
-      const slopeAng = Math.atan2(roofH, (d + 0.64) * 0.5);
+      const slopeAng = Math.atan2(roofH, (Math.min(w, d) + .64) * .5);
       const skyZ = 0.95;
-      const skyY = floorY + wallH + 0.14 + roofH - skyZ * Math.tan(slopeAng) + 0.14;
+      // Seat the frame into the front hip plane, including north-south ridges.
+      const skyY = floorY + wallH + .14 + (d * .5 + .32 - skyZ) * Math.tan(slopeAng) + .035;
       const sky = createSkylight({ width: 0.66, depth: 0.88 });
       sky.position.set(0.1, skyY, skyZ);
       sky.rotation.x = slopeAng;
