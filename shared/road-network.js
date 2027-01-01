@@ -213,9 +213,9 @@ export function exposedRoadEnd(entry, start, roads) {
 
 export const SIDEWALK_STYLE_LIST = Object.freeze([
   { id: "none", label: "None", extraWidth: 0, material: null },
-  { id: "standard", label: "Standard Curb", extraWidth: 2.0, material: "concrete" },
-  { id: "wide", label: "Wide Sidewalk", extraWidth: 3.4, material: "concrete" },
-  { id: "boardwalk", label: "Beach Boardwalk", extraWidth: 3.0, material: "wood" },
+  { id: "standard", label: "Standard Sidewalk", extraWidth: 3.2, material: "concrete" },
+  { id: "wide", label: "Wide Sidewalk", extraWidth: 4.4, material: "concrete" },
+  { id: "boardwalk", label: "Beach Boardwalk", extraWidth: 3.6, material: "wood" },
 ]);
 
 export const SIDEWALK_STYLES = Object.freeze(

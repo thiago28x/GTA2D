@@ -23,6 +23,7 @@ import {
   createDrivewayTexture,
   createWoodPlankTexture,
   createConcreteTexture,
+  createSidewalkTexture,
   createPixelMaterial,
 } from "../buildings3d/textures.js";
 import { createWorldBox } from "../buildings3d/geometry.js";
@@ -207,18 +208,39 @@ function addWalkCornerBacking(group,positions,material) {
   group.add(mesh);
 }
 
-// Use the existing vertical curb face for contact tint, not a coplanar
-// asphalt decal (which would fight with the intersecting road ribbons).
-function tintWalkCurb(mesh, offset) {
-  if (!offset) return;
-  const geo=mesh.geometry, face=geo.groups[Math.sign(offset)>0?1:0];
-  if (!face || !geo.index) return;
-  const colors=new Float32Array(geo.attributes.position.count*3).fill(1);
-  for (let i=face.start;i<face.start+face.count;i++) {
-    const k=geo.index.getX(i)*3;
-    colors[k]=0.70; colors[k+1]=0.72; colors[k+2]=0.71;
+// Project marked crosswalks onto a sidewalk strip's arc-length stations so
+// both curbs drop smoothly into flush curb ramps right at the zebra stripes.
+function projectCrosswalkRamps(path, offset, crosswalks, drop) {
+  if (!crosswalks?.length || path.length < 2 || drop <= 0.005) return null;
+  const pts = path.map(v => [v[0] + v[2] * offset, v[1] + v[3] * offset]);
+  const dists = [0];
+  for (let i = 1; i < pts.length; i++) {
+    dists.push(dists[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   }
-  geo.setAttribute("color",new THREE.BufferAttribute(colors,3));
+  const total = dists.at(-1);
+  if (total < 0.25) return null;
+  const ramps = [];
+  for (const cw of crosswalks) {
+    let bestDist = Infinity;
+    let bestS = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+      const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+      const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((cw.x - ax) * dx + (cw.z - az) * dz) / len2)) : 0;
+      const px = ax + dx * t, pz = az + dz * t;
+      const d = Math.hypot(cw.x - px, cw.z - pz);
+      if (d < bestDist) {
+        bestDist = d;
+        bestS = dists[i - 1] + t * (dists[i] - dists[i - 1]);
+      }
+    }
+    const maxLateral = Math.max(4.5, (cw.width || 7) * 0.65 + 2.4);
+    const halfWidth = cw.rampHalf ?? 0.78;
+    if (bestDist <= maxLateral && bestS >= -halfWidth && bestS <= total + halfWidth) {
+      ramps.push({ s: Math.max(0, Math.min(total, bestS)), halfWidth, flare: 0.55, drop });
+    }
+  }
+  return ramps.length ? ramps : null;
 }
 
 /**
@@ -236,8 +258,8 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
   const width = spec.width;
   const ASPHALT_RECESS = 0.05;
   const asphaltTopY = spec.yOffset - ASPHALT_RECESS + (graded ? 0.023 : 0);
-  const sidewalkTopY = (swSpec.id === "boardwalk" ? 0.066 : swSpec.id === "wide" ? 0.064 : 0.062) + (graded ? 0.023 : 0);
-  const sidewalkThickness = 0.12;
+  const sidewalkTopY = (swSpec.id === "boardwalk" ? 0.120 : swSpec.id === "wide" ? 0.118 : 0.116) + (graded ? 0.023 : 0);
+  const sidewalkThickness = 0.16;
   const shoulderTopY = asphaltTopY + 0.003;
   const centerTopY = asphaltTopY + 0.006;
 
@@ -249,11 +271,12 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
         : spec.surface === "cobble"
           ? mats.cobbleMat
           : mats.roadMat;
+  const concreteWalkMat = mats.curbSidewalkMat || mats.sidewalkMat;
   const sidewalkMat =
     swSpec.material === "wood"
       ? mats.woodMat
       : swSpec.material === "concrete"
-        ? mats.sidewalkMat
+        ? concreteWalkMat
         : null;
 
   const sections = layout.rows;
@@ -303,24 +326,22 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const paved = isSoftSurface(spec.surface)
       ? nearby.filter(s => !isSoftSurface(getRoadTypeSpec(s.road.type).surface))
       : [];
-    // Recess only the unpaved approach beneath the paved entrance. Use each
-    // station's distance so adjacent spans meet at exactly the same height.
+    // Recess only the unpaved approach beneath the paved entrance and concrete
+    // apron. Use each station's distance so adjacent spans meet at the same height.
     const row = !paved.length ? path : path.map(([x,z,rx,rz,h]) => {
       let dip = 0;
       for (const s of paved) {
         const t = Math.max(0, Math.min(s.len, (x-s.x)*s.u + (z-s.z)*s.v));
         const gap = Math.hypot(x-s.x-t*s.u, z-s.z-t*s.v) - s.half - s.walk;
         const reach = Math.abs(rx*s.v-rz*s.u)*width/2;
-        dip = Math.max(dip, Math.min(1, (reach+1.6-gap)/1.4));
+        dip = Math.max(dip, Math.min(1, (reach+1.9-gap)/1.5));
       }
-      return [x,z,rx,rz,h-0.039*dip];
+      return [x,z,rx,rz,h-0.048*dip];
     });
-    const strip = (offset, w, top, thickness, material, path = row) => {
+    const strip = (offset, w, top, thickness, material, path = row, options = null) => {
       const isRoad = material === mats.roadMat;
-      const viceWalk = material === mats.sidewalkMat && mats.roadMat.userData.viceKeyUniformPaving;
-      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded, refineGrade, isRoad || viceWalk, isRoad);
+      const mesh = roadStrip(path, offset, w, top, thickness, material, accumDist, len, graded, refineGrade, isRoad, isRoad, options);
       if (isRoad && material.userData.viceKeyUniformPaving) flattenPavingColors(mesh);
-      if (viceWalk) tintWalkCurb(mesh,offset);
       mesh.userData.roadId = road.id;
       group.add(mesh);
       return mesh;
@@ -357,9 +378,13 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     }
 
     if (sidewalkMat && swSpec.extraWidth > 0 && !skipWalk) {
-      const entrances = nearby.filter(s => isSoftSurface(getRoadTypeSpec(s.road.type).surface) && s.width < width);
+      const entrances = nearby.filter(s => isSoftSurface(getRoadTypeSpec(s.road.type).surface));
       const pavedNearby = nearby.filter(s => !isSoftSurface(getRoadTypeSpec(s.road.type).surface));
       const walk = swSpec.extraWidth/2;
+      const isConcreteWalk = swSpec.material === "concrete";
+      const apronTopY = asphaltTopY + 0.016;
+      const rampDrop = Math.max(0, sidewalkTopY - (asphaltTopY + 0.010));
+      const apronDrop = Math.max(0, sidewalkTopY - apronTopY);
       for (const side of [-1, 1]) {
         const offset = side * (width+walk)/2;
         const clear = pavedNearby.length ? visibleMarking(row, offset, pavedNearby) : [row];
@@ -368,19 +393,32 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
           const pieces = entrances.length ? visibleMarking(span, offset, entrances, false, openings) : [span];
           for (const path of pieces) {
             const sameEnd = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]) < 1e-6;
-            const fillet = sidewalkMat === mats.sidewalkMat && mats.roadMat.userData.viceKeyUniformPaving && !raised;
+            const fillet = isConcreteWalk && !raised;
             const startCut = fillet && !sameEnd(span[0],row[0]) && sameEnd(path[0],span[0]);
             const endCut = fillet && !sameEnd(span.at(-1),row.at(-1)) && sameEnd(path.at(-1),span.at(-1));
+            const startOpen = fillet && !sameEnd(path[0],span[0]);
+            const endOpen = fillet && !sameEnd(path.at(-1),span.at(-1));
             if(cornerBacking && surfaceMat===mats.roadMat){
               // Extend under the original curb footprint without changing
               // the roadway's authoritative drive/walk geometry.
               if(startCut)appendWalkCornerBacking(cornerBacking,path,offset,walk,asphaltTopY-.004,true);
               if(endCut)appendWalkCornerBacking(cornerBacking,path,offset,walk,asphaltTopY-.004,false);
             }
-            strip(offset,walk,sidewalkTopY,sidewalkThickness,sidewalkMat,roundWalkCuts(path,offset,walk,startCut,endCut));
+            const shaped = roundWalkCuts(path, offset, walk, startCut, endCut);
+            const curbRamps = isConcreteWalk && !raised
+              ? projectCrosswalkRamps(shaped, offset, crosswalks, rampDrop)
+              : null;
+            const endRamps = isConcreteWalk && !raised && (startOpen || endOpen)
+              ? { startDrop: startOpen ? apronDrop : 0, endDrop: endOpen ? apronDrop : 0, length: 0.7 }
+              : null;
+            const walkOpts = isConcreteWalk
+              ? { sidewalkUv: true, curbSide: side, curbRamps, endRamps }
+              : null;
+            strip(offset, walk, sidewalkTopY, sidewalkThickness, sidewalkMat, shaped, walkOpts);
           }
           for (const path of openings) {
-            strip(offset, walk, asphaltTopY, 0.06, surfaceMat, path);
+            // Flush concrete transition apron where an unpaved road crosses the sidewalk.
+            strip(offset, walk, apronTopY, 0.08, mats.apronMat || mats.sidewalkMat, path);
             footprints?.addStrip(path, offset - walk/2, offset + walk/2);
           }
         }
@@ -459,18 +497,18 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
     const mouth = mouths.get(start);
     if (!mouth) continue;
     const bulb = bulbs.includes(start);
-    const materials = {asphalt: surfaceMat, walk: sidewalkMat || mats.sidewalkMat, paint: mats.shoulderMat};
+    const materials = {
+      asphalt: surfaceMat,
+      walk: sidewalkMat || concreteWalkMat,
+      paint: mats.shoulderMat,
+      sidewalkUv: swSpec.material === "concrete" || !sidewalkMat,
+    };
     const cap = bulb ? shape : semicircleShape(width);
     const curb = bulb ? walkWidth : walkWidth || 0.45;
     for (const mesh of turnaroundMeshes(cap,mouth,start,spec,curb,sidewalkTopY,materials,footprints)) {
       mesh.name = bulb ? "CulDeSac" : "RoadEndCap";
-      if (mats.roadMat.userData.viceKeyUniformPaving) {
-        if (mesh.material === mats.roadMat) flattenPavingColors(mesh);
-        if (mesh.material === mats.sidewalkMat) {
-          const {position,uv}=mesh.geometry.attributes;
-          for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/4,position.getZ(i)/4);
-          tintWalkCurb(mesh,1);
-        }
+      if (mats.roadMat.userData.viceKeyUniformPaving && mesh.material === mats.roadMat) {
+        flattenPavingColors(mesh);
       }
       mesh.userData.roadId = road.id;
       group.add(mesh);
@@ -593,7 +631,7 @@ function addBridgeJoint(group, joint, mats) {
   addLayer(deck, -0.50, -0.021, mats.bridgeSlab);
   if (sidewalk) {
     const walk = getSidewalkSpec(road.sidewalk);
-    addLayer(deck, -0.022, 0.061, walk.material === "wood" ? mats.woodMat : mats.sidewalkMat);
+    addLayer(deck, -0.022, 0.115, walk.material === "wood" ? mats.woodMat : mats.sidewalkMat);
   }
   const surface = spec.surface === "dirt" ? mats.dirtMat :
     spec.surface === "sand" ? mats.sandRoadMat :
@@ -632,8 +670,8 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     for (const arm of candidates) {
       if (marked.some(m => Math.hypot(m.x-arm.x, m.z-arm.z) < 28)) continue;
       if (Math.hypot(arm.x-jc.x, arm.z-jc.z) < jc.radius) continue;
-      addCrosswalk(roadGroup, arm.x, arm.z, Math.max(4.8, arm.width - 1.0), arm.angle, mats.whiteLineMat, 0.044 + bridgeHeight(arm.x, arm.z, map));
-      marked.push({ ...arm, radius: 0 });
+      addCrosswalk(roadGroup, arm.x, arm.z, Math.max(3.6, arm.width - 0.24), arm.angle, mats.whiteLineMat, 0.044 + bridgeHeight(arm.x, arm.z, map));
+      marked.push({ ...arm, radius: 0, rampHalf: 0.78 });
       break;
     }
   }
@@ -655,7 +693,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   }
   const nearbyPavement = createPavementLookup(pavement, sampledRoads.reduce((max,entry)=>Math.max(max,entry.width),0), {indexed:indexPavement});
   if (vicePaint) addViceKeyJunctionPaint(roadGroup, crossings, sampledRoads, pavement, map, graded, vicePaint, marked);
-  const cornerBacking=mats.roadMat.userData.viceKeyUniformPaving?[]:null;
+  const cornerBacking = mats.roadMat ? [] : null;
   for (const entry of ordered) {
     const profile = bridges?.profiles.get(entry.road);
     const planted = ["grass", "grass_wide", "planter"].includes(entry.road.median);
@@ -834,17 +872,17 @@ function addViceKeyJunctionPaint(group, crossings, roads, pavement, map, graded,
       const corners=(offset,along,w,l)=>[
         [-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]
       ].map(([u,v])=>[x+rx*(offset+u)+dx*(along+v),z+rz*(offset+u)+dz*(along+v)]);
-      const half=r.width/2, usable=r.width-.8;
-      const count=Math.max(3,Math.floor(usable/.78)), pitch=usable/count;
-      const quads=Array.from({length:count},(_,i)=>corners(-usable/2+pitch*(i+.5),0,Math.min(.46,pitch*.64),1.16));
-      quads.push(corners(-half/2,1.24,Math.max(.8,half-.56),.23));
+      const half=r.width/2, usable=Math.max(1.2, r.width-.16);
+      const count=Math.max(3,Math.floor(usable/.76)), pitch=usable/count;
+      const quads=Array.from({length:count},(_,i)=>corners(-usable/2+pitch*(i+.5),0,Math.min(.48,pitch*.64),1.42));
+      quads.push(corners(-half/2,1.48,Math.max(.8,half-.46),.23));
       // No painted bars on a curved/off-road approach or over a bridge.
-      if(!quads.every(q=>q.every(([px,pz])=>nearest(px,pz,spans)?.dist<=half-.10 && bridgeHeight(px,pz,map)<=.01)))continue;
+      if(!quads.every(q=>q.every(([px,pz])=>nearest(px,pz,spans)?.dist<=half-.04 && bridgeHeight(px,pz,map)<=.01)))continue;
       for(const [i,q] of quads.entries()) {
         const fade=.93-(i%3)*.035;
         for(const n of [0,2,1,0,3,2]) { positions.push(q[n][0],y,q[n][1]); colors.push(fade,fade,fade); }
       }
-      marked.push({...arm,x,z,radius:0});
+      marked.push({...arm,x,z,radius:0,rampHalf:.78});
     }
   }
   if(!positions.length)return;
@@ -861,14 +899,16 @@ function addViceKeyJunctionPaint(group, crossings, roads, pavement, map, graded,
  * Adds a crisp zebra crosswalk bar cluster at (cx, cz) oriented along `angle`.
  */
 function addCrosswalk(group, cx, cz, roadWidth, angle, stripeMat, yTop = 0.094) {
-  const stripeCount = Math.max(4, Math.floor((roadWidth - 1.2) / 1.15));
-  const span = (stripeCount - 1) * 1.1;
+  const usable = Math.max(1.2, roadWidth - 0.16);
+  const stripeCount = Math.max(4, Math.floor(usable / 0.88));
+  const pitch = usable / stripeCount;
+  const stripeW = Math.min(0.48, pitch * 0.62);
   const perpX = Math.cos(angle);
   const perpZ = -Math.sin(angle);
 
   for (let i = 0; i < stripeCount; i++) {
-    const offset = -span * 0.5 + i * 1.1;
-    const stripe = createWorldBox(0.46, 0.02, 1.45, stripeMat, 2.0);
+    const offset = -usable * 0.5 + pitch * (i + 0.5);
+    const stripe = createWorldBox(stripeW, 0.02, 1.48, stripeMat, 2.0);
     stripe.position.set(cx + perpX * offset, yTop - 0.01, cz + perpZ * offset);
     stripe.rotation.y = angle;
     stripe.castShadow = false;
@@ -1089,6 +1129,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   const grassTex = createGrassTexture(harbor ? "#767d51" : mangrove ? "#8f9b63" : "#7dc243", 901);
   const sandTex = createDrivewayTexture(beachSandColor, 902);
   const sidewalkTex = createConcreteTexture("#cfd4d8", 904);
+  const curbSidewalkTex = createSidewalkTexture(harbor ? "#989489" : "#cfd4d8", 904);
   const plazaConcreteTex = createConcreteTexture(harbor ? "#989489" : "#c4c9ce", 905);
   const lotAsphaltTex = createDrivewayTexture(harbor ? "#62625e" : "#515762", 908);
   const roadAsphaltTex = createAsphaltTexture("#4d535e", 909);
@@ -1124,7 +1165,9 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
   const sandRoadMat = createPixelMaterial(sandRoadTex, surfaceBias);
   const sandRutMat = createPixelMaterial("#cbb184", surfaceBias);
   const cobbleMat = createPixelMaterial(cobbleTex, surfaceBias);
-  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489",...surfaceBias}) : createPixelMaterial(sidewalkTex, {...surfaceBias,vertexColors:viceKeyPaving});
+  const sidewalkMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#989489",...surfaceBias}) : createPixelMaterial(sidewalkTex, surfaceBias);
+  const apronMat = harbor ? createPixelMaterial(harborFinish("pavement"),{color:"#858176",...surfaceBias}) : createPixelMaterial(sidewalkTex, {color:"#bcc1c6",...surfaceBias});
+  const curbSidewalkMat = createPixelMaterial(curbSidewalkTex, {...surfaceBias,vertexColors:true});
   const yellowLineMat = createPixelMaterial(harbor?"#c7a95f":"#f5ca48", markingBias);
   const whiteLineMat = createPixelMaterial(harbor?"#cfcbc1":"#f0ede2", markingBias);
   const shoulderMat = createPixelMaterial(harbor?"#b0aea6":"#d8dce0", markingBias);
@@ -1146,6 +1189,8 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     sandRutMat,
     cobbleMat,
     sidewalkMat,
+    apronMat,
+    curbSidewalkMat,
     yellowLineMat,
     whiteLineMat,
     ...(viceKeyPaving ? {fadedJunctionMat:createPixelMaterial("#d5d1bf",{...markingBias,vertexColors:true})} : {}),
@@ -1686,7 +1731,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
     materials.delete(oceanMat);
     materials.delete(beachSurface?.material);
     for (const mat of materials) mat.dispose();
-    for (const texture of [grassTex,sandTex,sidewalkTex,plazaConcreteTex,lotAsphaltTex,roadAsphaltTex,woodTex,dirtTex,sandRoadTex,cobbleTex]) {
+    for (const texture of [grassTex,sandTex,sidewalkTex,curbSidewalkTex,plazaConcreteTex,lotAsphaltTex,roadAsphaltTex,woodTex,dirtTex,sandRoadTex,cobbleTex]) {
       texture.dispose();
     }
     beachSurface?.dispose();

@@ -11,7 +11,7 @@ function touchesOtherRoad(x, z, road, pavement) {
   return pavement.some(s => {
     if (s.road === road || Math.abs(x - s.x) > s.range || Math.abs(z - s.z) > s.range) return false;
     const t = Math.max(0, Math.min(s.len, (x - s.x) * s.u + (z - s.z) * s.v));
-    return Math.hypot(x - s.x - t * s.u, z - s.z - t * s.v) < s.half + CLEARANCE;
+    return Math.hypot(x - s.x - t * s.u, z - s.z - t * s.v) < s.half + (s.walk || 0) + CLEARANCE;
   });
 }
 
@@ -23,8 +23,9 @@ export function roadsidePlanterSpots({
   if (!density) return [];
   const walk = getSidewalkSpec(road.sidewalk);
   const walkWidth = walk.extraWidth / 2;
-  const offset = width / 2 + (walkWidth ? walkWidth - 0.15 : 1.0);
-  const walkY = walk.id === "boardwalk" ? 0.066 : walk.id === "wide" ? 0.064 : 0.062;
+  // Place planters on the outer grass verge beside the sidewalk so they frame
+  // the yard-to-pavement boundary without obstructing the walking lane.
+  const offset = width / 2 + (walkWidth ? walkWidth + 0.28 : 1.0);
   const surfaces = [];
   let total = 0;
   for (let i = 0; i < rows.length; i++) {
@@ -59,7 +60,7 @@ export function roadsidePlanterSpots({
           isNearJunction(x, z, crosswalks, width / 2 + 1.4) ||
           touchesOtherRoad(x, z, road, pavement) ||
           poles.some(p => Math.hypot(x - p.x, z - p.z) < 1.1)) continue;
-      const y = heightAt(x, z) + (walkWidth ? walkY - 0.012 : 0);
+      const y = heightAt(x, z);
       const angle = Math.atan2(b[0] - a[0], b[1] - a[1]);
       result.push({ x, y, z, angle, variant: (index + seed + (side === -1 ? 0 : 1)) % 3 });
     }

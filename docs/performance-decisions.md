@@ -1,5 +1,7 @@
 # Turbo Vice performance decisions (living log)
 
+Sidewalk curbs and ramps (2027-01-01). Widened concrete sidewalks (`standard` 1.0→1.6 m, `wide` 1.7→2.2 m, `boardwalk` 1.5→1.8 m per side) and raised curb height (~8.5 cm above asphalt). Added one shared 64×64 mipmapped ribbon-aligned concrete curb/slab/edging canvas texture (`curbSidewalkMat`, disposed on terrain teardown) and one shared tinted apron material reusing `sidewalkTex`. Crosswalk curb ramps and unpaved-entrance apron ramps are built directly into existing sidewalk strip meshes via extra width/station subdivisions with vertex colors—no extra ramp meshes, decals, lights, or per-frame work. Focused road visual, sidewalk route, planter and static layout tests pass; hardware GPU timing and in-game visual review pending.
+
 Wake Up Broke companion (2027-01-01). Reuse Luana's existing named body and pause its patrol during the job. One articulated passenger remains visible in the closed cabin. Follow collision probes only run while walking and chatter checks are throttled. Lifecycle tested, hardware frame cost and appearance unmeasured.
 
 Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), especially medium-spec hardware. This is the canonical index of decisions and evidence, not an FPS promise.

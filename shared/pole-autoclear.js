@@ -110,8 +110,9 @@ function isNearDriveway(x, z, driveways, pad = 1.0) {
 }
 
 function isOnRoadPavement(x, z, sampledRoads, extraPad = 0.40) {
-  for (const { samples, width } of sampledRoads) {
-    const limit = width * 0.5 + extraPad;
+  for (const { road, samples, width } of sampledRoads) {
+    const walk = road ? getSidewalkSpec(road.sidewalk).extraWidth * 0.5 : 0;
+    const limit = width * 0.5 + (walk > 0 ? walk + 0.25 : extraPad);
     for (let i = 1; i < samples.length; i++) {
       const [ax, az] = samples[i - 1];
       const [bx, bz] = samples[i];

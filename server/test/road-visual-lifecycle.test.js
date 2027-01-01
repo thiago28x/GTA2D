@@ -1,6 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
-import { createRoadPath } from "../../shared/road-network.js";
+import { createRoadPath, getRoadTypeSpec, getSidewalkSpec } from "../../shared/road-network.js";
 mock.module("three", () => THREE);
 const { buildRoadAndPoleGroups } = await import("../../game3d/island.js");
 
@@ -67,6 +67,84 @@ test("residential streets render white center dashes while narrow lanes stay unm
     expect(countMat("res-fixture", mats.shoulderMat)).toBe(0);
     expect(countMat("lane-fixture", mats.whiteLineMat)).toBe(0);
     expect(countMat("lane-fixture", mats.yellowLineMat)).toBe(0);
+  } finally {
+    world.dispose();
+  }
+});
+
+test("sidewalks use wider slabs, ribbon UVs, raised curbs, crosswalk ramps, and unpaved concrete aprons", () => {
+  const main = createRoadPath({ id: "diag-main", type: "suburb", sidewalk: "standard", crosswalks: true, poles: true, points: [[-40, -40], [40, 40]] });
+  const cross = createRoadPath({ id: "diag-cross", type: "residential", sidewalk: "standard", crosswalks: true, points: [[-30, 30], [30, -30]] });
+  const sand = createRoadPath({ id: "sand-branch", type: "sand", sidewalk: "none", points: [[22, 22], [38, 6]] });
+  const map = {
+    regionId: "vice-key-1",
+    terrain: { halfLen: 124 },
+    roads: { paths: [main, cross, sand] },
+  };
+  const makeMat = () => new THREE.MeshLambertMaterial();
+  const mats = {
+    roadMat: makeMat(), sidewalkMat: makeMat(), curbSidewalkMat: makeMat(), apronMat: makeMat(),
+    grassMat: makeMat(), shoulderMat: makeMat(), whiteLineMat: makeMat(), yellowLineMat: makeMat(),
+    fadedJunctionMat: makeMat(), sandRoadMat: makeMat(), sandRutMat: makeMat(),
+    poleMat: makeMat(), armMat: makeMat(), wireMat: makeMat(),
+  };
+  mats.roadMat.userData.viceKeyUniformPaving = true;
+  const world = buildRoadAndPoleGroups(map, mats, [], []);
+  try {
+    const walkPerSide = getSidewalkSpec("standard").extraWidth / 2;
+    expect(walkPerSide).toBeGreaterThanOrEqual(1.5);
+
+    const walkMeshes = [];
+    const roadMeshes = [];
+    let apronCount = 0;
+    let crosswalkPaint = null;
+    world.roadGroup.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.material === mats.curbSidewalkMat) walkMeshes.push(o);
+      if (o.material === mats.roadMat && o.userData.roadId === "diag-main") roadMeshes.push(o);
+      if (o.material === mats.apronMat && o.userData.roadId === "diag-main") apronCount++;
+      if (o.name === "ViceKeyJunctionPaint") crosswalkPaint = o;
+    });
+    expect(walkMeshes.length).toBeGreaterThan(0);
+    expect(apronCount).toBeGreaterThan(0);
+    expect(crosswalkPaint).toBeTruthy();
+
+    let maxRoadY = -Infinity;
+    for (const m of roadMeshes) {
+      const pos = m.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) maxRoadY = Math.max(maxRoadY, pos.getY(i));
+    }
+    let maxWalkY = -Infinity;
+    let minCrossRampTopY = Infinity;
+    for (const m of walkMeshes) {
+      const pos = m.geometry.attributes.position;
+      const uv = m.geometry.attributes.uv;
+      const norm = m.geometry.attributes.normal;
+      for (let i = 0; i < pos.count; i++) {
+        // Ribbon-aligned UVs stay strictly within [0, 1] across the sidewalk width even on 45-deg roads.
+        expect(uv.getX(i)).toBeGreaterThanOrEqual(-1e-5);
+        expect(uv.getX(i)).toBeLessThanOrEqual(1 + 1e-5);
+        if (norm.getY(i) > 0.5) {
+          const y = pos.getY(i);
+          maxWalkY = Math.max(maxWalkY, y);
+          if (m.userData.roadId === "diag-cross") minCrossRampTopY = Math.min(minCrossRampTopY, y);
+        }
+      }
+    }
+    // Raised curb step above asphalt, and lowered curb ramp at the zebra crossing.
+    expect(maxWalkY - maxRoadY).toBeGreaterThanOrEqual(0.06);
+    expect(maxWalkY - minCrossRampTopY).toBeGreaterThanOrEqual(0.04);
+
+    // Auto utility poles stay clear of the widened sidewalk walking lane.
+    const halfMain = getRoadTypeSpec("suburb").width / 2;
+    for (const child of world.poleGroup.children) {
+      if (!child.isGroup) continue;
+      const { x, z } = child.position;
+      const distToDiag = Math.abs(x - z) / Math.SQRT2;
+      if (Math.hypot(x, z) < 35 && Math.abs(x + z) / Math.SQRT2 > 8) {
+        expect(distToDiag).toBeGreaterThanOrEqual(halfMain + walkPerSide);
+      }
+    }
   } finally {
     world.dispose();
   }

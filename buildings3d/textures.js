@@ -441,6 +441,99 @@ export function createConcreteTexture(baseColor = "#ddd3b8", seed = 616, { joint
 }
 
 /**
+ * Ribbon-aligned concrete sidewalk texture (64x64).
+ * U runs across the sidewalk from street curb (0) to yard border (1) with
+ * ClampToEdgeWrapping; V tiles along the sidewalk length with perpendicular
+ * slab expansion joints so curved and diagonal roads never get diagonal seams.
+ */
+export function createSidewalkTexture(baseColor = "#cfd4d8", seed = 904) {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(seed);
+
+  const slabA = shadeHex(baseColor, 0.015);
+  const slabB = shadeHex(baseColor, -0.012, 0.08);
+  const curbFill = shadeHex(baseColor, -0.075, 0.22);
+  const curbHi = shadeHex(baseColor, 0.065);
+  const outerFill = shadeHex(baseColor, -0.095, 0.14);
+  const seamDark = shadeHex(baseColor, -0.19, 0.30);
+  const seamSoft = shadeHex(baseColor, -0.12, 0.20);
+  const bevelHi = shadeHex(baseColor, 0.055);
+  const fleckLight = shadeHex(baseColor, 0.045);
+  const fleckDark = shadeHex(baseColor, -0.065, 0.16);
+
+  // Main concrete walking slabs (two perpendicular panels along V)
+  ctx.fillStyle = slabA;
+  ctx.fillRect(0, 0, size, 32);
+  ctx.fillStyle = slabB;
+  ctx.fillRect(0, 32, size, 32);
+
+  // Fine pixel-art concrete aggregate grain across walking slabs
+  for (let i = 0; i < 110; i++) {
+    const px = 12 + Math.floor(rng() * 44);
+    const py = Math.floor(rng() * size);
+    ctx.fillStyle = i % 3 === 0 ? fleckLight : fleckDark;
+    ctx.fillRect(px, py, i % 5 === 0 ? 2 : 1, 1);
+  }
+
+  // Street-facing curb stone lip (x = 0..10)
+  ctx.fillStyle = curbFill;
+  ctx.fillRect(0, 0, 11, size);
+  ctx.fillStyle = curbHi;
+  ctx.fillRect(0, 0, 2, size);
+  for (let i = 0; i < 28; i++) {
+    const px = 2 + Math.floor(rng() * 8);
+    const py = Math.floor(rng() * size);
+    ctx.fillStyle = i % 2 === 0 ? fleckDark : fleckLight;
+    ctx.fillRect(px, py, 1, 1);
+  }
+  // Curb stone block joints along V
+  ctx.fillStyle = seamDark;
+  for (const y of [0, 21, 42]) ctx.fillRect(0, y, 11, 1);
+
+  // Crisp longitudinal gutter/curb joint between curb stone and concrete slab
+  ctx.fillStyle = seamDark;
+  ctx.fillRect(11, 0, 1, size);
+  ctx.fillStyle = bevelHi;
+  ctx.fillRect(12, 0, 1, size);
+
+  // Outer yard-edge coping border (x = 57..63) separating grass from pavement
+  ctx.fillStyle = seamSoft;
+  ctx.fillRect(57, 0, 1, size);
+  ctx.fillStyle = outerFill;
+  ctx.fillRect(58, 0, 5, size);
+  for (let i = 0; i < 18; i++) {
+    const px = 58 + Math.floor(rng() * 5);
+    const py = Math.floor(rng() * size);
+    ctx.fillStyle = i % 2 === 0 ? fleckDark : fleckLight;
+    ctx.fillRect(px, py, 1, 1);
+  }
+  ctx.fillStyle = seamDark;
+  ctx.fillRect(63, 0, 1, size);
+
+  // Clean perpendicular concrete slab expansion joints (never crossing diagonals)
+  for (const y of [0, 32]) {
+    ctx.fillStyle = seamSoft;
+    ctx.fillRect(12, y, 45, 1);
+    ctx.fillStyle = bevelHi;
+    ctx.fillRect(12, (y + 1) % size, 45, 1);
+    ctx.fillStyle = seamDark;
+    ctx.fillRect(58, y, 6, 1);
+  }
+
+  const tex = finalizeTexture(canvas, true);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
  * Corrugated metal roof with rusty patch panels (Ref #3 Bayou Stilt Cabin)
  */
 export function createPatchedCorrugatedTexture(baseColor, patchColor = "#a85a32", seed = 313) {

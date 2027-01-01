@@ -118,8 +118,9 @@ function computeRoadLayout(map) {
     return size.isFlat && /parking|drive|apron/i.test(o.name ?? "") &&
       Math.abs(lx)<body.halfW+.8 && Math.abs(lz-(body.offsetZ ?? 0))<body.halfD+1.35;
   });
-  const poleTravelClear = (x,z) => !sampledRoads.some(({samples,width}) => {
-    const limit=width*.5+.40;
+  const poleTravelClear = (x,z) => !sampledRoads.some(({road,samples,width}) => {
+    const walk = getSidewalkSpec(road.sidewalk).extraWidth * 0.5;
+    const limit = width * 0.5 + (walk > 0 ? walk + 0.25 : 0.40);
     for (let i=1; i<samples.length; i++) {
       const [ax,az]=samples[i-1], [bx,bz]=samples[i];
       if (x<Math.min(ax,bx)-limit || x>Math.max(ax,bx)+limit ||
@@ -128,6 +129,39 @@ function computeRoadLayout(map) {
     }
     return false;
   });
+  // Keep saved/moved poles out of the concrete sidewalk walking lane by
+  // nudging any pole that falls inside a sidewalk strip onto its outer verge.
+  const clearSidewalkLane = (x, z) => {
+    let px = x, pz = z;
+    for (let pass = 0; pass < 2; pass++) {
+      let moved = false;
+      for (const { road, samples, width } of sampledRoads) {
+        const walk = getSidewalkSpec(road.sidewalk).extraWidth * 0.5;
+        if (!(walk > 0)) continue;
+        const inner = width * 0.5 - 0.15;
+        const target = width * 0.5 + walk + 0.28;
+        let best = null;
+        for (let i = 1; i < samples.length; i++) {
+          const [ax, az] = samples[i - 1], [bx, bz] = samples[i];
+          if (px < Math.min(ax, bx) - target || px > Math.max(ax, bx) + target ||
+              pz < Math.min(az, bz) - target || pz > Math.max(az, bz) + target) continue;
+          const cp = closestPointOnSegment2D(px, pz, ax, az, bx, bz);
+          if (!best || cp.dist < best.dist) best = cp;
+        }
+        if (best && best.dist > inner && best.dist < target - 0.08) {
+          const dx = px - best.x, dz = pz - best.z;
+          const len = Math.hypot(dx, dz);
+          if (len > 1e-4) {
+            px = best.x + (dx / len) * target;
+            pz = best.z + (dz / len) * target;
+            moved = true;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+    return [px, pz];
+  };
   const furniture = map?.furniture;
   const hiddenPoles = new Set(furniture?.hiddenPoles ?? []);
   const movedPoles = furniture?.movedPoles ?? {};
@@ -188,8 +222,7 @@ function computeRoadLayout(map) {
           const key = furnitureKey(ox, oz);
           if (hiddenPoles.has(key)) continue;
           const moved = movedPoles[key];
-          const pxFinal = Array.isArray(moved) ? moved[0] : ox;
-          const pzFinal = Array.isArray(moved) ? moved[1] : oz;
+          const [pxFinal, pzFinal] = Array.isArray(moved) ? clearSidewalkLane(moved[0], moved[1]) : [ox, oz];
           const pole = { x: pxFinal, z: pzFinal, key, source: "auto", armRotY: angle, roadwardX: -nx * s, roadwardZ: -nz * s };
           poles.push(pole);
           poleLines[s].push(pole);
@@ -201,9 +234,10 @@ function computeRoadLayout(map) {
     for (const side of sides) lines.push(poleLines[side]);
   }
   for (const ap of furniture?.addedPoles ?? []) {
+    const [px, pz] = clearSidewalkLane(ap.x, ap.z);
     poles.push({
-      x: ap.x,
-      z: ap.z,
+      x: px,
+      z: pz,
       key: ap.id,
       source: "added",
       armRotY: ap.armRotY ?? 0,
