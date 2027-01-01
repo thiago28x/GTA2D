@@ -10,6 +10,7 @@ export function buildAlmostNewAuto(recipe,textures) {
   root.name="Almost New Auto";
   const {lotW,lotD,bodyW,bodyD,bodyZ,displayW,displayD,displayX,displayZ}=cfg;
   const front=bodyZ+bodyD/2;
+  const signText=recipe.shopSignText;
   root.userData.supportSize=[bodyW,bodyD,0,bodyZ];
   root.userData.fitFoundation=true;
   const mat=createPixelMaterial;
@@ -39,7 +40,7 @@ export function buildAlmostNewAuto(recipe,textures) {
   box(12.38,.09,.39,0,3.86,front-.27,cream);
   box(10.91,.41,.36,0,3.97,front-.23,teal);
   box(11.08,.09,.44,0,4.20,front-.23,gold);
-  sign("ALMOST NEW AUTO",10.75,.90,0,3.65,front+.16,"#a33330");
+  sign(signText??"ALMOST NEW AUTO",10.75,.90,0,3.65,front+.16,"#a33330");
   for(const x of [-7,7]) {
     box(.87,.32,1.00,x,3.51,bodyZ-1.46,metal,"Roof vent");
     for(const dx of [-.27,-.09,.09,.27])box(.04,.025,.75,x+dx,3.68,bodyZ-1.46,ink);
@@ -96,7 +97,7 @@ export function buildAlmostNewAuto(recipe,textures) {
 
   const roadX=-lotW/2+.68;
   box(.38,3.21,.45,roadX,1.60,5.40,ink,"Roadside pylon");
-  sign("ALMOST NEW",2.8,.53,roadX,3.13,5.68,"#a33330");
-  sign("AUTO",1.78,.40,roadX,2.60,5.68,"#24404a");
+  sign(signText??"ALMOST NEW",2.8,.53,roadX,3.13,5.68,"#a33330");
+  sign(signText?"SALES OFFICE":"AUTO",1.78,.40,roadX,2.60,5.68,"#24404a");
   return root;
 }

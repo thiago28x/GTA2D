@@ -4,7 +4,7 @@ import { loadRegionMap } from "../world/map-loader.js";
 import { C2S, PROTOCOL_VERSION, S2C, VEHICLE_STATE } from "../../shared/protocol.js";
 import { normalizeIslandMap } from "../../shared/island-map-schema.js";
 import { buildIslandStaticLayout } from "../../shared/island-layout.js";
-import { roadFurnitureColliders } from "../../shared/road-furniture.js";
+import { isRoadPavement, roadFurnitureColliders } from "../../shared/road-furniture.js";
 import { canMoveTo } from "../../shared/vehicle-physics.js";
 import { getVehicleSpec } from "../../shared/vehicle-catalog.js";
 import { resprayGarage } from "../../shared/pay-n-spray-location.js";
@@ -107,9 +107,8 @@ function getJson(srv, path, token) {
 describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", () => {
   test("Authored Vice Key dealership & enclosed public garage have clear driven approach, spawn, and exit", () => {
     const map = loadRegionMap("vice-key-1");
-    const dealerships = extractDealershipsFromMap(map);
+    const [dealer] = extractDealershipsFromMap(map);
     const garages = extractGaragesFromMap(map);
-    const dealer = dealerships.find((d) => d.id === "vk-dealership-1");
     const pubGarage = garages.find((g) => g.id === "vk-public-garage-1");
     expect(dealer).toBeTruthy();
     expect(pubGarage).toBeTruthy();
@@ -128,10 +127,13 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
         expect(canMoveTo(loc.spawnX + fx * step, loc.spawnZ + fz * step, colliders, carRadius, 1.0, map)).toBe(true);
       }
     }
+    expect(isRoadPavement(dealer.spawnX, dealer.spawnZ, map)).toBe(false);
   });
 
   test("Full WS lifecycle: privacy, account-scoped idempotency/conflict, no-token leak, Pay 'n Spray, upgrade, store, disconnect, and room switch", async () => {
     const srv = await bootMemoryServer();
+    // Room creation can delay the monitor while this test is connecting a second player.
+    srv.systemMonitor.setOverrideMetrics({ rssMb: 100, cpuPct: 0, eventLoopLagMs: 0, maxTickMs: 0 });
     let wsA = null;
     let wsB = null;
     try {
@@ -147,7 +149,6 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
 
       // Buying without a live WS connection fails with 409 NO_ACTIVE_ROOM
       const noRoom = await postJson(srv, "/api/dealership/buy", a.token, {
-        dealershipId: "vk-dealership-1",
         modelId: "redHatchback",
         idempotencyKey: "no-room-buy",
       });
@@ -160,7 +161,7 @@ describe("Vehicle Ownership & Shared Garages Remediation (Memory + Real WS)", ()
       wsB = connB.ws;
 
       const map = srv.room.map;
-      const dealer = extractDealershipsFromMap(map).find((d) => d.id === "vk-dealership-1");
+      const [dealer] = extractDealershipsFromMap(map);
       const pubGarage = extractGaragesFromMap(map).find((g) => g.id === "vk-public-garage-1");
       const playerA = srv.room.players.get(a.user.id);
       const playerB = srv.room.players.get(b.user.id);

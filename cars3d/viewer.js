@@ -662,6 +662,8 @@ const lotPaint = new THREE.Group();
 lotPaint.name = "ShowroomLots";
 const badgeLayer = document.getElementById("lotBadges");
 const lotBadges = [];
+// Lot id focused by clicking a sidebar category, or null for the full lineup.
+let focusedLotId = null;
 const lotInk = new THREE.MeshBasicMaterial({ color: "#e5d6b3", toneMapped: false });
 const lotSurface = new THREE.MeshBasicMaterial({ color: "#202532", transparent: true, opacity: 0.34, depthWrite: false });
 
@@ -688,6 +690,7 @@ function updateLotBadges() {
   labelProjection.copy(camera.projectionMatrix);
   labelCameraPose.copy(camera.matrixWorldInverse);
   for (const lot of lotBadges) {
+    if (focusedLotId && lot.lotId !== focusedLotId) { lot.badge.hidden = true; continue; }
     labelCenter.copy(lot.anchor).project(camera);
     labelEdge.copy(lot.anchor);
     labelEdge.z += lot.width / 2;
@@ -723,7 +726,8 @@ function paintLot(lot, index) {
   count.textContent = group.length;
   badge.append(number, title, count);
   badgeLayer.append(badge);
-  lotBadges.push({ badge, anchor: new THREE.Vector3(minX + 1.35, 0.01, maxZ - width / 2), width });
+  lotBadges.push({ badge, lotId: lot.id, anchor: new THREE.Vector3(minX + 1.35, 0.01, maxZ - width / 2), width });
+  lot.paint = paint;
   lotPaint.add(paint);
 }
 
@@ -908,6 +912,19 @@ for (const lot of lots) {
   section.className = "car-category";
   section.dataset.lot = lot.id;
   const label = document.createElement("summary");
+  label.title = "Focus this category in the lots view";
+  // Clicking a category focuses its lot (see focusLotCategory) instead of
+  // the native details toggle; clicking the focused category again returns
+  // to the full lineup.
+  label.addEventListener("click", (event) => {
+    event.preventDefault();
+    if (focusedLotId === lot.id) {
+      focusTarget("all");
+      section.open = false;
+    } else {
+      focusLotCategory(lot.id);
+    }
+  });
   label.textContent = lot.label;
   const count = document.createElement("span");
   count.textContent = lot.group.length;
@@ -1330,7 +1347,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (performanceModal.dialog.open || trafficPopulationModal.dialog.open) return;
-  if (key === "escape" && activeEntry) {
+  if (key === "escape" && (activeEntry || focusedLotId)) {
     focusTarget("all");
     return;
   }
@@ -1376,12 +1393,14 @@ window.addEventListener("blur", clearDriveKeys);
 window.addEventListener("pagehide", clearDriveKeys);
 
 function frameLineupOverview() {
-  // Frame the paint and labels as well as the vehicles.
-  const minX = Math.min(...lots.map(lot => lot.minX));
-  const maxX = Math.max(...lots.map(lot => lot.minX + lot.depth));
-  const minZ = Math.min(...lots.map(lot => lot.maxZ - lot.width));
-  const maxZ = Math.max(...lots.map(lot => lot.maxZ));
-  const maxH = Math.max(...carEntries.map(e => e.meta.height));
+  // Frame the paint and labels as well as the vehicles. With a category
+  // focused, frame only that lot; otherwise frame the whole lineup.
+  const focusedLot = focusedLotId ? lots.find(lot => lot.id === focusedLotId) : null;
+  const minX = focusedLot ? focusedLot.minX : Math.min(...lots.map(lot => lot.minX));
+  const maxX = focusedLot ? focusedLot.minX + focusedLot.depth : Math.max(...lots.map(lot => lot.minX + lot.depth));
+  const minZ = focusedLot ? focusedLot.maxZ - focusedLot.width : Math.min(...lots.map(lot => lot.maxZ - lot.width));
+  const maxZ = focusedLot ? focusedLot.maxZ : Math.max(...lots.map(lot => lot.maxZ));
+  const maxH = Math.max(...(focusedLot ? focusedLot.group : carEntries).map(e => e.meta.height));
   const center = new THREE.Vector3((minX + maxX) * 0.5, 0.5, (minZ + maxZ) * 0.5);
   const halfDx = (maxX - minX) * 0.5 + 1.2;
   const halfDz = (maxZ - minZ) * 0.5 + 1.2;
@@ -1415,10 +1434,81 @@ function carFocusZoom(entry) {
 }
 
 const LAST_CAR_KEY = "cars3d.lastCar";
+// Last focused category (lot id), restored on load when present.
+const LAST_LOT_KEY = "cars3d.lastLot";
+function persistLastLot(lotId) {
+  try {
+    if (lotId) window.localStorage.setItem(LAST_LOT_KEY, lotId);
+    else window.localStorage.removeItem(LAST_LOT_KEY);
+  } catch { /* private mode */ }
+}
+
+// Show only the focused lot's outline and badge (all lots when unfocused).
+function applyFocusedLotVisibility() {
+  for (const lot of lots) {
+    if (lot.paint) lot.paint.visible = !focusedLotId || lot.id === focusedLotId;
+  }
+  // District swatches are instanced across every bay, so they cannot be
+  // filtered per lot; hide them while a single lot is focused.
+  zonePaint.visible = !focusedLotId;
+  for (const entry of lotBadges) {
+    if (focusedLotId && entry.lotId !== focusedLotId) entry.badge.hidden = true;
+  }
+  labelWidth = -1; // force badge positions/visibility to refresh next frame
+}
+
+// Focus one sidebar category: pan the lots-view camera onto its lot, show
+// only that lot's vehicles, and collapse every other sidebar category.
+function focusLotCategory(lotId) {
+  const lot = lots.find(candidate => candidate.id === lotId);
+  if (!lot) return;
+  polyOverviewEpoch=-1;
+  studioRenderGate?.invalidate();
+  focusedLotId = lotId;
+  persistLastLot(lotId);
+  els.focusSelect.value = "all";
+  try {
+    window.localStorage.setItem(LAST_CAR_KEY, "all");
+  } catch { /* private mode */ }
+  els.carSearch.value = "";
+  for (const section of els.carList.querySelectorAll(".car-category")) {
+    section.hidden = false;
+    section.open = section.dataset.lot === lotId;
+    section.querySelectorAll(".car-chip").forEach((chip) => {
+      chip.hidden = false;
+      chip.classList.remove("active");
+    });
+  }
+  if (activeEntry) {
+    clearDriveKeys();
+    resetEntryPose(activeEntry);
+  }
+  activeEntry = null;
+  document.getElementById("btnBackToLots").hidden = false;
+  trackGroup.visible = trackSceneryGroup.visible = crashWall.group.visible = false;
+  updateFocusedDistricts(null);
+  updateCrashStatus(null);
+  clearRider();
+  const lotIndexes = new Set(lot.group.map(entry => entry.index));
+  for (const entry of carEntries) {
+    const inLot = lotIndexes.has(entry.index);
+    entry.group.visible = inLot;
+    if (entry.lowPolyClone) entry.lowPolyClone.group.visible = inLot;
+  }
+  applyFocusedLotVisibility();
+  els.carTitle.textContent = `${lot.label} (${lot.group.length} Vehicles)`;
+  if (els.hudHint) els.hudHint.textContent = "Click a car to select • Left-drag orbit • Right/Middle/Shift-drag pan • Wheel or pinch zoom • T test track • G polygon counts";
+  renderer.clearChaseCamera();
+  renderer.azimuth = Math.PI / 2;
+  renderer.elevation = 1.28;
+  frameLineupOverview();
+}
 
 function focusTarget(val) {
   polyOverviewEpoch=-1;
   studioRenderGate?.invalidate();
+  focusedLotId = null;
+  if (val === "all") persistLastLot(null);
   els.focusSelect.value = val;
   try {
     window.localStorage.setItem(LAST_CAR_KEY,
@@ -1443,6 +1533,7 @@ function focusTarget(val) {
   if (val === "all") {
     activeEntry = null;
     updateFocusedDistricts(null);
+    applyFocusedLotVisibility();
     updateCrashStatus(null);
     clearRider();
     carEntries.forEach((e) => {
@@ -1458,6 +1549,10 @@ function focusTarget(val) {
     const idx = Number(val);
     const entry = carEntries[idx];
     if (!entry) return;
+    // Keep the saved group pointed at this car's lot, so the next load
+    // restores the group the user was last browsing.
+    const entryLot = lots.find(lot => lot.group.some(e => e.index === entry.index));
+    if (entryLot) persistLastLot(entryLot.id);
     if (!activeEntry) renderer.snapIso(0);
     activeEntry = entry;
     updateFocusedDistricts(entry);
@@ -1718,11 +1813,19 @@ window.addEventListener("resize", () => {
 });
 
 {
-  let lastCar = null;
-  try { lastCar = window.localStorage.getItem(LAST_CAR_KEY); } catch { /* private mode */ }
-  const lastIdx = lastCar && lastCar !== "all"
-    ? carEntries.findIndex((e) => e.carId === lastCar) : -1;
-  focusTarget(lastIdx >= 0 ? String(lastIdx) : "all");
+  let lastLot = null, lastCar = null;
+  try {
+    lastLot = window.localStorage.getItem(LAST_LOT_KEY);
+    lastCar = window.localStorage.getItem(LAST_CAR_KEY);
+  } catch { /* private mode */ }
+  if (lastLot && lots.some(lot => lot.id === lastLot)) {
+    focusLotCategory(lastLot);
+    document.querySelector(`.car-category[data-lot="${lastLot}"]`)?.scrollIntoView({ block: "nearest" });
+  } else {
+    const lastIdx = lastCar && lastCar !== "all"
+      ? carEntries.findIndex((e) => e.carId === lastCar) : -1;
+    focusTarget(lastIdx >= 0 ? String(lastIdx) : "all");
+  }
 }
 renderer.render();
 

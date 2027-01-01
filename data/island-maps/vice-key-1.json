@@ -18221,14 +18221,6 @@
             20.77
           ],
           [
-            -16.43,
-            33.48
-          ],
-          [
-            -13.02,
-            40.61
-          ],
-          [
             -15.5,
             48.36
           ],
@@ -18304,10 +18296,6 @@
         "commerceSetback": 1.8,
         "commerceSpacing": 2,
         "points": [
-          [
-            -13.33,
-            40.61
-          ],
           [
             -2.79,
             37.51
@@ -20187,6 +20175,10 @@
       {
         "objectId": "added-90-house-rh-fence",
         "autoFence": false
+      },
+      {
+        "objectId": "added-1-house-almost-new-auto",
+        "autoFence": false
       }
     ],
     "fenceLines": [
@@ -21228,20 +21220,7 @@
       "rotY": 2.631,
       "scale": 1,
       "assetType": "house:autoDealership",
-      "seed": 6200,
-      "dealership": {
-        "enabled": true,
-        "label": "Vice Key Auto Sales",
-        "doorOffset": [
-          0,
-          5.5
-        ],
-        "spawnOffset": [
-          0,
-          8.8
-        ],
-        "spawnHeadingOffset": 0
-      }
+      "seed": 6200
     },
     {
       "id": "vk-afterhours-1",
@@ -21348,11 +21327,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        -66.5,
+        -68.5,
         0,
-        41.5
+        43
       ],
-      "rotY": -3.061,
+      "rotY": -3.069,
       "scale": 1.053,
       "pad": {
         "mode": "hidden",
@@ -24440,22 +24419,6 @@
       "scale": 0.82,
       "assetType": "pier:short",
       "seed": 1
-    },
-    {
-      "id": "vk-polish-civic-litter-bin-334",
-      "source": "added",
-      "name": "civic litter bin",
-      "category": "prop",
-      "deleted": false,
-      "pos": [
-        22.949,
-        0,
-        21.374
-      ],
-      "rotY": 0,
-      "scale": 0.9,
-      "assetType": "trash",
-      "seed": 8533
     },
     {
       "id": "vk-polish-civic-planter-335",
@@ -40056,6 +40019,36 @@
       "scale": 1,
       "assetType": "house:rh-fence",
       "seed": 78354
+    },
+    {
+      "id": "added-1-house-almost-new-auto",
+      "source": "added",
+      "name": "Vice Key Auto Sales",
+      "category": "building",
+      "deleted": false,
+      "pos": [
+        -30,
+        0,
+        40.5
+      ],
+      "rotY": 1.804,
+      "scale": 1,
+      "assetType": "house:almost_new_auto",
+      "shopSignText": "VICE KEY AUTO SALES",
+      "seed": 10102,
+      "dealership": {
+        "enabled": true,
+        "label": "Vice Key Auto Sales",
+        "doorOffset": [
+          3.1,
+          0.5
+        ],
+        "spawnOffset": [
+          0,
+          7.5
+        ],
+        "spawnHeadingOffset": 0
+      }
     }
   ],
   "population": {

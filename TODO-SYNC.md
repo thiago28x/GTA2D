@@ -100,6 +100,10 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — editor bell lists missing required buildings on the active map. Three focused checks passed. The current Vice Key map has all required services.
+- Codex — moved Vice Key Auto Sales to the new Almost New Auto lot. Three focused approach, purchase and delivery tests passed. Owner in-game review pending.
+- [x] OpenCode — cars.html sidebar category click now focuses/pans camera on that lot, hides other lots (vehicles, outlines, badges) and collapses other categories; click again/Esc/All vehicles restores lineup. `node --check` + showroom-layout tests pass. Uncommitted; owner visual review pending.
+- [x] OpenCode — cars.html restores the last focused category on load (`cars3d.lastLot`); All/Esc clears it, picking a car saves that car's group. Syntax check passes. Uncommitted; owner review pending.
 - Codex — shortened salt-marsh reeds for player visibility. Browser-target syntax build passed; mesh check blocked by missing three dependency. Owner in-game review pending.
 - Codex — room cutaways extended to 14 fixed homes. Campers unchanged. Three focused tests passed and five Solo layouts reviewed.
 - Codex — interior backgrounds default to off-black; Aqua Paradise retains its sky. Gun shop uses indoor lighting and its countertop no longer self-glows. Seven outdoor-scene checks and browser bundle pass; owner in-game review pending. Pull blocked by concurrent edits.
@@ -155,3 +159,4 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Codex party followers match player speed and run pose. Speed, stair and Luana tests passed. Owner visual review pending.
 - [x] OpenCode — cars.html split Boats & Aircraft lot into Watercraft (7) and Planes & Helicopters (9); performance filter split to match, hood-deformation exclusion updated. `showroom-layout.test.js` 2 pass. Uncommitted; owner visual review pending.
 - Codex passenger boarding sprint and quicker seating including Dockside. Three party travel tests passed. Owner visual review pending.
+- [x] Gemini — widened sidewalks (1.6 m/side standard, 2.2 m wide), raised ~8.5 cm curbs with ribbon-aligned slab/curb/border texture (no diagonal UV seams), crosswalk curb ramps + full-width stripes, unpaved concrete aprons, and poles/planters moved off walking lanes. 11 bun + 2 static-layout tests pass; owner in-game review pending.

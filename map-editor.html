@@ -868,7 +868,7 @@
 </div>
 <script>
 const editorErrors = new Map();
-let serverEditorErrors = [], storyEditorErrors = [];
+let serverEditorErrors = [], storyEditorErrors = [], missingMapBuildings = [];
 const editorNotifications = document.getElementById("editorNotifications");
 function formatErrorLocation(source, line, col) {
   if (!source) return "";
@@ -877,6 +877,7 @@ function formatErrorLocation(source, line, col) {
 }
 function renderEditorErrors() {
   const entries = [
+    ...(missingMapBuildings.length ? [{ message: "Missing required buildings on this map — " + missingMapBuildings.join(", ") }] : []),
     ...storyEditorErrors,
     ...serverEditorErrors.flatMap((msg) => {
       if (!msg.includes("Dockside playtest needs a saved delivery pin or Sundial Bait & Ice")) {
@@ -1097,6 +1098,7 @@ import { createEditorFruitInspector } from "./game3d/editor-fruit-tree.js";
 import { normalizeShopMassing } from "./shared/shop-massing.js";
 import { createStoryEditor } from "./game3d/editor-story.js";
 import { storyBuildingIssues } from "./game3d/editor-story-issues.js";
+import { missingRequiredBuildings } from "./game3d/editor-required-buildings.js";
 import { storyDeletionImpacts, storyDeletionPrompt } from "./game3d/editor-mission-deletion.js";
 import { createFenceEditor } from "./game3d/editor-fences.js";
 import { isOnLandOrBridge, isOnPier } from "./shared/island-math.js";
@@ -2074,7 +2076,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
   refreshSculptResetButton();
   if (editorMode === "poles" && (shapeChanged || furnitureChanged)) poleEditor.rebuild();
   storyEditor.refresh();
-  updateStoryNotifications(normalized);
+  updateMapNotifications(normalized);
   if (typeof refreshParkingOverlay === "function") refreshParkingOverlay();
   brushObjectsChanged = true;
   view.requestShadowUpdate();
@@ -2198,7 +2200,7 @@ function pushHistory({ markDirty = true, refreshGround = true, terrainStroke = f
   lastObjectProxyMask = null;
   view.requestShadowUpdate();
   pedPreview.invalidate();
-  updateStoryNotifications(state);
+  updateMapNotifications(state);
   const { changes } = revision;
   const deferGround = refreshGround && changes?.ground && (deferObjects || rebuilds.pending.has("roads"));
   if (deferGround) {
@@ -4528,7 +4530,8 @@ const fenceEditor = createFenceEditor({
 });
 const storyBuildings = () => [...records.values()].filter((rec) => rec.category === "building" && !rec.deleted);
 const storyAssetLabel = (type) => assetByType.get(type)?.label;
-function updateStoryNotifications(map) {
+function updateMapNotifications(map) {
+  missingMapBuildings = missingRequiredBuildings(map);
   storyEditorErrors = storyBuildingIssues(map, storyAssetLabel).map(issue => ({
     id: issue.id, blocking: issue.blocking,
     message: issue.title + ": " + issue.message,
