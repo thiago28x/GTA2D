@@ -4,6 +4,14 @@ import { INDUSTRIAL_FENCE } from "./industrial-mesh-fence.js";
 // authoritative world in agreement. Local +Z is the street-facing side.
 export const RUST_HARBOR_ID = "rust-harbor-3";
 
+export const HARBOR_CONIFERS = Object.freeze({
+  "rust-shore-pine": "Shore pine",
+  "rust-black-spruce": "Black spruce",
+  "rust-blue-spruce": "Blue spruce",
+  "rust-balsam-fir": "Balsam fir",
+  "rust-tamarack": "Tamarack",
+});
+
 export const HARBOR_ASSETS = Object.freeze({
   freight:   { name: "Northstar Freight Shed", kind: "shed", w: 44, d: 24, h: 10, color: "#426777", sign: "NORTHSTAR / FREIGHT" },
   drydock:   { name: "Breaker Dry Dock Workshop", kind: "shed", w: 34, d: 28, h: 13, color: "#704a3f", sign: "BREAKER / DRY DOCK 03" },

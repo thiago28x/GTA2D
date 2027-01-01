@@ -2,9 +2,11 @@ import { isHolidayCar } from "../shared/holiday-car-models.js";
 import { curatedHomePalettes, seedCuratedHome, withBuildingProps } from "../buildings3d/building-options.js";
 import * as THREE from "three";
 import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/house-details.js';
-import { MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
+import { BAY_FOLIAGE, MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
-import { HARBOR_ASSETS } from "../shared/rust-harbor.js";
+import { createBayPlant } from "./bay-foliage.js";
+import { createHarborConifer } from "./harbor-conifers.js";
+import { HARBOR_ASSETS, HARBOR_CONIFERS } from "../shared/rust-harbor.js";
 import { BAR_CATALOG_CATEGORY, POORS_CATALOG_CATEGORY, SMALL_HOMES_CATALOG_CATEGORY, buildingCatalogCategory } from "../buildings3d/recipes.js";
 import { buildHarborAsset } from "../buildings3d/archetypes/rustHarbor.js";
 import { PRESETS, PALETTES, BUILDING_CATEGORIES, HOTEL_PALETTES, generateRecipeFromSeed, buildProceduralHouse } from "../buildings3d/generator.js";
@@ -215,8 +217,14 @@ const ASSET_SECTIONS = [
     section: "Foliage",
     items: [
       { type:"mangrove-tree", label:"Mangrove tree with exposed roots", category:"foliage", make:s=>createMangroveTree(s) },
+      ...Object.entries(BAY_FOLIAGE).map(([type,label]) => ({
+        type, label, category:"foliage", make:() => createBayPlant(type),
+      })),
       { type:"rust-oak", label:"Harbor oak", category:"foliage", make:s=>createHarborPlant("oak",s) },
       { type:"rust-poplar", label:"Harbor poplar", category:"foliage", make:s=>createHarborPlant("poplar",s) },
+      ...Object.entries(HARBOR_CONIFERS).map(([type,label]) => ({
+        type, label, category:"foliage", make:() => createHarborConifer(type),
+      })),
       { type:"rust-reed", label:"Salt marsh reeds", category:"foliage", make:s=>createHarborPlant("reed",s) },
       { type: "marsh-sawgrass", label: "Sawgrass fan", category: "foliage", make: createMarshSawgrass },
       { type:"rust-scrub", label:"Harbor scrub", category:"foliage", make:s=>createHarborPlant("scrub",s) },

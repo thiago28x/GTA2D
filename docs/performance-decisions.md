@@ -386,3 +386,9 @@ The editor prepares placement bounds once per drag and updates individual meshes
 ## 2026-12-31 Coastal exterior variety
 
 Compared against edc90074 with matched isolated 1000×750 daylight Chrome WebGL views, before city batching. The 49 Workers’ Duplex placements share three seeded profiles with the same eight preview draws including ground (290 → 518–602 triangles). Dry Dock stayed at 12 draws (1,684 → 3,152 triangles). Customs, Pawn, Surplus and Cinder each added one paint draw in sampled views. Tinwater porches added 4–12 raw draws depending on seed. Mangrove examples ranged from 13 fewer draws for Cove Sailcloth to 8 extra for a ridge lantern. Shared homes varied, including 36 extra unbatched draws for twin farmhouse dormers (seed 4558, +184 triangles). Commercial preview triangle changes ranged from −80 at Surf to +444 at Hardware. These are static art costs, not measured frame improvements. No new lights or update loops, placement records or city batching changes. No matched hardware city benchmark, GPU/CPU timings, load or memory measurements. Review in the actual streets before release.
+
+## 2026-12-31 Rust Harbor conifers
+Reused 115 leafy placements with unchanged transforms. Each of five forms lazily shares one opaque vertex-colored geometry (130–242 triangles per tree) and all share one material. Verified reuse through the editor factory. No new textures or frame work. Map 1 placements unchanged. Hardware timings and in-game appearance unmeasured.
+
+## Mangrove Bay optional foliage
+Eight editor assets each build one cached vertex-colored geometry on demand (308–1,450 triangles) with one shared material. Verified reuse through the placement factory. No map or brush changes, new texture dependencies or per-frame work. Hardware timings and in-game appearance unmeasured.

@@ -15404,7 +15404,7 @@
       ],
       "rotY": 0.76,
       "scale": 0.7,
-      "assetType": "leafy",
+      "assetType": "rust-shore-pine",
       "seed": 36
     },
     {
@@ -15420,7 +15420,7 @@
       ],
       "rotY": 1.13,
       "scale": 0.9,
-      "assetType": "leafy",
+      "assetType": "rust-shore-pine",
       "seed": 37
     },
     {
@@ -15436,7 +15436,7 @@
       ],
       "rotY": 1.5,
       "scale": 1.1,
-      "assetType": "leafy",
+      "assetType": "rust-shore-pine",
       "seed": 38
     },
     {
@@ -15452,7 +15452,7 @@
       ],
       "rotY": 1.87,
       "scale": 0.7,
-      "assetType": "leafy",
+      "assetType": "rust-shore-pine",
       "seed": 39
     },
     {
@@ -15468,7 +15468,7 @@
       ],
       "rotY": 2.24,
       "scale": 0.9,
-      "assetType": "leafy",
+      "assetType": "rust-shore-pine",
       "seed": 40
     },
     {
@@ -15484,7 +15484,7 @@
       ],
       "rotY": 2.61,
       "scale": 1.1,
-      "assetType": "leafy",
+      "assetType": "rust-shore-pine",
       "seed": 41
     },
     {
@@ -15500,7 +15500,7 @@
       ],
       "rotY": 2.98,
       "scale": 0.7,
-      "assetType": "leafy",
+      "assetType": "rust-shore-pine",
       "seed": 42
     },
     {
@@ -15516,7 +15516,7 @@
       ],
       "rotY": 3.35,
       "scale": 0.9,
-      "assetType": "leafy",
+      "assetType": "rust-shore-pine",
       "seed": 43
     },
     {
@@ -20652,7 +20652,7 @@
       ],
       "rotY": 0.4,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 52
     },
     {
@@ -20668,7 +20668,7 @@
       ],
       "rotY": 0.77,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 53
     },
     {
@@ -20716,7 +20716,7 @@
       ],
       "rotY": 1.88,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 56
     },
     {
@@ -20748,7 +20748,7 @@
       ],
       "rotY": 2.62,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 58
     },
     {
@@ -20796,7 +20796,7 @@
       ],
       "rotY": 3.73,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 61
     },
     {
@@ -20812,7 +20812,7 @@
       ],
       "rotY": 4.1,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 62
     },
     {
@@ -20844,7 +20844,7 @@
       ],
       "rotY": 4.84,
       "scale": 1.17,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 64
     },
     {
@@ -20876,7 +20876,7 @@
       ],
       "rotY": 0.43,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 103
     },
     {
@@ -20892,7 +20892,7 @@
       ],
       "rotY": 0.8,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 104
     },
     {
@@ -20940,7 +20940,7 @@
       ],
       "rotY": 1.91,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 107
     },
     {
@@ -20972,7 +20972,7 @@
       ],
       "rotY": 2.65,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 109
     },
     {
@@ -21036,7 +21036,7 @@
       ],
       "rotY": 0.46,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 154
     },
     {
@@ -21052,7 +21052,7 @@
       ],
       "rotY": 0.83,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 155
     },
     {
@@ -21100,7 +21100,7 @@
       ],
       "rotY": 1.94,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 158
     },
     {
@@ -21132,7 +21132,7 @@
       ],
       "rotY": 2.68,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 160
     },
     {
@@ -21180,7 +21180,7 @@
       ],
       "rotY": 3.79,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 163
     },
     {
@@ -21196,7 +21196,7 @@
       ],
       "rotY": 4.16,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 164
     },
     {
@@ -21228,7 +21228,7 @@
       ],
       "rotY": 4.9,
       "scale": 1.17,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 166
     },
     {
@@ -21244,7 +21244,7 @@
       ],
       "rotY": 5.27,
       "scale": 1.31,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 167
     },
     {
@@ -21276,7 +21276,7 @@
       ],
       "rotY": 0.49,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 205
     },
     {
@@ -21292,7 +21292,7 @@
       ],
       "rotY": 0.86,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 206
     },
     {
@@ -21340,7 +21340,7 @@
       ],
       "rotY": 1.97,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 209
     },
     {
@@ -21372,7 +21372,7 @@
       ],
       "rotY": 2.71,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 211
     },
     {
@@ -21420,7 +21420,7 @@
       ],
       "rotY": 3.82,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 214
     },
     {
@@ -21436,7 +21436,7 @@
       ],
       "rotY": 4.19,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 215
     },
     {
@@ -21468,7 +21468,7 @@
       ],
       "rotY": 4.93,
       "scale": 1.17,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 217
     },
     {
@@ -21500,7 +21500,7 @@
       ],
       "rotY": 0.52,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 256
     },
     {
@@ -21516,7 +21516,7 @@
       ],
       "rotY": 0.89,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 257
     },
     {
@@ -21564,7 +21564,7 @@
       ],
       "rotY": 2,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 260
     },
     {
@@ -21596,7 +21596,7 @@
       ],
       "rotY": 2.74,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 262
     },
     {
@@ -21644,7 +21644,7 @@
       ],
       "rotY": 3.85,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 265
     },
     {
@@ -21660,7 +21660,7 @@
       ],
       "rotY": 4.22,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 266
     },
     {
@@ -21692,7 +21692,7 @@
       ],
       "rotY": 4.96,
       "scale": 1.17,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 268
     },
     {
@@ -21708,7 +21708,7 @@
       ],
       "rotY": 5.33,
       "scale": 1.31,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 269
     },
     {
@@ -21740,7 +21740,7 @@
       ],
       "rotY": 0.55,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 307
     },
     {
@@ -21756,7 +21756,7 @@
       ],
       "rotY": 0.92,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 308
     },
     {
@@ -21804,7 +21804,7 @@
       ],
       "rotY": 2.03,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 311
     },
     {
@@ -21836,7 +21836,7 @@
       ],
       "rotY": 2.77,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 313
     },
     {
@@ -21884,7 +21884,7 @@
       ],
       "rotY": 3.88,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 316
     },
     {
@@ -21900,7 +21900,7 @@
       ],
       "rotY": 4.25,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 317
     },
     {
@@ -21932,7 +21932,7 @@
       ],
       "rotY": 4.99,
       "scale": 1.17,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 319
     },
     {
@@ -21948,7 +21948,7 @@
       ],
       "rotY": 5.36,
       "scale": 1.31,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 320
     },
     {
@@ -21996,7 +21996,7 @@
       ],
       "rotY": 0.19,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 323
     },
     {
@@ -22028,7 +22028,7 @@
       ],
       "rotY": 0.93,
       "scale": 1.31,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 325
     },
     {
@@ -22076,7 +22076,7 @@
       ],
       "rotY": 2.04,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 328
     },
     {
@@ -22108,7 +22108,7 @@
       ],
       "rotY": 0.58,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 358
     },
     {
@@ -22124,7 +22124,7 @@
       ],
       "rotY": 0.95,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 359
     },
     {
@@ -22172,7 +22172,7 @@
       ],
       "rotY": 2.06,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 362
     },
     {
@@ -22204,7 +22204,7 @@
       ],
       "rotY": 2.8,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 364
     },
     {
@@ -22252,7 +22252,7 @@
       ],
       "rotY": 3.91,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 367
     },
     {
@@ -22268,7 +22268,7 @@
       ],
       "rotY": 4.28,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 368
     },
     {
@@ -22300,7 +22300,7 @@
       ],
       "rotY": 5.02,
       "scale": 1.17,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 370
     },
     {
@@ -22316,7 +22316,7 @@
       ],
       "rotY": 5.39,
       "scale": 1.31,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 371
     },
     {
@@ -22364,7 +22364,7 @@
       ],
       "rotY": 0.22,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 374
     },
     {
@@ -22412,7 +22412,7 @@
       ],
       "rotY": 0.61,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 409
     },
     {
@@ -22428,7 +22428,7 @@
       ],
       "rotY": 0.98,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 410
     },
     {
@@ -22476,7 +22476,7 @@
       ],
       "rotY": 2.09,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 413
     },
     {
@@ -22508,7 +22508,7 @@
       ],
       "rotY": 2.83,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 415
     },
     {
@@ -22556,7 +22556,7 @@
       ],
       "rotY": 3.94,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 418
     },
     {
@@ -22572,7 +22572,7 @@
       ],
       "rotY": 4.31,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 419
     },
     {
@@ -22620,7 +22620,7 @@
       ],
       "rotY": 0.64,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 460
     },
     {
@@ -22636,7 +22636,7 @@
       ],
       "rotY": 1.01,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 461
     },
     {
@@ -22684,7 +22684,7 @@
       ],
       "rotY": 2.12,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 464
     },
     {
@@ -22716,7 +22716,7 @@
       ],
       "rotY": 2.86,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 466
     },
     {
@@ -22764,7 +22764,7 @@
       ],
       "rotY": 3.97,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 469
     },
     {
@@ -22780,7 +22780,7 @@
       ],
       "rotY": 4.34,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 470
     },
     {
@@ -22812,7 +22812,7 @@
       ],
       "rotY": 5.08,
       "scale": 1.17,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 472
     },
     {
@@ -22828,7 +22828,7 @@
       ],
       "rotY": 5.45,
       "scale": 1.31,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 473
     },
     {
@@ -22860,7 +22860,7 @@
       ],
       "rotY": 0.67,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 511
     },
     {
@@ -22876,7 +22876,7 @@
       ],
       "rotY": 1.04,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 512
     },
     {
@@ -22924,7 +22924,7 @@
       ],
       "rotY": 2.15,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 515
     },
     {
@@ -22956,7 +22956,7 @@
       ],
       "rotY": 2.89,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 517
     },
     {
@@ -23004,7 +23004,7 @@
       ],
       "rotY": 4,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 520
     },
     {
@@ -23020,7 +23020,7 @@
       ],
       "rotY": 4.37,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 521
     },
     {
@@ -23068,7 +23068,7 @@
       ],
       "rotY": 0.7,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 562
     },
     {
@@ -23084,7 +23084,7 @@
       ],
       "rotY": 1.07,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 563
     },
     {
@@ -23132,7 +23132,7 @@
       ],
       "rotY": 2.18,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 566
     },
     {
@@ -23164,7 +23164,7 @@
       ],
       "rotY": 2.92,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 568
     },
     {
@@ -23228,7 +23228,7 @@
       ],
       "rotY": 0.73,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 613
     },
     {
@@ -23276,7 +23276,7 @@
       ],
       "rotY": 2.21,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 617
     },
     {
@@ -23340,7 +23340,7 @@
       ],
       "rotY": 4.06,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 622
     },
     {
@@ -23356,7 +23356,7 @@
       ],
       "rotY": 4.43,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 623
     },
     {
@@ -23388,7 +23388,7 @@
       ],
       "rotY": 0.76,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 664
     },
     {
@@ -23404,7 +23404,7 @@
       ],
       "rotY": 1.13,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 665
     },
     {
@@ -23452,7 +23452,7 @@
       ],
       "rotY": 2.24,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 668
     },
     {
@@ -23484,7 +23484,7 @@
       ],
       "rotY": 2.98,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 670
     },
     {
@@ -23532,7 +23532,7 @@
       ],
       "rotY": 4.09,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 673
     },
     {
@@ -23548,7 +23548,7 @@
       ],
       "rotY": 4.46,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 674
     },
     {
@@ -23580,7 +23580,7 @@
       ],
       "rotY": 5.2,
       "scale": 1.17,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 676
     },
     {
@@ -23596,7 +23596,7 @@
       ],
       "rotY": 5.57,
       "scale": 1.31,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 677
     },
     {
@@ -23644,7 +23644,7 @@
       ],
       "rotY": 0.4,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 680
     },
     {
@@ -23676,7 +23676,7 @@
       ],
       "rotY": 0.79,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 715
     },
     {
@@ -23692,7 +23692,7 @@
       ],
       "rotY": 1.16,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 716
     },
     {
@@ -23740,7 +23740,7 @@
       ],
       "rotY": 2.27,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 719
     },
     {
@@ -23772,7 +23772,7 @@
       ],
       "rotY": 3.01,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 721
     },
     {
@@ -23820,7 +23820,7 @@
       ],
       "rotY": 4.12,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 724
     },
     {
@@ -23836,7 +23836,7 @@
       ],
       "rotY": 4.49,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-balsam-fir",
       "seed": 725
     },
     {
@@ -23868,7 +23868,7 @@
       ],
       "rotY": 0.82,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 766
     },
     {
@@ -23884,7 +23884,7 @@
       ],
       "rotY": 1.19,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 767
     },
     {
@@ -23932,7 +23932,7 @@
       ],
       "rotY": 2.3,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 770
     },
     {
@@ -23964,7 +23964,7 @@
       ],
       "rotY": 3.04,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 772
     },
     {
@@ -24012,7 +24012,7 @@
       ],
       "rotY": 4.15,
       "scale": 0.75,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 775
     },
     {
@@ -24028,7 +24028,7 @@
       ],
       "rotY": 4.52,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-tamarack",
       "seed": 776
     },
     {
@@ -24060,7 +24060,7 @@
       ],
       "rotY": 0.85,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 817
     },
     {
@@ -24076,7 +24076,7 @@
       ],
       "rotY": 1.22,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-black-spruce",
       "seed": 818
     },
     {
@@ -24124,7 +24124,7 @@
       ],
       "rotY": 0.88,
       "scale": 0.89,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 868
     },
     {
@@ -24140,7 +24140,7 @@
       ],
       "rotY": 1.25,
       "scale": 1.03,
-      "assetType": "leafy",
+      "assetType": "rust-blue-spruce",
       "seed": 869
     },
     {
