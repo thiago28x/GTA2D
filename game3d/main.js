@@ -112,6 +112,8 @@ import { createInteriorTransition } from "./interior-transition.js";
 import { isBarInterior } from "./make-it-rain.js";
 import { MakeItRainHUD } from "./make-it-rain-hud.js";
 import { PickupWorld } from "./pickup-world.js";
+import { pirateGang, PIRATE_CHEST_PREFIX } from "../shared/pirate-authoring.js";
+import { pirateText } from "./pirate-copy.js";
 import { derivePickups, POLICE_SIDEARM_DROP } from "../shared/pickups.js";
 
 import { buildIslandClientLayout, buildIslandStaticLayout } from "../shared/island-layout.js";
@@ -1093,6 +1095,36 @@ if(saleSignSites.length){
 applyOwnedProperties(ownedPropertyIds);
 const worldPickups = derivePickups(buildingAnchors);
 const pickupWorld = new PickupWorld(outdoorEffects, worldPickups, regionMap);
+let pirateView, pirateImport, pirateSnapshot, piratePhase;
+let pirateClaimAt=0;
+function syncPirates(snapshot){
+  pirateSnapshot=snapshot;
+  if(snapshot?.phase!==piratePhase){
+    piratePhase=snapshot?.phase;
+    const line=piratePhase==="warning"?"Pirates spotted. Reach shore, outrun them, or fight back."
+      :piratePhase==="escaped"?"You lost the pirates."
+      :piratePhase==="won"?"Crew down. Slow down to recover the floating loot.":null;
+    if(line)showPickupToast(pirateGang(regionMap.regionId,regionMap.pirates).name+" · "+pirateText(line,GAME_LANGUAGE),4400);
+  }
+  pirateView?.sync(snapshot);
+  if(snapshot&&!pirateView&&!pirateImport){
+    pirateImport=import("./pirate-view.js").then(({PirateView})=>{
+      pirateView=new PirateView(outdoorEffects,regionMap);
+      pirateView.sync(pirateSnapshot);
+    }).catch(error=>console.warn("[pirates] Could not load world view",error)).finally(()=>{pirateImport=null;});
+  }
+}
+function nearPirateLoot(){
+  return !interiorState&&!isCrossingDoor()?pirateView?.nearest(player)??null:null;
+}
+function tryPirateLoot(){
+  const loot=nearPirateLoot();
+  if(!loot)return false;
+  if(performance.now()<pirateClaimAt)return true;
+  pirateClaimAt=performance.now()+400;
+  net.sendPickupClaim(loot.id);
+  return true;
+}
 
 const collectedFlamingos = new Set();
 function updateFlamingoHud() {
@@ -2988,6 +3020,32 @@ const net = new NetClient({
     paintGarage?.receive(msg);
   },
   onPickupResult(msg) {
+    if(msg.pickupType==="pirate_treasure"){
+      if(msg.ok){
+        if(msg.pickupId.startsWith(PIRATE_CHEST_PREFIX))pirateView?.opened(msg.pickupId);
+        if(Number.isFinite(msg.quantity))collectingBag.setItemQuantity(msg.itemId,msg.quantity);
+        if(msg.collection)collectingBag.syncProgress(msg.collection);
+        showPickupToast(msg.alreadyOpened?pirateText("This chest is empty.",GAME_LANGUAGE):"+1 "+collectingItemName(msg.itemId));
+        sfxUiClick("confirm");
+      }else if(msg.code==="BAG_FULL")showPickupToast(bagText("full"));
+      return;
+    }
+    if(msg.pickupType==="pirate_weapon"){
+      if(msg.ok){
+        if(msg.grantedWeapon)grantWeapon(loadout,msg.weaponId);
+        const state=loadout.weapons[msg.weaponId];
+        if(state){
+          if(Number.isFinite(msg.mag))state.mag=msg.mag;
+          if(Number.isFinite(msg.reserve))state.reserve=msg.reserve;
+          updateWeaponHud();
+        }
+        const label=WEAPONS_BY_ID[msg.weaponId]?.name??msg.weaponId;
+        showPickupToast(msg.grantedWeapon?pirateText("Picked up",GAME_LANGUAGE)+" · "+label
+          :`+${msg.amount} ${label} ${pirateText("rounds",GAME_LANGUAGE)}`);
+        sfxUiClick("confirm");
+      }else if(msg.code==="FULL_AMMO")showPickupToast(pirateText("Ammo full",GAME_LANGUAGE));
+      return;
+    }
     if (msg.pickupType === "fruit" || msg.pickupType === "collecting") {
       if (msg.ok) {
         fruitTreeEffects.removePickup(msg.pickupId);
@@ -3248,7 +3306,8 @@ const net = new NetClient({
     beachCollectibles.syncClock(msg.beachTime, receivedAt);
     wildlifeView.syncClock(msg.beachTime, receivedAt);
     // Private interior: street snapshots must not reconcile the local room.
-    if (interiorState || pendingInteriorDoor) return;
+    if (interiorState || pendingInteriorDoor) { if(pirateSnapshot)syncPirates(null);return; }
+    if(msg.pirates||pirateSnapshot)syncPirates(msg.pirates);
     const justExited = interiorTransition.phase === "exit";
     // Consume the street/vehicle updates so parked cars do not lose their one
     // hot frame, but apply the newest exterior pose only at the scene handoff.
@@ -5265,6 +5324,7 @@ function buildCombatTargets(excludeVehicleId = null, range = Infinity) {
   const nearby = (x, z, margin = 0) =>
     Math.abs(x - player.x) <= range + margin && Math.abs(z - player.z) <= range + margin;
   const targets = policeView.units.filter((u) => !u.dead && nearby(u.x, u.z, 3)).map(responderTarget);
+  if(pirateView)targets.push(...pirateView.targets(player.x,player.z,range));
   for (const n of policeView.people) {
     if (!n.dead && !n.armed && !isWildlife(n.presetId) && nearby(n.x, n.z, 1)) targets.push({id:n.id,type:"npc",x:n.x,z:n.z,radius:0.65,ref:n});
   }
@@ -5316,7 +5376,9 @@ function applyCombatHits(hits, blast = false, rpgTarget = null) {
   for (let i = 0; i < hits.length; i++) {
     const hit = hits[i];
     anyHit = true;
-    if (hit.targetType === "police" || hit.targetType === "npc") {
+    if (hit.targetType === "pirateHull") {
+      hitVehicle=true;
+    } else if (hit.targetType === "police" || hit.targetType === "npc" || hit.targetType === "pirateCrew") {
       sfxHitNpc(false);
     } else if (hit.targetType === "vehicle" && hit.ref) {
       hitVehicle = true;
@@ -5338,10 +5400,11 @@ const aimAssist = { preview: null, refreshAt: 0, mobileLock: null, steering: nul
 // touch and desktop still send a single horizontal heading for the shot.
 function projectCombatTarget(target, rect) {
   const vehicle = target.halfW != null;
-  const ground = (target.type === "vehicle" ? target.ref?.group?.position.y : null)
+  const hostileBoat=target.type==="pirateHull"||target.type==="pirateCrew";
+  const ground = (hostileBoat?pirateView?.targetHeight(target.ref):target.type === "vehicle" ? target.ref?.group?.position.y : null)
     ?? surfaceHeight(target.x, target.z, regionMap);
-  const low = vehicle ? 0.10 : 0.06;
-  const high = vehicle ? 1.62 : 1.66;
+  const low = hostileBoat ? (vehicle ? .06 : .70) : vehicle ? .10 : .06;
+  const high = hostileBoat ? (vehicle ? .72 : 1.68) : vehicle ? 1.62 : 1.66;
   const heading = target.heading || 0;
   const sin = Math.sin(heading), cos = Math.cos(heading);
   const width = vehicle ? target.halfW : 0.34;
@@ -5367,7 +5430,7 @@ function projectCombatTarget(target, rect) {
 }
 
 function projectAimLock(target, rect) {
-  if (target.halfW == null) {
+  if (target.halfW == null && target.type!=="pirateCrew") {
     const npc = npcRenderer.entries.get(target.id)?.built;
     const head = npc?.parts.headPivot;
     if (!head || !npc.group.visible) return null;
@@ -6158,6 +6221,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "e" && !e.repeat) {
     if (wildlifeView.fishing) { wildlifeView.fishAtNearest();return; }
     if (tryMissionInteraction()) return;
+    if (tryPirateLoot()) return;
     const foamCar = getFoamVehicle();
     if (foamCar) return requestFoamRepair(foamCar);
     if (getGarageVehicle()) {
@@ -6709,6 +6773,8 @@ function tick(now) {
     playVehicleSound("waveSplash", waveSplash);
   }
   worldVehicles.updateYachtWakes(dt);
+  pirateView?.tick(dt,!interiorState&&world.group.visible,player,waveTime,island.water.waveMask,shootingFx,
+    playWeaponSound,(x,z,strength)=>damageVfx.triggerWaterSplash(x,z,strength),net.netId);
 
   // Road-only effects: interiors share coordinates with the outdoor map.
   if (activeVehicle && !interiorState && skidmarks.group.visible) {
@@ -6813,6 +6879,7 @@ function tick(now) {
     const ambient = !npc && !interiorState && !player.isInVehicle ? nearestAmbientNpc() : null;
     const saleNear = nearbyPropertySaleSign();
     const fruitNear = nearbyCollectingPickup();
+    const pirateLootNear = nearPirateLoot();
     const collectorNear=collectionOutdoorPrompt();
     const fishNear=!homeMenuOpen()&&!interiorState&&!player.isInVehicle&&!player.isSwimming?wildlifeView.nearFishingSpot?.():null;
     const shopNear = !near && !authoredSpot ? nearestShop() : null;
@@ -6890,6 +6957,12 @@ function tick(now) {
       text=isTouchDevice?label:"[E] "+label;
       mobileLabel=label;
       mobileHandler=tryPropertySaleSign;
+    } else if(pirateLootNear){
+      const label=pirateText(pirateLootNear.kind==="chest"?"Open treasure chest":
+        pirateLootNear.kind==="weapon"?"Recover weapon":"Recover floating cache",GAME_LANGUAGE);
+      text=isTouchDevice?label:"E · "+label;
+      mobileLabel=label;
+      mobileHandler=tryPirateLoot;
     } else if(collectorNear){
       text=isTouchDevice?collectorNear.label:`E · ${collectorNear.label}`;mobileLabel=collectorNear.label;
       mobileHandler=tryCollectionOutdoor;

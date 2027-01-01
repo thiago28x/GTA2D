@@ -20,7 +20,7 @@ export function bagSlots(rows) {
   }, 0);
 }
 
-export const isCollectingGrantReason = reason => ["pickup_fruit","pickup_collecting","pickup_storage","pickup_wildlife_photo","pickup_fishing"].includes(reason);
+export const isCollectingGrantReason = reason => ["pickup_fruit","pickup_collecting","pickup_storage","pickup_wildlife_photo","pickup_fishing","pickup_pirate_treasure"].includes(reason);
 // Exact species ownership is permanent; even after selling the print, its
 // canonical receipt prevents the same photograph ever being granted again.
 export function collectingGrantKey(reason,key,playerId,itemId){
@@ -33,6 +33,7 @@ export function collectingGrantAllowed(rows, itemId, deltaQty, reason = "pickup_
     reason==="pickup_storage" ? item.worldSpawn==="storage" :
     reason==="pickup_wildlife_photo" ? item.subtype==="birdPhoto" || itemId.startsWith("birdPhoto-") :
     reason==="pickup_fishing" ? item.subtype==="fish" || itemId.startsWith("fish-") :
+    reason==="pickup_pirate_treasure" ? item.family==="treasure" || itemId==="rarePearl" :
     Boolean(item.worldSpawn && item.model && !item.previewOnly && item.family!=="clothing");
   if(!typeOK)return false;
   // Phone photographs are digital records, not physical backpack stacks.

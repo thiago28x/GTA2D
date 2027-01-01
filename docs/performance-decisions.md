@@ -6,6 +6,10 @@ Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), espec
 
 Printed shirts, 2026-12-31. Tropical torso faces use twice the texel resolution per axis and a shared 12x14 sleeve print per palette. This increases atlas memory for printed shirts. Materials remain cached without extra geometry or per-frame painting. Sleeve reuse checked. Hardware timing and visual review pending.
 
+## Pirate encounters, 2027-01-01
+
+Only enabled zones are checked. Initial room probes run at 0.75-second intervals and water clearance reuses the existing boat navigator or is built on first wet encounter. A room caps active fights at two and craft at three; only nearby encounter/loot/chest rows travel in snapshots. The active client view loads lazily, builds at most one new crew/hull rig per frame, uses one opaque vertex-color batch per hull plus helm/outboards, and reuses existing wave, wake, pose and bounded particle systems. Gunfire adds no transient shader lights. The new actors add small scene cost only around a fight, and are disposed on leaving interest. No graphics defaults change. Focused simulation and authoring tests passed; hardware timings and real GPU delta are unmeasured.
+
 ## Poors exterior polish, 2026-12-31
 
 Fasteners, rust and chipped paint reuse the existing texture canvases. Extra trim, supports and vehicle fittings add static geometry, with small details in existing detail groups where available. No new lights or per-frame work. All 13 catalog presets built with finite transforms and mesh attributes using vendored Three.js and a stub canvas. Appearance, GPU timing and memory cost remain unmeasured.

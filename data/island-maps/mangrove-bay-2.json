@@ -1,4 +1,15 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"mud-cut","x":-111,"z":-84,"radius":60,"chance":0.27,"crew":1,"cooldown":138},
+      {"id":"sawgrass-offing","x":141,"z":60,"radius":62,"chance":0.29,"crew":2,"cooldown":176}
+    ],
+    "chests": [
+      {"id":"muddy-cay","x":-140.955,"z":-42.3,"itemId":"brassCompass","yaw":2.3},
+      {"id":"egret-backwater","x":68.5,"z":94.9,"itemId":"doubloon","yaw":0.45},
+      {"id":"mangrove-hide","x":135.49,"z":33.06,"itemId":"rarePearl","yaw":-1.6}
+    ]
+  },
   "version": 2,
   "regionId": "mangrove-bay-2",
   "name": "Mangrove Bay",

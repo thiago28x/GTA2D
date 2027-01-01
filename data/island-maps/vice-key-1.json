@@ -1,4 +1,17 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"north-cays","x":-164,"z":-103,"radius":67,"chance":0.25,"crew":1,"cooldown":138},
+      {"id":"west-cays","x":-131,"z":122,"radius":60,"chance":0.27,"crew":1,"cooldown":138},
+      {"id":"east-channel","x":304,"z":-48,"radius":67,"chance":0.29,"crew":2,"cooldown":176}
+    ],
+    "chests": [
+      {"id":"lee-cay","x":-263.69,"z":158.78,"itemId":"doubloon","yaw":0.6},
+      {"id":"drift-key","x":-152.7,"z":173.027,"itemId":"rarePearl","yaw":1.85},
+      {"id":"scrub-islet","x":-190.71,"z":-143.38,"itemId":"brassCompass","yaw":3.18},
+      {"id":"lone-sandbar","x":120.53,"z":248.03,"itemId":"pearlPendant","yaw":-0.9}
+    ]
+  },
   "version": 2,
   "regionId": "vice-key-1",
   "name": "Vice Key",

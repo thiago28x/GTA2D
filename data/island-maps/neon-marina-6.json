@@ -1,4 +1,11 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"outer-marina","x":39,"z":-102,"radius":56,"chance":0.24,"crew":1,"cooldown":138},
+      {"id":"neon-channel","x":-65,"z":101,"radius":58,"chance":0.26,"crew":2,"cooldown":176}
+    ],
+    "chests": []
+  },
   "version": 2,
   "regionId": "neon-marina-6",
   "name": "Neon Marina",

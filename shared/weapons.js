@@ -475,7 +475,8 @@ export function chooseArcadeAim({
 }) {
   const ranked = [];
   for (const target of targets) {
-    if (!target || (target.type !== "npc" && target.type !== "police" && target.type !== "vehicle")
+    if (!target || (target.type !== "npc" && target.type !== "police" && target.type !== "vehicle" &&
+        target.type !== "pirateCrew" && target.type !== "pirateHull")
       || target.dead || target.inactive || target.ref?.dead || target.assist === false) continue;
     const dx = target.x - source.x;
     const dz = target.z - source.z;

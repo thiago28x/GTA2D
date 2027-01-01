@@ -14,6 +14,7 @@ import { applyDirectDamage, getDamageSpeedMultiplier } from "./vehicle-damage.js
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 import { WANTED_POINTS } from "./police.js";
 import { isTwoWheeler } from "./vehicle-physics.js";
+import { pirateCombatTargets } from "./pirate-combat.js";
 
 export function responderTarget(u) {
   const shape = u.car ? { halfW: 1, halfD: 2.15, heading: u.heading } : { radius: 0.65 };
@@ -32,6 +33,7 @@ export class Combat {
   targets(p) {
     const { police, vehicles, colliders } = this.room;
     const list = police.units.filter((u) => u.hp > 0).map(responderTarget);
+    if(this.room.pirates?.boats.size)list.push(...pirateCombatTargets(this.room.pirates.boats.values(),p.x,p.z,140));
     // Opt-in PvP: only your active duel opponent is a player target.
     const duelFoe = this.room.interactions?.duelOpponent(p);
     if (duelFoe && !duelFoe.interior && !duelFoe.pendingRespawn) {
@@ -227,6 +229,10 @@ export class Combat {
   apply(p, hits, gunshot = false, blast = false, rpgTarget = null) {
     const damaged = new Set();
     for (const { targetType, ref, damage } of hits) {
+      if(targetType==="pirateCrew"||targetType==="pirateHull"){
+        this.room.pirates?.applyHit(p,ref,targetType,damage);
+        continue;
+      }
       if (targetType === "player") {
         // Duel hit: no wanted level, armor absorbs first.
         if (!ref || ref.pendingRespawn) continue;

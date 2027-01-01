@@ -1,4 +1,13 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"freight-channel","x":-1,"z":181,"radius":68,"chance":0.29,"crew":2,"cooldown":176},
+      {"id":"north-anchorage","x":193,"z":-243,"radius":78,"chance":0.25,"crew":1,"cooldown":138}
+    ],
+    "chests": [
+      {"id":"freight-spoil-bank","x":27,"z":198,"itemId":"goldIngotFragment","yaw":-0.46}
+    ]
+  },
   "version": 2,
   "regionId": "rust-harbor-3",
   "name": "Rust Harbor",

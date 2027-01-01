@@ -1,4 +1,14 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"reef-passage","x":209,"z":-81,"radius":66,"chance":0.28,"crew":2,"cooldown":176},
+      {"id":"south-bank","x":131,"z":208,"radius":72,"chance":0.24,"crew":1,"cooldown":138}
+    ],
+    "chests": [
+      {"id":"lee-reef","x":182.12,"z":59.42,"itemId":"rarePearl","yaw":-1.6},
+      {"id":"outer-coral-key","x":166.36,"z":-90.24,"itemId":"goldIngotFragment","yaw":0.95}
+    ]
+  },
   "version": 2,
   "regionId": "coral-heights-5",
   "name": "Coral Heights",

@@ -1,4 +1,11 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"jade-reach","x":43,"z":-102,"radius":64,"chance":0.27,"crew":1,"cooldown":138},
+      {"id":"emerald-offing","x":-63,"z":111,"radius":59,"chance":0.25,"crew":2,"cooldown":176}
+    ],
+    "chests": []
+  },
   "version": 2,
   "regionId": "emerald-keys-9",
   "name": "Emerald Keys",

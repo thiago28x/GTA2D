@@ -1,0 +1,19 @@
+# Pirate encounters and island treasure
+Modern pirate gangs are local to each region, from Vice Key's Bilge Rats to Miami Core's Channel Kings. Reinforced runabouts, rigid inflatables, and motor skiffs use game-native geometry and seated adult crew animation. These are hostile crews, not ambient boat traffic. Pirate hulls cannot be boarded.
+
+## At sea
+- A short dwell in the navigable part of a marked zone makes a player eligible for a random encounter. There is no spawn at the edge of the map, on land, or right beside a player. A crew comes in from open water, announces itself, and waits 5.5 seconds before shooting.
+- A patrol has one or two boats. They turn away before crowding the player, follow only in navigable water, and break off near dry land, far outside their zone, or after 35 seconds of pursuit. Shore, piers and buildings obstruct their routes and shots. Zone and player cooldowns prevent repeat ambushes. Some fast boats can outrun them outright.
+- Incoming hits share one rate limit and one damage budget for the whole encounter. Pirates cannot finish a swimmer or sink a player boat themselves, but can damage a healthy boat enough to make it slower. Swimming remains an escape, not a requirement to fight unarmed.
+- Existing drive-by weapons or shots from shore can defeat the crew or disable the hull. Hostile targets do not count as civilians. A defeated pirate drops its weapon, occasionally with a separate treasure case. The player who delivered the finishing blow can recover the floating loot with **E / Action** while swimming or from a boat slowed to a crawl. An already-owned weapon gives a limited amount of ammunition; new weapons persist in online inventory. An unclaimed drop expires after 78 seconds.
+- A hidden dry-land chest opens with **E / Action**. The contents go to the Bag only if there's room. Once claimed, that chest stays empty for that online character, including across reconnects. Solo retains the game's existing session-only economy. An idempotent receipt protects claims from repeat grants.
+- All ten published map records have named crews and default zones. Existing islets on the first five maps received hidden chests. The other maps still support manual chest placement and don't gain new land as a side effect.
+
+## Map Editor
+Go to **Population → Pirates**. For the region, edit the gang name, color and lead weapon, or disable all patrols without losing placements.
+- **Add water zone:** choose a clear patch of open water. Select the visible center marker or list row to adjust radius, probability per roll, cooldown, hull and number of boats. Disable or move a zone to preserve its ID.
+- **Add hidden chest:** choose dry ground clear of props, then select treasure and rotation. An existing placement can be moved, toggled, or removed. Moving keeps the stable claim ID; a new chest is a new discovery.
+- Edits use the map's usual save, undo and redo. Invalid post-edit coast placements stay authorable but won't activate in the game until fixed. A zone outline shows the configured radius, not a guarantee that the entire circle is navigable.
+
+## Verification
+`bun test server/test/pirates.test.js` checks actual map authoring round-trips and navigable placements, a warned pursuit with damage caps and retreat, and standard combat with exclusive loot, weapon persistence and one-claim chests. The encounter simulation is shared between online and Solo. In isolated local Chromium, the real Solo scene spawned a runabout and a rigid inflatable, then the crew fired and damaged the player boat. The in-game chase view and open chest were inspected; using E on the actual hidden chest granted a Gold Doubloon. The Population tab loaded the authored settings. No live multiplayer playthrough, hardware benchmark or production deployment.

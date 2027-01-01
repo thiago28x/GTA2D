@@ -2254,10 +2254,12 @@ PRESETS.pay_n_spray = {
 
 // Compatibility for existing map placements, not a revival of the retired
 // models: preset lookups resolve, but catalogs/random generation never list them.
-export const LEGACY_PLACED_BUILDING_IDS = Object.freeze(["mansion_mediterranean", "mansion_colonial", "mansion_mega"]);
+export const LEGACY_PLACED_BUILDING_IDS = Object.freeze(["mansion_mediterranean", "mansion_colonial", "mansion_spanish", "mansion_modern", "mansion_mega"]);
 for(const [key,label,variant,seed] of [
   ["mansion_mediterranean","Mediterranean Mansion","mediterranean",1001],
   ["mansion_colonial","Colonial Mansion","colonial",1002],
+  ["mansion_spanish","Spanish Revival Mansion","spanish",1003],
+  ["mansion_modern","Modern Mansion","modern",1004],
   ["mansion_mega","Mega Palace Mansion","mega",1005],
 ]){
   Object.defineProperty(PRESETS,key,{value:Object.freeze({

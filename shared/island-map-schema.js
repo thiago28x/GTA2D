@@ -4,6 +4,7 @@ import { requestRegionMap } from "./region-map-request.js";
 import { validTreeFruit } from "./fruit-tree-config.js";
 import { mapAssetCategory } from "./map-asset-catalog.js";
 import { normalizePopulation, validPopulation } from "./population-authoring.js";
+import { normalizePirates, validPirates } from "./pirate-authoring.js";
 import { pedestrianSettings } from "./pedestrian-settings.js";
 import { trafficSettings } from "./traffic-settings.js";
 import { normalizeAccent, normalizeShopSignText, PROP_NAMES } from "../buildings3d/building-options.js";
@@ -504,6 +505,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
   const zones = normalizeZones(raw.zones);
   const ground = normalizeGround(raw.ground);
   const population = normalizePopulation(raw.population);
+  const pirates = normalizePirates(raw.pirates);
   return {
     version: MAP_SCHEMA_VERSION,
     regionId: base.regionId,
@@ -517,6 +519,7 @@ export function normalizeIslandMap(raw, fallbackRegionId = DEFAULT_REGION_ID) {
     ...(ground ? { ground } : {}),
     objects,
     ...(population ? { population } : {}),
+    ...(pirates ? { pirates } : {}),
     ...(raw.pedestrians ? { pedestrians: pedestrianSettings(raw.pedestrians, roads.paths) } : {}),
     ...(raw.traffic ? { traffic: trafficSettings(raw.traffic, roads.paths) } : {}),
     ...(normalizeFurniture(raw.furniture) ? { furniture: normalizeFurniture(raw.furniture) } : {}),
@@ -607,6 +610,7 @@ export function validateIslandMap(raw, expectedRegionId = null) {
   }
 
   if (raw.population !== undefined && !validPopulation(raw.population)) errors.push("Invalid authored population: check presets, schedules, coordinates and limits.");
+  if (raw.pirates !== undefined && !validPirates(raw.pirates)) errors.push("Invalid pirate population: check zone and chest IDs, coordinates, settings and limits.");
 
   if (raw.terrain !== undefined) {
     if (!raw.terrain || typeof raw.terrain !== "object" || Array.isArray(raw.terrain)) {

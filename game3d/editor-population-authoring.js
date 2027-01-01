@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { EditorPirates } from "./editor-pirates.js";
 import { POPULATION_CELL, MAX_POPULATION_ANCHORS, MAX_POPULATION_CELLS, MAX_AUTHORED_PEOPLE, MAX_WILDLIFE,
   POPULATION_PRESETS, POPULATION_MIXES, WILDLIFE, emptyPopulation, populationName,
   paintPopulation, populationCellCenter, isWildlife } from "../shared/population-authoring.js";
@@ -9,11 +10,13 @@ const deg=r=>Math.round(((r*180/Math.PI)%360+360)%360);
 const copy=v=>structuredClone(v??emptyPopulation());
 
 export class EditorPopulationAuthoring{
-  constructor(scene,{read,write,commit,heightMap,redraw,status,validateActor,actorPosition,previewActor,screenPoint,setCursor}){
+  constructor(scene,{read,write,commit,heightMap,redraw,status,validateActor,actorPosition,previewActor,screenPoint,setCursor,readPirates,writePirates,pirateLayout}){
     Object.assign(this,{read,write,commit,heightMap,redraw,status,validateActor,actorPosition,previewActor,screenPoint,setCursor});
     this.group=new THREE.Group();this.group.name="Population authoring";scene.add(this.group);this.group.visible=false;
     this.active=false;this.tab="place";this.action="select";this.selected=null;this.stroke=null;this.dragActor=null;
     this.overlayFrame=0;this.seq=0;
+    this.pirates=new EditorPirates(scene,{read:readPirates,write:writePirates,commit,heightMap,
+      layout:pirateLayout,redraw,status,setCursor});
     this.resizeObserver=new ResizeObserver(()=>this.layout());
     this.resizeObserver.observe($("topbar"));
     const preset=$("popPreset");
@@ -55,18 +58,25 @@ export class EditorPopulationAuthoring{
   layer(){return isWildlife(this.style().preset)?"wildlife":"humans";}
   setActive(active){
     if(this.active===active)return;
-    this.cancelDrag();this.finish();this.active=active;this.group.visible=active;
+    this.cancelDrag();this.finish();this.active=active;this.group.visible=active&&this.tab!=="pirates";
+    this.pirates.setActive(active&&this.tab==="pirates");
     if(active){this.refresh();this.layout();this.queueOverlay();}
     else{this.action="select";this.selected=null;this.cursor=null;this.setCursor?.("");this.clearOverlay();}
   }
-  reset(){this.cancelDrag();this.stroke=null;this.selected=null;this.action=this.tab==="paint"?"paint":"select";if(this.active){this.refresh();this.queueOverlay();}}
+  reset(){this.pirates.reset();this.cancelDrag();this.stroke=null;this.selected=null;this.action=this.tab==="paint"?"paint":"select";if(this.active){this.refresh();this.queueOverlay();}}
   setTab(tab){
     this.cancelDrag();this.finish();this.tab=tab;this.selected=null;this.cursor=null;
     this.action=tab==="paint"?"paint":"select";
     for(const b of document.querySelectorAll("[data-pop-tab]")){
       const yes=b.dataset.popTab===tab;b.classList.toggle("active",yes);b.setAttribute("aria-pressed",String(yes));
     }
-    $("popStyleFields").hidden=false;
+    const pirates=tab==="pirates";
+    $("popStyleFields").hidden=pirates;
+    $("popPirateControls").hidden=!pirates;
+    $("popBudget").hidden=pirates;
+    document.querySelector("#pedPanel .population-preview").hidden=pirates;
+    this.group.visible=this.active&&!pirates;
+    this.pirates.setActive(this.active&&pirates);
     $("popPlaceControls").hidden=tab!=="place";
     $("popPaintControls").hidden=tab!=="paint";
     $("popHeadingField").hidden=tab!=="place";
@@ -81,6 +91,7 @@ export class EditorPopulationAuthoring{
     this.style();this.refresh();this.queueOverlay();
   }
   refresh(){
+    if(this.tab==="pirates"){this.pirates.refresh();return;}
     const data=this.read()??emptyPopulation();
     let people=0,animals=0;for(const a of data.anchors)isWildlife(a.preset)?animals++:people++;
     for(const c of Object.values(data.humans))people+=c.count;
@@ -149,6 +160,7 @@ export class EditorPopulationAuthoring{
     return true;
   }
   deleteSelected(){
+    if(this.tab==="pirates")return this.pirates.delete();
     if(!this.selected)return false;
     this.cancelDrag();
     const data=copy(this.read());data.anchors=data.anchors.filter(a=>a.id!==this.selected);
@@ -156,6 +168,7 @@ export class EditorPopulationAuthoring{
     return true;
   }
   escape(){
+    if(this.tab==="pirates")return this.pirates.escape();
     if(this.cancelDrag())return true;
     if(this.tab==="place"&&(this.selected||this.action!=="select")){this.select(null);return true;}
     return false;
@@ -175,6 +188,7 @@ export class EditorPopulationAuthoring{
   }
   down(e,p){
     if(!this.active||!p)return false;
+    if(this.tab==="pirates")return this.pirates.down(p);
     if(this.tab==="place"||(this.tab==="paint"&&e.altKey)){
       const hit=this.hit(e,p);
       if(hit&&!(this.action==="move"&&hit.anchor.id!==this.selected)){
@@ -199,6 +213,7 @@ export class EditorPopulationAuthoring{
   }
   move(e,p){
     if(!this.active||!p)return false;
+    if(this.tab==="pirates")return this.pirates.move();
     const drag=this.dragActor;
     if(drag){
       if(drag.pointerId!==e.pointerId)return false;
@@ -241,8 +256,8 @@ export class EditorPopulationAuthoring{
   }
   leave(){this.cursor=null;if(!this.dragActor)this.setCursor?.("");this.queueOverlay();}
   queueOverlay(){
-    if(!this.active||this.overlayFrame)return;
-    this.overlayFrame=requestAnimationFrame(()=>{this.overlayFrame=0;if(this.active)this.buildOverlay();});
+    if(!this.active||this.tab==="pirates"||this.overlayFrame)return;
+    this.overlayFrame=requestAnimationFrame(()=>{this.overlayFrame=0;if(this.active&&this.tab!=="pirates")this.buildOverlay();});
   }
   clearOverlay(){
     for(const m of [...this.group.children]){m.removeFromParent();m.geometry.dispose();m.material.dispose();}

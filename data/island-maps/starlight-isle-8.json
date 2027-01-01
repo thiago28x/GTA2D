@@ -1,4 +1,11 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"starlight-passage","x":36,"z":-106,"radius":60,"chance":0.26,"crew":2,"cooldown":176},
+      {"id":"south-offing","x":-67,"z":108,"radius":65,"chance":0.25,"crew":1,"cooldown":138}
+    ],
+    "chests": []
+  },
   "version": 2,
   "regionId": "starlight-isle-8",
   "name": "Starlight Isle",

@@ -249,7 +249,7 @@
 <section id="pedPanel" class="panel" hidden aria-label="Population authoring" data-tone="population">
   <header><div><strong>Population</strong><output id="popCounts"></output></div><button id="pedClose" aria-label="Close population">×</button></header>
   <div class="pop-tabs" aria-label="Population tools">
-    <button data-pop-tab="place" data-icon="cube">Place</button><button data-pop-tab="paint" data-icon="squares-four">Paint</button>
+    <button data-pop-tab="place" data-icon="cube">Place</button><button data-pop-tab="paint" data-icon="squares-four">Paint</button><button data-pop-tab="pirates">Pirates</button>
   </div>
   <div class="pop-card" id="popStyleFields" hidden>
     <h3>Actor type</h3>
@@ -273,6 +273,7 @@
     <button id="popErase">Erase brush</button>
     <p class="note">Drag on the map. Shift erases the current layer. Alt+drag a placed actor to move it. 0 people blocks automatic spawns; wildlife never replaces people.</p>
   </div>
+  <div class="pop-card" id="popPirateControls" hidden></div>
   <p class="note" id="popBudget"></p>
   <div class="pop-card population-preview">
     <h3>Live preview</h3>
@@ -1337,6 +1338,7 @@ let groundSettings, siteGround, derivedGround;
 let currentStoryAnchors = {};
 let currentPedestrians;
 let currentPopulation;
+let currentPirates;
 let currentTraffic;
 const pedPreview = new EditorPedestrians(view.scene, serializeState, settings => {
   currentPedestrians = settings;
@@ -1345,6 +1347,8 @@ const pedPreview = new EditorPedestrians(view.scene, serializeState, settings =>
 addEventListener("pagehide", e=>{if(!e.persisted)pedPreview.models.dispose();});
 const populationEditor = new EditorPopulationAuthoring(view.scene,{
   read:()=>currentPopulation,write:data=>{currentPopulation=data;},
+  readPirates:()=>currentPirates,writePirates:data=>{currentPirates=data;},
+  pirateLayout:()=>{const map=serializeState();return {map,...buildIslandStaticLayout({map})};},
   commit:()=>pushHistory({refreshGround:false}),heightMap:editorHeightMap,
   redraw:()=>requestEditorDraw(),status:setStatus,
   actorPosition:id=>pedPreview.actorPosition(id),
@@ -1893,6 +1897,7 @@ function serializeState() {
       storyAnchors: currentStoryAnchors,
       pedestrians: currentPedestrians,
       population: currentPopulation,
+      pirates: currentPirates,
       traffic: currentTraffic,
       ...(currentFurniture ? { furniture: currentFurniture } : {}),
       ground: groundSettings,
@@ -1928,6 +1933,7 @@ function applyState(state, changes = null, { forceRebuild = false } = {}) {
   currentStoryAnchors = normalized.storyAnchors || {};
   currentPedestrians = normalized.pedestrians;
   currentPopulation = normalized.population;
+  currentPirates = normalized.pirates;
   populationEditor.reset();
   currentTraffic = normalized.traffic;
   pedPreview.invalidate();

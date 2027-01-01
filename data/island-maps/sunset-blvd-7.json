@@ -1,4 +1,11 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"north-swell","x":57,"z":-113,"radius":67,"chance":0.26,"crew":2,"cooldown":176},
+      {"id":"sunset-reach","x":-60,"z":109,"radius":64,"chance":0.24,"crew":1,"cooldown":138}
+    ],
+    "chests": []
+  },
   "version": 2,
   "regionId": "sunset-blvd-7",
   "name": "Sunset Blvd",

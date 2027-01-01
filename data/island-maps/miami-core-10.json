@@ -1,4 +1,11 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"outer-freight","x":-15,"z":-141,"radius":76,"chance":0.28,"crew":2,"cooldown":176},
+      {"id":"south-channel","x":49,"z":99,"radius":67,"chance":0.25,"crew":1,"cooldown":138}
+    ],
+    "chests": []
+  },
   "version": 2,
   "regionId": "miami-core-10",
   "name": "Miami Core",

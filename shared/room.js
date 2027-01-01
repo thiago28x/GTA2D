@@ -14,6 +14,8 @@ import { createTravisCarRuntime } from "./travis-car-runtime.js";
 import { createRoomTaxiDepot } from "./room-taxi-depot.js";
 import { createRoomMissionEscort } from "./room-mission-escort.js";
 import { createRoomDockside } from "./room-dockside.js";
+import { RoomPirates } from "./room-pirates.js";
+import { PIRATE_CHEST_PREFIX } from "./pirate-authoring.js";
 import { missionCurbsideLocked } from "./missions.js";
 import { Police, WANTED_POINTS, newCase } from "./police.js";
 import { DOCKSIDE_MISSION } from "./dockside-playtest.js";
@@ -233,6 +235,7 @@ export class GameRoom {
     this.nextPlayerNetId = 1;
     this.grid = new SpatialGrid(NET_DEFAULTS.CELL_SIZE);
     this.police = new Police(this);
+    this.pirates = new RoomPirates(this,{parkedVehicles});
     const wildlifeHabitats=wildlifeFindHabitats(this.map,this.colliders);
     const lawn=flamingoYardHabitats(this.map,this.colliders,this.buildingAnchors);
     this.flamingoYardCount=lawn.length;
@@ -391,11 +394,12 @@ export class GameRoom {
       return invalidFriendJoin();
     }
     if (!stillJoining()) return cancelledJoin();
-    const [inventory,collectedFlags,collectionStorageFlags,collectionProgress] = await joinTasks([
+    const [inventory,collectedFlags,collectionStorageFlags,collectionProgress,pirateOpened] = await joinTasks([
       ()=>this.store.getInventory?.(saved.id),
       ()=>this.store.getPlayerFlags?.(saved.id,"collectible:") ?? [],
       ()=>this.store.getPlayerFlags?.(saved.id,"collection-storage:") ?? [],
       ()=>this.store.getCollectionProgress?.(saved.id) ?? null,
+      ()=>this.pirates.chests.size ? this.store.getPlayerFlags?.(saved.id,PIRATE_CHEST_PREFIX + this.regionId + ":") ?? [] : [],
     ]);
     if (!stillJoining()) return cancelledJoin();
 
@@ -453,6 +457,7 @@ export class GameRoom {
       armor: 0,
       collected: new Set(collectedFlags),
       collectionStorageClaims:new Set(collectionStorageFlags),
+      pirateOpened:new Set(pirateOpened),
       x: start.x,
       z: start.z,
       elevY: 0,
@@ -1636,6 +1641,7 @@ export class GameRoom {
     this.vehicles.step(clampedDt, this.tickCount, this.players);
 
     this.combat.step(clampedDt);
+    this.pirates.step(clampedDt);
     if (this.beachFinds.advance(this.combat.time, this.players.values())) {
       const payload = encodeMessage({ type: S2C.PLAYER_EVENT, event: "beach_collectibles", items: this.beachFinds.snapshot(), beachTime: Math.round(this.combat.time) });
       for (const player of this.players.values()) { try { player.sendFn(payload); } catch {} }
@@ -1737,6 +1743,7 @@ export class GameRoom {
       snapshot: {
         type: S2C.SNAPSHOT,
         police: this.police.snapshot(self, frame?.police),
+        pirates: this.pirates.snapshot(self),
         crime: self.crime ? crimeSnapshot(self.crime) : undefined,
         tick: this.tickCount,
         serverTime: Date.now(),

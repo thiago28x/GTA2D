@@ -1,4 +1,5 @@
 import { handleCollectingClaim } from "./room-collecting-pickups.js";
+import { isPiratePickup } from "./pirate-authoring.js";
 import { PLAYER_MODE, S2C, encodeMessage } from "./protocol.js";
 import { grantWeapon, playerLoadout, WEAPONS_BY_ID } from "./weapons.js";
 import { PICKUP_CLAIM_RADIUS, PICKUP_CLAIM_TOLERANCE, PICKUP_TYPES, POLICE_SIDEARM_DROP } from "./pickups.js";
@@ -11,6 +12,7 @@ import { PICKUP_CLAIM_RADIUS, PICKUP_CLAIM_TOLERANCE, PICKUP_TYPES, POLICE_SIDEA
 export async function handlePickupClaim(room, playerId, pickupId) {
   const player = room.players.get(playerId);
   const id = typeof pickupId === "string" ? pickupId : "";
+  if(isPiratePickup(id))return room.pirates?.claim(player,id)??{ok:false,code:"UNAVAILABLE"};
   if (id.startsWith("fruit:") || id.startsWith("beach:") || id.startsWith("wildfind:")) return handleCollectingClaim(room, player, id);
   if (id.startsWith("collectible:")) {
     return handleCollectibleClaim(room, player, id);

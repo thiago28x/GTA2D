@@ -1,4 +1,14 @@
 {
+  "pirates": {
+    "zones": [
+      {"id":"wreckers-reach","x":-116,"z":-12,"radius":70,"chance":0.28,"crew":1,"cooldown":138},
+      {"id":"dune-offing","x":109,"z":81,"radius":72,"chance":0.26,"crew":2,"cooldown":176}
+    ],
+    "chests": [
+      {"id":"dune-pocket","x":-94.16,"z":-62.2,"itemId":"pearlPendant","yaw":-1.7},
+      {"id":"boardwalk-end","x":-97.82,"z":72.52,"itemId":"doubloon","yaw":0.66}
+    ]
+  },
   "version": 2,
   "regionId": "pelican-strip-4",
   "name": "Pelican Strip",

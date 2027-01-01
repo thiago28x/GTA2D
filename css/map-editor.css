@@ -361,6 +361,7 @@
 #pedPanel .pop-tabs button.active, #pedPanel button.active { border-color:#8fdfbb;color:#9df2c7;background:#21443b; }
 #pedPanel .pop-card { display:flex; flex-direction:column; gap:8px; background:#101c25; padding:10px; border:1px solid #334752; border-radius:8px; }
 #pedPanel .pop-card[hidden] { display:none; }
+#popPirateControls input[type="checkbox"] { accent-color:#7bd9a3; }
 #pedPanel h3 { margin:0; color:#dce9e3; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
 #pedPanel .pop-card select { flex:1; width: 100%; }
 #pedPanel .pop-card label select { width: 54%; flex:0 1 54%; }
