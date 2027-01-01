@@ -421,3 +421,7 @@ Built 1,003 placements through the editor factory with stub canvas textures and 
 ## Tree harvest feedback
 
 The client resolves wild hosts once during world setup. Up to six additional trees stay outside static foliage batches so their original roots can shake. Fruit drops sample the landing height once and reuse the existing mesh and leaf pool limits. Depleted wild hives skip pose and glint updates once the fall ends. Three focused behavior tests passed. Startup cost and hardware frame timings remain unmeasured.
+
+## Fruit glimmers
+
+Nearby loaded crops share one instanced star batch using the pickup glint geometry and material. Refresh candidates after 4 m of travel and upload only active pulses within 20 m. Empty crops and hidden exteriors skip pulses. Depletion, refill and distance checks passed. Hardware timings unmeasured.

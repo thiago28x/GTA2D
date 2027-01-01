@@ -153,3 +153,32 @@ test("tree release shakes a frozen root and settles at the authorized pickup on 
   expect(root.matrixWorldAutoUpdate).toBe(false);
   fx.dispose();
 });
+
+test("fruit shine follows a remaining fruit, stops on depletion and returns on refill", async () => {
+  const { createFruitTreeEffects } = await import("../../game3d/fruit-tree-effects.js");
+  const scene = new THREE.Scene(), root = new THREE.Group(), camera = new THREE.PerspectiveCamera();
+  const player = {x:0,z:3};
+  let time = 0;
+  const fx = createFruitTreeEffects(scene,[{id:"tree",fruit:"freshCoconut",root}],{now:()=>time});
+  const visibleStars = () => {
+    fx.update(.016,true,player,camera);
+    let count = 0;
+    scene.traverseVisible(obj => {
+      if (obj.isInstancedMesh && obj.material.transparent) count += obj.count;
+    });
+    return count;
+  };
+  const hasPulse = () => {
+    for (let i=0;i<30;i++,time+=100) if (visibleStars()) return true;
+    return false;
+  };
+  fx.applyCrop({treeId:"tree",remaining:1});
+  expect(hasPulse()).toBe(true);
+  fx.applyCrop({treeId:"tree",remaining:0,refillMs:5000});
+  expect(hasPulse()).toBe(false);
+  time += 5000;
+  expect(hasPulse()).toBe(true);
+  player.z = 100;
+  expect(hasPulse()).toBe(false);
+  fx.dispose();
+});

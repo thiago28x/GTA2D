@@ -12,6 +12,13 @@ export function createPickupGlints() {
   geo.setIndex(Array.from({length:8},(_,i)=>[0,i+1,(i+1)%8+1]).flat());
   const mat = new THREE.MeshBasicMaterial({color:"#fff0b1",transparent:true,opacity:.78,depthWrite:false,side:THREE.DoubleSide});
   return {
+    createBatch(capacity) {
+      const batch = new THREE.InstancedMesh(geo, mat, capacity);
+      batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      batch.frustumCulled = false; // Only nearby, pulsing instances are submitted.
+      batch.visible = false;
+      return batch;
+    },
     attach(parent, y) {
       const holder = new THREE.Group();
       holder.position.set(.035,y,.04);

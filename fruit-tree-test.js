@@ -105,7 +105,7 @@ function frame(ms){
   const phase=Math.min(1,Math.max(0,(now-swing)/swingDuration()));
   npc.setPose("idle",now,{weapon:{holdStyle:tool==="fists"?"unarmed":tool,aimActive:true,swingPhase:phase<1?phase:0,swingAlt:1}});
   if(swing>=0&&phase>=.39&&!struck){struck=true;strike(now);}
-  effects.update(dt);
+  effects.update(dt, true, camera.position, camera);
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }

@@ -7114,7 +7114,7 @@ function tick(now) {
   });
 
   updateSfx(dt, activeInput, waveTime, waveSplash);
-  fruitTreeEffects.update(dt, !interiorState && world.group.visible, player);
+  fruitTreeEffects.update(dt, !interiorState && world.group.visible, player, renderer.camera);
   beachCollectibles.update(player, !interiorState && world.group.visible);
   collectorView.update(player,!interiorState&&world.group.visible);
   collectionStorageView.update(player,performance.now(),Boolean(interiorState?.cast));

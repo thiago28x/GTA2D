@@ -82,6 +82,63 @@ export function createFruitTreeEffects(scene, trees, {
     group.add(mesh);
   }
 
+  const shine = rows.size ? pickupGlints.createBatch(rows.size) : null;
+  if (shine) group.add(shine);
+  const nearby = [];
+  let centerX = Infinity, centerZ = Infinity;
+  const towardsCamera = new THREE.Vector3();
+  const size = new THREE.Vector3();
+
+  function updateShine(player, camera) {
+    if (!shine) return;
+    shine.visible = false;
+    if (!player || !camera) return;
+    // Keep a four-metre margin so movement rarely needs a new candidate list.
+    if ((centerX-player.x)**2 + (centerZ-player.z)**2 >= 16) {
+      centerX = player.x;
+      centerZ = player.z;
+      nearby.length = 0;
+      for (const row of rows.values()) {
+        const { x, z } = row.root.position;
+        if ((x-centerX)**2 + (z-centerZ)**2 <= 24**2) nearby.push(row);
+      }
+    }
+    const time = now();
+    shine.count = 0;
+    towardsCamera.set(0, 0, 1).applyQuaternion(camera.quaternion);
+    for (const row of nearby) {
+      if (!row.remaining || !row.root.visible) continue;
+      const { x, z } = row.root.position;
+      const d2 = (x-player.x)**2 + (z-player.z)**2;
+      if (d2 > 20**2) continue;
+      const phase = (time + Math.abs(x*311 + z*197)) % 1900;
+      if (phase >= 760) continue;
+      // Pick the camera-facing fruit from the live crop matrices, including sway.
+      let best = -Infinity;
+      const matrices = row.bucket.mesh.instanceMatrix.array;
+      for (let i = 0; i < row.remaining; i++) {
+        const offset = (row.offset + i)*16 + 12;
+        const depth = matrices[offset]*towardsCamera.x + matrices[offset+1]*towardsCamera.y +
+          matrices[offset+2]*towardsCamera.z;
+        if (depth > best) {
+          best = depth;
+          worldPoint.fromArray(matrices, offset);
+        }
+      }
+      worldPoint.addScaledVector(towardsCamera, DROP_RADIUS + .02);
+      worldPoint.y += .06;
+      size.setScalar((3.8 + .08*Math.sqrt(d2)) * Math.sin(Math.PI*phase/760));
+      instanceMatrix.compose(worldPoint, camera.quaternion, size);
+      shine.setMatrixAt(shine.count++, instanceMatrix);
+    }
+    if (shine.count) {
+      shine.visible = true;
+      shine.instanceMatrix.clearUpdateRanges();
+      shine.instanceMatrix.addUpdateRange(0, shine.count * 16);
+      shine.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function setRemaining(row, remaining) {
     if (row.remaining === remaining) return;
     row.remaining = remaining;
@@ -350,7 +407,7 @@ export function createFruitTreeEffects(scene, trees, {
     }
   }
 
-  function update(delta, visible = true, player = null) {
+  function update(delta, visible = true, player = null, camera = null) {
     if (disposed) return;
     group.visible = visible;
     if (!visible) {
@@ -360,6 +417,7 @@ export function createFruitTreeEffects(scene, trees, {
       return;
     }
     if (refills.size) refillCrops(now());
+    updateShine(player, camera);
     if (!shakes.size && !drops.length && !leaves.length) return;
     const dt = Math.max(0, Math.min(0.05, delta));
     animateShakes(dt);
@@ -377,6 +435,7 @@ export function createFruitTreeEffects(scene, trees, {
       material.dispose();
     }
     dropShape.dispose();
+    shine?.dispose();
     pickupGlints.dispose();
     leafShape.dispose();
     leafMaterial.dispose();
