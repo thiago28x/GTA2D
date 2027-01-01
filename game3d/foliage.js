@@ -1,18 +1,21 @@
 import * as THREE from "three";
+import { canopyGrain, canopyUVs } from "./canopy-grain.js";
 import { createPixelMaterial } from "../buildings3d/textures.js";
 
 // Shared geometries/materials so dozens of clusters & hundreds of tufts render at 60fps
 let shared = null;
 function getShared() {
   if (shared) return shared;
+  const crown = color => createPixelMaterial(color, {map:canopyGrain()});
   shared = {
     trunkMat: createPixelMaterial("#8f613b"),
     palmTrunkMat: createPixelMaterial("#a3754c"),
-    leafGreen: createPixelMaterial("#5eb844"),
-    leafLime: createPixelMaterial("#79cc49"),
-    leafDark: createPixelMaterial("#429138"),
-    leafRed: createPixelMaterial("#e65038"),
-    leafRedDark: createPixelMaterial("#b83928"),
+    leafGreen: crown("#5eb844"),
+    leafLime: crown("#79cc49"),
+    leafDark: crown("#429138"),
+    leafRed: crown("#e65038"),
+    leafRedDark: crown("#b83928"),
+    leafDeep: crown("#43802a"),
     palmLeaf: createPixelMaterial("#6ec746"),
     palmLeafDark: createPixelMaterial("#4ca338"),
     tuftGreen: createPixelMaterial("#5aa636"),
@@ -22,9 +25,9 @@ function getShared() {
     flowerYellow: createPixelMaterial("#f5cb4c"),
     trunkGeo: new THREE.CylinderGeometry(0.18, 0.28, 2.0, 6),
     palmSegGeo: new THREE.CylinderGeometry(0.14, 0.19, 1.4, 6),
-    canopyBigGeo: new THREE.DodecahedronGeometry(1.45, 0),
-    canopyMidGeo: new THREE.DodecahedronGeometry(1.05, 0),
-    canopySmallGeo: new THREE.DodecahedronGeometry(0.75, 0),
+    canopyBigGeo: canopyUVs(new THREE.DodecahedronGeometry(1.45, 0)),
+    canopyMidGeo: canopyUVs(new THREE.DodecahedronGeometry(1.05, 0)),
+    canopySmallGeo: canopyUVs(new THREE.DodecahedronGeometry(0.75, 0)),
     frondGeo: new THREE.BoxGeometry(0.46, 0.12, 1.85),
     bushGeo: new THREE.DodecahedronGeometry(0.42, 0),
     hedgeGeo: new THREE.BoxGeometry(1.0, 0.56, 0.48),
@@ -117,7 +120,9 @@ export function createLeafyTree(variant = "green", scale = 1.0) {
   c4.position.set(0.15, 3.25, -0.3);
   c4.castShadow = true;
   group.add(c4);
-  group.userData.fruitAnchor = { center: [0, 1.94, 0], radius: 0.95 };
+  // Place the stems on the undersides of the two low crown lobes.
+  group.userData.fruitPoints = [[1.26,1.5,.45],[.68,1.48,1],[.8,1.48,-.1],
+    [-1.24,1.53,-.4],[-.62,1.53,-.95],[-.78,1.53,.16]];
 
   group.scale.setScalar(scale);
   return group;
@@ -331,10 +336,11 @@ let harborPlants;
 export function createHarborPlant(type, seed) {
   if(!harborPlants){
     const mat=colors=>colors.map(color=>createPixelMaterial(color));
+    const crowns=colors=>colors.map(color=>createPixelMaterial(color,{map:canopyGrain()}));
     harborPlants={
       wood:mat(["#5e5547","#6c5c4a"]),
-      oak:mat(["#65784e","#829361","#4e654a","#778757"]),
-      yellow:mat(["#a89b58","#b2a467","#7e804a","#8c8550"]),
+      oak:crowns(["#65784e","#829361","#4e654a","#778757"]),
+      yellow:crowns(["#a89b58","#b2a467","#7e804a","#8c8550"]),
       birch:mat(["#a9a28a","#c1b398"]),
       hedge:mat(["#647344","#7e8851","#586541","#899453"]),
       weed:mat(["#9b9263","#7f8155","#a39773","#627047"]),
@@ -427,7 +433,7 @@ export function createMangroveTree(seed=1) {
   const g=new THREE.Group(), s=getShared();
   let q=seed>>>0;
   const r=()=>((q=(Math.imul(q,1664525)+1013904223)>>>0)/4294967296);
-  const up=new THREE.Vector3(0,1,0), shades=[s.leafGreen,s.leafDark,s.leafDark,s.tuftDark];
+  const up=new THREE.Vector3(0,1,0), shades=[s.leafGreen,s.leafDark,s.leafDark,s.leafDeep];
   function limb(a,b,width){
     const v=new THREE.Vector3(...a),w=new THREE.Vector3(...b),delta=w.clone().sub(v);
     const o=new THREE.Mesh(lowbankRoots,s.trunkMat);
@@ -451,7 +457,6 @@ export function createMangroveTree(seed=1) {
     const tx=bough[0]+Math.cos(a)*radius+(swept?.39:0), tz=Math.sin(a)*radius;
     const rise=spreading?.16*(i%3):swept?.71-.42*tx:.24*i;
     const ty=bough[1]+.57+rise+r()*.24;
-    g.userData.fruitPoints.push([tx,ty-(i%2 ? .5 : .68),tz]);
     limb(bough,[tx,ty-.29,tz],.98);
     const leaves=new THREE.Mesh(i%2?s.canopySmallGeo:s.canopyMidGeo,shades[i%4]);
     leaves.position.set(tx,ty,tz);leaves.scale.set(.94+r()*.47,.61+r()*.29,.90+r()*.38);

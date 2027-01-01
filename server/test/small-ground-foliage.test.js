@@ -78,3 +78,29 @@ test("mangroves expose repeatable local fruit anchors inside the tree bounds",()
     }
   }
 });
+
+test("mixed foliage cells preserve patterned crowns and neutral bark without splitting the batch",async()=>{
+  const {batchSeededFoliage}=await import("../../game3d/foliage-instances.js");
+  const parent=new THREE.Group();
+  const sources=[12,13,14].map(seed=>{
+    const obj=createMangroveTree(seed);
+    obj.position.x=seed;
+    parent.add(obj);
+    return {obj,entry:{obj}};
+  });
+  const parts=sources[0].obj.children;
+  const crown=parts.find(m=>m.material.map);
+  const bark=parts.find(m=>!m.material.map);
+  crown.receiveShadow=bark.receiveShadow;
+  const texture=crown.material.map;
+  const triangles=drawTriangles(parent);
+  const controller=batchSeededFoliage(parent,sources);
+  expect(drawTriangles(parent)).toBe(triangles);
+  const batch=controller.batches.find(m=>m.material.map===texture && m.receiveShadow===bark.receiveShadow);
+  expect(batch).toBeDefined();
+  const uv=batch.geometry.attributes.uv.array;
+  expect(uv.slice(0,bark.geometry.attributes.position.count*2).every(n=>n===0)).toBe(true);
+  expect(uv.some(n=>n!==0)).toBe(true);
+  expect(Array.from(texture.image.data.slice(0,4))).toEqual([255,255,255,255]);
+  controller.dispose();
+});

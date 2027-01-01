@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isCanopyGrain } from "./canopy-grain.js";
 
 const isMesh = obj => obj.isMesh && !obj.isInstancedMesh && !obj.isSkinnedMesh;
 function eligible(mesh) {
@@ -180,7 +181,7 @@ export function batchSeededFoliage(parent, sources, { cellSize = 24, minRoots = 
   const inverse = parent.matrixWorld.clone().invert();
   const ignore = mesh => {
     const m = mesh.material;
-    return !eligible(mesh) || m.map || m.lightMap || m.aoMap || m.envMap || m.specularMap ||
+    return !eligible(mesh) || (m.map && (!isCanopyGrain(m.map) || !mesh.geometry.attributes.uv)) || m.lightMap || m.aoMap || m.envMap || m.specularMap ||
       m.emissiveMap || m.emissive.getHex() || m.fog !== true || !(m.side === THREE.FrontSide || m.side === THREE.DoubleSide) ||
       m.shadowSide !== null || m.alphaToCoverage || m.dithering || !m.toneMapped ||
       m.blending !== THREE.NormalBlending || m.depthFunc !== THREE.LessEqualDepth || m.clippingPlanes?.length || m.precision !== null ||
@@ -213,14 +214,16 @@ export function batchSeededFoliage(parent, sources, { cellSize = 24, minRoots = 
   for (const group of groups.values()) {
     if (group.size < minRoots) continue;
     const first = group.values().next().value[0].mesh;
-    let vertices = 0, nIndices = 0;
+    let vertices = 0, nIndices = 0, map = null;
     for (const parts of group.values()) {
       for (const { mesh, n } of parts) {
+        map ||= mesh.material.map;
         vertices += mesh.geometry.attributes.position.count;
         nIndices += n;
       }
     }
     const positions = new Float32Array(vertices * 3), normals = new Float32Array(vertices * 3), colors = new Float32Array(vertices * 3);
+    const uv = map ? new Float32Array(vertices*2) : null;
     const IndexArray = vertices > 65535 ? Uint32Array : Uint16Array;
     const original = new IndexArray(nIndices);
     const live = new IndexArray(nIndices);
@@ -230,11 +233,13 @@ export function batchSeededFoliage(parent, sources, { cellSize = 24, minRoots = 
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     const index = new THREE.BufferAttribute(live, 1).setUsage(THREE.DynamicDrawUsage);
     geometry.setIndex(index);
+    if (uv) geometry.setAttribute("uv", new THREE.BufferAttribute(uv,2));
     const side = first.material.side;
-    let material = materialBySide.get(side);
+    const materialKey = side*2 + Number(!!map);
+    let material = materialBySide.get(materialKey);
     if (!material) {
-      material = new THREE.MeshLambertMaterial({ vertexColors: true, side });
-      materialBySide.set(side, material);
+      material = new THREE.MeshLambertMaterial({ vertexColors: true, side, map });
+      materialBySide.set(materialKey, material);
       owned.push(material);
     }
     owned.push(geometry);
@@ -276,6 +281,7 @@ export function batchSeededFoliage(parent, sources, { cellSize = 24, minRoots = 
       for (const part of parts) {
         const { geometry:g, material:m } = part.mesh;
         const {position,normal,color} = g.attributes;
+        if (m.map) uv.set(g.attributes.uv.array, vertex*2);
         normalMatrix.getNormalMatrix(part.transform);
         for (let i = 0; i < position.count; i++) {
           const a = (vertex + i) * 3;

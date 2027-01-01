@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { canopyGrain, canopyUVs } from "./canopy-grain.js";
 
 // Height, crown base, spread radius, tiers, wind lean, bark, shaded and sunlit needles.
 const forms = {
@@ -29,6 +30,7 @@ function buildGeometry(type) {
     face(c,[lean,height,0],d,wood,shade);
   }
 
+  const firstNeedle = positions.length / 3;
   // Alternate drooping branch tips and recessed notches around each whorl.
   const step=(height-base)/(tiers+1);
   for(let j=0;j<tiers;j++) {
@@ -53,12 +55,12 @@ function buildGeometry(type) {
   geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
-  return geometry;
+  return canopyUVs(geometry, firstNeedle);
 }
 
 export function createHarborConifer(type) {
   if(!geometries.has(type)) geometries.set(type,buildGeometry(type));
-  material ??= new THREE.MeshLambertMaterial({vertexColors:true});
+  material ??= new THREE.MeshLambertMaterial({vertexColors:true,map:canopyGrain()});
   const tree=new THREE.Mesh(geometries.get(type),material);
   // Hang the crop just below the outer branches of the lowest whorl.
   const [height, base, radius, , lean] = forms[type];

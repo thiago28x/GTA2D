@@ -3,10 +3,11 @@ import { FRUIT_READY_MS } from "../shared/fruit-drops.js";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
 import { TREE_CROP_SIZE } from "../shared/fruit-tree-config.js";
-import { createPickupGlints } from "./pickup-glint.js";
+import { createPickupGlints, glintPulse } from "./pickup-glint.js";
 
 const MAX_DROPS = 90;
 const MAX_LEAVES = 60;
+const BURST_SIZE = 6;
 const DROP_LIFETIME = 22;
 const SHAKE_DURATION = 1.15;
 const DROP_RADIUS = 0.15;
@@ -37,7 +38,7 @@ export function createFruitTreeEffects(scene, trees, {
 
   const drops = [];
   const pickupGlints = createPickupGlints();
-  const leaves = [];
+  const bursts = [];
   const rows = new Map();
   const shakes = new Map();
   const buckets = new Map();
@@ -45,8 +46,14 @@ export function createFruitTreeEffects(scene, trees, {
   const dropShape = new THREE.DodecahedronGeometry(DROP_RADIUS, 0);
   const leafShape = new THREE.BoxGeometry(0.14, 0.025, 0.08);
   const leafMaterial = new THREE.MeshLambertMaterial({ color: 0x86bd42 });
+  const leaves = new THREE.InstancedMesh(leafShape, leafMaterial, MAX_LEAVES);
+  leaves.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  leaves.visible = false;
+  group.add(leaves);
+  const tumble = new THREE.Euler();
   const instanceMatrix = new THREE.Matrix4();
   const worldPoint = new THREE.Vector3();
+  const stemMatrix = new THREE.Matrix4();
   let disposed = false;
 
   function writeCrop(row) {
@@ -55,23 +62,55 @@ export function createFruitTreeEffects(scene, trees, {
       worldPoint.copy(row.points[i]).applyMatrix4(row.root.matrixWorld);
       instanceMatrix.makeScale(scale, scale, scale).setPosition(worldPoint);
       row.bucket.mesh.setMatrixAt(row.offset + i, instanceMatrix);
+      stemMatrix.multiplyMatrices(row.root.matrixWorld, row.stems[i]);
+      if (!scale) stemMatrix.makeScale(0,0,0).setPosition(worldPoint);
+      stems.setMatrixAt(row.stemOffset + i, stemMatrix);
     }
     row.bucket.mesh.instanceMatrix.needsUpdate = true;
+    stems.instanceMatrix.addUpdateRange(row.stemOffset*16, TREE_CROP_SIZE*16);
+    stems.instanceMatrix.needsUpdate = true;
   }
 
+  const up = new THREE.Vector3(0,1,0);
   for (const { id, fruit, root } of trees) {
     const item = COLLECTING_ITEMS[fruit];
     if (!item?.treeKind || !root) continue;
     root.updateWorldMatrix(true, false);
     if (!buckets.has(fruit)) {
-      buckets.set(fruit, { material: new THREE.MeshLambertMaterial({ color: item.color }), rows: [] });
+      buckets.set(fruit, { material: new THREE.MeshLambertMaterial(fruit === "keyLime"
+        ? { color: "#dcff37", emissive: "#5c6606", emissiveIntensity: .48 }
+        : { color: item.color }), rows: [] });
     }
     const bucket = buckets.get(fruit);
     const row = { root, fruit, bucket, points: cropPoints(root), offset: bucket.rows.length * TREE_CROP_SIZE, remaining: TREE_CROP_SIZE };
+    // Bake local stem transforms once. Explicit anchors mark the crown
+    // underside, while palm and conifer anchors already sit below it.
+    row.stemOffset = rows.size * TREE_CROP_SIZE;
+    row.stems = row.points.map(point => {
+      const tip = point.clone();
+      if (root.userData.fruitPoints) {
+        tip.y += .25;
+        point.y -= .25 / root.scale.y;
+      } else {
+        tip.y += .38;
+        if (item.treeKind === "palm" && root.userData.fruitAnchor)
+          tip.fromArray(root.userData.fruitAnchor.center).y += .27;
+      }
+      const axis = tip.clone().sub(point);
+      const size = new THREE.Vector3(.038/root.scale.x, axis.length(), .038/root.scale.z);
+      return new THREE.Matrix4().compose(tip.lerp(point,.5),
+        new THREE.Quaternion().setFromUnitVectors(up,axis.normalize()),size);
+    });
     bucket.rows.push(row);
     rows.set(id, row);
   }
 
+  const stems = rows.size ? new THREE.InstancedMesh(new THREE.BoxGeometry(),
+    new THREE.MeshLambertMaterial({color:0x93632c}), rows.size*TREE_CROP_SIZE) : null;
+  if (stems) {
+    stems.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(stems);
+  }
   for (const bucket of buckets.values()) {
     const mesh = new THREE.InstancedMesh(dropShape, bucket.material, bucket.rows.length * TREE_CROP_SIZE);
     bucket.mesh = mesh;
@@ -82,12 +121,19 @@ export function createFruitTreeEffects(scene, trees, {
     group.add(mesh);
   }
 
+  if (stems) {
+    stems.instanceMatrix.clearUpdateRanges();
+    stems.computeBoundingSphere();
+    stems.boundingSphere.radius += 1;
+  }
+
   const shine = rows.size ? pickupGlints.createBatch(rows.size) : null;
   if (shine) group.add(shine);
   const nearby = [];
   let centerX = Infinity, centerZ = Infinity;
   const towardsCamera = new THREE.Vector3();
   const size = new THREE.Vector3();
+  const billboard = new THREE.Matrix4();
 
   function updateShine(player, camera) {
     if (!shine) return;
@@ -105,6 +151,7 @@ export function createFruitTreeEffects(scene, trees, {
     }
     const time = now();
     shine.count = 0;
+    billboard.makeRotationFromQuaternion(camera.quaternion);
     towardsCamera.set(0, 0, 1).applyQuaternion(camera.quaternion);
     for (const row of nearby) {
       if (!row.remaining || !row.root.visible) continue;
@@ -127,8 +174,8 @@ export function createFruitTreeEffects(scene, trees, {
       }
       worldPoint.addScaledVector(towardsCamera, DROP_RADIUS + .02);
       worldPoint.y += .06;
-      size.setScalar((3.8 + .08*Math.sqrt(d2)) * Math.sin(Math.PI*phase/760));
-      instanceMatrix.compose(worldPoint, camera.quaternion, size);
+      size.setScalar((3.8 + .08*Math.sqrt(d2)) * glintPulse(phase/760));
+      instanceMatrix.copy(billboard).scale(size).setPosition(worldPoint);
       shine.setMatrixAt(shine.count++, instanceMatrix);
     }
     if (shine.count) {
@@ -256,13 +303,15 @@ export function createFruitTreeEffects(scene, trees, {
   }
 
   function scatterLeaves() {
-    for (let i = 0; i < 6; i++) {
-      if (leaves.length >= MAX_LEAVES) leaves.shift().mesh.removeFromParent();
-      const mesh = new THREE.Mesh(leafShape, leafMaterial);
-      mesh.position.set(worldPoint.x + random() - 0.5, worldPoint.y, worldPoint.z + random() - 0.5);
-      leaves.push({ mesh, velocity: new THREE.Vector3(random() * 2 - 1, 0.8, random() * 2 - 1), age: 0 });
-      group.add(mesh);
+    if (bursts.length >= MAX_LEAVES / BURST_SIZE) bursts.shift();
+    const spread = new Float32Array(BURST_SIZE*4);
+    for (let i=0; i<spread.length; i+=4) {
+      spread[i] = random() - .5;
+      spread[i+1] = random() - .5;
+      spread[i+2] = random()*2 - 1;
+      spread[i+3] = random()*2 - 1;
     }
+    bursts.push({ origin: worldPoint.clone(), spread, age: 0 });
   }
 
   function trigger(event) {
@@ -284,7 +333,7 @@ export function createFruitTreeEffects(scene, trees, {
   function clearMotion(keepPickups = false) {
     for (const shake of shakes.values()) restoreShake(shake);
     shakes.clear();
-    for (const effect of leaves) effect.mesh.removeFromParent();
+    leaves.visible = false;
     for (let i = drops.length - 1; i >= 0; i--) {
       const drop = drops[i];
       if (keepPickups && drop.id) {
@@ -295,7 +344,7 @@ export function createFruitTreeEffects(scene, trees, {
       } else { drop.mesh.removeFromParent(); drops.splice(i, 1); }
     }
 
-    leaves.length = 0;
+    bursts.length = 0;
   }
 
   function sync(events = [], pickups = []) {
@@ -392,18 +441,31 @@ export function createFruitTreeEffects(scene, trees, {
   }
 
   function animateLeaves(dt) {
-    for (let i = leaves.length - 1; i >= 0; i--) {
-      const leaf = leaves[i];
-      const { mesh, velocity } = leaf;
-      leaf.age += dt;
-      velocity.y -= 4 * dt;
-      mesh.position.addScaledVector(velocity, dt);
-      mesh.rotation.x += dt * 8;
-      mesh.rotation.z += dt * 5;
-      if (leaf.age > 1.5) {
-        mesh.removeFromParent();
-        leaves.splice(i, 1);
+    if (!bursts.length) return;
+    leaves.count = 0;
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const burst = bursts[i];
+      const t = burst.age += dt;
+      if (t > 1.5) {
+        bursts.splice(i, 1);
+        continue;
       }
+      // Gravity and tumble are shared by the burst. Only offsets vary.
+      const { origin, spread } = burst;
+      const y = origin.y + t * (.8 - 2*t);
+      instanceMatrix.makeRotationFromEuler(tumble.set(t*8,0,t*5));
+      for (let j=0; j<spread.length; j+=4) {
+        instanceMatrix.setPosition(origin.x + spread[j] + t*spread[j+2], y,
+          origin.z + spread[j+1] + t*spread[j+3]);
+        leaves.setMatrixAt(leaves.count++, instanceMatrix);
+      }
+    }
+    leaves.visible = leaves.count > 0;
+    if (leaves.visible) {
+      leaves.computeBoundingSphere();
+      leaves.instanceMatrix.clearUpdateRanges();
+      leaves.instanceMatrix.addUpdateRange(0, leaves.count*16);
+      leaves.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -412,13 +474,13 @@ export function createFruitTreeEffects(scene, trees, {
     group.visible = visible;
     if (!visible) {
       // No exterior motion should linger or consume time while indoors.
-      if (shakes.size || leaves.length || drops.some(drop => !drop.landed)) clearMotion(true);
+      if (shakes.size || bursts.length || drops.some(drop => !drop.landed)) clearMotion(true);
       for (const drop of [...drops]) if (drop.id && now() >= drop.expiresAt) removePickup(drop.id);
       return;
     }
     if (refills.size) refillCrops(now());
     updateShine(player, camera);
-    if (!shakes.size && !drops.length && !leaves.length) return;
+    if (!shakes.size && !drops.length && !bursts.length) return;
     const dt = Math.max(0, Math.min(0.05, delta));
     animateShakes(dt);
     animateDrops(dt, player);
@@ -435,8 +497,14 @@ export function createFruitTreeEffects(scene, trees, {
       material.dispose();
     }
     dropShape.dispose();
+    if (stems) {
+      stems.dispose();
+      stems.geometry.dispose();
+      stems.material.dispose();
+    }
     shine?.dispose();
     pickupGlints.dispose();
+    leaves.dispose();
     leafShape.dispose();
     leafMaterial.dispose();
     rows.clear();

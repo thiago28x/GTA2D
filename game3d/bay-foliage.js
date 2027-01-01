@@ -1,12 +1,14 @@
 import * as THREE from "three";
+import { canopyGrain, canopyUVs } from "./canopy-grain.js";
 
 const cache = new Map();
-let material;
+let material, canopy;
 const radial = (a,r,y) => new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
 
 function buildPlant(type) {
   // Bake rigid parts once per species. Only the finished mesh survives.
   const positions=[], colors=[], fruitPoints=[];
+  const woodyRanges=[];
   const up=new THREE.Vector3(0,1,0);
   const facets=new THREE.IcosahedronGeometry(1);
   const stem=new THREE.CylinderGeometry(.62,1,1,5,1,true);
@@ -23,7 +25,9 @@ function buildPlant(type) {
   function limb(a,b,r,color) {
     const axis=b.clone().sub(a);
     const size=new THREE.Vector3(r,axis.length(),r);
+    woodyRanges.push(positions.length/3);
     part(stem,a.clone().lerp(b,.5),new THREE.Quaternion().setFromUnitVectors(up,axis.normalize()),size,color);
+    woodyRanges.push(positions.length/3);
   }
   function tuft(p,w,h,d,color,angle=0,tilt=0) {
     const rotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-angle,tilt,"YXZ"));
@@ -135,6 +139,11 @@ function buildPlant(type) {
   geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
+  if (fruitPoints.length || type==="bay-cypress") {
+    canopyUVs(geometry);
+    for (let i=0;i<woodyRanges.length;i+=2)
+      geometry.attributes.uv.array.fill(0,2*woodyRanges[i],2*woodyRanges[i+1]);
+  }
   return {geometry,fruitPoints};
 }
 
@@ -142,7 +151,8 @@ export function createBayPlant(type) {
   if(!cache.has(type)) cache.set(type,buildPlant(type));
   material ??= new THREE.MeshLambertMaterial({vertexColors:true});
   const {geometry,fruitPoints}=cache.get(type);
-  const plant=new THREE.Mesh(geometry,material);
+  if (geometry.attributes.uv) canopy ??= new THREE.MeshLambertMaterial({vertexColors:true,map:canopyGrain()});
+  const plant=new THREE.Mesh(geometry,geometry.attributes.uv ? canopy : material);
   if(fruitPoints.length) plant.userData.fruitPoints=fruitPoints;
   plant.castShadow=plant.receiveShadow=true;
   return plant;

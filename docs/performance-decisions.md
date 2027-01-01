@@ -425,3 +425,9 @@ The client resolves wild hosts once during world setup. Up to six additional tre
 ## Fruit glimmers
 
 Nearby loaded crops share one instanced star batch using the pickup glint geometry and material. Refresh candidates after 4 m of travel and upload only active pulses within 20 m. Empty crops and hidden exteriors skip pulses. Depletion, refill and distance checks passed. Hardware timings unmeasured.
+
+## Canopy grain and harvest effects
+
+One lazy 32×32 nearest-filtered mipmapped texture supplies crown flecks. Mixed seeded cells copy crown UVs and sample a neutral texel on the remaining parts. This adds two floats per vertex and a texture fetch in affected cells. The mixed-cell fixture retained its triangle count and neutral bark. Mangroves previously emitted two anchor sets together, bypassing the six-point crop path.
+
+One instanced stem batch uses cached local transforms. Glints share a sampled pulse and tree hints share one camera rotation per frame. One instanced leaf batch replaces individual meshes, sharing gravity and rotation per burst. Anchor, mixed batch and release tests passed. Hardware frame times, load and memory impact unmeasured.
