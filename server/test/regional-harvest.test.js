@@ -11,7 +11,7 @@ const grove = objects => ({objects, terrain:{polygon:[[-40,-40],[40,-40],[40,40]
 test("regional crops follow species across regions and honor explicit exclusions", () => {
   for (const [type,fruit] of Object.entries({
     "mangrove-tree":"keyLime", "bay-black-mangrove":"guava", "bay-buttonwood":"papaya",
-    "bay-sea-grape":"guava", "bay-gumbo-limbo":"mango", "rust-shore-pine":"pineNuts",
+    "bay-hibiscus":"hibiscusFlower", "bay-sea-grape":"guava", "bay-gumbo-limbo":"mango", "rust-shore-pine":"pineNuts",
     "rust-black-spruce":"pineNuts", "rust-blue-spruce":"wildBerries", "rust-balsam-fir":"wildBerries",
   })) {
     const entry = tree(type);

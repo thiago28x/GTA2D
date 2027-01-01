@@ -116,15 +116,8 @@ function buildPlant(type) {
       } else {
         tuft(end,w,height*.157,w*.88,shades[i%3],a,.19);
       }
-      if(type==="bay-hibiscus"){
-        const bloom=end.clone().add(radial(a,w*.9,.09));
-        for(let j=0;j<5;j++){
-          const t=j*Math.PI*.4;
-          const petal=bloom.clone().add(radial(a+Math.PI/2,.062*Math.cos(t),.062*Math.sin(t)));
-          tuft(petal,.055,.078,.074,0xf24937,a);
-        }
-        tuft(bloom.add(radial(a,.062,0)),.037,.04,.04,0xffbc34);
-      }
+      if(type==="bay-hibiscus" && i<6)
+        fruitPoints.push(end.clone().add(radial(a,w*.9,.09)).toArray());
       if(type==="bay-black-mangrove"){
         for(let j=0;j<3;j++){
           const angle=a+j*.15, distance=.5+((i+j)%5)*.23;

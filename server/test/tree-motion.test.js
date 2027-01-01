@@ -83,3 +83,36 @@ test("a last fruit releases the same leaf clip each time and empty hits only sha
   expect(hit(TREE_CROP_SIZE)).toEqual(first);
   fx.dispose();
 });
+
+test("hibiscus blooms detach on impact, land as pickups and regrow after harvest",async()=>{
+  const { createBayPlant } = await import("../../game3d/bay-foliage.js");
+  const { createFruitTrees } = await import("../../shared/fruit-trees.js");
+  const assetType="bay-hibiscus", id="shrub", root=createBayPlant(assetType);
+  const state=createFruitTrees({objects:[{assetType,id,source:"added",category:"foliage",pos:[0,0,0]}]});
+  const scene=new THREE.Scene(), fruit="hibiscusFlower";
+  let now=0;
+  const fx=createFruitTreeEffects(scene,[{id,fruit,root}],{now:()=>now,random:()=>.5});
+  const player={x:0,z:0};
+  const hit=state.hit(id,"fists",now);
+  fx.trigger(hit);
+  const falling=[];
+  scene.traverse(m=>{if(m.isMesh && !m.isInstancedMesh && m.material.vertexColors) falling.push(m);});
+  expect(falling).toHaveLength(hit.count);
+  const start=falling[0].position.y;
+  expect(fx.nearestPickup(player)).toBeNull();
+  now=hit.drops[0].readyInMs;
+  fx.update(.05);
+  expect(falling[0].position.y).toBeLessThan(start);
+  expect(fx.nearestPickup(player)).toMatchObject({itemId:fruit,pickupCount:hit.count});
+  for(const drop of hit.drops) fx.removePickup(drop.id);
+  expect(fx.nearestPickup(player)).toBeNull();
+  for(let i=0;i<TREE_CROP_SIZE && fx.hasFruit(id);i++){
+    now+=1000;
+    fx.trigger(state.hit(id,"bat",now));
+  }
+  expect(fx.hasFruit(id)).toBe(false);
+  now=hit.refillMs+1;
+  fx.update(.05);
+  expect(fx.hasFruit(id)).toBe(true);
+  fx.dispose();
+});

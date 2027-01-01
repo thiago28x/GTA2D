@@ -443,3 +443,6 @@ Selection uses the existing trunk grid on a swing. Held harvest rechecks at the 
 
 ## Grouped fruit pickup
 The existing proximity check samples the clock once and counts matching landed drops only when fruit is in reach. No new render objects. One claim triggers up to ten individual ledger grants and a single collection progress read. Three in-memory pickup tests passed. Live database latency and device frame times unmeasured.
+
+## Hibiscus harvest
+Replaced baked petals with one instanced flower batch sharing geometry with falling and restored pickups. No stem slots for blooms. Harvestable shrubs use the existing moving tree path. Three focused tests passed. Hardware timings and visual review pending.

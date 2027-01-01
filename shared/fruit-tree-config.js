@@ -11,6 +11,7 @@ const palms = cropChoices("palm");
 const leafy = cropChoices("leafy");
 const speciesCrops = new Map([
   ["mangrove-tree", "keyLime"], ["bay-black-mangrove", "guava"],
+  ["bay-hibiscus", "hibiscusFlower"],
   ["bay-buttonwood", "papaya"], ["bay-sea-grape", "guava"], ["bay-gumbo-limbo", "mango"],
   ["rust-shore-pine", "pineNuts"], ["rust-black-spruce", "pineNuts"],
   ["rust-blue-spruce", "wildBerries"], ["rust-balsam-fir", "wildBerries"],
@@ -44,6 +45,7 @@ export function fruitForTree(entry) {
   if (choices.includes(entry.fruit)) return entry.fruit;
   // Sparse stable defaults are not written back to authored maps.
   if (typeof entry.id !== "string") return null;
+  if (entry.assetType === "bay-hibiscus") return choices[0];
   const hash = stableHash(entry.id);
   return hash % 8 === 0 ? choices[(hash >>> 8) % choices.length] : null;
 }

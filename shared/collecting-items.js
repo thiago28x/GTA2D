@@ -66,6 +66,9 @@ export const COLLECTING_ITEMS = Object.freeze({
   guava: fruit(labels("Guava", "Goiaba", "Guayaba", "Guava"), "🍈", { color: "#f0a65e" }),
   banana: fruit(labels("Banana", "Banana", "Plátano", "Banana"), "🍌", { color: "#f9da4e", recipeOutput: "smoothie" }),
   papaya: fruit(labels("Papaya", "Mamão", "Papaya", "Papaya"), "🍈", { color: "#ff8438" }),
+  hibiscusFlower: fruit(labels("Hibiscus Flower", "Flor de hibisco", "Flor de hibisco", "Fiore di ibisco"), "🌺", {
+    treeKind: "hibiscus", color: "#f24937", sourceLabel: "Shake red hibiscus shrubs", spawn: null,
+  }),
   pineNuts: fruit(labels("Pine Nuts", "Pinhões", "Piñones", "Pinoli"), "🌰", {
     treeKind: "pine", color: "#dfab62", sourceLabel: "Shake shore pines and black spruces",
     sinks: offers(offer("grocer", 3), fieldGift, offer("cook", 0, 0, "recipe", { output: "snack", inputQty: 2 })),

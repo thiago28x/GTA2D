@@ -46,6 +46,30 @@ function cropPoints(root) {
   });
 }
 
+// One shared bloom for attached, falling and restored ground pickups.
+function hibiscusShape() {
+  const shape = new THREE.IcosahedronGeometry(1);
+  const positions = [], colors = [], v = new THREE.Vector3();
+  const vertices = shape.attributes.position, axis = new THREE.Vector3(0,1,0);
+  for (let i=0; i<=5; i++) {
+    const center = i===5, angle = i*Math.PI*.4;
+    const color = new THREE.Color(center ? 0xffbc34 : 0xf24937);
+    for (let j=0; j<vertices.count; j++) {
+      v.fromBufferAttribute(vertices,j);
+      if (center) { v.multiplyScalar(.043); v.y += .052; }
+      else v.set(v.x*.083+.071,v.y*.047,v.z*.073).applyAxisAngle(axis,angle);
+      positions.push(v.x,v.y,v.z);
+      colors.push(color.r,color.g,color.b);
+    }
+  }
+  shape.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  shape.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  shape.deleteAttribute("uv");
+  shape.deleteAttribute("normal");
+  shape.computeVertexNormals();
+  return shape;
+}
+
 export function createFruitTreeEffects(scene, trees, {
   ground = () => 0,
   now = () => performance.now(),
@@ -80,24 +104,30 @@ export function createFruitTreeEffects(scene, trees, {
     for (let i = 0; i < TREE_CROP_SIZE; i++) {
       const scale = i < row.remaining ? 1 : 0;
       worldPoint.copy(row.points[i]).applyMatrix4(row.root.matrixWorld);
-      instanceMatrix.makeScale(scale, scale, scale).setPosition(worldPoint);
+      if (scale && row.blooms) instanceMatrix.multiplyMatrices(row.root.matrixWorld, row.blooms[i]);
+      else instanceMatrix.makeScale(scale, scale, scale).setPosition(worldPoint);
       row.bucket.mesh.setMatrixAt(row.offset + i, instanceMatrix);
+      if (!row.stems) continue;
       stemMatrix.multiplyMatrices(row.root.matrixWorld, row.stems[i]);
       if (!scale) stemMatrix.makeScale(0,0,0).setPosition(worldPoint);
       stems.setMatrixAt(row.stemOffset + i, stemMatrix);
     }
     row.bucket.mesh.instanceMatrix.needsUpdate = true;
+    if (!row.stems) return;
     stems.instanceMatrix.addUpdateRange(row.stemOffset*16, TREE_CROP_SIZE*16);
     stems.instanceMatrix.needsUpdate = true;
   }
 
   const up = new THREE.Vector3(0,1,0);
+  let stemCount = 0;
   for (const { id, fruit, root } of trees) {
     const item = COLLECTING_ITEMS[fruit];
     if (!item?.treeKind || !root) continue;
     root.updateWorldMatrix(true, false);
     if (!buckets.has(fruit)) {
-      buckets.set(fruit, { material: new THREE.MeshLambertMaterial(fruit === "keyLime"
+      const bloom = fruit === "hibiscusFlower";
+      buckets.set(fruit, { shape: bloom ? hibiscusShape() : dropShape,
+        material: bloom ? new THREE.MeshLambertMaterial({vertexColors:true}) : new THREE.MeshLambertMaterial(fruit === "keyLime"
         ? { color: "#dcff37", emissive: "#5c6606", emissiveIntensity: .48 }
         : { color: item.color }), rows: [] });
     }
@@ -105,8 +135,13 @@ export function createFruitTreeEffects(scene, trees, {
     const row = { root, fruit, bucket, points: cropPoints(root), offset: bucket.rows.length * TREE_CROP_SIZE, remaining: TREE_CROP_SIZE };
     // Bake local stem transforms once. Explicit anchors mark the crown
     // underside, while palm and conifer anchors already sit below it.
-    row.stemOffset = rows.size * TREE_CROP_SIZE;
-    row.stems = row.points.map(point => {
+    row.stemOffset = stemCount;
+    if (fruit === "hibiscusFlower") {
+      row.blooms = row.points.map(p => new THREE.Matrix4().makeRotationFromQuaternion(
+        new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(p.x,.45,p.z).normalize())
+      ).setPosition(p));
+    }
+    else row.stems = row.points.map(point => {
       const tip = point.clone();
       if (root.userData.fruitPoints) {
         tip.y += .25;
@@ -121,18 +156,19 @@ export function createFruitTreeEffects(scene, trees, {
       return new THREE.Matrix4().compose(tip.lerp(point,.5),
         new THREE.Quaternion().setFromUnitVectors(up,axis.normalize()),size);
     });
+    if (row.stems) stemCount += TREE_CROP_SIZE;
     bucket.rows.push(row);
     rows.set(id, row);
   }
 
-  const stems = rows.size ? new THREE.InstancedMesh(new THREE.BoxGeometry(),
-    new THREE.MeshLambertMaterial({color:0x93632c}), rows.size*TREE_CROP_SIZE) : null;
+  const stems = stemCount ? new THREE.InstancedMesh(new THREE.BoxGeometry(),
+    new THREE.MeshLambertMaterial({color:0x93632c}), stemCount) : null;
   if (stems) {
     stems.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(stems);
   }
   for (const bucket of buckets.values()) {
-    const mesh = new THREE.InstancedMesh(dropShape, bucket.material, bucket.rows.length * TREE_CROP_SIZE);
+    const mesh = new THREE.InstancedMesh(bucket.shape, bucket.material, bucket.rows.length * TREE_CROP_SIZE);
     bucket.mesh = mesh;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (const row of bucket.rows) writeCrop(row);
@@ -271,9 +307,9 @@ export function createFruitTreeEffects(scene, trees, {
     if (!item?.treeKind || !drop.id || !Number.isFinite(drop.x) || !Number.isFinite(drop.z)) return;
     const bucket = buckets.get(drop.itemId);
     if (!bucket) return;
-    const floor = ground(drop.x, drop.z) + DROP_RADIUS;
+    const floor = ground(drop.x, drop.z) + (item.treeKind === "hibiscus" ? .047 : DROP_RADIUS);
     if (!mesh) {
-      mesh = new THREE.Mesh(dropShape, bucket.material);
+      mesh = new THREE.Mesh(bucket.shape, bucket.material);
       mesh.castShadow = true;
       mesh.position.set(drop.x, floor, drop.z);
     }
@@ -317,7 +353,7 @@ export function createFruitTreeEffects(scene, trees, {
   function spawnDrops(row, count, releasedDrops = null) {
     for (let i = 0; i < count; i++) {
       if (!releasedDrops && drops.length >= MAX_DROPS) drops.shift().mesh.removeFromParent();
-      const mesh = new THREE.Mesh(dropShape, row.bucket.material);
+      const mesh = new THREE.Mesh(row.bucket.shape, row.bucket.material);
       mesh.position.copy(row.points[row.remaining + i]).applyMatrix4(row.root.matrixWorld);
       mesh.castShadow = true;
       const angle = random() * Math.PI * 2;
@@ -413,7 +449,8 @@ export function createFruitTreeEffects(scene, trees, {
       THREE.MathUtils.lerp(drop.startY, drop.floor, down * down) +
         velocity.y * (.48 * down * (1-down) + .23 * arc),
       THREE.MathUtils.lerp(drop.startZ, drop.z, travel) + velocity.z * drift);
-    mesh.rotation.set(t * velocity.x * 3, 0, t * velocity.z * 3);
+    const spin = drop.itemId === "hibiscusFlower" ? Math.sin(t*Math.PI) : t;
+    mesh.rotation.set(spin * velocity.x * 3, 0, spin * velocity.z * 3);
     if (down === 1 && !drop.bounces) {
       drop.bounces++;
       drop.squash = IMPACT_DURATION;
@@ -524,7 +561,8 @@ export function createFruitTreeEffects(scene, trees, {
     disposed = true;
     clearMotion();
     group.removeFromParent();
-    for (const { material, mesh } of buckets.values()) {
+    for (const { material, mesh, shape } of buckets.values()) {
+      if (shape !== dropShape) shape.dispose();
       mesh.dispose();
       material.dispose();
     }
