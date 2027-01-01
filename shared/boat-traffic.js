@@ -104,32 +104,77 @@ export class AmbientBoatTraffic {
     Object.assign(slot,trip,{ next,blocked:0,wait:0,atPier:null,lastX:pose.x,lastZ:pose.z });
   }
 
-  *refill(registry,slot,previous = null,recovering = false) {
-    const spec = getVehicleSpec(slot.modelId), origins = this.candidates(slot,null);
-    for (const origin of origins.slice(0,3)) {
-      const trip = yield* this.plan(slot,origin.points[0],origin.id);
-      if (!trip) continue;
-      const start = .12+this.rng()*.74;
-      for (let i=0;i<8;i++) {
-        const observers = this.observers;
-        if (previous && (registry.vehicles.get(previous.netId) !== previous ||
-            previous.state !== (recovering ? VEHICLE_STATE.TRAFFIC : VEHICLE_STATE.PARKED) ||
-            (recovering && slot.blocked < 3) || previous.driverId || previous.storyScripted ||
-            previous.ownedVehicleId || isVisible(previous,observers))) return false;
-        const pos = spawnOnTrip(trip.path,.08+((start+i*.143)%1)*.84);
-        if (!pos || isVisible(pos,observers) || !this.navigator.clear(pos.x,pos.z)) continue;
-        const points = obstaclePoints(registry,{ ...pos,spec,netId:previous?.netId },17,observers);
-        if (!clearOfTraffic(pos,pos,points)) continue;
-        if (previous) registry.removeVehicle(previous.netId);
-        const boat = registry.spawnVehicle({ x:pos.x,z:pos.z,heading:pos.heading,modelId:slot.modelId,
-          colorHex:rollVehiclePaletteColor(spec,this.rng),speed:slot.cruise,tick:this.tick,state:VEHICLE_STATE.TRAFFIC });
-        slot.id = boat.netId;
-        slot.refill = REFILL_DELAY;
-        this.assign(slot,trip,boat,pos.next);
-        return true;
+  nearbyArrival(slot) {
+    // An occupied coastline should not spend minutes outside the entire
+    // ambient fleet's routes. Reserve at most one arrival for an underserved
+    // pier; the boat still travels from outside every viewer's interest.
+    const radius=NET_DEFAULTS.INTEREST_RADIUS;
+    for(const observer of this.observers){
+      if(observer.interior)continue;
+      if(this.slots.some(other=>other!==slot&&other.id!=null&&other.path?.some(
+        (point,i)=>i>=other.next-1&&distance(point,observer)<=radius*.64)))continue;
+      let best=null,wanted=radius*.62;
+      for(const d of this.navigator.destinations){
+        const gap=distance(d.points[0],observer);
+        if(gap<wanted){best=d;wanted=gap;}
+      }
+      if(best)return {destination:best,observer};
+    }
+    return null;
+  }
+
+  validReplacement(registry,slot,previous,recovering) {
+    return !previous || (registry.vehicles.get(previous.netId)===previous &&
+      previous.state===(recovering?VEHICLE_STATE.TRAFFIC:VEHICLE_STATE.PARKED) &&
+      (!recovering||slot.blocked>=3) && !previous.driverId && !previous.storyScripted &&
+      !previous.ownedVehicleId && !isVisible(previous,this.observers));
+  }
+
+  spawnTrip(registry,slot,trip,spec,previous,recovering,focus=null) {
+    if(!this.validReplacement(registry,slot,previous,recovering))return false;
+    const observers=this.observers, start=.12+this.rng()*.74;
+    let best=null,bestDistance=Infinity;
+    for(let i=0;i<(focus?16:8);i++){
+      const t=focus ? (i+.5)/16 : .08+((start+i*.143)%1)*.84;
+      const pos=spawnOnTrip(trip.path,t);
+      if(!pos||isVisible(pos,observers)||!this.navigator.clear(pos.x,pos.z))continue;
+      const points=obstaclePoints(registry,{...pos,spec,netId:previous?.netId},17,observers);
+      if(!clearOfTraffic(pos,pos,points))continue;
+      if(!focus){best=pos;break;}
+      const d=distance(pos,focus);
+      if(d<bestDistance){best=pos;bestDistance=d;}
+    }
+    if(!best)return false;
+    if(previous)registry.removeVehicle(previous.netId);
+    const boat=registry.spawnVehicle({x:best.x,z:best.z,heading:best.heading,modelId:slot.modelId,
+      colorHex:rollVehiclePaletteColor(spec,this.rng),speed:slot.cruise,tick:this.tick,state:VEHICLE_STATE.TRAFFIC});
+    slot.id=boat.netId;
+    slot.refill=REFILL_DELAY;
+    this.assign(slot,trip,boat,best.next);
+    return true;
+  }
+
+  *refill(registry,slot,previous=null,recovering=false) {
+    const spec=getVehicleSpec(slot.modelId);
+    if(!this.validReplacement(registry,slot,previous,recovering))return false;
+    const arrival=this.nearbyArrival(slot);
+    if(arrival){
+      const d=arrival.destination, focus=arrival.observer;
+      const origins=this.navigator.destinations.filter(other=>other!==d&&!isVisible(other.points[0],this.observers))
+        .sort((a,b)=>distance(a.points[0],focus)-distance(b.points[0],focus));
+      for(const origin of origins.slice(0,3)){
+        const path=yield* this.navigator.planTrip(origin.points[0],d);
+        const trip=path?{path,destination:d.id}:null;
+        if(trip&&this.spawnTrip(registry,slot,trip,spec,previous,recovering,focus))return true;
+        if(!this.validReplacement(registry,slot,previous,recovering))return false;
       }
     }
-    slot.refill = 3+this.rng()*3;
+    for(const origin of this.candidates(slot,null).slice(0,3)){
+      const trip=yield* this.plan(slot,origin.points[0],origin.id);
+      if(trip&&this.spawnTrip(registry,slot,trip,spec,previous,recovering))return true;
+      if(!this.validReplacement(registry,slot,previous,recovering))return false;
+    }
+    slot.refill=3+this.rng()*3;
     return false;
   }
 
@@ -137,7 +182,15 @@ export class AmbientBoatTraffic {
     const from = { x:boat.x,z:boat.z }, rerouting = slot.blocked > 3;
     const avoid = (a,b) => clearOfTraffic(a,b,points);
     const detour = rerouting ? avoid : null;
-    const trip = (yield* this.plan(slot,from,slot.atPier,detour,rerouting ? slot.destination : null))
+    let trip=null;
+    if(!rerouting){
+      const arrival=this.nearbyArrival(slot)?.destination;
+      if(arrival && arrival.id!==slot.atPier){
+        const path=yield* this.navigator.planTrip(from,arrival);
+        if(path)trip={path,destination:arrival.id};
+      }
+    }
+    trip ??= (yield* this.plan(slot,from,slot.atPier,detour,rerouting ? slot.destination : null))
       ?? (rerouting ? yield* this.plan(slot,from,slot.atPier,avoid) : null);
     if (registry.vehicles.get(boat.netId) !== boat || boat.state !== VEHICLE_STATE.TRAFFIC ||
         boat.riderDead || boat.driverId || boat.storyScripted || boat.ownedVehicleId ||

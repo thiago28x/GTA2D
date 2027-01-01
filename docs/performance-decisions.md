@@ -377,6 +377,10 @@ Residential entry surrounds reuse the existing header box for full backing. Spli
 
 Magnolia exterior follow-up (2026-12-31). Removed the built-in rear pool, border and reflections from the static batch and both raised surfaces from collision. Porch and footprint tests passed. No hardware measurements.
 
+## 2027-01-01 Ambient boat coverage
+
+Before the fix, Vice Key’s six ordinary boats were active; none entered the tested west waterfront’s 68 m interest radius for the first 100 simulated seconds. Rust Harbor and Coral Heights had no eligible pier endpoints and never initialized traffic. The fix keeps cooperative route planning and the existing fleet cap. Only refills and completed trips consider adding one underserved harbor visit. Official maps with too few piers build a short list of clearance-checked offshore endpoints once. No new render work, boat teleports, authored-map edits or parking changes. Post-fix play and hardware timing remain unverified.
+
 ## 2026-12-31 Watercraft finish
 
 Baked rigid trim into vertex colors at build time, preserving mapped decals and splitting custom finish faces. Airboat and yacht details stay within existing batches. Stock body mesh counts from buildCar were 1 standard ski, 4 Wake Complaint, 2 speedboat, 2 sailboat, 4 airboat and 15 per yacht. Checked finite attributes and disposal with stock and custom colors using Three r187 and stub canvas drawing. No changes to simulation, visibility or frame updates. In-game appearance, Map 1 hardware timing and memory impact unmeasured.

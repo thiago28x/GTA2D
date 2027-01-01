@@ -4,6 +4,7 @@ import { bridgeProfiles, getIslandPolygon, getPierDefs, isOnLandOrBridge } from 
 import { getOffshoreBounds, OFFSHORE_BUFFER } from "./offshore-limit.js";
 import { pierSeawardSign } from "./pier-shore.js";
 import { getVehicleSpec } from "./vehicle-catalog.js";
+import { getRegion } from "./regions.js";
 
 // One conservative turning envelope for the whole ambient fleet. At this
 // clearance a stopped sailboat can yaw without swinging its bow onto the deck.
@@ -222,10 +223,46 @@ function approachPoints(pier, map, clear) {
   return points;
 }
 
-export function createBoatNavigator(map, parkedVehicles = [], colliders = []) {
+// Older coast circuits mark the operating areas on the two pierless
+// published coasts. They are not used as unchecked paths.
+const COASTAL_MARKS = Object.freeze({
+  "rust-harbor-3": [[-11,157],[14,165],[-32,126],[308,-147],[332,-75],[348,-127]],
+  "coral-heights-5": [[-196,-53],[-194,-128],[-178,-26],[214,52],[205,123],[239,104]],
+});
+function coastalDestinations(map,clear) {
+  const polygon=getIslandPolygon(map), destinations=[];
+  const use=(x,z)=>{
+    if(!clear(x,z)||destinations.some(d=>distance(d.points[0],{x,z})<27))return;
+    const id="coastal-mark-"+destinations.length;
+    destinations.push({id,name:"Offshore approach",points:[{x,z,id}]});
+  };
+  for(const [x,z] of COASTAL_MARKS[map.regionId]??[])use(x,z);
+  if(polygon.length<3||destinations.length>=6)return destinations;
+  // Even perimeter stations, not vertex indices: tightly edited corners
+  // must not take all the fallback spots. Verify wet space on either side.
+  const legs=polygon.map(([x,z],i)=>{
+    const [u,v]=polygon[(i+1)%polygon.length],lx=u-x,lz=v-z;
+    return {x,z,lx,lz,len:Math.hypot(lx,lz)};
+  }).filter(l=>l.len>.01);
+  const perimeter=legs.reduce((sum,l)=>sum+l.len,0);
+  if(!perimeter)return destinations;
+  let i=0,base=0;
+  for(let n=0;n<12&&destinations.length<8;n++){
+    const d=perimeter*(n+.5)/12;
+    while(i+1<legs.length&&base+legs[i].len<d)base+=legs[i++].len;
+    const {x,z,lx,lz,len}=legs[i],u=(d-base)/len;
+    seek:for(const inset of [16,26,38,54])for(const side of [1,-1]){
+      const px=x+lx*u-lz/len*inset*side,pz=z+lz*u+lx/len*inset*side;
+      const count=destinations.length;
+      use(px,pz);
+      if(destinations.length>count)break seek;
+    }
+  }
+  return destinations;
+}
+
+export function createBoatClearance(map, parkedVehicles = [], colliders = [], piers = getPierDefs(map,true)) {
   if (!map) return null;
-  const piers = getPierDefs(map,true);
-  if (piers.length < 2) return null;
   const offshore = getOffshoreBounds(map);
   const inset = OFFSHORE_BUFFER-SEARCH_BORDER;
   const bounds = { minX:offshore.minX+inset, maxX:offshore.maxX-inset,
@@ -241,9 +278,19 @@ export function createBoatNavigator(map, parkedVehicles = [], colliders = []) {
     }
     return true;
   };
+  return {bounds,clear,clearLeg};
+}
+
+export function createBoatNavigator(map, parkedVehicles = [], colliders = []) {
+  if (!map) return null;
+  const piers=getPierDefs(map,true);
+  const official=Boolean(getRegion(map.regionId));
+  if(piers.length<2&&!official)return null;
+  const {bounds,clear,clearLeg}=createBoatClearance(map,parkedVehicles,colliders,piers);
   let grid, fineGrid;
   const destinations = piers.map(p => ({ id:p.id, name:p.name ?? p.id, points:approachPoints(p,map,clear) }))
     .filter(p => p.points.length);
+  if(destinations.length<2&&official)destinations.push(...coastalDestinations(map,clear));
   const staticTrips = new Map();
   function* longLeg(a,b,avoid) {
     if (avoid && !avoid(a,b)) return false;
