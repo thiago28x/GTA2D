@@ -1,0 +1,288 @@
+{
+  "about": "Turbo Vice song catalog. One entry per track: where it plays, the exact generation prompt, and Thiago's verdict so we remember what was good or bad and never repeat a clashing recipe.",
+  "rules": [
+    "Sparse arrangements only: max 3-4 instruments per song, too many instruments start clashing (Thiago, 2027-01-01).",
+    "Instrumental only, no vocals/lyrics. Calm, unobtrusive, loop-friendly background.",
+    "Always generate brand-new songs, never remix/extend an existing one (Thiago, 2027-01-01).",
+    "Crazy variations welcome: Frutiger Aero 2000s, tropical jungle DnB, beach PSX, 80s Miami synthwave."
+  ],
+  "songs": [
+    {
+      "file": "morning/Miami Sunrise Loop.mp3",
+      "notes": "",
+      "prompt": null,
+      "slot": "morning",
+      "source": "unknown (pre-catalog)",
+      "title": "Miami Sunrise Loop",
+      "verdict": null
+    },
+    {
+      "file": "morning/neon-skyline.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "morning",
+      "source": "unknown (pre-catalog)",
+      "title": "Neon Skyline",
+      "verdict": null
+    },
+    {
+      "file": "day/Palm & Pastel.mp3",
+      "notes": "",
+      "prompt": null,
+      "slot": "day",
+      "source": "unknown (pre-catalog)",
+      "title": "Palm & Pastel",
+      "verdict": null
+    },
+    {
+      "file": "day/day-Neon Coastline Cruise.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "day",
+      "source": "unknown (pre-catalog)",
+      "title": "Neon Coastline Cruise",
+      "verdict": null
+    },
+    {
+      "file": "night/Midnight Coastal Drive.mp3",
+      "notes": "",
+      "prompt": null,
+      "slot": "night",
+      "source": "unknown (pre-catalog)",
+      "title": "Midnight Coastal Drive",
+      "verdict": null
+    },
+    {
+      "file": "night/night-Foggy Boulevard.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "night",
+      "source": "unknown (pre-catalog)",
+      "title": "Foggy Boulevard",
+      "verdict": null
+    },
+    {
+      "file": "night/MagentaDuskRoam.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "night",
+      "source": "unknown (pre-catalog)",
+      "title": "Magenta Dusk Roam",
+      "verdict": null
+    },
+    {
+      "file": "night/Midnight Highway.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "night",
+      "source": "unknown (pre-catalog)",
+      "title": "Midnight Highway",
+      "verdict": null
+    },
+    {
+      "file": "night/NeonDrift.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "night",
+      "source": "unknown (pre-catalog)",
+      "title": "Neon Drift",
+      "verdict": null
+    },
+    {
+      "file": "night/night-blade-driver.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "night",
+      "source": "unknown (pre-catalog)",
+      "title": "Blade Driver",
+      "verdict": null
+    },
+    {
+      "file": "beach/aquatic-kisses.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "beach",
+      "source": "unknown (pre-catalog)",
+      "title": "Aquatic Kisses",
+      "verdict": null
+    },
+    {
+      "file": "beach/Island Breezes.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "beach",
+      "source": "unknown (pre-catalog)",
+      "title": "Island Breezes",
+      "verdict": null
+    },
+    {
+      "file": "beach/Seaside Drift.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "beach",
+      "source": "unknown (pre-catalog)",
+      "title": "Seaside Drift",
+      "verdict": null
+    },
+    {
+      "file": "safehouse/Safehouse-Lounge.m4a",
+      "notes": "",
+      "prompt": null,
+      "slot": "safehouse",
+      "source": "unknown (pre-catalog)",
+      "title": "Safehouse Lounge",
+      "verdict": null
+    },
+    {
+      "file": "day/coral-aero.mp3",
+      "notes": "",
+      "prompt": "Create a brand-new instrumental song titled \"Coral Aero\": Frutiger Aero 2000s tropical gloss meets 80s Miami, 96 BPM, bubbly marimba and glassy bell synths, warm Juno pads, soft funk bass, gentle shakers and rimshots, sparkling ocean and aquarium bubbles texture, sunny marina boardwalk mood, instrumental, seamless background loop, calm and unobtrusive, no vocals",
+      "slot": "day",
+      "source": "flowmusic.app (Thiago tab)",
+      "title": "Coral Aero",
+      "verdict": null,
+      "duration": "3:07",
+      "generated": "2027-01-01",
+      "sparseArrangement": false
+    },
+    {
+      "file": "day/psx-beach-circuit.mp3",
+      "notes": "",
+      "prompt": "Create a brand-new instrumental song titled \"PSX Beach Circuit\": 1997 PlayStation beach racing game soundtrack, 118 BPM, funky chorus electric piano, slap-muted bass guitar, bright FM synth lead kept soft in the mix, lo-fi sampled drums, seagull and ocean breeze atmosphere, pastel coastal highway at noon, instrumental, seamless background loop, cheerful but unobtrusive, no vocals",
+      "slot": "day",
+      "source": "flowmusic.app (Thiago tab)",
+      "title": "PSX Beach Circuit",
+      "verdict": null,
+      "duration": "2:36",
+      "generated": "2027-01-01",
+      "sparseArrangement": false
+    },
+    {
+      "file": "day/jungle-coast-liquid.mp3",
+      "notes": "",
+      "prompt": "Create a brand-new instrumental song titled \"Jungle Coast Liquid\": tropical liquid drum and bass for a sunny beach drive, 152 BPM but soft and airy, warm sub bass, Rhodes chords, chopped gentle breakbeats low in the mix, marimba sparkle, rainforest birds and ocean waves far in the background, Frutiger Aero jungle beach mood, instrumental, seamless background loop, calm and unobtrusive, no vocals, no heavy drops",
+      "slot": "day",
+      "source": "flowmusic.app (Thiago tab)",
+      "title": "Jungle Coast Liquid",
+      "verdict": null,
+      "duration": "2:39",
+      "generated": "2027-01-01",
+      "sparseArrangement": false
+    },
+    {
+      "file": "day/pastel-marina-funk.mp3",
+      "notes": "",
+      "prompt": "Create a brand-new instrumental song titled \"Pastel Marina Funk\": 80s Miami daytime funk, 102 BPM, only three musical elements: warm analog synth pads, muted fretless bassline, and a soft LinnDrum groove. Sparse arrangement, few instruments, lots of space, simple and clean, palm trees and pastel art deco hotels, instrumental, seamless background loop, relaxed cruising mood, calm and unobtrusive, no vocals, no extra instruments",
+      "slot": "day",
+      "source": "flowmusic.app (Thiago tab)",
+      "title": "Pastel Marina Funk",
+      "verdict": null,
+      "duration": "2:34",
+      "generated": "2027-01-01",
+      "sparseArrangement": true
+    },
+    {
+      "file": "night/midnight-juno-rain.mp3",
+      "notes": "",
+      "prompt": "Create a brand-new instrumental song titled \"Midnight Juno Rain\": 80s Miami synthwave ambient at midnight, slow 84 BPM, only four musical elements: warm analog Juno-60 pads, muted fretless bassline, a sparse lo-fi rimshot groove, and soft rain texture. Sparse arrangement, few instruments, lots of space, simple and clean, neon reflections on wet coastal streets, instrumental, seamless background loop, calm and unobtrusive, no vocals, no extra instruments",
+      "slot": "night",
+      "source": "flowmusic.app (Thiago tab)",
+      "title": "Midnight Juno Rain",
+      "verdict": null,
+      "duration": "3:08",
+      "generated": "2027-01-01",
+      "sparseArrangement": true
+    },
+    {
+      "file": "night/aquarium-after-dark.mp3",
+      "notes": "",
+      "prompt": "Create a brand-new instrumental song titled \"Aquarium After Dark\": Frutiger Aero night aquarium ambience meets slow liquid drum and bass, 140 BPM soft half-time feel, only four musical elements: deep blue glassy pads, warm sub bass, brushed breakbeats, and one quiet bubbling synth arpeggio. Sparse arrangement, few instruments, lots of space, simple and clean, underwater tropical fish tank mood beside a neon Miami marina, instrumental, seamless background loop, dreamy and unobtrusive, no vocals, no heavy drops, no extra instruments",
+      "slot": "night",
+      "source": "flowmusic.app (Thiago tab)",
+      "title": "Aquarium After Dark",
+      "verdict": null,
+      "duration": "2:09",
+      "generated": "2027-01-01",
+      "sparseArrangement": true
+    },
+    {
+      "file": "night/psx-neon-jungle.mp3",
+      "notes": "",
+      "prompt": "Create a brand-new instrumental song titled \"PSX Neon Jungle\": 1998 PlayStation night driving jungle soundtrack, 155 BPM but mellow, only three musical elements: soft chopped amen breaks low in the mix, deep warm bass, and moody Rhodes chords. Sparse arrangement, few instruments, lots of space, simple and clean, humid tropical night with distant ocean, neon signs through palm trees, instrumental, seamless background loop, calm and unobtrusive, no vocals, no extra instruments",
+      "slot": "night",
+      "source": "flowmusic.app (Thiago tab)",
+      "title": "PSX Neon Jungle",
+      "verdict": null,
+      "duration": "3:14",
+      "generated": "2027-01-01",
+      "sparseArrangement": true
+    },
+    {
+      "file": "night/magenta-boardwalk.mp3",
+      "notes": "",
+      "prompt": "Create a brand-new instrumental song titled \"Magenta Boardwalk\": dark 80s Miami synthwave night cruise, 92 BPM, only three musical elements: a soft analog bass pulse, melancholic Juno pad chords, and gated reverb toms. Sparse arrangement, few instruments, lots of space, simple and clean, empty magenta-lit boardwalk at 2am, instrumental, seamless background loop, calm and unobtrusive, no vocals, no extra instruments",
+      "slot": "night",
+      "source": "flowmusic.app (Thiago tab)",
+      "title": "Magenta Boardwalk",
+      "verdict": null,
+      "duration": "2:54",
+      "generated": "2027-01-01",
+      "sparseArrangement": true
+    },
+    {
+      "title": "Neon Tropicana",
+      "slot": "interior:salty-parrot",
+      "file": "interior/saltyparrot/NeonTropicana.m4a",
+      "source": "unknown (pre-catalog)",
+      "prompt": null,
+      "verdict": null,
+      "notes": ""
+    },
+    {
+      "title": "Rusty Anchor",
+      "slot": "interior:rusty-anchor",
+      "file": "interior/rusty-anchor/Rusty Anchor.m4a",
+      "source": "unknown (pre-catalog)",
+      "prompt": null,
+      "verdict": null,
+      "notes": ""
+    },
+    {
+      "title": "Melodia Romantica",
+      "slot": "interior:marea-club",
+      "file": "interior/marea-club-puerto-rico/puerto-rico-MelodiaRomantica.m4a",
+      "source": "unknown (pre-catalog)",
+      "prompt": null,
+      "verdict": null,
+      "notes": ""
+    },
+    {
+      "title": "Jungle Bass",
+      "slot": "interior:aquarium",
+      "file": "jungle-bass.m4a",
+      "source": "unknown (pre-catalog)",
+      "prompt": null,
+      "verdict": null,
+      "notes": ""
+    },
+    {
+      "title": "Aquarium",
+      "slot": "interior:aquarium",
+      "file": "aquarium.m4a",
+      "source": "unknown (pre-catalog)",
+      "prompt": null,
+      "verdict": null,
+      "notes": ""
+    },
+    {
+      "title": "Casino 1",
+      "slot": "interior:casino",
+      "file": "interior/casino/casino1.m4a",
+      "source": "unknown (pre-catalog)",
+      "prompt": null,
+      "verdict": null,
+      "notes": ""
+    }
+  ],
+  "verdictScale": "good | ok | bad | null (not rated yet). notes: free text, e.g. 'instruments clash', 'too busy', 'perfect loop'."
+}
