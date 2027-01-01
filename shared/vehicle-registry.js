@@ -128,7 +128,7 @@ export class VehicleRegistry {
         state: VEHICLE_STATE.PARKED,
         respawnDelay: p.pierSupplyId ? 0 : p.respawnDelay ?? (p.modelId === "seaplane" ? SEAPLANE_RESPAWN_DELAY : 0),
       });
-      if(p.pierSupplyId)this.pierSupply.push({...p,id:stock.netId});
+      if(p.pierSupplyId){stock.pierSupplyId=p.pierSupplyId;this.pierSupply.push({...p,id:stock.netId});}
     }
 
     if (trafficCount > 0 && this.trafficGraph) {
@@ -725,6 +725,7 @@ export class VehicleRegistry {
       if(this.grid.queryRadius(berth.x,berth.z,12).some(id=>blocks(this.get(id))))continue;
       const stock=this.spawnVehicle({modelId:berth.modelId,colorHex:berth.colorHex,x:berth.x,z:berth.z,
         heading:berth.heading,state:VEHICLE_STATE.PARKED,tick});
+      stock.pierSupplyId=berth.pierSupplyId;
       berth.id=stock.netId;
     }
   }
@@ -798,6 +799,17 @@ export class VehicleRegistry {
     const toRemove = [];
     for (const v of this.vehicles.values()) {
       if (v.storyScripted) continue;
+      // Public boats taken by players (or left with a dead NPC) otherwise
+      // accumulate forever because the road-only abandoned recovery excludes
+      // watercraft. Never remove owned, driven, protected or current pier
+      // stock; only retire an unattended ambient hull after it is out of sight.
+      if(v.spec?.category==="watercraft"&&v.abandoned&&v.state===VEHICLE_STATE.PARKED&&
+         !v.driverId&&!v.ownedVehicleId&&!v.garageProtected&&!v.engineLocked&&
+         (v.ambientWaterTraffic || (v.pierSupplyId&&!this.pierSupply.some(b=>b.id===v.netId)))&&
+         !this.isInProtectedGarageZone(v.x,v.z)){
+        v.waterUnusedTime=isVisible(v)?0:(v.waterUnusedTime||0)+dt;
+        if(v.waterUnusedTime>=30){toRemove.push(v.netId);continue;}
+      }else if(v.waterUnusedTime){v.waterUnusedTime=0;}
       if (v.pursuitCruiser === "taken" && v.abandoned && !v.garageProtected &&
           !this.isInProtectedGarageZone(v.x, v.z) &&
           v.state === VEHICLE_STATE.PARKED && v.driverId == null && !isVisible(v)) {

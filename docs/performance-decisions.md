@@ -467,3 +467,11 @@ A geometry ray along each support intersected the host mesh on 30 wild hives acr
 ## Shorter salt-marsh reeds
 
 Reduced reed stem and seed-head height to 40% while retaining placement and variation. No geometry counts, materials or frame work changed. Browser-target syntax build passed; mesh bounds and in-game appearance remain unverified because dependencies are unavailable. Hardware timings unmeasured.
+
+### Vice Key water population, 2027-01-01
+
+Owner requested five times the moving civilian water traffic after manual review. Vice Key caps increase from 6 pier-route boats plus 4 crossings to 30 plus 20; local crossing supply threshold increases from 2 to 10. Docked stock, pirate limits, interest radius, and cooperative route-planning budget are unchanged. Hardware and post-change gameplay timings are unmeasured; higher active NPC render and simulation cost is an intentional density tradeoff.
+
+### Vice Key stable marine flow, 2027-01-01
+
+Supersedes the fivefold cap change above: the owner reported empty startup followed by congestion. Start 20 sector-distributed free-roam boats, retain 15 routed boats and up to six supplemental crossings, count stopped ambient hulls in local supply rather than continually adding arrivals, continue completed visible legs and retire offscreen abandoned ambient boats. The previous 50-hull cap was reduced to 41 to support a steady flow. In a five-minute actual-map registry observation with two offshore swimmers, 20 boats were moving at startup; moving traffic first entered their 68 m interest radii in 5s and 6s, with at most 5 and 4 nearby hulls, and moving boats present in 290 and 292 of 301 one-second samples. The observations encountered 29 and 33 distinct moving hulls; an abandoned ambient hull was removed after being offscreen, and all 30 pier-stock registrations remained. This was an in-memory simulation, not a browser/hardware benchmark.

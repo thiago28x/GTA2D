@@ -6,6 +6,9 @@ import { getVehicleSpec, rollVehiclePaletteColor } from "./vehicle-catalog.js";
 export const AMBIENT_BOAT_MODELS = Object.freeze(["speedboat", "jetSki", "airboat", "sailboat"]);
 const CRUISE = Object.freeze({ jetSki: 7.2, speedboat: 5.8, airboat: 5.2, sailboat: 4.1 });
 const MAX_FLEET = 6;
+const MAP_ONE_PIER_FLEET = 15;
+const MAP_ONE_WORLD_FLEET = 20;
+const MAP_ONE_LOCAL_FLOW = 4;
 const REFILL_DELAY = 24;
 const BRAKE = 5;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -109,13 +112,117 @@ export class AmbientBoatTraffic {
     this.seaClock=0;
     this.seaProbeAt=.65;
     this.seaProbeCursor=0;
-    const fleet = Math.min(MAX_FLEET,this.navigator.destinations.length*2);
+    const fleet = Math.min(this.openSeaEnabled?MAP_ONE_PIER_FLEET:MAX_FLEET,this.navigator.destinations.length*2);
     for (let i=0;i<fleet;i++) {
       const modelId = AMBIENT_BOAT_MODELS[Math.floor(this.rng()*AMBIENT_BOAT_MODELS.length)];
-      const slot = { modelId, cruise:CRUISE[modelId]*(.9+this.rng()*.19), id:null, refill:i*.35,
+      const slot = { modelId, cruise:CRUISE[modelId]*(.9+this.rng()*.19), id:null, refill:i*(this.openSeaEnabled ? .12 : .35),
         blocked:0, wait:0, atPier:null, destination:null, path:null, next:1 };
       this.slots.push(slot);
     }
+    this.observers=[];
+    this.tick=0;
+    if(this.openSeaEnabled){
+      const anchors=this.navigator.destinations.map(d=>d.points[0]);
+      const center={x:anchors.reduce((n,a)=>n+a.x,0)/anchors.length,z:anchors.reduce((n,a)=>n+a.z,0)/anchors.length};
+      // Spread background vessels over navigable sea sectors rather than
+      // concentrating every route around the same handful of harbor mouths.
+      const minX=Math.min(...anchors.map(a=>a.x))-90,maxX=Math.max(...anchors.map(a=>a.x))+90;
+      const minZ=Math.min(...anchors.map(a=>a.z))-90,maxZ=Math.max(...anchors.map(a=>a.z))+90;
+      const sectors=[];
+      for(let x=Math.floor(minX/60)*60;x<=maxX;x+=60)for(let z=Math.floor(minZ/60)*60;z<=maxZ;z+=60){
+        const a={x,z};
+        if(!this.navigator.clear(x,z)||Math.min(...anchors.map(p=>distance(p,a)))>155)continue;
+        sectors.push({...a,heading:yawTo(center,a)});
+      }
+      // Greedy spatial coverage, one sector per initial boat, deterministic
+      // seeded tie-breaking. Remaining sectors serve as refill alternatives.
+      const remaining=sectors.map(a=>({...a,jitter:this.rng()*5}));
+      const chosen=[];
+      while(remaining.length&&chosen.length<MAP_ONE_WORLD_FLEET){
+        let best=0,score=-Infinity;
+        for(let i=0;i<remaining.length;i++){
+          const a=remaining[i];
+          const gap=chosen.length?Math.min(...chosen.map(b=>distance(a,b))):-distance(a,center);
+          if(gap+a.jitter>score){best=i;score=gap+a.jitter;}
+        }
+        chosen.push(remaining.splice(best,1)[0]);
+      }
+      this.seaAnchors=[...chosen,...remaining];
+      this.seaAnchorCursor=0;
+      // The ocean is already alive at room creation, not empty until a
+      // swimmer triggers enough extra crossings.
+      for(let i=0;i<MAP_ONE_WORLD_FLEET;i++){
+        this.spawnWorldBoat(registry,this.seaAnchors[i]);
+      }
+    }
+  }
+
+  // A new safe leg for a moving or stalled free-roaming hull. Choose a
+  // direction once, not a target player; stay in water and keep traffic clear.
+  seaLeg(from,heading,points){
+    const side=this.rng()<.5?-1:1;
+    for(const length of [82,52,32]){
+      for(const angle of [0,.48,-.48,1.04,-1.04,1.65,-1.65,Math.PI]){
+        const h=heading+angle*side;
+        const end={x:from.x+Math.sin(h)*length,z:from.z+Math.cos(h)*length};
+        const short={x:from.x+Math.sin(h)*Math.min(16,length),z:from.z+Math.cos(h)*Math.min(16,length)};
+        if(!this.navigator.clear(end.x,end.z)||!clearOfTraffic(from,short,points)||!this.navigator.clearLeg(from,end))continue;
+        return {path:[{x:from.x,z:from.z},end],destination:null,heading:h};
+      }
+    }
+    return null;
+  }
+
+  spawnWorldBoat(registry,anchor){
+    if(!anchor)return false;
+    const modelId=AMBIENT_BOAT_MODELS[Math.floor(this.rng()*AMBIENT_BOAT_MODELS.length)];
+    const spec=getVehicleSpec(modelId);
+    const side=this.rng()<.5?-1:1;
+    for(const offset of [0,12,24,36]){
+      for(const angle of [0,.7,-.7,1.4,-1.4]){
+        const h=anchor.heading+angle*side;
+        const pos={x:anchor.x+Math.sin(h)*offset,z:anchor.z+Math.cos(h)*offset};
+        if(!this.navigator.clear(pos.x,pos.z)||isVisible(pos,this.observers))continue;
+        if(registry.grid.queryRadius(pos.x,pos.z,28).some(id=>{
+          const v=registry.vehicles.get(id);
+          return v?.spec?.category==="watercraft"&&v.state===VEHICLE_STATE.TRAFFIC;
+        }))continue;
+        const points=obstaclePoints(registry,{...pos,spec},20,this.observers);
+        if(!clearOfTraffic(pos,pos,points))continue;
+        const leg=this.seaLeg(pos,h+side*Math.PI/2,points);
+        if(!leg)continue;
+        const cruise=CRUISE[modelId]*(.9+this.rng()*.23);
+        const boat=registry.spawnVehicle({...pos,heading:leg.heading,modelId,
+          colorHex:rollVehiclePaletteColor(spec,this.rng),speed:cruise,tick:this.tick,state:VEHICLE_STATE.TRAFFIC});
+        boat.ambientWaterTraffic=true;
+        const slot={id:boat.netId,modelId,cruise,openSea:true,worldAnchor:anchor,lastSeenAt:this.seaClock,refill:0};
+        this.assign(slot,leg,boat);
+        this.slots.push(slot);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  continueSea(registry,slot,boat,points){
+    let heading=boat.heading+(.5-this.rng())*.9;
+    if(slot.worldAnchor && distance(boat,slot.worldAnchor)>72){
+      const anchor=slot.worldAnchor;
+      heading=yawTo(boat,anchor);
+    }else if(!slot.worldAnchor){
+      // A crossing reaching its destination while still on screen sails
+      // onward toward open water rather than becoming a stationary obstacle.
+      let nearest=null;
+      for(const observer of this.observers){
+        if(observer.interior)continue;
+        if(!nearest||distance(boat,observer)<distance(boat,nearest))nearest=observer;
+      }
+      if(nearest)heading=yawTo(nearest,boat);
+    }
+    const leg=this.seaLeg(boat,heading,points);
+    if(leg){this.assign(slot,leg,boat);return true;}
+    slot.wait=1.5+this.rng()*1.5;
+    return false;
   }
 
   candidates(slot,fromId) {
@@ -185,6 +292,7 @@ export class AmbientBoatTraffic {
     if(previous)registry.removeVehicle(previous.netId);
     const boat=registry.spawnVehicle({x:best.x,z:best.z,heading:best.heading,modelId:slot.modelId,
       colorHex:rollVehiclePaletteColor(spec,this.rng),speed:slot.cruise,tick:this.tick,state:VEHICLE_STATE.TRAFFIC});
+    boat.ambientWaterTraffic=true;
     slot.id=boat.netId;
     slot.refill=REFILL_DELAY;
     this.assign(slot,trip,boat,best.next);
@@ -248,15 +356,17 @@ export class AmbientBoatTraffic {
   }
 
   *planOpenSea(registry, observer) {
-    const leg=yield* mapOneSeaCrossing(this.navigator,observer,this.observers,this.rng);
-    if(!leg||!this.observers.some(p=>p.id===observer.id&&p.waterborne&&distance(p,observer)<22)||
-       isVisible(leg.origin,this.observers))return;
     const modelId=["speedboat","jetSki","speedboat","sailboat"][Math.floor(this.rng()*4)];
     const spec=getVehicleSpec(modelId), cruise=CRUISE[modelId]*(.98+this.rng()*.17);
+    const available=origin=>clearOfTraffic(origin,origin,obstaclePoints(registry,{...origin,spec},17,this.observers));
+    const leg=yield* mapOneSeaCrossing(this.navigator,observer,this.observers,this.rng,available);
+    if(!leg||!this.observers.some(p=>p.id===observer.id&&p.waterborne&&distance(p,observer)<22)||
+       isVisible(leg.origin,this.observers))return;
     const points=obstaclePoints(registry,{...leg.origin,spec},17,this.observers);
     if(!clearOfTraffic(leg.origin,leg.origin,points))return;
     const boat=registry.spawnVehicle({...leg.origin,heading:leg.heading,modelId,
       colorHex:rollVehiclePaletteColor(spec,this.rng),speed:cruise,tick:this.tick,state:VEHICLE_STATE.TRAFFIC});
+    boat.ambientWaterTraffic=true;
     const slot={id:boat.netId,modelId,cruise,refill:0,openSea:true,areaId:observer.id,
       lastSeenAt:this.seaClock};
     this.assign(slot,{path:leg.path,destination:null},boat);
@@ -273,11 +383,25 @@ export class AmbientBoatTraffic {
       if(!slot.openSea)continue;
       const v=registry.vehicles.get(slot.id);
       if(!v||v.driverId||v.storyScripted||v.ownedVehicleId||v.state!==VEHICLE_STATE.TRAFFIC||v.riderDead){
+        if(v?.riderDead&&v.state===VEHICLE_STATE.TRAFFIC&&!v.driverId&&!v.ownedVehicleId&&!v.storyScripted){
+          v.state=VEHICLE_STATE.COASTING;v.abandoned=true;v.dirtyTick=this.tick;
+        }
         this.slots.splice(i,1);continue;
       }
       if(isVisible(v,this.observers))slot.lastSeenAt=this.seaClock;
-      else if(!slot.path||this.seaClock-slot.lastSeenAt>25) {
+      else if(slot.worldAnchor ? ((!slot.path||slot.blocked>8)&&this.seaClock-slot.lastSeenAt>25)
+        : (!slot.path||this.seaClock-slot.lastSeenAt>25)) {
         registry.removeVehicle(v.netId);this.slots.splice(i,1);
+      }
+    }
+    // Restore only the missing background stock, distributed across
+    // independent coastal sectors. Supplemental crossings have finite lives.
+    const world=this.slots.filter(s=>s.worldAnchor);
+    if(world.length<MAP_ONE_WORLD_FLEET&&this.seaAnchors?.length){
+      for(let i=0;i<2;i++){
+        const a=this.seaAnchors[this.seaAnchorCursor++%this.seaAnchors.length];
+        if(world.some(s=>distance(a,s.worldAnchor)<22))continue;
+        if(this.spawnWorldBoat(registry,a))break;
       }
     }
     if(this.openSeaPlanning||this.slots.filter(s=>s.openSea).length>=MAP_ONE_OFFSHORE_LIMIT)return;
@@ -292,9 +416,9 @@ export class AmbientBoatTraffic {
       }
       for(const id of registry.grid.queryRadius(p.x,p.z,radius)){
         const v=registry.vehicles.get(id);
-        if(v?.spec?.category==="watercraft"&&v.state===VEHICLE_STATE.TRAFFIC&&v.speed>1&&!v.riderDead)serving.add(id);
+        if(v?.spec?.category==="watercraft"&&(v.state===VEHICLE_STATE.TRAFFIC||v.abandoned)&&!v.ownedVehicleId)serving.add(id);
       }
-      if(serving.size>=2)continue;
+      if(serving.size>=MAP_ONE_LOCAL_FLOW)continue;
       this.openSeaPlanning=this.planOpenSea(registry,p);
       this.seaProbeCursor=(at+1)%this.observers.length;
       break;
@@ -328,6 +452,7 @@ export class AmbientBoatTraffic {
       if (!boat || boat.state !== VEHICLE_STATE.TRAFFIC || boat.riderDead) {
         if (boat?.riderDead && boat.state === VEHICLE_STATE.TRAFFIC) {
           boat.state = VEHICLE_STATE.COASTING;
+          boat.abandoned = true;
           boat.dirtyTick = tick;
         }
         if (boat && (boat.state !== VEHICLE_STATE.PARKED || isVisible(boat,observers))) continue;
@@ -349,13 +474,20 @@ export class AmbientBoatTraffic {
         if (!target) {
           slot.atPier = slot.destination;
           slot.path = null;
-          slot.wait = 1.5+this.rng()*3;
+          slot.wait = slot.openSea ? .3 : 1.5+this.rng()*3;
           slot.blocked = 0;
           boat.speed = 0;
           boat.dirtyTick = tick;
         }
       }
       slot.wait = Math.max(0,slot.wait-step);
+      if(slot.openSea && slot.wait===0 && (!target || (slot.blocked>3&&!slot.passing))){
+        // In-sight crossings keep moving; offscreen completed ones retire on
+        // the next probe. World roamers always attempt to continue.
+        if(slot.worldAnchor||isVisible(boat,observers)){
+          if(this.continueSea(registry,slot,boat,points))target=slot.path[slot.next];
+        }
+      }
       if (!slot.openSea && slot.wait === 0 && (!target || (slot.blocked > 3 && !slot.passing)) && !this.planning) {
         this.planning = this.reroute(registry,slot,boat,points);
       }
