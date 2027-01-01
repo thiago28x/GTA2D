@@ -1,6 +1,16 @@
 // Approximate local footprints used by the editor, client and room physics.
 // As on the rest of the map, +Z is the public-facing side of each model.
 export const MANGROVE_BAY_ID="mangrove-bay-2";
+export const BAY_FOLIAGE=Object.freeze({
+  "bay-cypress":"Bald cypress",
+  "bay-black-mangrove":"Black mangrove",
+  "bay-buttonwood":"Silver buttonwood",
+  "bay-sea-grape":"Sea grape",
+  "bay-gumbo-limbo":"Gumbo limbo",
+  "bay-palmetto":"Saw palmetto",
+  "bay-cattails":"Cattail stand",
+  "bay-hibiscus":"Red hibiscus",
+});
 export const MANGROVE_ASSETS=Object.freeze({
   bait:{name:"Mudlark Bait & Ice",kind:"fishshop",w:10.2,d:6.6,h:4.9,color:"#6e9b8d",sign:"MUDLARK / BAIT & ICE",signStyle:"mudlark",band:"#965f48"},
   coop:{name:"Lowbank Fishermen's Co-op",kind:"netshed",w:13.2,d:8.1,h:5.6,color:"#a58060",sign:"LOWBANK / FISHERMEN’S CO-OP",band:"#526f6e"},

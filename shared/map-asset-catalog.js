@@ -7,7 +7,7 @@ import { PALM_FOLIAGE_PRESETS } from "../game3d/palm-foliage-presets.js";
 import { VEHICLE_IDS } from "./vehicle-catalog.js";
 import { isHolidayCar } from "./holiday-car-models.js";
 import { HARBOR_ASSETS, HARBOR_CONIFERS } from "./rust-harbor.js";
-import { MANGROVE_ASSETS } from "./mangrove-assets.js";
+import { BAY_FOLIAGE, MANGROVE_ASSETS } from "./mangrove-assets.js";
 import { ROAD_CLOSURE_PROPS } from "./road-closure-props.js";
 import { POOL_PROPS } from "./pool-props.js";
 import { BEEHIVE_PROP } from "./beehive-prop.js";
@@ -31,7 +31,7 @@ for (const [id, spec] of Object.entries(HARBOR_ASSETS)) catalog.set(`house:rh-${
 for (const [id, spec] of Object.entries(MANGROVE_ASSETS)) catalog.set(`house:mb-${id}`, spec.flat ? "flat" : "building");
 add("building", ["house:random", "house:randomStilt", "house:randomTrailer", "house:randomShop", "house:randomCommercial", "house:randomAny"]);
 add("car", VEHICLE_IDS.filter(id => !isHolidayCar(id)).map(id => `car:${id}`));
-add("foliage", [...Object.keys(HARBOR_CONIFERS), "mangrove-tree", "rust-oak", "rust-poplar", "rust-reed", "marsh-sawgrass", "rust-scrub", "rust-tuft",
+add("foliage", [...Object.keys(BAY_FOLIAGE), ...Object.keys(HARBOR_CONIFERS), "mangrove-tree", "rust-oak", "rust-poplar", "rust-reed", "marsh-sawgrass", "rust-scrub", "rust-tuft",
   "palm", "leafy", "poinciana", "cluster", "bush", "grass", ...PALM_FOLIAGE_PRESETS.map(({type}) => type)]);
 add("fence", ["hedge", "fence"]);
 add("prop", ["picnic", "trash", FENDER_BENDER_ASSET, "streetlight", "mailbox", MANATEE_MAILBOX_ASSET, BEACH_SHOWER_ASSET,

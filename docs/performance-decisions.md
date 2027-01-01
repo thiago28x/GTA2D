@@ -389,3 +389,6 @@ Compared against edc90074 with matched isolated 1000×750 daylight Chrome WebGL 
 
 ## 2026-12-31 Rust Harbor conifers
 Reused 115 leafy placements with unchanged transforms. Each of five forms lazily shares one opaque vertex-colored geometry (130–242 triangles per tree) and all share one material. Verified reuse through the editor factory. No new textures or frame work. Map 1 placements unchanged. Hardware timings and in-game appearance unmeasured.
+
+## Mangrove Bay optional foliage
+Eight editor assets each build one cached vertex-colored geometry on demand (308–1,450 triangles) with one shared material. Verified reuse through the placement factory. No map or brush changes, new texture dependencies or per-frame work. Hardware timings and in-game appearance unmeasured.
