@@ -817,7 +817,9 @@ export function createRoomCompanions(room) {
       }
       if(s.npc.companionClaim!==s.id){release(p,s,{reason:"interrupted"});continue;}
       const job = p.missions?.runner?.run;
-      const reserved = job?.status === "active" && job.mission.id === "get_travis_a_car";
+      const reserved = job?.status === "active" && (job.mission.id === "get_travis_a_car" ||
+        job.mission.id === "dockside_drop" &&
+        ["load","delivery"].includes(job.mission.steps[job.stepIndex]?.modifiers?.docksideStage));
       if (reserved && !p.interior && !s.home && !s.npc.dead && !p.pendingRespawn) {
         if (!s.waitingForStoryPassenger) {
           clearSeats(s);

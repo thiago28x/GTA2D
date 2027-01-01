@@ -1304,7 +1304,7 @@ export class GameRoom {
     const spec = this.docksidePlaytest?.car;
     if (!spec) return null;
     const existing = [...this.vehicles.vehicles.values()].find(v => v.storyVehicleOwner === player.id && v.storyLoaner);
-    if (existing?.driverId || (existing && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(existing.state))) {
+    if (existing?.driverId || (existing && existing.damage?.stage !== "burning" && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(existing.state))) {
       return existing;
     }
     if (existing) this.vehicles.removeVehicle(existing.netId);

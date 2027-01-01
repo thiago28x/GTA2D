@@ -111,4 +111,22 @@ test("Dockside retry guides the player to the actual borrowed van, including aft
   van.x=48;
   expect(dockside.step(player,run,"van",runner.anchors.MARINA,.05).changed).toBe(true);
   expect(getMissionState(runner).objective).toMatchObject({x:48,z:17});
+
+  // Switching to an identical van cannot transfer the load, even if
+  // another player's private van is parked in the delivery bay.
+  const other={...van,netId:24,storyVehicleOwner:"peer",x:0,z:0};
+  room.vehicles.vehicles.set(other.netId,other);
+  player.vehicleId=other.netId;
+  step.modifiers.docksideStage="delivery";
+  const tick=()=>dockside.step(player,run,"delivery",runner.anchors.MARINA,.05);
+  tick();
+  expect(getMissionState(runner).objective).toMatchObject({x:48,z:17,dockside:{recoverVan:true,vanId:23}});
+  player.vehicleId=van.netId;
+  tick();
+  expect(getMissionState(runner).objective.x).toBe(0);
+  van.state=VEHICLE_STATE.WRECKED;
+  expect(tick().failure).toBe("van_lost");
+  dockside.cleanup(player,run);
+  expect(run.docksideChase).toBeUndefined();
+  expect(other.state).toBe(VEHICLE_STATE.PARKED);
 });

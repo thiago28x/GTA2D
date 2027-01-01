@@ -3,7 +3,7 @@
     "id": "dockside_drop",
     "version": 2,
     "title": "Dockside Drop",
-    "briefing": "Come see me at Redban Marina. I've got a cold parcel to move. Pays $750.",
+    "briefing": "Come see me at Redban Marina. Travis rides with you. I need my stuff delivered cold and intact. Pays $750.",
     "giver": {
       "npcId": "redban"
     },
@@ -41,7 +41,7 @@
         "anchor": "MARINA_LOAD",
         "mode": "vehicle",
         "vehicleModel": "cargoVan",
-        "label": "Park at Citrus Fish Packing. Wait for the worker.",
+        "label": "Park at Citrus Fish Packing. Wait for Travis to load up and get in.",
         "modifiers": {
           "docksideStage": "load"
         }
@@ -52,10 +52,10 @@
         "anchor": "BAIT_SHOP",
         "mode": "vehicle",
         "vehicleModel": "cargoVan",
-        "label": "Park at Sundial Bait & Ice before time runs out.",
+        "label": "Protect the crate. Lose the bikers, then park at Sundial Bait & Ice.",
         "modifiers": {
           "docksideStage": "delivery",
-          "timeLimitSec": 45
+          "timeLimitSec": 85
         }
       }
     ]

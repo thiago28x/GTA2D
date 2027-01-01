@@ -31,6 +31,9 @@ export function missionFailureText(reason) {
     escort_blocked: "The Corsa couldn't get through. Restart the escort.",
     depot_cab_lost: "The depot cab was lost. Restart the fare to take another one.",
     story_truck_lost: "Jake’s truck was lost. Retry the job to get a fresh start.",
+    van_lost: "Redban’s van is gone. Retry from Missions.",
+    cargo_lost: "The crate’s shot to pieces. Retry from Missions.",
+    driver_lost: "Travis lost his driver. Retry from Missions.",
     timeout: "Time's up. Try again from Missions.",
   })[reason] ?? "Mission failed. Try again from Missions.");
 }
@@ -373,7 +376,9 @@ export class MissionHUD {
         } else if (paid) {
           this.receiptBarLabel.textContent = t("Paid");
           this.receiptAmount.textContent = t(dollars.format(mission.rewardCash));
-          this.receiptThanks.textContent = t(mission.late ? "Late arrival · reduced payout" : "Thank you, come again");
+          this.receiptThanks.textContent = mission.id === "dockside_drop"
+            ? viceKeyText("Travis · Still cold. Somebody get me a drink.")
+            : t(mission.late ? "Late arrival · reduced payout" : "Thank you, come again");
         } else {
           this.receiptBarLabel.textContent = t("Crime pts");
           this.receiptAmount.textContent = t("Banked");

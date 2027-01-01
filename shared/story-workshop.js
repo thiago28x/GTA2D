@@ -156,7 +156,7 @@ export function addCourierOvertime(catalog) {
     reward: { cash },
     steps: [
       { id: "pickup", type: "reach_zone", anchor: "JAKE_MARINA", mode: "vehicle", vehicleKind: "roadCar", label: "Park at Redban's marina for the parcel.", interaction:{action:"receive",npcId:"redban",line:"Here you go. Sundial Bait & Ice."},modifiers:{curbsideHandoff:true} },
-      { id: "delivery", type: "reach_zone", anchor: "BAIT_SHOP", mode: "vehicle", vehicleKind: "roadCar", label: "Park at Sundial Bait & Ice for the handoff.", interaction:{action:"deliver",npcId:"archetype-dock_worker",line:"Got it. Thanks."},modifiers: {curbsideHandoff:true,timeLimitSec: 50} },
+      { id: "delivery", type: "reach_zone", anchor: "BAIT_SHOP", mode: "vehicle", vehicleKind: "roadCar", label: "Park at Sundial Bait & Ice for the handoff.", interaction:{action:"deliver",npcId:"archetype-dock_worker",line:"Got it. Thanks."},modifiers: {curbsideHandoff:true,timeLimitSec: 65} },
     ],
   }))];
 }

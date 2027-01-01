@@ -117,6 +117,10 @@ function prepare(room, player, request) {
   } else if (mods.escort) {
     const pickup = runner.anchors[previous?.anchor];
     if (pickup) pose = approach(pickup, 0, pickup.radius + 1.9, carRadius);
+  } else if (mods.docksideStage === "delivery") {
+    // Start with the loaded van at the warehouse so both ambushes are playable.
+    const load = runner.anchors.MARINA_LOAD;
+    if (load) pose = approach(load, 0, load.radius, carRadius);
   } else if (isCar(step) && !["take"].includes(mods.travisStage) &&
     !["van"].includes(mods.docksideStage) && !mods.depotCab) {
     const min = target.radius + (mods.docksideStage ? 4 : 6);

@@ -9,14 +9,14 @@ export const DOCKSIDE_STAGES = Object.freeze(["meet", "van", "load", "delivery"]
 // first meeting establishes who he is, why he trusts the player, and what
 // the run is — in person, not over text.
 export const REDBAN_INTRO_LINES = Object.freeze([
-  { line: "I'm Redban Sunburn. Take my van to Citrus Fish Packing, then deliver the cold crate to Sundial Bait & Ice.", durationMs: 5800 },
+  { line: "I'm Redban Sunburn. Take my van to Citrus Fish Packing. Travis rides with you. My stuff gets to Sundial cold or nobody gets paid.", durationMs: 5800 },
 ]);
 export const REDBAN_LOADED_LINE = "Package is in. Sundial Bait & Ice — clock's ticking, kid.";
-export const WORKER_LOAD_LINE = "One crate for Sundial Bait & Ice. Keep her running.";
+export const WORKER_LOAD_LINE = "Leave it running. I'm riding shotgun.";
 
 export const TALK_RANGE = 3.4;
 export const TALK_LEAVE_RANGE = 8;
-// Worker sequence: walk crate to the van, load pause, walk back empty.
+// Worker sequence: walk crate to the van, load pause, walk around and board.
 export const LOAD_WALK_MS = 3400;
 export const LOAD_PAUSE_MS = 1400;
 export const LOAD_TOTAL_MS = LOAD_WALK_MS * 2 + LOAD_PAUSE_MS;
@@ -125,7 +125,7 @@ export function stepDocksideStage(player, run, stage, ctx) {
     if (ctx.timeLimitSec !== undefined && ctx.elapsedSec >= ctx.timeLimitSec) {
       return { failure: "timeout", changed: true };
     }
-    const inZone = ctx.drivingVan && target && ctx.vanPos && dist(ctx.vanPos, target) <= target.radius;
+    const inZone = ctx.chaseResolved !== false && ctx.drivingVan && target && ctx.vanPos && dist(ctx.vanPos, target) <= target.radius;
     if (!inZone || Math.abs(ctx.vanSpeed ?? 99) > STOPPED_SPEED) {
       if (state.phase !== "waiting") {
         state.phase = "waiting";

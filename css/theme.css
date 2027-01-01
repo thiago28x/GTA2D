@@ -1987,6 +1987,33 @@ body.th-game .mission-current time {
   font-size: 12px;
   font-weight: 900;
 }
+/* Dockside uses the timed mission shortcut. Leave the driving view and turn cue clear. */
+body.th-game #missionShortcut.dockside-drive {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: var(--hud-pad-sm, 4px) var(--hud-gap, 8px);
+  text-align: left;
+  white-space: normal;
+  background: var(--th-ink);
+  color: var(--th-cream);
+  font-size: 13px;
+  line-height: 1.18;
+  padding: var(--hud-pad-sm, 6px) var(--hud-pad, 10px);
+  width: min(340px, 42vw);
+}
+body.th-game #missionShortcut.dockside-drive:is([hidden],.drive-paused),
+body.th-game #missionShortcut.dockside-drive > :is(span:first-child,kbd) { display: none; }
+body.th-game #missionShortcut.dockside-drive time { grid-area: 1 / 2; color: var(--th-cream); font-size: inherit; }
+body.th-game #missionShortcut.dockside-drive .drive-stats { grid-area: 1 / 1; font-variant-numeric: tabular-nums; color: var(--th-green); }
+body.th-game #missionShortcut.dockside-drive:is(.in-danger) .drive-stats { color: var(--th-orange); }
+body.th-game #missionShortcut.dockside-drive .drive-speech { grid-column: 1 / -1; text-transform: none; letter-spacing: 0; }
+body.th-game.touch-device #missionShortcut.dockside-drive {
+  width: min(320px, calc(100vw - var(--touch-map-width, 110px) - 105px));
+  font-size: 11px;
+}
+@media (max-width:900px) {
+  body.th-game:not(.touch-device) #missionShortcut.dockside-drive { width: min(265px, 36vw); font-size: 11px; }
+}
 body.th-game .mission-current:not([hidden]) {
   display: grid;
   gap: 5px;

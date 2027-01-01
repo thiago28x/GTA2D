@@ -9,8 +9,8 @@ export const TRAVIS_CAR_PHASES=Object.freeze([
 export const DOCKSIDE_PHASES=Object.freeze([
   {id:"meet",anchor:"REDBAN_MEET",action:"Talk to Redban at the marina"},
   {id:"van",anchor:"MARINA_VAN",action:"Take Redban’s cargo van"},
-  {id:"load",anchor:"MARINA_LOAD",action:"Stop at the fish packing dock and load the parcel"},
-  {id:"delivery",anchor:"BAIT_SHOP",action:"Deliver the loaded parcel before the time limit"},
+  {id:"load",anchor:"MARINA_LOAD",action:"Wait for Travis to load the crate and board"},
+  {id:"delivery",anchor:"BAIT_SHOP",action:"Survive the bike chase with Travis and park at Sundial before the ice melts"},
 ]);
 export const travisSceneMission=mission=>mission?.id==="get_travis_a_car"&&mission.version>=2;
 export function revisedOpeningLoaded(meta){

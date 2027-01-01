@@ -162,6 +162,7 @@ export class MissionService {
           ...(saved.choices ? { choices: { ...saved.choices }, choiceRoute: saved.choiceRoute, rewardBonus: saved.rewardBonus } : {}),
           ...(saved.escort ? { escort: saved.escort } : {}),
           ...(saved.travis ? { travis: saved.travis } : {}),
+          ...(saved.docksideChase ? { docksideChase: saved.docksideChase, savedVanDamage:saved.vanDamage } : {}),
           ...(saved.dockside ? { dockside: { ...saved.dockside, phaseStartedAt: Date.now(),
             caption: null, stoppedMs: 0 } } : {}),
           ...(saved.depotCabPose ? { depotCabPose: saved.depotCabPose } : {}),
@@ -272,7 +273,7 @@ export class MissionService {
           id: runner.run.dockside.caption.id,
           line: runner.run.dockside.caption.line,
           speaker: runner.run.dockside.caption.speaker === "worker"
-            ? { npcId: null, name: "Dock worker", presetId: null, portrait: null }
+            ? resolveMissionNpc({ npcId: "travis-philips" })
             : resolveMissionNpc({ npcId: "redban" }),
           startedAt: runner.run.dockside.caption.startedAt,
           durationMs: runner.run.dockside.caption.durationMs,
@@ -610,6 +611,7 @@ export class MissionService {
     if (status === "failed" && session.playtestRun !== session.runner.run) {
       void this.store.bumpStats?.(player.id, { missionsFailed: 1 });
     }
+    if (status === "succeeded") this.stepsAuthority?.cleanupDockside?.(player,session.runner.run);
     if (status === "failed") {
       this.stepsAuthority?.cleanupEscort?.(player, session.runner.run);
       this.stepsAuthority?.cleanupDockside?.(player, session.runner.run);
@@ -871,6 +873,7 @@ export class MissionService {
       pursuit: run.pursuit ? { ...run.pursuit, escaped: !player.law?.stars && run.pursuit.escaped,
         minimum: Math.max(run.pursuit.minimum, player.law?.stars ?? 0) } : null,
       ride: run.ride, escort: run.escort, dockside: run.dockside,
+      docksideChase:run.docksideChase, vanDamage:run.vanDamage,
       travis: run.travis?.scene
         ? { ...run.travis, pausedMs: Date.now() - run.travis.scene.startedAt }
         : run.travis,
@@ -908,6 +911,7 @@ export class MissionService {
           } : null,
           ride: run.ride ? { ...run.ride } : null,
           dockside: run.dockside ? structuredClone(run.dockside) : null,
+          docksideChase:structuredClone(run.docksideChase), vanDamage:structuredClone(run.vanDamage),
           choices: run.choices ? { ...run.choices } : null,
           choiceRoute: run.choiceRoute ? { ...run.choiceRoute } : null,
           rewardBonus: run.rewardBonus ?? 0,

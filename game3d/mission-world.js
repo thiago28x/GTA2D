@@ -4,6 +4,8 @@ import { getNpc } from "../shared/npc-registry.js";
 import { createNameTag } from "./nametag.js";
 import { LOAD_PAUSE_MS, LOAD_WALK_MS, UNLOAD_MS } from "../shared/dockside-mission.js";
 import { DEFAULT_CAR_PARKING_SIZE, isCarParkingObjective } from "../shared/building-parking.js";
+import { companionBoardingPoint } from "../shared/companions.js";
+import { buildWeaponMesh, getWeaponMuzzleWorldPosition } from "./weapon-models.js";
 import { DocksideVanDoors } from "./dockside-van-doors.js";
 
 import { AVAILABLE_ACTION_COLOR, AVAILABLE_ACTION_HEX } from "./interaction-colors.js";
@@ -537,7 +539,7 @@ function samplePath(start, mid, end, t) {
  * Dockside Drop loading & unloading sequence:
  * - At Citrus Fish Packing ("load"): Travis carries a crate from the
  *   warehouse staging pallet around to the back of Redban's parked van, sets
- *   it inside, and walks back.
+ *   it inside, then boards the passenger side.
  * - At Sundial Bait & Ice ("delivery"): a dock worker waits by the painted
  *   delivery bay, walks to the van when it stops, takes the crate, and carries
  *   it back to the shop pallet.
@@ -584,6 +586,8 @@ export class DocksideLoader {
     this.workerPos = null;
     this.postDelivery = null; // { door, start, mid, elapsed }
     this.vanDoors = new DocksideVanDoors();
+    this.muzzle = new THREE.Vector3();
+    this.seat = new THREE.Vector3();
   }
 
   _placeProps(objective, stage) {
@@ -678,9 +682,22 @@ export class DocksideLoader {
   }
 
   update(run) {
-    const objective = run?.objective;
-    const stage = run?.status === "active" ? objective?.dockside?.stage : null;
+    const dockside = run?.objective?.dockside;
+    const objective = dockside?.site ? {...dockside.site, dockside} : run?.objective;
+    const stage = run?.status === "active" ? dockside?.stage : null;
     const active = stage === "load" || stage === "delivery";
+    if (stage !== "delivery" && this.travis) {
+      this.firing = false;
+      this.travis.group.visible = stage === "load";
+      if (this.pistol) this.pistol.group.visible = false;
+      this.lastShot = null;
+      this.recoil = 0;
+    }
+    if (!active && run?.status !== "succeeded" && run?.status !== "reward_pending") {
+      this.vanDoors.clear();
+      this.setPassengerDoor(null, false);
+      this.workerPos = null;
+    }
 
     // When delivery completes, let the receiving worker finish carrying the
     // crate back to the Sundial Bait & Ice pallet and setting it down.
@@ -711,14 +728,16 @@ export class DocksideLoader {
 
     const stageChanged = this.stage !== stage;
     if (stageChanged) {
+      this.travis ??= buildNpc(getNpc("travis-philips").bodyPreset);
       const actor = stage === "load"
-        ? (this.travis ??= buildNpc(getNpc("travis-philips").bodyPreset))
+        ? this.travis
         : (this.receiver ??= buildNpc(WORKER_CONFIG));
       if (this.worker !== actor) {
         this.worker?.group.removeFromParent();
         this.worker = actor;
         actor.group.add(this.crate);
         this.group.add(actor.group);
+        if (stage === "delivery") this.group.add(this.travis.group);
       }
     }
     this.postDelivery = null;
@@ -732,7 +751,52 @@ export class DocksideLoader {
     }
   }
 
+  setPassengerDoor(van, open) {
+    if (this.doorVan === (open ? van : null) && this.doorOpen === open) return;
+    if (this.doorVan && this.doorVan !== van) {
+      for (const d of this.doorVan.doors ?? []) if (d.side === 1) d.target = 0;
+    }
+    this.doorVan = open ? van : null;
+    this.doorOpen = open;
+    if (van) for (const d of van.doors ?? []) if (d.side === 1) d.target = open ? 1 : 0;
+  }
+
+  seatTravis(van, dt, progress, chase) {
+    const actor = this.travis;
+    actor.group.visible = !!van;
+    if (!van) return;
+    const victim = chase?.bikers.find(b => b.id === chase.travisTarget && b.hp > 0);
+    const shooting = !!victim && chase.phase === "chasing";
+    if (shooting && !this.pistol) {
+      this.pistol = buildWeaponMesh("pistol");
+      actor.parts.rightHandMount.add(this.pistol.group);
+    }
+    if (this.pistol) this.pistol.group.visible = shooting;
+    if (this.lastShot != null && chase?.travisShots > this.lastShot) this.recoil = 1;
+    else this.recoil = Math.max(0,(this.recoil || 0)-dt*6);
+    this.lastShot = chase?.travisShots ?? 0;
+    // Body-local +Z points out the passenger window. Lean the torso past
+    // the opaque side glass, leaving the legs inside the cab.
+    this.seat.set(.77, .61*progress, 1.21 + ((shooting ? .97 : .75)-1.21)*progress);
+    if (van.bodyGroup) van.bodyGroup.localToWorld(this.seat);
+    else {
+      const p = companionBoardingPoint(van,{side:this.seat.z,along:this.seat.x});
+      this.seat.set(p.x,this.seat.y,p.z);
+    }
+    actor.group.position.copy(this.seat);
+    const yaw = victim ? Math.atan2(victim.x-this.seat.x,victim.z-this.seat.z)-van.heading : 0;
+    const aim = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    const twist = shooting ? Math.max(-1.95,Math.min(1.95,aim)) : 0;
+    actor.group.rotation.y = van.heading + twist;
+    actor.setPose("sit_companion",this.animTime,{boarding:progress,weapon:shooting ? {
+      id:"pistol",holdStyle:"pistol",driveBy:true,aimActive:true,aimYaw:aim-twist,recoil:this.recoil,
+    } : null});
+    if (shooting) getWeaponMuzzleWorldPosition(this.pistol,this.muzzle);
+    this.firing = shooting;
+  }
+
   tick(dt, van) {
+    if (!this.objective && !this.postDelivery) { this.vanDoors.clear(); this.workerPos = null; return; }
     this.vanDoors.setVehicle(van);
     const dockside = this.objective?.dockside;
     const elapsed = dockside ? Date.now() - dockside.phaseStartedAt : 0;
@@ -741,6 +805,16 @@ export class DocksideLoader {
     const unloadingDoors = this.stage === "delivery" && dockside?.phase === "unloading"
       && elapsed >= UNLOAD_MS * 0.25;
     this.vanDoors.tick(dt, loadingDoors || unloadingDoors ? 1 : 0);
+    const boardTime = elapsed - LOAD_WALK_MS - LOAD_PAUSE_MS;
+    const boarding = this.stage === "load" && dockside.phase === "loading" && van && boardTime >= 0;
+    this.setPassengerDoor(boarding ? van : null, !!boarding && boardTime > 1800 && boardTime < 3150);
+    if (this.stage === "delivery") this.seatTravis(van,dt,1,dockside.chase);
+    if (boarding && boardTime >= 2450) {
+      this.animTime += dt;
+      this.crate.visible = false;
+      this.seatTravis(van,dt,smoothstep01((boardTime-2450)/600));
+      return;
+    }
     if (this.postDelivery) {
       this.animTime += dt;
       this.postDelivery.elapsed += dt;
@@ -825,9 +899,12 @@ export class DocksideLoader {
           dropAmount = 1;
         }
       } else {
-        const t = Math.min(1, (elapsed - LOAD_WALK_MS - LOAD_PAUSE_MS) / LOAD_WALK_MS);
-        target = samplePath(rear, mid, door, t);
-        walking = t < 1;
+        if (van) {
+          const corner = companionBoardingPoint(van,{side:1.32,along:-2.74});
+          const passenger = companionBoardingPoint(van,{side:1.21,along:.77});
+          target = samplePath(rear,corner,passenger,Math.min(1,boardTime/2450));
+          walking = true;
+        }
       }
     } else if (this.stage === "delivery" && phase === "unloading") {
       const elapsed = Date.now() - phaseStartedAt;

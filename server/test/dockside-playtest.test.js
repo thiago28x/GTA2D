@@ -166,6 +166,7 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
       }
       expect(runState().stepIndex).toBe(1);
     }
+    let limit;
     async function loadVan() {
       await seat(socket, welcome.vehicles[0].n);
       server.room.step(0.05);
@@ -176,7 +177,8 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
       runState().dockside.phaseStartedAt -= 20000;
       const nextState = next(socket, "active", 3);
       server.room.step(0.05);
-      expect((await nextState).run.remainingSec).toBe(45);
+      limit = (await nextState).run.remainingSec;
+      expect(limit).toBe(runState().mission.steps[3].modifiers.timeLimitSec);
     }
     await meetRedban();
     await loadVan();
@@ -191,11 +193,11 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     socket = midRun.socket;
     player = server.room.players.get(welcome.playerId);
     expect(midRun.welcome.missions.run).toMatchObject({ status: "active", stepIndex: 3 });
-    expect(midRun.welcome.missions.run.remainingSec).toBeLessThan(45);
+    expect(midRun.welcome.missions.run.remainingSec).toBeLessThan(limit);
     expect(midRun.welcome.vehicles[0].n).toBe(welcome.vehicles[0].n);
     expect(midRun.welcome.vehicles[0].x).toBeCloseTo(deliveryCarX);
     nextState = next(socket, "failed");
-    player.missions.runner.run.elapsed = 45;
+    player.missions.runner.run.elapsed = limit;
     expect((await nextState).money).toBe(welcome.money);
 
     await accept(socket);
@@ -203,7 +205,20 @@ test("local playtest accepts Redban's text, retries a timeout, and pays once acr
     Object.assign(player, { x: car.x, z: car.z + 1 });
     await loadVan();
     nextState = next(socket, "succeeded");
+    // Reaching the bay with an active ambush cannot award the job.
     Object.assign(car, { ...loc.BAIT_SHOP, speed: 0 });
+    server.room.step(.05);
+    expect(runState().dockside.phase).toBe("waiting");
+    const chase = runState().docksideChase;
+    expect(chase.phase).toBe("chasing");
+    for (let i=0;i<100 && !chase.kills;i++) server.room.step(.05);
+    expect(chase.travisShots).toBeGreaterThan(0);
+    expect(chase.kills).toBeGreaterThan(0);
+    expect(chase.cargo).toBeLessThan(100);
+    expect(car.damage.hp).toBeLessThan(car.damage.maxHp);
+    // Resume the resolved checkpoint to isolate unloading and first-clear receipts.
+    chase.phase = "cleared";
+    chase.bikers.length = 0;
     server.room.step(0.05);
     runState().dockside.phaseStartedAt -= 5000;
     server.room.step(0.05);

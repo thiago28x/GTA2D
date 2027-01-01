@@ -69,6 +69,7 @@ import { propertyClient } from "./property-market.js";
 import { validPropertyMarketStatus } from "./property-market-state.js";
 import { propertySaleSignSites, availablePropertySignIds } from "../shared/property-sale-signs.js";
 import { createPropertySaleSignWorld, propertySalePrompt } from "./property-sale-sign-world.js";
+import { createDocksideChatter } from "./dockside-chatter.js";
 import { createDocksidePhone } from "./dockside-phone.js";
 import { createCharacterInteraction } from "./character-interaction.js";
 import { createTravisCarCinematics } from "./travis-car-cinematics.js";
@@ -477,7 +478,7 @@ const activeRegion = getRegion(window.__GAME_ACTIVE_REGION_ID__ ?? (inLocalStory
   || getRegion(DEFAULT_REGION_ID);
 const activeRegionId = activeRegion.id;
 const inLiveViceKeyStory = gameConfig.liveViceKeyStory === true && activeRegionId === DOCKSIDE_REGION && urlParams.get("offline") !== "1";
-const inDocksidePlaytest = (inLocalStoryPlaytest || inLiveViceKeyStory) && activeRegionId === DOCKSIDE_REGION;
+const inDocksidePlaytest = (inLocalStoryPlaytest || inLiveViceKeyStory || urlParams.get("offline") === "1") && activeRegionId === DOCKSIDE_REGION;
 const inWakeUpBroke = inDocksidePlaytest && (gameConfig.wakeUpBroke === true || inLiveViceKeyStory);
 
 setLoadProgress(38, "Loading ${name}...", { name: activeRegion.name });
@@ -1682,6 +1683,8 @@ const missionHud = new MissionHUD({
   },
 });
 
+const docksideChatter = docksideLoader && createDocksideChatter(missionHud);
+let docksideBikers, bikerModule, previousChase;
 const missionChoiceUI = inDocksidePlaytest && (gameConfig.storyWorkshop || inLiveViceKeyStory) ? createMissionChoiceUI({
   send: ({ missionId, stepId, optionId, visitId }) => net.sendMissionAction("choose", missionId, { stepId, optionId, visitId }),
 }) : null;
@@ -2123,7 +2126,7 @@ function syncNamedNpcs(now, dt = 0) {
   const missionActorId = !interiorState && !objective?.venue && (["interaction","choice"].includes(objective?.kind) || objective?.curbside)
     ? (objective.interaction?.speaker?.npcId ?? objective.interaction?.npcId
       ?? missionState?.catalog?.find(m=>m.id===missionState?.run?.missionId)?.giver?.npcId) : null;
-  const hidesTravis = travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_");
+  const hidesTravis = docksideLoader?.stage || travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_");
   const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId && b.npcId !== missionActorId && (!hidesTravis || b.npcId !== "travis-philips") &&
     (!wakeIntro?.playing || !["luana-caminos", "travis-philips"].includes(b.npcId)));
   updateNamedNpcRoutines(bodies, dt, {
@@ -2653,6 +2656,8 @@ function applyMissionState(state, notify = false) {
     if (state.phoneResult?.action !== "phone_reset") docksidePhone?.resetPlaytest();
     missionMarker.update(null);
     docksideLoader?.update(null);
+    docksideBikers?.clear();
+    previousChase = null;
   }
   const currentId = state?.run?.missionId;
   if (currentId !== TRAVIS_CAR_MISSION || state.run.status !== "active" || state.playtestJump !== missionState?.playtestJump)
@@ -2702,6 +2707,7 @@ function applyMissionState(state, notify = false) {
     missionMarker.group.visible = false;
   }
   docksideLoader?.update(state?.run);
+  if (!docksideLoader?.stage && docksideBikers?.spares.size) docksideBikers.clear();
   if (Number.isFinite(state?.money) && state.money !== profileMoney) {
     profileMoney = state.money;
     updateProfilePanel();
@@ -2786,6 +2792,19 @@ const net = new NetClient({
     updatePeoplePanel();
   },
   onPlayerEvent(msg) {
+    if (msg.event === "dockside_chase") {
+      const dock = missionState?.run?.objective?.dockside;
+      if (dock?.stage === "delivery" && dock.vanId === msg.vanId) {
+        dock.chase = msg.chase;
+        const damage = worldVehicles.get(msg.vanId)?.damage;
+        if (damage && !damage.exploded && msg.chase.vanMaxHp) {
+          damage.hp = msg.chase.vanHp;
+          damage.maxHp = msg.chase.vanMaxHp;
+          damage.stage = msg.chase.vanStage;
+        }
+      }
+      return;
+    }
     if (msg.event === "rocketImpact") {
       shootingFx.finishRocket(msg.shotId);
       if (msg.hit) shootingFx.triggerHitMarker(false);
@@ -6336,7 +6355,7 @@ function drawMinimapOverlay() {
     player, patrols: npcManager.npcs, policePeople: policeView.people, policeLast: policeView.last,
     namedNpcs: namedNpcBodies, remotes: remotePlayers.players.values(),
     passengerId: missionState?.run?.objective?.passenger?.npcId,
-    hidesTravis: travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_"),
+    hidesTravis: docksideLoader?.stage || travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_"),
     wakeIntroPlaying: wakeIntro?.playing, missionNav, missionMarker, raceMarker: raceFinish ? raceMarker : null,
     navObjective: getEffectiveMissionObjective(), companionDestination: companionUi.destination, waypoint: mapWaypoint,
   });
@@ -6945,10 +6964,28 @@ function tick(now) {
       !wakeIntro?.playing && !travisCinematics?.playing,giver:actionGiver,dt,
   });
   missionHud.setVehicleRequirement(actionRun,player);
-  if (docksideLoader) {
-    const van = player.isInVehicle && player.vehicle?.carId === DOCKSIDE_CAR_ID ? player.vehicle
-      : worldVehicles.list.find((v) => v.carId === DOCKSIDE_CAR_ID && v.colorHex === DOCKSIDE_CAR_COLOR);
+  if (docksideLoader && (docksideLoader.group.visible || previousChase || docksideLoader.vanDoors.vehicle)) {
+    const run = missionState?.run;
+    const dock = run?.objective?.dockside;
+    const van = worldVehicles.get(dock?.vanId ?? docksideLoader.vanDoors.vehicle?.netId);
+    const chase = dock?.chase;
     docksideLoader.tick(dt, van ?? null);
+    if (dock?.stage === "load" || dock?.stage === "delivery") {
+      bikerModule ??= import("./dockside-bikers.js").then(({DocksideBikers}) => {
+        docksideBikers = new DocksideBikers(outdoorEffects,(x,z)=>surfaceHeight(x,z,regionMap));
+      });
+    }
+    if (dock?.phase === "loading" && !interiorState) docksideBikers?.prepare();
+    if (chase && van && !interiorState) {
+      if (previousChase && chase !== previousChase) {
+        if (chase.travisShots > previousChase.travisShots) playWeaponSound("pistol");
+        if (chase.hits + chase.misses > previousChase.hits + previousChase.misses) playWeaponSound("pistol");
+        if (chase.hits > previousChase.hits) shootingFx.addCameraShake(.27);
+      }
+      docksideBikers?.tick(dt,van,chase,shootingFx,docksideLoader.firing ? docksideLoader.muzzle : null);
+    } else if (previousChase || (dock?.phase !== "loading" && dock?.stage !== "delivery")) docksideBikers?.clear();
+    previousChase = chase;
+    docksideChatter.update(run,van,player,dt,!interiorState && !islandMap.open && settingsOverlay.hidden);
   }
   if (missionChoiceUI) {
     const run = settingsOverlay.hidden && !wakeIntro?.playing && !crossingDoor && !islandMap.open &&
@@ -6995,9 +7032,9 @@ function tick(now) {
     const needTravisCar = stealCaminbro && !inStoryCar;
     const needDocksideVan = !player.isInVehicle &&
       run?.missionId === DOCKSIDE_MISSION && run.status === "active" &&
-      run.objective?.dockside?.stage === "van";
+      (run.objective?.dockside?.stage === "van" || run.objective?.dockside?.recoverVan);
     const car = !wakeIntro?.playing && !missionState?.travisScene && (needTravisCar || needDocksideVan)
-      ? (needTravisCar ? findTravisStoryCar() : worldVehicles.list.find((v) =>
+      ? (needTravisCar ? findTravisStoryCar() : worldVehicles.get(run.objective.dockside.vanId) ?? worldVehicles.list.find((v) =>
         v.carId === DOCKSIDE_CAR_ID &&
         v.colorHex === DOCKSIDE_CAR_COLOR &&
         [VEHICLE_STATE.PARKED, VEHICLE_STATE.COASTING].includes(v.netState),
@@ -7378,7 +7415,7 @@ requestAnimationFrame(tick);
 if (["localhost", "127.0.0.1"].includes(location.hostname) || location.hostname.endsWith(".local") || location.hostname.endsWith(".test")) {
   window.__turboDebug = {
     player, net, npcUi, missionHud, namedNpcBodies, talkToNearestNpc, openContacts,
-    ...(inDocksidePlaytest ? { docksideCarMarker, missionMarker, missionInteractionVisual, curbsideMissionVisual } : {}),
+    ...(inDocksidePlaytest ? { docksideCarMarker, docksideLoader, missionMarker, missionInteractionVisual, curbsideMissionVisual } : {}),
     get handoffLocked(){return handoffLocked;},
     get handoffFocusBlend(){return handoffFocusBlend;},
     teleportToNpc(npcId) {

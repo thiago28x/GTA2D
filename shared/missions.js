@@ -250,7 +250,7 @@ export function getMissionState(runner) {
     stepCount: mission.steps.length,
     ...(cargo ? {cargo:true} : {}),
     objective: step ? {
-      ...(step.modifiers?.docksideStage==="van"&&run.docksideVanObjective ? run.docksideVanObjective
+      ...((step.modifiers?.docksideStage==="van" || run.recoverVan)&&run.docksideVanObjective ? run.docksideVanObjective
         : run.depotCabObjective && step.modifiers?.depotCab ? run.depotCabObjective : runner.anchors[step.anchor]),
       label: step.label,
       ...(step.mode ? { mode: step.mode } : {}),
@@ -271,11 +271,14 @@ export function getMissionState(runner) {
       ...(step.modifiers?.docksideStage ? {
         dockside: {
           stage: step.modifiers.docksideStage,
+          vanId: run.docksideVanId,
+          ...(run.recoverVan ? { recoverVan:true, site:runner.anchors[step.anchor] } : {}),
+          ...(run.chaseView ? { chase:run.chaseView } : {}),
           phase: run.dockside?.stage === step.modifiers.docksideStage ? run.dockside.phase : "waiting",
           phaseStartedAt: run.dockside?.stage === step.modifiers.docksideStage ? run.dockside.phaseStartedAt : 0,
         },
         ...(step.modifiers.docksideStage === "meet" ? { kind: "talk", npcId: "redban" } : {}),
-        ...(step.modifiers.docksideStage === "van" ? { kind: "take_car" } : {}),
+        ...(step.modifiers.docksideStage === "van" || run.recoverVan ? { kind: "take_car" } : {}),
       } : {}),
       ...(approachingJake ? {
         kind: "reach_zone", stepId: "take", mode: "foot",
@@ -370,6 +373,7 @@ export function stepMission(runner, player, dt, { raiseWanted, carStillUsable, s
   const step = effectiveStep(run);
   if (!step) return false;
   const anchor = runner.anchors[step.anchor];
+  if (player.interior && step.modifiers?.docksideStage === "delivery") return failRun(run, "driver_lost");
   // Outdoor driving and dedicated scene adapters retain their original
   // pause while inside. Active indoor actions can tick in the matching
   // visit, but street or another pocket's position cannot complete them.

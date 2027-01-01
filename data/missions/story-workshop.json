@@ -83,8 +83,8 @@
       "requires": [
         "get_travis_a_car"
       ],
-      "briefing": "Come see me at Redban Marina. I've got a cold parcel to move. Pays ${cash}.",
-      "preview": "Meet Redban and deliver a refrigerated crate.",
+      "briefing": "Come see me at Redban Marina. Travis rides with you. I need my stuff delivered cold and intact. Pays ${cash}.",
+      "preview": "Drive Redban’s van. Travis rides shotgun. Get the crate across Vice Key.",
       "reward": {
         "cash": 750
       },
@@ -116,7 +116,7 @@
           "anchor": "MARINA_LOAD",
           "mode": "vehicle",
           "vehicleModel": "cargoVan",
-          "label": "Park at Citrus Fish Packing. Wait for the worker.",
+          "label": "Park at Citrus Fish Packing. Wait for Travis to load up and get in.",
           "modifiers": {
             "docksideStage": "load"
           }
@@ -127,10 +127,10 @@
           "anchor": "BAIT_SHOP",
           "mode": "vehicle",
           "vehicleModel": "cargoVan",
-          "label": "Park at Sundial Bait & Ice before time runs out.",
+          "label": "Protect the crate. Lose the bikers, then park at Sundial Bait & Ice.",
           "modifiers": {
             "docksideStage": "delivery",
-            "timeLimitSec": 45
+            "timeLimitSec": 85
           }
         }
       ]

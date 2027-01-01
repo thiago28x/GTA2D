@@ -75,11 +75,11 @@ test("Dockside Drop meets Redban, loads the van at the warehouse, and times only
   for (let i = 0; i < 12; i++) step({ ...load, mode: "vehicle", vehicleModel: "cargoVan" });
   now += 9000;
   step({ ...load, mode: "vehicle", vehicleModel: "cargoVan" });
-  expect(getMissionState(runner)).toMatchObject({ stepIndex: 3, remainingSec: 45 });
+  expect(getMissionState(runner)).toMatchObject({ stepIndex: 3, remainingSec: runner.run.mission.steps[3].modifiers.timeLimitSec });
 
   // Delivery: the clock runs, and the van must stop to unload.
   Object.assign(van, { ...destination, speed: 8 });
-  step({ ...destination, mode: "vehicle", vehicleModel: "cargoVan" }, 44);
+  step({ ...destination, mode: "vehicle", vehicleModel: "cargoVan" }, getMissionState(runner).remainingSec - 1);
   expect(getMissionState(runner)).toMatchObject({ status: "active", remainingSec: 1 });
   van.speed = 0;
   step({ ...destination, mode: "vehicle", vehicleModel: "cargoVan" }, 1);
@@ -249,6 +249,7 @@ test("online clients can run independently, abandon, replay, and claim their fir
       runState().dockside.phaseStartedAt -= 20000;
       server.room.step(0.05);
       expect(runState().stepIndex).toBe(3);
+      runState().docksideChase.phase = "cleared";
       Object.assign(vehicle, { ...destination, speed: 0 });
       server.room.step(0.05);
       runState().dockside.phaseStartedAt -= 5000;

@@ -275,6 +275,7 @@ async function runMarta({ late }) {
       server.room.step(0.05);
       await got;
       got = next(socket, "Dockside payout and Marta offer", ({ offer, money }) => money === 750 && offer?.id === OFFER);
+      docksideRun().docksideChase.phase = "cleared";
       Object.assign(gulf, { ...server.room.docksidePlaytest.BAIT_SHOP, speed: 0 });
       server.room.step(0.05);
       docksideRun().dockside.phaseStartedAt -= 5000;
@@ -512,6 +513,7 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
               }
               if (stage === "van") server.room.step(0.05);
               if (stage === "load" || stage === "delivery") {
+                if (stage === "delivery") runState().docksideChase.phase = "cleared";
                 Object.assign(van, { x, z, speed: 0 });
                 for (let i = 0; i < 14; i++) server.room.step(0.05);
                 if (runState().dockside) runState().dockside.phaseStartedAt -= 20000;

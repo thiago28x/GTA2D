@@ -33360,11 +33360,11 @@
       "category": "building",
       "deleted": false,
       "pos": [
-        29.5,
+        233.15,
         0,
-        61
+        -28.6
       ],
-      "rotY": 2.921,
+      "rotY": 1.557,
       "scale": 1,
       "assetType": "house:baitShop",
       "seed": 6398
@@ -40827,8 +40827,9 @@
       "z": 11.45
     },
     "dockside.drop": {
-      "x": 30,
-      "z": 57.5
+      "x": 237.55,
+      "z": -24.35,
+      "heading": 0.014
     },
     "vicekey.owned_trailer": {
       "x": -109.6,

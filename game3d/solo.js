@@ -12,6 +12,7 @@ import { buildIslandStaticLayout } from "../shared/island-layout.js";
 import { C2S, S2C, decodeMessage } from "../shared/protocol.js";
 import { NpcService } from "../shared/npc-service.js";
 import { NET_STATE } from "./net.js";
+import { DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 
 // Loop back the same input stream and snapshots without a socket or account.
 export async function connectSolo(net, map, regionId, staticLayout = null) {
@@ -36,6 +37,8 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
   };
   const positionKey = "turboVice.soloInterior.v1:" + regionId;
   const economy = soloEconomy(500,{playerMesh:look,onPlayerMesh});
+  const story = regionId === DOCKSIDE_REGION
+    ? (await import("./solo-dockside.js")).soloDockside(map, colliders, economy) : null;
   const savePosition = (_id, state) => {
     try {
       if (state.interior) localStorage.setItem(positionKey,JSON.stringify({
@@ -45,6 +48,7 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
     } catch {}
   };
   const room = new GameRoom({
+    ...story,
     map,
     regionId,
     colliders,
@@ -105,6 +109,7 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
       const msg = decodeMessage(raw);
       if (msg.type === S2C.VEHICLE_META) net.onVehicleMeta(msg);
       if (msg.type === S2C.NPC_STATE) net.onNpcState(msg);
+      if (msg.type === S2C.MISSION_STATE) net.onMissionState(msg);
       if (msg.type === S2C.PLAYER_EVENT) net.onPlayerEvent(msg);
       if (msg.type === S2C.INTERIOR_STATE) net.onInteriorState(msg);
       if (msg.type === S2C.INTERIOR_RESULT) net.onInteriorResult(msg);
@@ -118,6 +123,8 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
       }
     },
   });
+  const actor = room.players.get(id);
+  if (actor?.missions?.runner.run?.status === "active") room.spawnStoryLoaner(actor, actor.docksideCarPose);
   net.playerId = id;
   net.netId = welcomePayload.netId;
   net.ws = {
@@ -140,6 +147,9 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
           return room.handleDevWorldTime(id, msg.worldTime);
         case C2S.NPC_ACTION:
           return room.handleNpcAction(id, msg);
+        case C2S.MISSION_ACTION:
+          // Match socket ordering: let the phone register its request before replying.
+          return queueMicrotask(() => room.handleMissionAction(id, msg));
         case C2S.INTERIOR_ENTER:
           return room.handleInteriorEnter(id, msg.doorId, { viaGarage: Boolean(msg.viaGarage), bayIndex: msg.bayIndex ?? null });
         case C2S.INTERIOR_MOVE:

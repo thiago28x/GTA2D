@@ -10,7 +10,7 @@ export const APPROVED_STORY_ROUTE = [
         stops: ["Jake Blue Stilt", "Pay ’n Spray", "Travis’s trailer", "Travis’s handoff"],
         beat: "Take Jake’s Caminbro, choose its new paint color, park at Travis’s trailer and hand over the keys." },
       { name: "Dockside Drop", kind: "Courier", liveId: "dockside_drop", stops: ["Redban Marina", "Redban’s van", "Citrus Fish Packing", "Sundial Bait & Ice"],
-        beat: "Redban texts after Travis leaves. Meet him on foot, take his van, load the parcel, then deliver within 45 seconds." },
+        beat: "Redban texts after Travis leaves. Meet him on foot, take his van, load the crate with Travis and shake the bikers before the handoff." },
       { name: "Marta’s Check-In", kind: "Passenger", liveId: "martas_check_in", stops: ["Vice Key Taxi Depot", "Bellflower Bend curb", "Laurel Bay hotel arrival"], beat: "Take Nico’s assigned cab, pick up Marta and drop her outside her shift. Full fare in two minutes, half if late." },
       { name: "Rosa’s Diner Run", liveId: "rosas_diner_run", kind: "Fetch / delivery", stops: ["Rosa’s counter", "Seagrape Diner pickup curb", "Laurel Bay arrival", "Hotel reception", "Seagrape Diner arrival", "Rosa’s counter"], beat: "Collect the order, drive to the hotel in 90 seconds, exchange food for empty crates at reception and return them to Rosa." },
       { name: "Ray’s Beach Pickup", liveId: "rays_beach_rescue", kind: "Rescue / passenger", stops: ["Surf shop interior", "Pearl Inlet lifeguard stand", "Pearl Inlet pickup curb", "Surf shop arrival"], beat: "Speak to Ray, find the swimmer on the actual beach, pick him up at the curb and drive him back." },

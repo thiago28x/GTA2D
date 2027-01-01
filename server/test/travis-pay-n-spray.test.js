@@ -285,6 +285,7 @@ test("only Jake's car can be repainted and handed off; Redban's offer survives t
     await until(()=>player().missions.runner.run.dockside?.phase==="loading", "load parcel");
     player().missions.runner.run.dockside.phaseStartedAt -= 20000;
     const delivery = (await getStep(3, DOCKSIDE_MISSION)).objective;
+    player().missions.runner.run.docksideChase.phase = "cleared";
     setPose(gulf, delivery);
     await until(() => state().catalog.some(({ id, completed }) => id === DOCKSIDE_MISSION && completed), "separate Dockside payout");
     expect(state().money).toBe(750);

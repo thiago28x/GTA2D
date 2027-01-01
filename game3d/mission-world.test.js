@@ -117,10 +117,21 @@ test("DocksideLoader animates crate loading at Citrus Fish Packing and unloading
   expect(loader.crate.visible).toBe(true);
   expect(loader.crate.position.z).toBeGreaterThan(0.6);
 
-  // Return walk: crate is loaded inside van.
+  // Travis walks around to the passenger side without the crate.
   loader.update(loadObj(LOAD_WALK_MS + LOAD_PAUSE_MS + 400));
   loader.tick(0.05, noseInVan);
   expect(loader.crate.visible).toBe(false);
+
+  loader.update(loadObj(LOAD_WALK_MS + LOAD_PAUSE_MS + 3250));
+  loader.tick(.05, noseInVan);
+  expect(carrier.group.position.y).toBeGreaterThan(.4);
+  loader.update({status:"active",objective:{...loc.BAIT_SHOP,dockside:{
+    stage:"delivery",phase:"waiting",chase:{phase:"chasing",travisShots:1,travisTarget:1,
+    bikers:[{id:1,hp:50,x:noseInVan.x,z:noseInVan.z+10}]},
+  }}});
+  loader.tick(.05,noseInVan);
+  expect(loader.firing).toBe(true);
+  expect(loader.muzzle.toArray().every(Number.isFinite)).toBe(true);
 
   // 2. Delivery stage: painted delivery bay visible, worker receives crate and drops it on pallet.
   const delVan = { x: loc.BAIT_SHOP.x, z: loc.BAIT_SHOP.z, heading: loc.BAIT_SHOP.parkingBox.heading };
@@ -132,7 +143,10 @@ test("DocksideLoader animates crate loading at Citrus Fish Packing and unloading
   loader.tick(0.05, delVan);
   expect(loader.group.visible).toBe(true);
   expect(loader.crate.parent).toBe(loader.worker.group);
-  expect(carrier.group.parent).toBeNull();
+  expect(loader.travis).toBe(carrier);
+  expect(carrier.group.visible).toBe(true);
+  expect(carrier.group.parent).toBe(loader.group);
+  expect(Math.hypot(carrier.group.position.x-delVan.x,carrier.group.position.z-delVan.z)).toBeLessThan(1.5);
   expect(loader.deliveryBay.visible).toBe(true);
   expect(loader.crate.visible).toBe(true);
 

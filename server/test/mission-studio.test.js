@@ -132,12 +132,12 @@ test("the dedicated Studio serves real game checkpoints on a disposable player",
     expect(player.missions.runner.run.choiceRoute.anchor).toBe(skimAnchor);
 
     const timed = await jump("dockside_drop", "delivery");
-    expect(timed.state.run.remainingSec).toBe(45);
+    expect(timed.state.run.remainingSec).toBeGreaterThan(45);
     expect(timed.state.player.mode).toBe("vehicle");
     expect((await control({ action: "expire" })).ok).toBe(true);
     room.missions.step(player, .05);
     expect(player.missions.runner.run).toMatchObject({ status: "failed", failureReason: "timeout" });
-    expect((await jump("dockside_drop", "delivery")).state.run.remainingSec).toBe(45);
+    expect((await jump("dockside_drop", "delivery")).state.run.remainingSec).toBeGreaterThan(45);
 
     const ride = await jump("luanas_getaway_test", "street_3");
     expect(player.missions.runner.run.ride.vehicleId).toBe(player.vehicleId);

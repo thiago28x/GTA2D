@@ -492,7 +492,7 @@ export class ShootingFxManager {
       this.group.add(mesh);
 
       let light = null;
-      if (this.flashes.length < 3) {
+      if (options.muzzleLight !== false && this.flashes.length < 3) {
         light = new THREE.PointLight(0xffd27a, flashStyle === "large" ? 4.4 : 2.6, 10, 2);
         light.position.copy(start);
         this.group.add(light);

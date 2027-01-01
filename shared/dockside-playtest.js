@@ -99,7 +99,12 @@ export function docksideLocations(map, { allowUnplaced = false, getMarinaCollide
   if (!pickup && !allowUnplaced) throw new Error("Set the Dockside pickup pin on a road in Map Editor → Story Mode.");
   const spawn = dryMarinaNpcOrPark(map, "dockside.spawn", 9.7, 2, { radius: 0.55, avoid: car, allowUnplaced, getMarinaColliders });
   const bait = map.objects.find(({ id, deleted }) => id === DOCKSIDE_BAIT_SHOP_ID && !deleted);
-  const drop = storyPoint(map, "dockside.drop", bait ? { x: bait.pos[0] - 10.8, z: bait.pos[2] - 0.2 } : null);
+  // The van parks parallel to the counter, beyond the side entrance.
+  const atBait = (x, z) => {
+    const c = Math.cos(bait.rotY ?? 0), s = Math.sin(bait.rotY ?? 0);
+    return { x: bait.pos[0] + x * c + z * s, z: bait.pos[2] - x * s + z * c };
+  };
+  const drop = storyPoint(map, "dockside.drop", bait ? atBait(-4.2, 4.45) : null);
   if (!drop && !allowUnplaced) throw new Error("Dockside playtest needs a saved delivery pin or Sundial Bait & Ice.");
   const marina = soleDocksideMarina(map);
   // Loading dock at the Citrus Fish Packing Warehouse east of the marina:
@@ -140,6 +145,11 @@ export function docksideLocations(map, { allowUnplaced = false, getMarinaCollide
   const dropDoor = (() => {
     if (!drop) return null;
     if (bait) {
+      // Keep the worker and pallet clear of the shop's pedestrian entrance.
+      // A pin moved away from this frontage still gets its own local handoff.
+      const staging = atBait(-4.2, 1.8);
+      const gap = Math.hypot(staging.x - drop.x, staging.z - drop.z);
+      if (gap > 2 && gap < 5) return staging;
       const dx = bait.pos[0] - drop.x, dz = bait.pos[2] - drop.z;
       const d = Math.hypot(dx, dz);
       if (d > 2 && d < 20) {
@@ -152,7 +162,7 @@ export function docksideLocations(map, { allowUnplaced = false, getMarinaCollide
     }
     return { x: Math.round((drop.x + 3.4) * 100) / 100, z: Math.round((drop.z + 1.2) * 100) / 100 };
   })();
-  const dropBox = { width: 2.57, length: 4.24, heading: bait?.rotY ?? 0 };
+  const dropBox = { width: 2.57, length: 4.24, heading: drop?.heading ?? (bait ? Math.PI / 2 - (bait.rotY ?? 0) : 0) };
   const meet = dryMarinaNpcOrPark(map, "wake.redban", 6.2, 0.2, { allowUnplaced, getMarinaColliders });
   return {
     meet,
@@ -183,12 +193,12 @@ const EN = {
   "phone.closeEsc": "Esc · Close",
   "phone.accepted": "Mission started. Go talk to Redban at the marina.",
   "dockside.title": "Dockside Drop",
-  "dockside.offer": "Travis gave me your number. Says you can drive and keep your mouth shut. If you want work, come see me at the marina. I don't hire over text. Pays ${cash} if you're as good as he says. Redban.",
+  "dockside.offer": "Come see me at Redban Marina. Travis rides with you. I need my stuff delivered cold and intact. Pays ${cash}.",
   "dockside.meet": "Talk to Redban at the marina.",
   "dockside.van": "Get into Redban's van outside the marina.",
-  "dockside.load": "Park at Citrus Fish Packing. Wait for the worker.",
-  "dockside.delivery": "Park at Sundial Bait & Ice before time runs out.",
-  "dockside.timeout": "Too late. No penalty. Get out of the car and reopen Messages to retry.",
+  "dockside.load": "Park at Citrus Fish Packing. Wait for Travis to load up and get in.",
+  "dockside.delivery": "Protect the crate. Lose the bikers, then park at Sundial Bait & Ice.",
+  "dockside.timeout": "The ice melted. Retry from Missions.",
   "dockside.retry": "Retry job",
   "dockside.pending": "Delivery confirmed. Waiting for payment…",
   "dockside.paid": "Good run. ${cash} paid. This test profile has collected its one-time reward.",
