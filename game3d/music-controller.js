@@ -270,7 +270,7 @@ export function createMusicController({
   let decks, active = null, selected = null, pending = null, fade = null;
   let needsGesture = null;
   let enabled = true, unlocked = false, volume = DEFAULT_VOLUME;
-  let muted = false;
+  let muted = false, ducked = false;
   try {
     const saved = parseFloat(getStorage().getItem(VOLUME_KEY));
     if (Number.isFinite(saved)) volume = Math.max(0, Math.min(1, saved));
@@ -430,7 +430,7 @@ export function createMusicController({
 
   function start(gesture = false) {
     const track = selected;
-    if (!enabled || !unlocked || !track || inactive() || pending?.track.id === track.id) return;
+    if (!enabled || ducked || !unlocked || !track || inactive() || pending?.track.id === track.id) return;
     stopPending();
     if (needsGesture === track.id && !gesture) return;
     if (active?.track.id === track.id && !active.player.paused) return;
@@ -502,6 +502,12 @@ export function createMusicController({
   return {
     get enabled() { return enabled; },
     get volume() { return volume; },
+    // Venue spatial audio takes over near/inside bars and clubs.
+    setDucked(value) {
+      ducked = Boolean(value);
+      if (ducked) pause();
+    },
+    get ducked() { return ducked; },
     setMuted(value) {
       muted = value;
       if (decks) for (const player of decks) player.muted = muted;

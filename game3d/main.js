@@ -130,6 +130,7 @@ import {
 import { hasReachedNavigationDestination, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { createMinimapHud, isMinimapVisible } from "./minimap-hud.js";
 import { createMusicController, isWaterVehicleAfloat } from "./music-controller.js";
+import { createVenueAudio } from "./venue-audio.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import {COMPANION_LOCATE_EVENT} from "../shared/companion-locator.js";
 import {COMPANION_LOCATE_COPY} from "./npc-ui-copy.js";
@@ -3934,6 +3935,13 @@ const musicToggle = document.getElementById("musicToggle");
 const music = createMusicController({
   label: document.getElementById("musicTrack"), toggle: musicToggle, translate: t, inactive: isTabInactive,
 });
+// Bar/club songs: full inside, spatial/muffled leaking out the door nearby.
+const venueAudio = createVenueAudio({
+  doors: interiorDoors,
+  getContext: () => audioCtx,
+  isEnabled: () => music.enabled,
+  getVolume: () => music.volume,
+});
 
 let sfxVolume = 0.8;
 try {
@@ -7263,6 +7271,13 @@ function tick(now) {
       renderer.sunLight.shadow.intensity = 0.45;
     }
     renderer.hemiLight.intensity = roomAtmos.hemiIntensity;
+  }
+  const venueAudible = venueAudio.update({
+    player, interiorType: interiorState?.type, inactive: isTabInactive(),
+  });
+  if (venueAudible !== music.ducked) {
+    music.setDucked(venueAudible);
+    if (!venueAudible) music.resume(timeState.worldTime, interiorState?.type, isNavigatingWater());
   }
   music.update(timeState.worldTime, interiorState?.type, now, isNavigatingWater(), {
     wantedStars: policeView.wantedStars,

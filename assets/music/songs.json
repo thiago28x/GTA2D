@@ -670,6 +670,101 @@
       ],
       "verdict": null,
       "notes": "Dedicated heat/combat track."
+    },
+    {
+      "title": "Midnight Drop",
+      "slot": "interior:midnight-bar",
+      "file": "interior/midnight-bar/midnight-drop.m4a",
+      "duration": "2:33",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental EDM club song titled \"Midnight Drop\", 128 BPM, happy euphoric Miami nightclub dancefloor, only four musical elements: deep warm bass drop, four-on-the-floor kick drums, bright supersaw chord stabs, sparkling synth arpeggio. Sparse arrangement, few instruments, lots of space, hands in the air party energy, instrumental, seamless loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 128,
+      "energy": 5,
+      "vibe": [
+        "edm",
+        "club",
+        "bass-drop",
+        "euphoric"
+      ],
+      "scenarios": [
+        "venue",
+        "spatial-nearby"
+      ],
+      "verdict": null,
+      "notes": "Venue track: full inside, spatial/muffled near door. AAC 96kbps for lazy load."
+    },
+    {
+      "title": "Bad Influence",
+      "slot": "interior:bad-influence",
+      "file": "interior/bad-influence/bad-influence.m4a",
+      "duration": "2:50",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Bad Influence\": dirty electro house club banger, 126 BPM, only four musical elements: growling electro bassline with a big drop, punchy four-on-the-floor drums, cheeky synth riff, and short crowd cheer texture. Sparse arrangement, few instruments, lots of space, naughty fun Miami nightclub, everyone dancing, instrumental, seamless loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 126,
+      "energy": 5,
+      "vibe": [
+        "electro-house",
+        "club",
+        "bass-drop"
+      ],
+      "scenarios": [
+        "venue",
+        "spatial-nearby"
+      ],
+      "verdict": null,
+      "notes": "Venue track: full inside, spatial/muffled near door. AAC 96kbps for lazy load."
+    },
+    {
+      "title": "Velvet Swing",
+      "slot": "interior:velvet-hour",
+      "file": "interior/velvet-hour/velvet-swing.m4a",
+      "duration": "3:14",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Velvet Swing\": joyful electro swing dance track, 122 BPM, only four musical elements: swinging upright bassline, brushed swing drums with a modern house kick, bright brass stabs, and playful piano chords. Sparse arrangement, few instruments, lots of space, glamorous happy ballroom where everyone dances, instrumental, seamless loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 122,
+      "energy": 4,
+      "vibe": [
+        "electro-swing",
+        "ballroom",
+        "brass",
+        "danceable"
+      ],
+      "scenarios": [
+        "venue",
+        "spatial-nearby"
+      ],
+      "verdict": null,
+      "notes": "Venue track: full inside, spatial/muffled near door. AAC 96kbps for lazy load."
+    },
+    {
+      "title": "Snapper Jack Shuffle",
+      "slot": "interior:snapper-jack",
+      "file": "interior/snapper-jack/snapper-jack-shuffle.m4a",
+      "duration": "2:01",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Snapper Jack Shuffle\": funky tropical bar groove, 112 BPM, only four musical elements: bouncy funk bassline, tight drum groove with handclaps, cheerful steel drum riff, and chorus guitar chops. Sparse arrangement, few instruments, lots of space, happy seafood bar by the marina, people dancing between tables, instrumental, seamless loop, no vocals, no sad themes, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 112,
+      "energy": 4,
+      "vibe": [
+        "funk",
+        "tropical-bar",
+        "steel-drum",
+        "danceable"
+      ],
+      "scenarios": [
+        "venue",
+        "spatial-nearby"
+      ],
+      "verdict": null,
+      "notes": "Venue track: full inside, spatial/muffled near door. AAC 96kbps for lazy load."
     }
   ],
   "verdictScale": "good | ok | bad | null (not rated yet). notes: free text, e.g. 'instruments clash', 'too busy', 'perfect loop'.",
