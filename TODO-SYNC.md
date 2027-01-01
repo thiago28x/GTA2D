@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex added wild hive falls, tree shakes and fruit bounce. Three focused tests passed. Owner visual review pending.
 - [x] Codex added Luana to Wake Up Broke. Follow/boarding, reconnect and Travis-to-Redban flow passed. Owner visual review pending.
 - [x] Codex Dockside chase. Chrome memory room drive, cargo loss/retry and $750 win, 4 kills, 39% cargo. Three focused checks passed. Check frame stalls and offline Solo on device.
 - [x] Codex varied Map 2/3 vegetation, housing and industry. Fruit anchors, 1,003 mesh builds and map equivalence passed. Owner visual review pending.

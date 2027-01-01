@@ -2,7 +2,7 @@
 // release, and the inventory ledger uses it as its idempotency key.
 import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
 export const FRUIT_DROP_TTL_MS = 22_000;
-const READY_MS = 1_100;
+export const FRUIT_READY_MS = 1_100;
 
 export function createFruitDrops({canLand=()=>true}={}) {
   const drops = new Map();
@@ -33,7 +33,7 @@ export function createFruitDrops({canLand=()=>true}={}) {
         if(!point)continue;
         const drop = { id: "fruit:" + crypto.randomUUID(), itemId: tree.fruit,
           ...point,
-          readyAt: now + READY_MS, expiresAt: now + FRUIT_DROP_TTL_MS, pending: false };
+          readyAt: now + FRUIT_READY_MS, expiresAt: now + FRUIT_DROP_TTL_MS, pending: false };
         drops.set(drop.id, drop);
         result.push(wire(drop, now));
       }

@@ -10,7 +10,7 @@ import { createGroundFindModels } from "./ground-find-models.js";
 const DRAW_RADIUS = BEACH_DRAW_RADIUS;
 
 // One shared primitive set and palette, no per-crab textures or geometry.
-export function createBeachCollectiblesView(scene, ground) {
+export function createBeachCollectiblesView(scene, ground, shakeHive, now = () => performance.now()) {
   const group = new THREE.Group();
   group.name = "Small world collectibles";
   scene.add(group);
@@ -104,10 +104,19 @@ export function createBeachCollectiblesView(scene, ground) {
     mesh.rotation.y = pose.heading;
   }
 
+  function setAvailable(entry, available) {
+    const { item, mesh } = entry;
+    if (item.sourceKind === "treeHive" && available === false && item.available !== false && group.visible && mesh.visible) {
+      entry.fall = { start: now(), floor: ground(item.x, item.z), drift: .15 + Math.random() * .22 };
+      shakeHive?.(item);
+    }
+    item.available = available;
+  }
+
   function remove(id, discardSource = false) {
     const entry = entries.get(id);
     if (!discardSource && entry?.item.sourceKind) {
-      entry.item.available = false;
+      setAvailable(entry, false);
       return;
     }
     entry?.mesh.removeFromParent();
@@ -127,7 +136,7 @@ export function createBeachCollectiblesView(scene, ground) {
     for (const item of items) {
       const existing = entries.get(item.id);
       if (existing?.item.itemId === item.itemId) {
-        existing.item.available = item.available;
+        setAvailable(existing, item.available);
         continue;
       }
       if (existing) remove(item.id, true);
@@ -137,7 +146,7 @@ export function createBeachCollectiblesView(scene, ground) {
         model==="frog"?makeFrog(primitives,item.itemId):
         model==="lizard"?makeLizard(primitives,item.itemId):groundModels.create(item.itemId, item);
       if(!rig)continue;
-      const entry = { item, ...rig };
+      const entry = { item: item.sourceKind ? { ...item } : item, ...rig };
       entry.mesh.visible = false;
       group.add(entry.mesh);
       entries.set(item.id, entry);
@@ -163,6 +172,29 @@ export function createBeachCollectiblesView(scene, ground) {
     const time = roomTime();
     for (const entry of entries.values()) {
       const { item, mesh } = entry;
+      if (item.sourceKind === "treeHive" && item.available === false) {
+        const fall = entry.fall;
+        const t = fall ? (now() - fall.start) / 900 : 1;
+        if (t >= 1) {
+          mesh.visible = false;
+          entry.fall = null;
+          continue;
+        }
+        if ((player.x-item.x)**2 + (player.z-item.z)**2 > DRAW_RADIUS**2) {
+          mesh.visible = false;
+          continue;
+        }
+        entry.animate(item, time, ground, 0, false);
+        const down = Math.min(1, t / .62);
+        const bounce = Math.max(0, (t - .62) / .38);
+        const drift = fall.drift * t;
+        mesh.position.set(item.x + Math.sin(item.heading)*drift,
+          item.y + (fall.floor-item.y)*down*down + .75*bounce*(1-bounce),
+          item.z + Math.cos(item.heading)*drift);
+        mesh.rotation.z = .32 * Math.sin(t * 9);
+        mesh.scale.setScalar(item.scale * (1 - THREE.MathUtils.smoothstep(t, .78, 1)));
+        continue;
+      }
       if ((player.x - item.x)**2 + (player.z - item.z)**2 > (DRAW_RADIUS + 2.4)**2) {
         mesh.visible = false;
         continue;

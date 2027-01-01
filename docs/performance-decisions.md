@@ -417,3 +417,7 @@ Five Map 2 cottages use a static loft and gallery plan. Isolated mesh builds yie
 Repaired mangrove fruit anchors and varied canopies using shared parts. Map 2 replaces 19 scrub clumps with cached hibiscus and palmetto meshes. Rush blooms use the existing water batch. New cottage, veranda and workshop geometry uses the existing timber and roof finishes. Harbor balconies, tanks, container details and mast heads use static finish batches. No new lights or per-frame work.
 
 Built 1,003 placements through the editor factory with stub canvas textures and checked finite bounds. Mangroves had 19 mesh parts, oaks 14 and scrub 7–10. Slabs and point blocks had nine meshes each, masts four, tanks three and containers two or three before city batching. These are mesh counts, not GPU measurements. Additional triangles and larger silhouettes may increase cost. No Map 1 map edits. Street appearance, hardware timing, memory and load impact remain unmeasured.
+
+## Tree harvest feedback
+
+The client resolves wild hosts once during world setup. Up to six additional trees stay outside static foliage batches so their original roots can shake. Fruit drops sample the landing height once and reuse the existing mesh and leaf pool limits. Depleted wild hives skip pose and glint updates once the fall ends. Three focused behavior tests passed. Startup cost and hardware frame timings remain unmeasured.

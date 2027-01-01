@@ -50,7 +50,7 @@ export function honeyFindSources(map, colliders = []) {
       // The hive stem reaches about .8 m above its base.
       const height = tree.assetType === "bay-cypress" ? 2.1 : tree.assetType === "rust-tamarack" ? 1.19 : 1.02;
       const y = landHeight(tx,tz,map) + dy + height * scale;
-      sources.push({ x,y,z,heading,scale,sourceKind:"treeHive" });
+      sources.push({ x,y,z,heading,scale,treeId:tree.id,sourceKind:"treeHive" });
       break;
     }
   }
@@ -69,7 +69,7 @@ export function honeyFindSources(map, colliders = []) {
   return sources;
 }
 
-// Keep the physical source visible while depleted. Each harvest cycle gets
+// Keep the source reserved while depleted. Each harvest cycle gets
 // a fresh ledger ID, but simultaneous claims share exactly one reservation.
 export function createHoneyFinds(sources, protectionRadius) {
   const stock = new Map(), depleted = new Set();

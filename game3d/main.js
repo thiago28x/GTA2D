@@ -614,9 +614,9 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
   spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
 const fruitTreeEffects = createWorldFruitTrees(outdoorEffects, world, regionMap, (x, z) => surfaceHeight(x, z, regionMap));
-const beachCollectibles = createBeachCollectiblesView(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap));
+const beachCollectibles = createBeachCollectiblesView(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap), fruitTreeEffects.shakeHive);
 const foliageBatches = [];
-const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isFruitRoot(entry.obj))
+const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isHarvestRoot(entry.obj))
   .map(entry => ({ entry, obj: entry.obj }));
 if (cityEnabled("cityFoliageInstances")) {
   // Shared whole-model palms keep a single copy of their detailed geometry.

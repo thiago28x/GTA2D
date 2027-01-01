@@ -62,9 +62,10 @@ test("honey harvest uses the real bag claim, preserves the hive and refills only
   expect([fresh.x,fresh.y,fresh.z]).toEqual([hive.x,hive.y,hive.z]);
 });
 
-test("common pickups glint nearby, animals never glint, and spent hives remain visible",()=>{
+test("common pickups glint nearby, animals never glint, and spent hives bounce away once",()=>{
   const scene = new THREE.Scene();
-  const view = createBeachCollectiblesView(scene,()=>0);
+  let now = 0, shakes = 0;
+  const view = createBeachCollectiblesView(scene,()=>0,()=>shakes++,()=>now);
   const player = {x:0,z:0};
   view.sync([{id:"plug",itemId:"sparkPlug",x:0,z:0,heading:0},
     {id:"crab",itemId:"crab-blue",x:0,z:0,heading:0,phase:0},
@@ -79,9 +80,28 @@ test("common pickups glint nearby, animals never glint, and spent hives remain v
   view.remove("plug");view.remove("crab");view.remove("hive");
   view.update(player,true);
   expect(scene.children[0].children).toEqual([hive]);
+  now = 540;
+  view.update(player,true);
+  const low = hive.position.y;
+  expect(low).toBeLessThan(.2);
+  view.remove("hive");
+  now = 730;
+  view.update(player,true);
+  expect(hive.position.y).toBeGreaterThan(low);
   expect(hive.visible).toBe(true);
+  expect(shakes).toBe(1);
   expect(findGlint(hive).visible).toBe(false);
   expect(view.nearestPickup(player)).toBeNull();
+  now = 950;
+  view.update(player,true);
+  expect(hive.visible).toBe(false);
+  const stock = {id:"new",itemId:"honeycomb",x:1,z:0,y:1,heading:0,scale:1,sourceKind:"treeHive"};
+  view.sync([{...stock,available:false}],200);
+  view.update(player,true);
+  expect(scene.children[0].children[0].visible).toBe(false);
+  view.sync([{...stock,id:"refill",available:true}],300);
+  view.update(player,true);
+  expect(view.nearestPickup(player)?.id).toBe("refill");
   view.dispose();
 });
 
@@ -100,4 +120,36 @@ test("crabs and lizards travel much faster on the same lanes, while frogs still 
       if (pose.x<0 || pose.x>1.8 || pose.z!==0) throw new Error("Movement left the validated lane");
     }
   }
+});
+
+test("tree release shakes a frozen root and settles at the authorized pickup on time", async () => {
+  const { createFruitTreeEffects } = await import("../../game3d/fruit-tree-effects.js");
+  const { TREE_CROP_SIZE } = await import("../../shared/fruit-tree-config.js");
+  const { FRUIT_READY_MS } = await import("../../shared/fruit-drops.js");
+  const scene = new THREE.Scene(), root = new THREE.Group();
+  root.matrixAutoUpdate = root.matrixWorldAutoUpdate = false;
+  let now = 0;
+  const fruit = "freshCoconut";
+  const fx = createFruitTreeEffects(scene,[{id:"tree",fruit,root}],{now:()=>now,random:()=>.25});
+  const drop = {id:"drop",itemId:fruit,x:1,z:2,readyInMs:FRUIT_READY_MS,ttlMs:22000};
+  fx.trigger({treeId:"tree",fruit,count:1,remaining:TREE_CROP_SIZE-1,drops:[drop]});
+  const mesh = scene.children[0].children.find(m=>m.isMesh && !m.isInstancedMesh && m.castShadow);
+  const height = mesh.position.y;
+  now = FRUIT_READY_MS * .62;
+  fx.update(.04);
+  expect(root.rotation.z).not.toBe(0);
+  const low = mesh.position.y;
+  expect(low).toBeLessThan(height);
+  now = FRUIT_READY_MS * .81;
+  fx.update(.04);
+  expect(mesh.position.y).toBeGreaterThan(low);
+  expect(fx.nearestPickup(drop)).toBeNull();
+  now = FRUIT_READY_MS;
+  fx.update(.04);
+  expect(fx.nearestPickup(drop)?.id).toBe(drop.id);
+  expect([mesh.position.x,mesh.position.z]).toEqual([drop.x,drop.z]);
+  fx.update(.04,false);
+  expect(root.rotation.z).toBe(0);
+  expect(root.matrixWorldAutoUpdate).toBe(false);
+  fx.dispose();
 });
