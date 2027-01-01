@@ -577,6 +577,99 @@
       "scenarios": [
         "cruise"
       ]
+    },
+    {
+      "title": "Sirens Over Coral",
+      "slot": "day",
+      "file": "day/sirens-over-coral.mp3",
+      "duration": "3:27",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Sirens Over Coral\": tropical police chase drum and bass, 160 BPM, only four musical elements: driving warm sub bassline, tight chopped breakbeats, tense minor Rhodes stabs, and a distant ocean breeze texture. Sparse arrangement, few instruments, lots of space, sunny Miami coastal highway pursuit, urgent but clean, instrumental, seamless background loop, no vocals, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 160,
+      "energy": 5,
+      "vibe": [
+        "tropical-dnb",
+        "police-chase",
+        "coral"
+      ],
+      "scenarios": [
+        "heat",
+        "tension"
+      ],
+      "verdict": null,
+      "notes": "Dedicated heat/combat track."
+    },
+    {
+      "title": "Boardwalk Getaway",
+      "slot": "day",
+      "file": "day/boardwalk-getaway.mp3",
+      "duration": "2:49",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Boardwalk Getaway\": PSX jungle getaway chase, 150 BPM, only three musical elements: rolling deep bass, soft chopped amen breaks, and one tense FM synth riff. Sparse arrangement, few instruments, lots of space, pastel boardwalk escape at noon, fast and focused, instrumental, seamless background loop, no vocals, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 150,
+      "energy": 5,
+      "vibe": [
+        "psx",
+        "jungle",
+        "getaway"
+      ],
+      "scenarios": [
+        "heat",
+        "tension"
+      ],
+      "verdict": null,
+      "notes": "Dedicated heat/combat track."
+    },
+    {
+      "title": "Magenta Pursuit",
+      "slot": "night",
+      "file": "night/magenta-pursuit.mp3",
+      "duration": "2:07",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Magenta Pursuit\": dark synthwave police chase, 142 BPM, only four musical elements: pulsing analog bass, driving LinnDrum groove, tense Juno pad chords, and sparse gated tom fills. Sparse arrangement, few instruments, lots of space, neon magenta streets at midnight, urgent and cinematic, instrumental, seamless background loop, no vocals, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 142,
+      "energy": 5,
+      "vibe": [
+        "dark-synthwave",
+        "pursuit",
+        "magenta"
+      ],
+      "scenarios": [
+        "heat",
+        "tension"
+      ],
+      "verdict": null,
+      "notes": "Dedicated heat/combat track."
+    },
+    {
+      "title": "Aquarium Riot",
+      "slot": "night",
+      "file": "night/aquarium-riot.mp3",
+      "duration": "3:15",
+      "source": "flowmusic.app (Thiago tab)",
+      "prompt": "Create a brand-new instrumental song titled \"Aquarium Riot\": Frutiger Aero night jungle combat, 158 BPM, only three musical elements: deep glassy sub bass, brushed-but-fast breakbeats, and one bubbling synth arpeggio turned tense. Sparse arrangement, few instruments, lots of space, underwater neon marina shootout mood, dreamy but dangerous, instrumental, seamless background loop, no vocals, no extra instruments",
+      "generated": "2027-01-01",
+      "sparseArrangement": true,
+      "bpm": 158,
+      "energy": 5,
+      "vibe": [
+        "frutiger-aero",
+        "jungle",
+        "combat",
+        "aquarium"
+      ],
+      "scenarios": [
+        "heat",
+        "tension"
+      ],
+      "verdict": null,
+      "notes": "Dedicated heat/combat track."
     }
   ],
   "verdictScale": "good | ok | bad | null (not rated yet). notes: free text, e.g. 'instruments clash', 'too busy', 'perfect loop'.",
@@ -620,7 +713,6 @@
   "scenarioRules": [
     "Energy up = switch immediately (wanted stars hit, music answers). Energy down = wait 12s of calm first, so one quiet second does not kill the chase track.",
     "Interior and beach stations keep their own tracks; scenarios only steer outdoor morning/day/night.",
-    "BPM is the prompt target for Flow songs; pre-catalog tracks have bpm null until analyzed, energy/vibe assigned by ear/title.",
-    "Gap: no true combat track yet. Heat borrows the fastest soft DnB/jungle (152-155 BPM). Dedicated heat songs should be 140-160 BPM, sparse, driving bass, no vocals."
+    "BPM is the prompt target for Flow songs; pre-catalog tracks have bpm null until analyzed, energy/vibe assigned by ear/title."
   ]
 }

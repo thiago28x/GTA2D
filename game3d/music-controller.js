@@ -111,6 +111,16 @@ const MUSIC_TRACKS = {
       src: new URL("../assets/music/day/jungle-coast-liquid.mp3", import.meta.url).href,
     },
     {
+      id: "day-sirens-over-coral",
+      title: "Sirens Over Coral",
+      src: new URL("../assets/music/day/sirens-over-coral.mp3", import.meta.url).href,
+    },
+    {
+      id: "day-boardwalk-getaway",
+      title: "Boardwalk Getaway",
+      src: new URL("../assets/music/day/boardwalk-getaway.mp3", import.meta.url).href,
+    },
+    {
       id: "day-pastel-marina-funk",
       title: "Pastel Marina Funk",
       src: new URL("../assets/music/day/pastel-marina-funk.mp3", import.meta.url).href,
@@ -163,6 +173,16 @@ const MUSIC_TRACKS = {
       src: new URL("../assets/music/night/psx-neon-jungle.mp3", import.meta.url).href,
     },
     {
+      id: "night-magenta-pursuit",
+      title: "Magenta Pursuit",
+      src: new URL("../assets/music/night/magenta-pursuit.mp3", import.meta.url).href,
+    },
+    {
+      id: "night-aquarium-riot",
+      title: "Aquarium Riot",
+      src: new URL("../assets/music/night/aquarium-riot.mp3", import.meta.url).href,
+    },
+    {
       id: "night-magenta-boardwalk",
       title: "Magenta Boardwalk",
       src: new URL("../assets/music/night/magenta-boardwalk.mp3", import.meta.url).href,
@@ -177,10 +197,12 @@ const TRACK_ENERGY = {
   morning: 1, "morning-neon-skyline": 2,
   day: 1, "day-neon-coastline-cruise": 3, "day-coral-aero": 1,
   "day-psx-beach-circuit": 4, "day-jungle-coast-liquid": 4, "day-pastel-marina-funk": 2,
+  "day-sirens-over-coral": 5, "day-boardwalk-getaway": 5,
   night: 2, "night-foggy-boulevard": 1, "night-magenta-dusk-roam": 2,
   "night-midnight-highway": 3, "night-neon-drift": 3, "night-blade-driver": 4,
   "night-midnight-juno-rain": 1, "night-aquarium-after-dark": 2,
   "night-psx-neon-jungle": 4, "night-magenta-boardwalk": 3,
+  "night-magenta-pursuit": 5, "night-aquarium-riot": 5,
 };
 for (const pool of [MUSIC_TRACKS.morning, MUSIC_TRACKS.day, MUSIC_TRACKS.night]) {
   for (const track of pool) track.energy = TRACK_ENERGY[track.id] ?? 2;
@@ -202,9 +224,11 @@ function scenarioPool(choices, scenario) {
   const target = SCENARIO_ENERGY[scenario] ?? 2;
   const pool = choices.filter(track => scenario === "chill"
     ? (track.energy ?? 2) <= 1
-    : (track.energy ?? 2) >= target);
+    : scenario === "heat"
+      ? (track.energy ?? 2) >= 5
+      : (track.energy ?? 2) >= target);
   if (pool.length) return pool;
-  const relaxed = choices.filter(track => (track.energy ?? 2) <= 2);
+  const relaxed = choices.filter(track => scenario === "heat" ? (track.energy ?? 2) >= 4 : (track.energy ?? 2) <= 2);
   return relaxed.length ? relaxed : choices;
 }
 

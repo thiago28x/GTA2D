@@ -371,7 +371,7 @@ test("wanted stars switch to heat tracks immediately and calm needs 12s to drop 
   expect(f.caption.value).toBe("Palm & Pastel");
   f.music.update(0.55, undefined, 1000, false, { wantedStars: 3 });
   expect(f.music.scenario).toBe("heat");
-  expect(f.caption.value).toBe("PSX Beach Circuit");
+  expect(f.caption.value).toBe("Sirens Over Coral");
   f.music.update(0.55, undefined, 2000, false, {});
   expect(f.music.scenario).toBe("heat");
   f.music.update(0.55, undefined, 15000, false, {});
