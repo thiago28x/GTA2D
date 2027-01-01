@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Dot stocked all 30 Vice Key piers and added bounded free-roaming traffic, safe local passing and broader pirate zones. Map 1 offshore and pier checks recorded in docs/pier-boat-traffic.md.
 - [x] Dot added modern pirate crews, capped random water pursuits, weapon drops and islet chests. Population > Pirates. Original integration verified in Solo; local merge not retested.
 - [x] Dot restored ordinary boat coverage near occupied waterfronts and added safe routes on published maps without piers. Prior absence reproduced; owner gameplay check pending.
 - [x] Codex added light impacts for flowers, berries and pine nuts. Hibiscus and coconut tests passed. Owner mix review pending.

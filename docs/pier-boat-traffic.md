@@ -4,6 +4,14 @@ Each pier has a 90% chance of spawning a random watercraft in clear water beside
 
 Small boats, jet skis, airboats and sailboats share a conservative hull clearance. Navigation uses the authored coast, islets, bridge decks, pier geometry, moored craft and ramps, and leaves the Sawgrass Cut seaplane strip clear. Boats slow for waypoints, yield to other craft and swimmers, and look for a detour or a different pier when blocked. Only unseen ambient hulls may be recycled after repeated inability to recover. Taking the controls does not change a boat's normal game behavior.
 
+On Vice Key, every safe saved pier has one public boat ready when the room opens. Existing authored boats can satisfy the berth; if missing, an adjacent clearance-checked berth gets one, including a crosswise placement at Aster Coast dock 13. Taking one never deletes the borrowed boat. Empty berths refill when physically clear and out of sight, so a visible or obstructed berth can briefly have no stock. The checked map has 30 stocked piers of 30.
+
+Vice Key also has up to four supplemental civilian crossings that do not use the pier graph. When a swimmer or driver has little marine traffic in reach, the room selects a clear crossing ahead from outside everyone’s interest radius. The craft follows those fixed points, not the player. No extra boats are added to other maps. Both through-traffic types can take a short side pass around a hull ahead and rejoin in checked water; terminal dock approaches continue to yield.
+
 Route work is shared and time-sliced across the fleet, not repeated on every update. Water-grid checks and a bounded set of fixed pier-endpoint routes are cached per immutable room map. Parked vehicles, authored maps and mission routes are unchanged.
 
 Verification: focused boat traffic and offshore tests, including an actual Vice Key room publishing the same boat to two players. Browser-target bundle checked; see the delivered trace for observed trips on the authored maps (not a browser playtest).
+
+### Vice Key reproduction (busy offshore waters)
+
+With the same actual room spawn/snapshot paths, swimmers at north (10, -160) and deep south (20, 284) previously had no moving civilians in their network interest for 70s. They received the first moving civilians in 3.5s and 4s after the fix, with 5 and 4 different passing hulls, respectively. South, west and east were checked as well. A local online client and Solo both rendered moving civilians and an approaching pirate boat from a real swimmer camera. The zone roll was seeded only for the review. All 30 authored piers had stock on room load; a taken boat was preserved while its vacated berth was refilled. A repeatable pass around a stopped boat moved 6.0 m laterally and maintained 5.9 m center clearance without leaving navigable water.

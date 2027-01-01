@@ -10,7 +10,7 @@ import { EMPTY_PIRATE_MAP, PIRATE_DROP_PREFIX, pirateChestId, pirateGang } from 
 
 const STEP=.1, PROBE=.75, WARNING=5.5, PURSUIT=35, RETREAT=5;
 const MAX_FIGHTS=2, MAX_BOATS=3, MAX_DROPS=10, DROP_LIFETIME=78;
-const deg=Math.PI/180, clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 const angle=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -86,10 +86,15 @@ export class RoomPirates {
     if(this.boats.size>=MAX_BOATS||this.encounters.size>=MAX_FIGHTS)return false;
     // Start out at sea on a visible, connected water leg. Never materialize
     // next to an uninvolved player, onto another hull or on a dock approach.
-    const angleSeed=this.rng()*Math.PI*2, places=[];
+    // An initial sighting belongs in the traveler's forward quarter,
+    // not silently behind a low swimming camera. Both flanks stay available.
+    const face=Number.isFinite(p.heading)?p.heading:0;
+    const flank=this.rng()<.5?-1:1;
+    const angleSeed=face+(this.rng()-.5)*.53,places=[];
+    const arcs=[0,.66,-.71,1.12,-1.15,1.66,-1.74,2.25,-2.24,2.65,-2.73,Math.PI];
     const want=Math.min(zone.crew,MAX_BOATS-this.boats.size);
     for(let i=0;i<12&&places.length<want;i++){
-      const head=angleSeed+i*deg*137.51;
+      const head=angleSeed+arcs[i]*flank;
       const pos=linear(target,head,34+(i%3)*7);
       if(dist2(pos,zone)>(zone.radius+5)**2||!nav.clear(pos.x,pos.z)||
          places.some(q=>dist2(pos,q)<14**2)||

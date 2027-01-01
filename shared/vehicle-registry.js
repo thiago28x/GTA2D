@@ -2,6 +2,7 @@ import { resetHandbrakeDrift } from "./handbrake-drift.js";
 import { isHolidayCar } from "./holiday-car-models.js";
 import { SpatialGrid } from "./spatial-grid.js";
 import { AmbientBoatTraffic } from "./boat-traffic.js";
+import { boatSize, parkingFootprintsOverlap } from "./pier-parking.js";
 import { trafficPopulation } from "./traffic-settings.js";
 import {
   canMoveTo,
@@ -111,20 +112,23 @@ export class VehicleRegistry {
     this.trafficGraph = trafficCount > 0 ? buildRoadLaneGraph(map, colliderGrid?.all) : null;
     this.trafficCount = trafficCount;
     this.pendingRespawns = [];
+    this.pierSupply=[];
+    this.pierSupplyClock=0;
     this.protectedGarageZones = this._buildProtectedGarageZones(map);
 
     for (let i = 0; i < parkedVehicles.length; i++) {
       const p = parkedVehicles[i];
       if (isHolidayCar(p.modelId)) continue;
-      this.spawnVehicle({
+      const stock=this.spawnVehicle({
         modelId: p.modelId,
         colorHex: p.colorHex ?? null,
         x: p.x,
         z: p.z,
         heading: p.heading,
         state: VEHICLE_STATE.PARKED,
-        respawnDelay: p.respawnDelay ?? (p.modelId === "seaplane" ? SEAPLANE_RESPAWN_DELAY : 0),
+        respawnDelay: p.pierSupplyId ? 0 : p.respawnDelay ?? (p.modelId === "seaplane" ? SEAPLANE_RESPAWN_DELAY : 0),
       });
+      if(p.pierSupplyId)this.pierSupply.push({...p,id:stock.netId});
     }
 
     if (trafficCount > 0 && this.trafficGraph) {
@@ -706,11 +710,32 @@ export class VehicleRegistry {
     v.abandoned = false;
   }
 
+  refillPierSupply(dt,tick,observers) {
+    if(!this.pierSupply.length)return;
+    this.pierSupplyClock+=dt;
+    if(this.pierSupplyClock<1)return;
+    this.pierSupplyClock=0;
+    for(const berth of this.pierSupply){
+      const current=this.get(berth.id),size=boatSize(getVehicleSpec(berth.modelId));
+      const blocks=v=>v&&(v.altitude||0)<2.5&&parkingFootprintsOverlap(berth,size,v,boatSize(v.spec),.35);
+      if(current&&!current.damage?.exploded&&!current.sinking&&blocks(current))continue;
+      // A borrowed boat remains in the game. Replace only a cleared slip
+      // outside viewers’ interest, avoiding overlap and visible pop-in.
+      if(observers.some(p=>Math.hypot(p.x-berth.x,p.z-berth.z)<=NET_DEFAULTS.INTEREST_RADIUS))continue;
+      if(this.grid.queryRadius(berth.x,berth.z,12).some(id=>blocks(this.get(id))))continue;
+      const stock=this.spawnVehicle({modelId:berth.modelId,colorHex:berth.colorHex,x:berth.x,z:berth.z,
+        heading:berth.heading,state:VEHICLE_STATE.PARKED,tick});
+      berth.id=stock.netId;
+    }
+  }
+
   step(dt, tick, playersMap) {
     const observers = playersMap
       ? Array.from(playersMap.values(), p => ({
           x: p.x, z: p.z, heading: p.heading, speed: p.speed, radius: 0.5,
-          observer: true, mode: p.mode, passive: p.mode !== PLAYER_MODE.ON_FOOT, interior: Boolean(p.interior),
+          observer: true, id:p.id, mode: p.mode, passive: p.mode !== PLAYER_MODE.ON_FOOT, interior: Boolean(p.interior),
+          waterborne:this.boatTraffic.openSeaEnabled && (p.mode===PLAYER_MODE.SWIMMING ||
+            (p.vehicleId!=null && this.get(p.vehicleId)?.spec?.category==="watercraft")),
         }))
       : [];
     const isVisible = (point) => observers.some(
@@ -766,6 +791,7 @@ export class VehicleRegistry {
       }
     }
 
+    this.refillPierSupply(dt,tick,observers);
     this.boatTraffic.step(this, dt, tick, observers);
 
     // 2. Step coasting, sinking, and garbage-collect wrecked vehicles when far from players

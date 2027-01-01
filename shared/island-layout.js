@@ -16,7 +16,7 @@ import {
   pickVehicleForParkingSpot,
   PIER_BOAT_SPAWN_CHANCE,
 } from "./parking-spots.js";
-import { addAuthoredPierParking } from "./pier-parking.js";
+import { addAuthoredPierParking, fillViceKeyPierSupply } from "./pier-parking.js";
 import { faceBerthOffshore, pierSeawardSign } from "./pier-shore.js";
 import { canVehicleSpawnInZone, vehicleSpawnZoneAt } from "./vehicle-zones.js";
 import { createParkingRoadQuery } from "./parking-road-footprint.js";
@@ -659,7 +659,7 @@ function buildLayout(opts, { includeColliders, includeParking }) {
   const authoredPierIds = addAuthoredPierParking(initialParkedVehicles, map, makeRng((seed ^ 0xf13b3a51) >>> 0));
   if (map?.terrain?.noParkedVehicles) {
     if (!opts.generatedLotsOnly) addEditorParkedCars();
-    if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng, authoredPierIds);
+    if (!opts.generatedLotsOnly) addMooredPierBoats(initialParkedVehicles, map, rng, authoredPierIds, colliders);
     return { colliders, buildingAnchors, initialParkedVehicles, map };
   }
 
@@ -775,12 +775,13 @@ function buildLayout(opts, { includeColliders, includeParking }) {
     });
   }
 
-  addMooredPierBoats(initialParkedVehicles, map, rng, authoredPierIds);
+  addMooredPierBoats(initialParkedVehicles, map, rng, authoredPierIds, colliders);
   return { colliders, buildingAnchors, initialParkedVehicles, map };
 }
 
 // Ambient road parking can be disabled without suppressing pier moorings.
-function addMooredPierBoats(vehicles, map, rng, authoredPierIds) {
+function addMooredPierBoats(vehicles, map, rng, authoredPierIds, colliders) {
+  if(map?.regionId==="vice-key-1"){fillViceKeyPierSupply(vehicles,map,colliders,rng);return;}
   const moorings = vehicles.filter(({ modelId }) =>
     isSeaplaneParkingModel(getVehicleSpec(modelId)) || getVehicleSpec(modelId).category === "watercraft");
   for (const pier of getPierDefs(map)) {

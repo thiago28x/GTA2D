@@ -1,5 +1,6 @@
 import { createBoatNavigator, distanceToBoatLegSq, isBoatTrafficObstacle } from "./boat-navigation.js";
 import { NET_DEFAULTS, PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
+import { MAP_ONE_OFFSHORE_LIMIT, mapOneSeaCrossing } from "./map-one-offshore-traffic.js";
 import { getVehicleSpec, rollVehiclePaletteColor } from "./vehicle-catalog.js";
 
 export const AMBIENT_BOAT_MODELS = Object.freeze(["speedboat", "jetSki", "airboat", "sailboat"]);
@@ -52,6 +53,38 @@ function clearOfTraffic(a,b,points) {
   });
 }
 
+// Keep one passing side until the waypoint sequence clears. Try the other
+// side only if the first cannot fit the hull in the channel. All marching
+// uses the existing bounded turn/brake and checks the live traffic again.
+function planPass(boat,target,points,navigator,preferred) {
+  const l=distance(boat,target);
+  if(l<5)return null;
+  const fx=(target.x-boat.x)/l,fz=(target.z-boat.z)/l;
+  const look=Math.min(l,Math.max(10,boat.speed*2.2));
+  const ahead={x:boat.x+fx*look,z:boat.z+fz*look};
+  let blocker=null, nearest=Infinity;
+  for(const o of points){
+    const along=(o.x-boat.x)*fx+(o.z-boat.z)*fz;
+    if(along<-.8||along>look+o.radius||along>=nearest||
+       distanceToBoatLegSq(boat,ahead,o.x,o.z)>=o.radius*o.radius)continue;
+    blocker=o;nearest=along;
+  }
+  if(!blocker)return null;
+  const offset=blocker.radius+1.1,back=Math.min(Math.max(2,nearest*.55),blocker.radius+1);
+  const past=blocker.radius+2.1;
+  if(l<nearest+past+2)return null;
+  for(const side of [preferred,-preferred]){
+    const x=blocker.x+fz*offset*side,z=blocker.z-fx*offset*side;
+    const enter={x:x-fx*back,z:z-fz*back},leave={x:x+fx*past,z:z+fz*past};
+    const aheadOnRoute=Math.min(l,nearest+past+5);
+    const rejoin={x:boat.x+fx*aheadOnRoute,z:boat.z+fz*aheadOnRoute};
+    if(navigator.clearLeg(boat,enter)&&navigator.clearLeg(enter,leave)&&navigator.clearLeg(leave,rejoin)&&
+       clearOfTraffic(boat,enter,points)&&clearOfTraffic(enter,leave,points)&&clearOfTraffic(leave,rejoin,points))
+      return {waypoints:[enter,leave,rejoin],next:0,side,target,age:0};
+  }
+  return null;
+}
+
 function spawnOnTrip(path,fraction) {
   let length = 0;
   for (let i=1;i<path.length;i++) length += distance(path[i-1],path[i]);
@@ -72,6 +105,10 @@ export class AmbientBoatTraffic {
     this.navigator = createBoatNavigator(map,parkedVehicles,colliders);
     if (!(this.navigator?.destinations.length >= 2)) return;
     this.rng = seeded((seed || 2027)^0x8d1367ab);
+    this.openSeaEnabled=map?.regionId==="vice-key-1";
+    this.seaClock=0;
+    this.seaProbeAt=.65;
+    this.seaProbeCursor=0;
     const fleet = Math.min(MAX_FLEET,this.navigator.destinations.length*2);
     for (let i=0;i<fleet;i++) {
       const modelId = AMBIENT_BOAT_MODELS[Math.floor(this.rng()*AMBIENT_BOAT_MODELS.length)];
@@ -101,7 +138,7 @@ export class AmbientBoatTraffic {
   }
 
   assign(slot,trip,pose,next = 1) {
-    Object.assign(slot,trip,{ next,blocked:0,wait:0,atPier:null,lastX:pose.x,lastZ:pose.z });
+    Object.assign(slot,trip,{next,blocked:0,wait:0,atPier:null,lastX:pose.x,lastZ:pose.z,passing:null,passRetry:0});
   }
 
   nearbyArrival(slot) {
@@ -210,13 +247,66 @@ export class AmbientBoatTraffic {
     }
   }
 
-  advancePlanning() {
-    const work = this.planning;
+  *planOpenSea(registry, observer) {
+    const leg=yield* mapOneSeaCrossing(this.navigator,observer,this.observers,this.rng);
+    if(!leg||!this.observers.some(p=>p.id===observer.id&&p.waterborne&&distance(p,observer)<22)||
+       isVisible(leg.origin,this.observers))return;
+    const modelId=["speedboat","jetSki","speedboat","sailboat"][Math.floor(this.rng()*4)];
+    const spec=getVehicleSpec(modelId), cruise=CRUISE[modelId]*(.98+this.rng()*.17);
+    const points=obstaclePoints(registry,{...leg.origin,spec},17,this.observers);
+    if(!clearOfTraffic(leg.origin,leg.origin,points))return;
+    const boat=registry.spawnVehicle({...leg.origin,heading:leg.heading,modelId,
+      colorHex:rollVehiclePaletteColor(spec,this.rng),speed:cruise,tick:this.tick,state:VEHICLE_STATE.TRAFFIC});
+    const slot={id:boat.netId,modelId,cruise,refill:0,openSea:true,areaId:observer.id,
+      lastSeenAt:this.seaClock};
+    this.assign(slot,{path:leg.path,destination:null},boat);
+    this.slots.push(slot);
+  }
+
+  probeOpenSea(registry,step) {
+    if(!this.openSeaEnabled)return;
+    this.seaClock+=step;
+    if(this.seaClock<this.seaProbeAt)return;
+    this.seaProbeAt=this.seaClock+1;
+    for(let i=this.slots.length-1;i>=0;i--){
+      const slot=this.slots[i];
+      if(!slot.openSea)continue;
+      const v=registry.vehicles.get(slot.id);
+      if(!v||v.driverId||v.storyScripted||v.ownedVehicleId||v.state!==VEHICLE_STATE.TRAFFIC||v.riderDead){
+        this.slots.splice(i,1);continue;
+      }
+      if(isVisible(v,this.observers))slot.lastSeenAt=this.seaClock;
+      else if(!slot.path||this.seaClock-slot.lastSeenAt>25) {
+        registry.removeVehicle(v.netId);this.slots.splice(i,1);
+      }
+    }
+    if(this.openSeaPlanning||this.slots.filter(s=>s.openSea).length>=MAP_ONE_OFFSHORE_LIMIT)return;
+    const radius=NET_DEFAULTS.INTEREST_RADIUS*.80;
+    for(let i=0;i<this.observers.length;i++){
+      const at=(i+this.seaProbeCursor)%this.observers.length,p=this.observers[at];
+      if(!p.waterborne||p.interior||!this.navigator.clear(p.x,p.z))continue;
+      const serving=new Set();
+      for(const slot of this.slots){
+        if(slot.openSea&&slot.path?.some((q,i)=>i>=slot.next&&i>0&&distanceToBoatLegSq(slot.path[i-1],q,p.x,p.z)<radius*radius))
+          serving.add(slot.id);
+      }
+      for(const id of registry.grid.queryRadius(p.x,p.z,radius)){
+        const v=registry.vehicles.get(id);
+        if(v?.spec?.category==="watercraft"&&v.state===VEHICLE_STATE.TRAFFIC&&v.speed>1&&!v.riderDead)serving.add(id);
+      }
+      if(serving.size>=2)continue;
+      this.openSeaPlanning=this.planOpenSea(registry,p);
+      this.seaProbeCursor=(at+1)%this.observers.length;
+      break;
+    }
+  }
+
+  advancePlanning(key="planning",deadline=performance.now()+1.2) {
+    const work = this[key];
     if (!work) return;
     // Bounded cooperative work; no uninterrupted A* on the room thread.
-    const deadline = performance.now()+1.2;
     for (let i=0;i<16;i++) {
-      if (work.next().done) { this.planning = null; return; }
+      if (work.next().done) { this[key] = null; return; }
       if (performance.now() >= deadline) return;
     }
   }
@@ -226,7 +316,12 @@ export class AmbientBoatTraffic {
     if (!step) return;
     this.observers = observers;
     this.tick = tick;
-    this.advancePlanning();
+    this.probeOpenSea(registry,step);
+    if(this.openSeaPlanning||this.planning){
+      const deadline=performance.now()+1.2;
+      this.advancePlanning("openSeaPlanning",deadline);
+      this.advancePlanning("planning",deadline);
+    }
     for (const slot of this.slots) {
       const boat = registry.vehicles.get(slot.id);
       if (boat?.storyScripted || boat?.ownedVehicleId || boat?.driverId) continue;
@@ -236,13 +331,13 @@ export class AmbientBoatTraffic {
           boat.dirtyTick = tick;
         }
         if (boat && (boat.state !== VEHICLE_STATE.PARKED || isVisible(boat,observers))) continue;
-        if ((slot.refill -= step) <= 0 && !this.planning) {
+        if (!slot.openSea && (slot.refill -= step) <= 0 && !this.planning) {
           this.planning = this.refill(registry,slot,boat);
         }
         continue;
       }
 
-      const points = obstaclePoints(registry,boat,18,observers);
+      const points = obstaclePoints(registry,boat,20,observers);
       let target = slot.path?.[slot.next];
       const pushed = distance(boat,{ x:slot.lastX,z:slot.lastZ }) > .25;
       if (pushed && target && !this.navigator.clearLeg(boat,target)) {
@@ -261,11 +356,29 @@ export class AmbientBoatTraffic {
         }
       }
       slot.wait = Math.max(0,slot.wait-step);
-      if (slot.wait === 0 && (!target || slot.blocked > 3) && !this.planning) {
+      if (!slot.openSea && slot.wait === 0 && (!target || (slot.blocked > 3 && !slot.passing)) && !this.planning) {
         this.planning = this.reroute(registry,slot,boat,points);
       }
       slot.lastX = boat.x; slot.lastZ = boat.z;
-      if (!target) continue;
+      if(!target){slot.passing=null;continue;}
+      slot.passRetry=Math.max(0,(slot.passRetry??0)-step);
+      const dockApproach=!slot.openSea&&slot.next===slot.path.length-1&&distance(boat,target)<15;
+      let pass=slot.passing;
+      if(pass&&(pass.target!==target||dockApproach||(pass.age+=step)>17||slot.blocked>3)){
+        slot.passing=null;pass=null;
+      }
+      if(pass&&distance(boat,pass.waypoints[pass.next])<.5){
+        if(++pass.next===pass.waypoints.length){
+          slot.passing=null;slot.passRetry=1;pass=null;
+        }
+      }
+      if(!pass&&!dockApproach&&slot.passRetry<=0&&points.length){
+        const preferred=slot.passSide??((boat.netId&1)?-1:1);
+        pass=planPass(boat,target,points,this.navigator,preferred);
+        if(pass){slot.passing=pass;slot.passSide=pass.side;slot.blocked=0;}
+        slot.passRetry=pass?1.25:.35;
+      }
+      if(pass)target=pass.waypoints[pass.next];
       const remaining = distance(boat,target);
       const desiredHeading = yawTo(boat,target);
       const angle = Math.atan2(Math.sin(desiredHeading-boat.heading),Math.cos(desiredHeading-boat.heading));

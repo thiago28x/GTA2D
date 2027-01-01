@@ -3,11 +3,11 @@ import {
   getAllowedVehicleIdsForSpot, isPierParkingTarget, isSeaplaneParkingModel,
   localOffsetToWorldSpot, normalizeParkingSpots, pickVehicleForParkingSpot, pierParkingSpot,
 } from "./parking-spots.js";
-import { getVehicleSpec } from "./vehicle-catalog.js";
+import { getVehicleSpec, pickWeightedVehicle } from "./vehicle-catalog.js";
 import { getYacht } from "./yachts.js";
 import { faceBerthOffshore, pierSeawardSign } from "./pier-shore.js";
 
-function boatSize(spec) {
+export function boatSize(spec) {
   const yacht = getYacht(spec.id);
   if (yacht) return { width: yacht.width + 0.20, length: yacht.length + 0.30 };
   if (isSeaplaneParkingModel(spec)) return { width: 7.5, length: 7 };
@@ -123,4 +123,63 @@ export function addAuthoredPierParking(vehicles, map, rng) {
     }
   }
   return claimed;
+}
+
+/** Public stock for the saved Vice Key piers. Preserve authored placements;
+ * use a safe extra berth only where one is otherwise missing. */
+export function fillViceKeyPierSupply(vehicles,map,colliders,rng) {
+  const piers=getPierDefs(map,true);
+  const occupied=vehicles.filter(v=>{
+    const spec=getVehicleSpec(v.modelId);
+    return spec.category==="watercraft"||isSeaplaneParkingModel(spec);
+  });
+  const assigned=new Set();
+  const close=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  for(const pier of piers){
+    const rot=pier.rotY,c=Math.cos(rot),s=Math.sin(rot),out=pierSeawardSign(pier,map);
+    const center={x:pier.x,z:pier.zCenter};
+    const local=v=>close(v,center)<Math.max(8,pier.length*.5+3)&&piers.every(o=>o===pier||close(v,center)<=close(v,{x:o.x,z:o.zCenter}));
+    const valid=(pose,spec,ignore=null)=>{
+      const size=boatSize(spec);
+      return isPierParkingClear(pose,size,map) &&
+        !occupied.some(v=>v!==ignore&&parkingFootprintsOverlap(pose,size,v,boatSize(getVehicleSpec(v.modelId)),.35)) &&
+        !colliders.some(o=>close(o,pose)<size.length+Math.hypot(o.halfW,o.halfD)&&
+          parkingFootprintsOverlap(pose,size,{x:o.x,z:o.z,heading:o.heading||0},{width:o.halfW*2,length:o.halfD*2},.15));
+    };
+    const existing=occupied.find(v=>!assigned.has(v)&&getVehicleSpec(v.modelId).category==="watercraft"&&
+      (v.ownerId===pier.id||local(v))&&valid(v,getVehicleSpec(v.modelId),v));
+    if(existing){existing.pierSupplyId=pier.id;assigned.add(existing);continue;}
+    const picked=pickWeightedVehicle(rng,{pool:"water",category:"watercraft"});
+    let found=null;
+    for(const modelId of new Set([picked?.modelId,"speedboat","jetSki"].filter(Boolean))){
+      const spec=getVehicleSpec(modelId),{width}=boatSize(spec);
+      if(spec.category!=="watercraft")continue;
+      choose:for(const margin of [.5,.9,1.55,2.6])for(const a of [.24,.43,.12,.58,-.05,.73])for(const side of [1,-1]){
+        const lateral=side*(pier.width*.5+width*.5+margin),along=pier.length*a*out;
+        const x=Math.round((pier.x+c*lateral+s*along)*100)/100;
+        const z=Math.round((pier.zCenter-s*lateral+c*along)*100)/100;
+        const {heading}=faceBerthOffshore({x,z,heading:rot+(out<0?Math.PI:0)},map);
+        const pose={x,z,heading:Math.round(heading*1000)/1000};
+        if(!valid(pose,spec))continue;
+        found={...pose,modelId,colorHex:picked?.modelId===modelId?picked.colorHex??null:null,pierSupplyId:pier.id};
+        break choose;
+      }
+      // A pier can have both sides pinched by a shore edge or neighboring
+      // dock. A crosswise berth just off its wet tip is still reachable.
+      if(!found) tip:for(const clearance of [2.2,2.75,3.2,3.9,4.6])for(const lateral of [0,.85,-.85,1.7,-1.7]){
+        const along=(pier.length*.5+clearance)*out;
+        const x=Math.round((pier.x+c*lateral+s*along)*100)/100;
+        const z=Math.round((pier.zCenter-s*lateral+c*along)*100)/100;
+        for(const desired of [rot+Math.PI/2,rot+(out<0?Math.PI:0)]){
+          const {heading}=faceBerthOffshore({x,z,heading:desired},map);
+          const pose={x,z,heading:Math.round(heading*1000)/1000};
+          if(!valid(pose,spec))continue;
+          found={...pose,modelId,colorHex:picked?.modelId===modelId?picked.colorHex??null:null,pierSupplyId:pier.id};
+          break tip;
+        }
+      }
+      if(found)break;
+    }
+    if(found){vehicles.push(found);occupied.push(found);assigned.add(found);}
+  }
 }
