@@ -518,6 +518,8 @@
         <button id="btnEraseFoliage" aria-pressed="false" title="Erase foliage without touching buildings or props">Erase Foliage</button>
       </div>
       <label class="road-field">Palm Brush style <select id="selPalmBrushStyle" aria-label="Palm Brush style"><option value="">Mix palm styles</option></select></label>
+      <h2 id="regionBrushLabel">REGIONAL TREE BRUSHES</h2>
+      <div id="regionTreeBrushes" role="group" aria-labelledby="regionBrushLabel"></div>
       <span class="badge" id="foliageBrushSize">12 m radius</span>
       <input id="foliageBrushRadius" type="range" min="0.1" step="0.1" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
       <p class="note">Click or drag to brush. Ctrl+scroll resizes. Esc stops. Undo restores a whole stroke.</p>
@@ -1056,7 +1058,7 @@ void refreshEditorErrors();
 <script type="module">
 import { isPropertyPlacement, propertyForPlacement, validPropertyPricing } from "./shared/property-catalog.js";
 import { validatePropertyPlacements } from "./shared/property-map-validation.js";
-import { sampleFoliageBrush } from "./shared/foliage-brush.js";
+import { REGION_TREE_BRUSHES, sampleFoliageBrush } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
 import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints, findOverlappingFoliageRecords, footprint, overlaps } from "./game3d/editor-foliage.js";
@@ -4607,6 +4609,7 @@ const palmBrushTypes = newPalmAssets.length ? newPalmAssets.map(({ type }) => ty
 const mixedTreeBrushTypes = [...palmBrushTypes, "leafy", "poinciana",
   "mangrove-tree", "rust-oak", "rust-poplar", ...Object.keys(HARBOR_CONIFERS)].filter((type) => assetByType.has(type));
 const isPalmAsset = (type) => type === "palm" || type === "foliage:palm" || type?.startsWith("foliage:palm-");
+const regionBeachPalms = new Map(REGIONS.map(({id}) => [id, REGION_TREE_BRUSHES[id].filter(isPalmAsset)]));
 const isBrushFoliage = (rec) => rec.source === "default"
   ? rec.id.startsWith("foliage-")
   : (assetByType.get(rec.assetType)?.category === "foliage" || rec.assetType === "hedge") || rec.category === "foliage" && rec.cloneFrom?.startsWith("foliage-");
@@ -4655,15 +4658,23 @@ function paintFoliageAt(point, force = false) {
   if (!force && previous && distance < Math.max(1.4, radius * 0.42)) return;
   foliageStroke.last = point.clone();
   const chosenPalm = $("selPalmBrushStyle").value;
-  const palette = foliageBrushKind === "palm"
-    ? (chosenPalm ? [chosenPalm] : palmBrushTypes) : mixedTreeBrushTypes;
+  const regional = REGION_TREE_BRUSHES[foliageBrushKind];
+  const palette = regional ?? (foliageBrushKind === "palm"
+    ? (chosenPalm ? [chosenPalm] : palmBrushTypes) : mixedTreeBrushTypes);
   // Clicks place at the cursor; drag dabs can retry within the brush area.
   for (let attempt = 0; attempt < (force ? 1 : 6); attempt++) {
     const { x, z, type, seed, rotY } = sampleFoliageBrush(point.x, point.z, force ? 0 : radius, { snap: snapValue, palette });
     if (!onCustomLand(x, z, 0, currentTerrain)) continue;
-    const onBeach = isBeachPoint(x, z);
-    const created = createAssetObject(onBeach && !isPalmAsset(type)
-      ? palmBrushTypes[Math.floor(Math.random() * palmBrushTypes.length)] : type, seed);
+    let treeType = type;
+    if (!isPalmAsset(type) && isBeachPoint(x, z)) {
+      const palms = regionBeachPalms.get(foliageBrushKind) ?? palmBrushTypes;
+      if (!palms.length) {
+        if (force) setStatus("Only palms grow on beach terrain. Move this brush inland.");
+        continue;
+      }
+      treeType = palms[Math.floor(Math.random() * palms.length)];
+    }
+    const created = createAssetObject(treeType, seed);
     if (!created) continue;
     const { obj } = created;
     obj.position.x = x;
@@ -4755,6 +4766,7 @@ function setFoliageBrush(kind) {
     clearSelection();
     setStatus(kind === "erase" ? "Erase Foliage: drag to remove trees and plants only. Esc to stop."
       : kind === "palm" ? "Palm Brush: click or drag to place only palms. Esc to stop."
+      : REGION_TREE_BRUSHES[kind] ? `${REGIONS_BY_ID[kind].name} Tree Brush on ${REGIONS_BY_ID[activeMapId].name}. Click or drag to plant. Esc to stop.`
       : "Mixed Tree Brush: click or drag to plant mixed trees. Esc to stop.");
   }
   canvas.classList.toggle("placing", foliageBrushing || beachPropBrushing || !!placing);
@@ -7496,6 +7508,16 @@ function setPlacing(def, btn) {
     : `Placing: ${def.label}. Click the ground. Shift+click = more, Esc = cancel.`);
 }
 
+for (const { id, name } of REGIONS) {
+  const button = document.createElement("button");
+  button.id = "tree-brush-" + id;
+  button.type = "button";
+  button.textContent = name;
+  button.title = REGION_TREE_BRUSHES[id].map(type => assetByType.get(type).label).join(", ");
+  button.setAttribute("aria-pressed", "false");
+  $("regionTreeBrushes").append(button);
+  foliageBrushButtons[id] = button.id;
+}
 for (const [kind, id] of Object.entries(foliageBrushButtons)) {
   $(id).addEventListener("click", () => setFoliageBrush(foliageBrushKind === kind ? null : kind));
 }
