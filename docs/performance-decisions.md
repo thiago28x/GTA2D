@@ -481,3 +481,5 @@ Party followers (2027-01-01). Active outdoor followers sample a bounded trail an
 Party travel (2027-01-01). Closed cabins hide seated occupants, including story passengers except active window gunfire. Open seats use cached local offsets and existing articulated rigs. Swimming reuses player water checks with stationary results cached per follower. Three party travel tests passed in simulation. Visual fit and GPU timings unmeasured.
 Party pace. Active followers consume player travel across short collision-checked trail segments. Idle followers retain the gap check. Simulation verified stable spacing during sustained sprint and stair traversal. No hardware timings.
 Boarding timing uses the existing run pose and passenger route. Shortened the seating blend and synchronized the Dockside load timer. Three party travel checks passed. No hardware timings or visual capture.
+
+Indoor companions reuse the existing room renderer and only search the furniture grid after steering stalls. Transient paths are weakly keyed by actor. Three simulation checks passed. No hardware timings.

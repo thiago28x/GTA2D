@@ -1513,6 +1513,7 @@ function restoreExteriorScene() {
   homeSeatController.clear();
   wardrobeMenu?.close(true);
   fridgeMenu?.close(true);
+  luanaCompanion.leaveRoom();
   interiorWorld?.hide();
   player.interiorMode = false;
   player.setHolstered(false);
@@ -2154,7 +2155,7 @@ const travisCinematics = inWakeUpBroke ? createTravisCarCinematics({
 }) : null;
 
 function syncNamedNpcs(now, dt = 0) {
-  luanaCompanion.update(missionState?.run, player, dt, wakeIntro?.playing || waitingForSpawn || interiorState);
+  luanaCompanion.update(missionState?.run, player, dt, wakeIntro?.playing || waitingForSpawn, interiorState, interiorWorld?.people);
   // Hide a named body while that NPC is the active mission passenger, so
   // Marta never stands at her trailer and rides in your cab at once.
   const passengerId = missionState?.run?.objective?.passenger?.npcId;

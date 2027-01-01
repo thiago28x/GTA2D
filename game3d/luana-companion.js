@@ -1,3 +1,4 @@
+import { insideSpot, followInside } from "../shared/interior-follower.js";
 import { createPartyFollower, partyWaterExit, partyExitPoint, beginPartyBoarding, advancePartyBoarding, syncPartyRider, detachPartyRider } from "../shared/party-follower.js";
 import { canCarryPartyMember } from "../shared/companions.js";
 import { canMoveTo } from "../shared/vehicle-physics.js";
@@ -8,7 +9,38 @@ import { TRAVIS_CAR_MISSION } from "../shared/wake-up-broke.js";
 export function createLuanaCompanion(bodies, entries, map, colliders) {
   const body = bodies.find(b => b.npcId === "luana-caminos");
   const safe = p => canMoveTo(p.x, p.z, colliders, .4, .52, map);
-  let home, car, board, elapsed;
+  let home, car, board, elapsed, indoor;
+
+  function leaveRoom() {
+    if (!indoor) return;
+    indoor.people.removeCompanion(indoor.actor.id);
+    indoor = null;
+    follower.reset();
+  }
+
+  function followInRoom(visit,people,player,dt) {
+    if (!people || !visit.obstacles) return;
+    if (indoor && indoor.visit !== visit) leaveRoom();
+    if (!indoor) {
+      if (car) exit(player);
+      const spot = insideSpot(visit,player);
+      if (!spot) return;
+      const actor = {...spot,id:body.id,npcId:body.npcId,name:body.name,
+        presetId:body.presetId,companion:true,routine:"party_follow",seat:0};
+      // Keep the local story actor separate from the server-owned interaction cast.
+      people.syncCompanion(actor);
+      indoor = {visit,people,actor,pose:{id:actor.id}};
+    }
+    const {actor,pose} = indoor;
+    const moving = followInside(visit,actor,player,dt);
+    if (!moving && !pose.moving) return;
+    pose.x=actor.x;
+    pose.z=actor.z;
+    pose.heading=actor.heading;
+    pose.moving=moving;
+    pose.running=moving && player.animState==="run";
+    people.moveCompanion(pose);
+  }
   const regroup = player => partyExitPoint(player,safe) ?? {x:player.x,z:player.z};
   const follower = createPartyFollower(body,map,()=>colliders,regroup);
 
@@ -40,16 +72,18 @@ export function createLuanaCompanion(bodies, entries, map, colliders) {
   }
 
   return {
+    leaveRoom,
     get boarded() { return !!body?.inVehicle; },
     get speaker() {
-      if (!home) return null;
+      if (!home || indoor) return null;
       const riding = body.inVehicle || body.companionBoarding;
       const root = riding ? car.group : entries.get(body.id)?.built.group;
       return root ? {root, height: riding ? 2.1 : 2.4} : null;
     },
-    update(run, player, dt, disabled) {
+    update(run, player, dt, disabled, visit, people) {
       if (!body) return;
       if (disabled || run?.missionId !== TRAVIS_CAR_MISSION || run.status !== "active") {
+        leaveRoom();
         if (home) {
           exit(player);
           Object.assign(body, home);
@@ -63,6 +97,9 @@ export function createLuanaCompanion(bodies, entries, map, colliders) {
         body.floorY = null;
         body.storyPassenger = true;
       }
+      if (visit) return followInRoom(visit,people,player,dt);
+      if (player.interiorMode) return;
+      leaveRoom();
       const vehicle = player.isInVehicle && canCarryPartyMember(player.vehicle) ? player.vehicle : null;
       if (car && vehicle !== car) exit(player);
       if (vehicle) return ride(vehicle, dt);

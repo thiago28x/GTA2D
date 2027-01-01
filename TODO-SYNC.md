@@ -160,3 +160,5 @@ As of 2026-12-23 · Vice Key (Map 1)
 - [x] OpenCode — cars.html split Boats & Aircraft lot into Watercraft (7) and Planes & Helicopters (9); performance filter split to match, hood-deformation exclusion updated. `showroom-layout.test.js` 2 pass. Uncommitted; owner visual review pending.
 - Codex passenger boarding sprint and quicker seating including Dockside. Three party travel tests passed. Owner visual review pending.
 - [x] Gemini — widened sidewalks (1.6 m/side standard, 2.2 m wide), raised ~8.5 cm curbs with ribbon-aligned slab/curb/border texture (no diagonal UV seams), crosswalk curb ramps + full-width stripes, unpaved concrete aprons, and poles/planters moved off walking lanes. 11 bun + 2 static-layout tests pass; owner in-game review pending.
+
+- Codex indoor party following and Luana room transitions. Three tests passed. Owner visual review pending.

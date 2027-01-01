@@ -1,10 +1,11 @@
+import { insideSpot, followInside } from "./interior-follower.js";
 import { createPartyFollower, partyWaterExit, partyExitPoint, beginPartyBoarding, advancePartyBoarding, syncPartyRider, detachPartyRider } from "./party-follower.js";
 import {canTalk} from "./interior-life.js";
 import {INTERIOR_TYPES,isHomeInterior} from "./interiors.js";
 import {chooseDatePair,chooseDateDancePair,dateRoute,makeDateWalk,sampleDateWalk,insideWalkable,dateService,dateServingKind,dateIsFood} from "./date-venues.js";
 import {canMoveTo} from "./vehicle-physics.js";
 import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
-import {canCarryPartyMember, companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionTravelDistance, followCompanionPoint} from "./companions.js";
+import {canCarryPartyMember, companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,socialOutcome} from "./date-social.js";
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
@@ -33,11 +34,6 @@ function missionOwnsAttention(player) {
 }
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z);
 const actorId = profile => "date/" + profile.id;
-
-function freeInterior(visit,p,radius=.42,ignore=null) {
-  return insideWalkable(visit,p,radius) &&
-    !visit.cast.some(a=>a!==ignore && a.companion && distance(a,p)<.68);
-}
 
 const seatSpot = s => s.table && {...s.table.player.approach,radius:1.00};
 const atTable = (s,visit) => s.table && distance(s.table.player.approach,visit.position)<=1.09;
@@ -389,17 +385,6 @@ export function createRoomCompanions(room) {
     return beginBoard(player,s,car,now,"board",reunionFor(rel));
   }
 
-  function insideSpot(visit) {
-    const point=visit.position;
-    for (const d of [1.2,1.8,2.4]) {
-      for (const off of [1.57,-1.57,2.35,-2.35,0,Math.PI]) {
-        const h=point.heading+off;
-        const p={x:point.x+Math.sin(h)*d,z:point.z+Math.cos(h)*d,heading:point.heading};
-        if(freeInterior(visit,p,.25)) return p;
-      }
-    }
-    return null;
-  }
   function setActor(visit,s,p,routine) {
     const actor={id:s.privateGuest?s.npc.id:actorId(s.profile),npcId:s.profile.id,presetId:s.profile.presetId,name:s.profile.name,
       companion:true,routine,...(s.npc.outfitId?{outfitId:s.npc.outfitId}:{}), ...p};
@@ -939,7 +924,7 @@ export function createRoomCompanions(room) {
           if(p.interior.busy)continue;
           if(s.actor && s.visitId===p.interior.visitId){
             const a=s.actor;
-            const moving=followCompanionPoint(a,current,companionTravelDistance(current,dt),q=>freeInterior(p.interior,q,.25,a),distance(a,current)>12?insideSpot(p.interior):null);
+            const moving=followInside(p.interior,a,current,dt);
             if((moving || s.interiorMoving) && now>=(s.nextPose??0)){
               s.interiorMoving=moving;s.nextPose=now+170;
               try {p.sendFn(encodeMessage({type:S2C.PLAYER_EVENT,event:COMPANION_EVENT,
