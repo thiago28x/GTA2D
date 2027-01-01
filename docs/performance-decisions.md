@@ -4,6 +4,10 @@ Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), espec
 
 Printed shirts, 2026-12-31. Tropical torso faces use twice the texel resolution per axis and a shared 12x14 sleeve print per palette. This increases atlas memory for printed shirts. Materials remain cached without extra geometry or per-frame painting. Sleeve reuse checked. Hardware timing and visual review pending.
 
+## Wrecked traffic, 2026-12-31
+
+The room confirms RPG impacts to the shooter and uses existing height and roll snapshot fields for the launch and rebound. Room-controlled rockets skip duplicate client target scans. One temporary soot material per wreck replaces painted materials without mutating shared geometry or textures. Restore the originals on reuse or disposal. Airborne flames use the capped particle pool. Hardware timing and in-game review pending.
+
 ## Rocket impacts, 2026-12-31
 
 Sample the surface once per explosion for ground effects and particle floors. Keep airborne effects at impact height. No additional meshes or frame work. Hardware cost unmeasured.

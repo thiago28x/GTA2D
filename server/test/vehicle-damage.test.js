@@ -300,7 +300,8 @@ describe("Vehicle damage, fire & chain-reaction explosions", () => {
   });
 
   test("a distant RPG hit wrecks only the struck traffic car and replicates launch and landing", () => {
-    const vehicles = new VehicleRegistry({ trafficCount: 0 });
+    const map = { terrain: { polygon: [[-60,-20],[60,-20],[60,180],[-60,180]] } };
+    const vehicles = new VehicleRegistry({ trafficCount: 0, map });
     const spawn = x => vehicles.spawnVehicle({ modelId: "redHatchback", x, z: 80, heading: 0,
       speed: 9, state: VEHICLE_STATE.TRAFFIC, trafficData: { x, z: 80, speed: 9, heading: 0 } });
     const other = spawn(30), car = spawn(0);
@@ -308,7 +309,7 @@ describe("Vehicle damage, fire & chain-reaction explosions", () => {
     const p = { id: "p", x: 0, z: 0, vehicleId: null, loadout: createLoadout({ selected: "rpg" }),
       sendFn: raw => events.push(JSON.parse(raw)) };
     const players = new Map([[p.id, p]]);
-    const combat = new Combat({ map: {}, vehicles, players, colliders: [],
+    const combat = new Combat({ map, vehicles, players, colliders: [],
       police: { units: [], people: { npcs: [] }, report() {} } });
     expect(combat.attack(p, { weaponId: "rpg", heading: 0, shotId: 7 })).toBe(true);
     const heights = [];
@@ -318,7 +319,7 @@ describe("Vehicle damage, fire & chain-reaction explosions", () => {
       combat.step(0.05);
       heights.push(vehicles.serializeHot(car).by ?? 0);
     }
-    expect(events.find(e => e.event === "rocketImpact")?.wreck).toBe(car.netId);
+    expect(events).toContainEqual(expect.objectContaining({ event: "rocketImpact", wreck: car.netId }));
     expect(other.state).toBe(VEHICLE_STATE.TRAFFIC);
     expect(car.state).toBe(VEHICLE_STATE.WRECKED);
     expect(car.trafficData).toBeNull();

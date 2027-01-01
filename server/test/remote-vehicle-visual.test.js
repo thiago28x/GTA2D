@@ -49,6 +49,38 @@ test("sub-threshold parked interpolation compares against last rendered position
   manager.updateRemote(.016,1,200); // Local driven pose still handled by prediction.
   expect(v.syncTransform).toHaveBeenCalledTimes(before);
 });
+test("wreck snapshots remove the traffic driver, lift the blackened car and restore paint on reuse", async () => {
+  const { NpcManager } = await import("../../shared/npc-manager.js");
+  const scene = new THREE.Scene();
+  const manager = new WorldVehiclesManager(scene);
+  const vfx = new DamageVfxManager(scene);
+  const v = makeVehicle({ id: "veh_1", netState: VEHICLE_STATE.TRAFFIC, carId: "redHatchback",
+    spec: { category: "economy" }, speed: 9, damage: { stage: "intact", hp: 800 } });
+  const paint = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(), paint);
+  v.bodyGroup.add(body);
+  manager.list = [v];
+  manager.byNetId.set(1, v);
+  const npcs = new NpcManager({ drivableVehicles: manager.list });
+  npcs.syncDrivers(null);
+  expect(npcs.trafficDrivers.has(v.id)).toBe(true);
+  manager.applySnapshot([{ n: 1, x: 2, z: 5, h: 0, st: VEHICLE_STATE.WRECKED, rd: 1, by: 2, fa: 0.6 }]);
+  manager.updateRemote(0.05);
+  npcs.syncDrivers(null);
+  vfx.syncVehicles(manager.list);
+  expect(npcs.trafficDrivers.has(v.id)).toBe(false);
+  expect(v.speed).toBe(0);
+  expect(v.bounceY).toBeGreaterThan(0);
+  expect(Math.max(...body.material.color.toArray())).toBeLessThan(0.03);
+  manager.applySnapshot([{ n: 1, x: 5, z: 6, h: 0, st: VEHICLE_STATE.TRAFFIC }]);
+  vfx.syncVehicles(manager.list);
+  expect(body.material).toBe(paint);
+  expect(paint.color.getHex()).toBe(0xff0000);
+  vfx.dispose();
+  body.geometry.dispose();
+  paint.dispose();
+});
+
 test("live vehicle transition to WRECKED triggers explosion callback once and VFX cleans up without lights",()=>{
   const scene=new THREE.Scene();
   const manager=new WorldVehiclesManager(scene);
