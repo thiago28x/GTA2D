@@ -63,8 +63,9 @@ export const BAR_LAYOUTS = Object.freeze({
     ["booth",-6.05,-1.35,2,1.45,Math.PI/2],
     ["pool",4.57,2.25,2.08,3.76],
     ["booth",4.75,-4.28,3.46,2.2],
-    ["arcade",6.15,-1.93,1,1.04,-1.09],
-    ["arcade",6.15,-.6,1,1.04,-1.09],
+    // Same reusable arcade cabinets as Split Decision Lanes (variant last).
+    ["arcadeCabinet",6.15,-1.93,.78,.75,-1.09,"space"],
+    ["arcadeCabinet",6.15,-.6,.78,.75,-1.09,"racer"],
   ], -2.15, ["biker_heavy",-1.95,-4.34]),
 
   fishBar: layout([

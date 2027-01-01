@@ -22,7 +22,11 @@ export const ENTERTAINMENT_FIXTURES=Object.freeze({
   bowBallRack:prop("Bowling ball rack","Entertainment",1.42,.54,.94),
   bowShoeDesk:prop("Bowling shoe rental and check-in desk","Entertainment",3.6,.77,1.17),
   bowShoeWall:prop("Wall rack of rental bowling shoes","Entertainment",3.26,.36,1.88),
-  bowArcade:prop("Pixel arcade upright cabinet","Entertainment",.78,.75,1.77),
+  // The reusable arcade cabinet (shared/arcade-cabinets.js): same furniture
+  // in the bowling alley, the neon bar and the catalog. bowArcade is the
+  // legacy bowling-era id, kept so saved placements still resolve.
+  arcadeCabinet:prop("Pixel arcade upright cabinet","Entertainment",.78,.75,1.77),
+  bowArcade:prop("Pixel arcade upright cabinet","Entertainment",.78,.75,1.77,{catalogHidden:true}),
   bowDinerBooth:prop("Retro two-sided diner booth","Entertainment",1.34,1.92,1.02),
   bowDinerCounter:prop("Googie diner snack counter","Entertainment",4.45,.84,1.12),
   bowTrophyCase:prop("Bowling trophies and memorabilia case","Entertainment",1.46,.39,1.63),

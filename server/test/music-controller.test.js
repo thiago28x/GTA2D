@@ -365,7 +365,7 @@ test("scenarioForContext maps wanted, speed and collecting to music energy", asy
   expect(scenarioForContext({ wantedStars: 5, nearCollectible: true })).toBe("heat");
 });
 
-test("wanted stars switch to heat tracks immediately and calm needs 12s to drop back", () => {
+test("wanted stars switch to heat tracks immediately and calm drops back only after a long hold", () => {
   const f = setup({ tracks: undefined });
   f.music.unlock(0.55);
   expect(f.caption.value).toBe("Palm & Pastel");
@@ -375,6 +375,8 @@ test("wanted stars switch to heat tracks immediately and calm needs 12s to drop 
   f.music.update(0.55, undefined, 2000, false, {});
   expect(f.music.scenario).toBe("heat");
   f.music.update(0.55, undefined, 15000, false, {});
+  expect(f.music.scenario).toBe("heat");
+  f.music.update(0.55, undefined, 60000, false, {});
   expect(f.music.scenario).toBe("cruise");
 });
 
@@ -394,4 +396,26 @@ test("map 2 and map 3 use their own region music pools", () => {
   const rust = setup({ tracks: undefined });
   rust.music.unlock(0.95, undefined, false, { regionId: "rust-harbor-3", nearCollectible: true });
   expect(rust.caption.value).toBe("Harbor Fog Lanterns");
+});
+
+test("a quick gas tap and stop never flips the song; sustained speed does", () => {
+  const f = setup({ tracks: undefined });
+  f.music.unlock(0.55);
+  const first = f.caption.value;
+  // Gas hard for 2s, stop: still cruise, same song.
+  f.music.update(0.55, undefined, 1000, false, { vehicleSpeed: 20 });
+  f.music.update(0.55, undefined, 3000, false, { vehicleSpeed: 20 });
+  f.music.update(0.55, undefined, 4000, false, { vehicleSpeed: 0 });
+  expect(f.music.scenario).toBe("cruise");
+  expect(f.caption.value).toBe(first);
+  // Sustained fast driving for 8s+: groove.
+  f.music.update(0.55, undefined, 10000, false, { vehicleSpeed: 20 });
+  f.music.update(0.55, undefined, 19000, false, { vehicleSpeed: 20 });
+  expect(f.music.scenario).toBe("groove");
+  // Stopping does not drop back for at least 45s of scenario age + 20s calm.
+  f.music.update(0.55, undefined, 20000, false, {});
+  f.music.update(0.55, undefined, 45000, false, {});
+  expect(f.music.scenario).toBe("groove");
+  f.music.update(0.55, undefined, 70000, false, {});
+  expect(f.music.scenario).toBe("cruise");
 });

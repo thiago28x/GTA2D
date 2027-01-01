@@ -149,7 +149,7 @@ export function createVenueAudio({
         lastPlayAttempt = Date.now();
         audio.play?.()?.catch?.(() => {});
       }
-      active = mix.gain > 0.01;
+      active = mix.gain > 0.05; // only duck outdoor music once clearly audible
       return active;
     },
     stop: () => stop(true),

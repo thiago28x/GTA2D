@@ -443,6 +443,7 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
     buildEntertainmentMotion(cinema?.house??group,plan,props,wing?group:null),buildAquariumChapelMotion(group,plan,props),
     buildAquariumJungleMotion(group,plan,props),buildChapelMotion(group,plan,props)].filter(Boolean):[];
   const landmarkVisuals=venueMotion.length?{
+    arcadeScreens:venueMotion.find(m=>m.arcadeScreens)?.arcadeScreens??null,
     update:time=>venueMotion.forEach(m=>m.update?.(time)),
     trigger:(kind,index,time,actorId,spot)=>venueMotion.forEach(m=>m.trigger?m.trigger(kind,index,time,actorId,spot):m.activate?.(index,kind,time,actorId,spot)),
     dispose:()=>venueMotion.forEach(m=>m.dispose?.()),

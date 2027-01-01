@@ -4,6 +4,8 @@ import { isWildlife } from "../shared/population-authoring.js";
 import { gameText as t, GAME_LANGUAGE, setGameLanguage, translateGameMarkup } from "./game-ui-locale.js";
 import { InteriorMenu, interiorFeedback } from "./interior-menu.js";
 import { CasinoMenu, casinoFixtureAt, CASINO_TITLES } from "./casino-menu.js";
+import { nearestArcadeCabinet, arcadePlayPose } from "../shared/arcade-cabinets.js";
+import { createArcadeGame } from "../shared/arcade-games.js";
 import { CasinoAudio } from "./casino-audio.js";
 import {HomeFridgeMenu,fridgeText} from "./home-fridge-menu.js";
 import {createHomeSeatController} from "./home-seat-controller.js";
@@ -1199,6 +1201,66 @@ const casinoMenu=new CasinoMenu({
   },
 });
 const rainHud = new MakeItRainHUD();
+// Playing an arcade cabinet: first-person camera on the screen, player mesh
+// hidden, movement frozen. The minigame paints onto the cabinet's own screen
+// canvas (attract mode resumes when stepping away).
+let arcadePlay = null;
+function startArcadePlay(cabinet) {
+  if (arcadePlay) return false;
+  const screens = interiorWorld?.arcadeScreens();
+  const game = createArcadeGame(cabinet.variant);
+  if (!screens || !game) return false;
+  clearGameplayInput();
+  pointerAim.fireHeld = false;
+  const pose = arcadePlayPose(cabinet);
+  player.setPosition(pose.stand.x, pose.stand.z, pose.heading, cabinet.y ?? 0);
+  player.group.visible = false;
+  screens.setPainter(cabinet, ctx => game.paint(ctx));
+  arcadePlay = { cabinet, game, screens, pose, blend: 0, closing: false, fireHeld: false };
+  showPickupToast(isTouchDevice
+    ? "Stick to move, push up to fire"
+    : "A/D move · Space fire · E step away");
+  return true;
+}
+function stopArcadePlay(instant = false) {
+  if (!arcadePlay || arcadePlay.closing && !instant) return;
+  if (instant) { finishArcadePlay(); return; }
+  arcadePlay.closing = true;
+}
+function finishArcadePlay() {
+  if (!arcadePlay) return;
+  arcadePlay.screens.setPainter(arcadePlay.cabinet, null);
+  arcadePlay = null;
+  player.group.visible = true;
+  clearGameplayInput();
+}
+function updateArcadePlay(dt) {
+  if (!arcadePlay) return;
+  arcadePlay.blend = Math.max(0, Math.min(1,
+    arcadePlay.blend + (arcadePlay.closing ? -dt / .3 : dt / .35)));
+  if (arcadePlay.closing && arcadePlay.blend <= 0) { finishArcadePlay(); return; }
+  if (!arcadePlay.closing) {
+    const stick = isTouchDevice ? touchStick : null;
+    arcadePlay.game.update(dt, {
+      left: input.left || (stick?.moveX ?? 0) < -.25,
+      right: input.right || (stick?.moveX ?? 0) > .25,
+      fire: arcadePlay.fireHeld || input.up || (stick?.moveY ?? 0) > .45,
+    });
+  }
+}
+// After the normal interior camera update, ease into the cabinet screen.
+const arcadeCamPos = new THREE.Vector3(), arcadeCamLook = new THREE.Vector3();
+function applyArcadeCamera() {
+  if (!arcadePlay || arcadePlay.blend <= 0) return;
+  const { pose, blend } = arcadePlay;
+  const ease = blend * blend * (3 - 2 * blend);
+  const cam = renderer.camera;
+  arcadeCamPos.set(pose.camera.x, pose.camera.y, pose.camera.z);
+  arcadeCamLook.set(pose.screen.x, pose.screen.y, pose.screen.z);
+  cam.position.lerp(arcadeCamPos, ease);
+  renderer.lookTarget.lerp(arcadeCamLook, ease);
+  cam.lookAt(renderer.lookTarget);
+}
 const shopMenu = new InteriorMenu(
   (action, actorId, extra) => net.sendInteriorTransact(action,crypto.randomUUID(),actorId,extra),
   {
@@ -1464,6 +1526,7 @@ function enterInteriorLocal(msg) {
   }, null, { ready: interiorRoomClass ? null : loadInteriorRoom(), onError: showInteriorLoadError });
 }
 function exitInteriorLocal(msg) {
+  stopArcadePlay(true);
   clearInteriorLoadError();
   casinoMenu.close();
   collectionVenue.close();collectionStorageView.sync([]);
@@ -1508,6 +1571,7 @@ function exitInteriorLocal(msg) {
   }, msg);
 }
 function restoreExteriorScene() {
+  stopArcadePlay(true);
   casinoMenu.close();
   collectionVenue.close();collectionStorageView.sync([]);
   homeSeatController.clear();
@@ -1542,6 +1606,8 @@ function atInteriorExit() {
   return Math.hypot(player.x-exit.x,player.z-exit.z)<=exit.radius;
 }
 function interiorPrompt() {
+  if (arcadePlay) return arcadePlay.closing ? null
+    : { kind: "arcadeExit", label: "STEP AWAY", text: isTouchDevice ? "Step away" : "E to step away" };
   if (!interiorState?.cast || shopMenu.open || homeMenuOpen() || collectingBag.open) return null;
   const stand=homeSeatController.prompt(player,{standOnly:true,touch:isTouchDevice});
   if(stand)return stand;
@@ -1553,6 +1619,12 @@ function interiorPrompt() {
       const label=t("Play")+" "+t(CASINO_TITLES[fixture.kind]);
       return {kind:"casinoGame",fixture,label,text:isTouchDevice?label:"E: "+label};
     }
+  }
+  if(prompt?.kind!=="exit"&&!npcUi.conversation&&!worldSpeech.talking&&!docksidePhone.isOpen){
+    const cabinet=nearestArcadeCabinet(
+      interiorWorld?.arcadeScreens()?.cabinets.filter(c=>c.playable),player);
+    if(cabinet)return {kind:"arcade",cabinet,label:"PLAY",
+      text:isTouchDevice?"Play "+cabinet.title:"E to play · "+cabinet.title};
   }
   if(prompt?.kind!=="exit"&&interiorState.propertyAccess!=="tour"){
     const drop=collectionStorageView.nearest(player);
@@ -1638,6 +1710,10 @@ function toggleInteriorInteraction(preferCloserVehicle = false) {
       if (!net.sendInteriorExit()) pendingInteriorExit = false;
     } else if(prompt.kind==="casinoGame"){
       npcUi.hideDialogue();casinoMenu.show(prompt.fixture,interiorState.visitId);
+    } else if(prompt.kind==="arcade"){
+      npcUi.hideDialogue();startArcadePlay(prompt.cabinet);
+    } else if(prompt.kind==="arcadeExit"){
+      stopArcadePlay();
     } else if(prompt.kind==="collectionStorage"){
       net.sendCollectionAction({op:"storage",dropId:prompt.drop.id,nonce:crypto.randomUUID()});
     } else if(prompt.kind==="collectionVenue"){
@@ -6109,6 +6185,7 @@ worldTimeSelect.addEventListener("change", () => {
 // Native counter/cutscene shortcuts run first. The selected overlay gets the
 // key before gameplay, even when a click leaves focus on the canvas.
 const menuLayers = [
+  {open:()=>Boolean(arcadePlay&&!arcadePlay.closing),close:()=>stopArcadePlay(),confirm:()=>stopArcadePlay()},
   {open:()=>wildlifeView.cameraOpen,close:()=>wildlifeView.closeCamera(),confirm:()=>wildlifeView.capturePhoto()},
   {open:()=>casinoMenu.open,close:casinoMenu.close,confirm:casinoMenu.primary},
   {open:()=>collectionVenue.open,close:collectionVenue.close},
@@ -6188,6 +6265,11 @@ window.addEventListener("keydown", (e) => {
   if (k === "s" || k === "arrowdown") input.down = true;
   if (k === "a" || k === "arrowleft") input.left = true;
   if (k === "d" || k === "arrowright") input.right = true;
+  if (k === " " && arcadePlay) {
+    e.preventDefault();
+    arcadePlay.fireHeld = true;
+    return;
+  }
   if (k === " ") {
     if (player.isInVehicle) {
       input.brake = true;
@@ -6263,6 +6345,7 @@ window.addEventListener("keyup", (e) => {
   if (k === " ") input.brake = false;
   if (k === "shift") input.sprint = false;
   if (k === "h") { input.horn = false; sfxHornStop(); }
+  if (k === " " && arcadePlay) arcadePlay.fireHeld = false;
 });
 
 window.addEventListener("blur", () => {
@@ -6812,7 +6895,7 @@ function tick(now) {
   }
 
   const allVehicles = getAllEnterableVehicles();
-  const footInput = (handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || homeMenuOpen()) ? {} : footControls;
+  const footInput = (arcadePlay || handoffScene || wakeIntro?.playing || missionState?.travisScene || shopMenu.open || homeMenuOpen()) ? {} : footControls;
   if(interiorState)homeSeatController.update({
     moving:Boolean(footInput.up||footInput.down||footInput.left||footInput.right),
     jumping:player.isJumping,interrupted:missionBlocksSocialMessages(),position:player,
@@ -7320,6 +7403,7 @@ function tick(now) {
   if (handoffFocusBlend<.005 || storyCinematic) handoffFocusBlend=0;
   const blend=handoffFocusBlend;
   const cinematic = storyCinematic || handoffScene;
+  updateArcadePlay(dt);
   renderer.updateCamera(player.x+(handoffFocus.x-player.x)*blend,player.z+(handoffFocus.z-player.z)*blend,
     dt,player.heading,!player.isInVehicle,vehicleSpeed,targetY+(handoffFocus.y-targetY)*blend,storyCinematic,{
       isBicycle:player.vehicle?.category === "bicycle",
@@ -7330,6 +7414,7 @@ function tick(now) {
       actorBaseAzimuth:handoffOriginalAzimuth,actorBaseElevation:handoffOriginalElevation,
       interiorFollowDistance:localInteriorFollowDistance(interiorState?.cameraRooms,player),
     });
+  applyArcadeCamera();
   // Occlusion uses the camera that will actually render this frame.
   interiorWorld?.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id,renderer.camera?.position);
 
