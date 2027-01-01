@@ -368,6 +368,11 @@ export function createHarborPlant(type, seed) {
       stem.rotation.z=(rand()-.5)*.32;
       if(i%2===0)piece(s.bushGeo,pick(h.weed),x+.035,height,z,.13,.33,.13,false);
     }
+    // Keep the full reed silhouette below the player's waist on typical placements.
+    for (const mesh of group.children) {
+      mesh.position.y *= .4;
+      mesh.scale.y *= .4;
+    }
   } else if(type==="scrub" && seed%5===3){
     // Dry forks rising out of low ochre ground cover.
     for(let i=0;i<4;i++){

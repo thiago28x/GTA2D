@@ -451,3 +451,7 @@ Replaced baked petals with one instanced flower batch sharing geometry with fall
 Bind the room's host IDs through the existing trunk grid on welcome and refill. This supersedes local source selection and keeps idle hosts in normal foliage batches. The support uses one shared box geometry and bark material. Detached hives reuse the leaf clip and replace the shell with shared hex pieces on impact. Melee examines at most six natural hosts.
 
 A geometry ray along each support intersected the host mesh on 30 wild hives across the ten normalized authored maps and on synthetic examples of all five host families. Pelican Strip strict loading remains blocked by the unrelated mansion_spanish asset. Direct harvest and melee fall, pickup and refill checks passed. Hardware timing and in-game appearance unmeasured.
+
+## Shorter salt-marsh reeds
+
+Reduced reed stem and seed-head height to 40% while retaining placement and variation. No geometry counts, materials or frame work changed. Browser-target syntax build passed; mesh bounds and in-game appearance remain unverified because dependencies are unavailable. Hardware timings unmeasured.

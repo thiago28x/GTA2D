@@ -97,6 +97,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Casa del Azulejo: unplaced, model-linked ground-floor mesh only on `feat/azulejo-interior`; Studio and disposable front-door entry/exit verified, 20 focused tests pass. See `docs/azulejo-interior.md`.
 
 ## In progress / claims
+- Codex — shortened salt-marsh reeds for player visibility. Browser-target syntax build passed; mesh check blocked by missing three dependency. Owner in-game review pending.
 - Codex — room cutaways extended to 14 fixed homes. Campers unchanged. Three focused tests passed and five Solo layouts reviewed.
 - Codex — interior backgrounds default to off-black; Aqua Paradise retains its sky. Gun shop uses indoor lighting and its countertop no longer self-glows. Seven outdoor-scene checks and browser bundle pass; owner in-game review pending. Pull blocked by concurrent edits.
 - Codex — cars studio overview hides the test track and clears the driving camera before drawing; render-state tests pass. Visual review and hardware timing pending.
