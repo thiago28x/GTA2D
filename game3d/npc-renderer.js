@@ -204,7 +204,7 @@ export class NpcRenderer {
       const npc = npcs[i];
       if (!npc || isWildlife(npc.presetId)) continue;
       seen.add(npc.id);
-      const floor = npc.floorY ?? Math.max(surfaceHeight(npc.x, npc.z, this.map),
+      const floor = npc.floorY ?? Math.max(surfaceHeight(npc.x, npc.z, this.map) + (npc.elevY ?? 0),
         npc.dance ? padHeight(this.map,npc.x,npc.z) : -Infinity);
 
       let entry = this.entries.get(npc.id);
@@ -241,7 +241,7 @@ export class NpcRenderer {
           : npc.companionId ? (isRooflessCompanionCar(vehicle) ? passengerTransform(vehicle) : null)
           : isSeatedOpenVehicle(vehicle) ? computeSeatedRiderWorldTransform(vehicle, riderPoint) : null)
         : null;
-      const boardingVehicle = npc.companionBoarding && vehiclesById.get(npc.companionBoarding[0]);
+      const boardingVehicle = npc.companionBoarding && vehiclesById.get(npc.companionBoarding.vehicleId ?? npc.companionBoarding[0]);
       const boardingSeat = boardingVehicle && passengerTransform(boardingVehicle, boardingPassengerPoint);
       if (!boardingSeat) entry.boardT = undefined;
       const visible = !npc.inVehicle || Boolean(seated) || Boolean(npc.ejection);
@@ -269,7 +269,7 @@ export class NpcRenderer {
         } else if (boardingSeat && !npc.dead) {
           // Keep the NPC visible while she ducks and moves in from the
           // passenger door. Predict only this brief cosmetic transition.
-          const syncedT = npc.companionBoarding[1];
+          const syncedT = npc.companionBoarding.t ?? npc.companionBoarding[1];
           const t = entry.boardT = Math.min(1,Math.max(syncedT,
             (entry.boardT ?? syncedT)+dt*1000/COMPANION_PICKUP.seatMs));
           const step = Math.max(0,(t-.12)/.88);

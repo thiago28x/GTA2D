@@ -1,10 +1,11 @@
+import { passengerProgress } from "../shared/party-follower.js";
 import * as THREE from "three";
 import { buildNpc } from "../npcs3d/builders.js";
 import { getNpc } from "../shared/npc-registry.js";
 import { createNameTag } from "./nametag.js";
 import { LOAD_PAUSE_MS, LOAD_WALK_MS, UNLOAD_MS } from "../shared/dockside-mission.js";
 import { DEFAULT_CAR_PARKING_SIZE, isCarParkingObjective } from "../shared/building-parking.js";
-import { companionBoardingPoint } from "../shared/companions.js";
+import { boardingRoute, sampleBoardingRoute, vehicleLocalPoint, companionBoardingPoint } from "../shared/companions.js";
 import { buildWeaponMesh, getWeaponMuzzleWorldPosition } from "./weapon-models.js";
 import { DocksideVanDoors } from "./dockside-van-doors.js";
 
@@ -516,6 +517,9 @@ function smoothstep01(t) {
   return x * x * (3 - 2 * x);
 }
 
+const DOCKSIDE_WALK_MS = 2450;
+const DOCKSIDE_BOARD_ROUTE = [{side:1.32,along:-2.74},{side:1.21,along:.77}];
+
 /**
  * Sample a point along a 2-segment polyline (start -> mid -> end) by fraction t in [0, 1].
  */
@@ -809,10 +813,10 @@ export class DocksideLoader {
     const boarding = this.stage === "load" && dockside.phase === "loading" && van && boardTime >= 0;
     this.setPassengerDoor(boarding ? van : null, !!boarding && boardTime > 1800 && boardTime < 3150);
     if (this.stage === "delivery") this.seatTravis(van,dt,1,dockside.chase);
-    if (boarding && boardTime >= 2450) {
+    if (boarding && boardTime >= DOCKSIDE_WALK_MS) {
       this.animTime += dt;
       this.crate.visible = false;
-      this.seatTravis(van,dt,smoothstep01((boardTime-2450)/600));
+      this.seatTravis(van,dt,smoothstep01(passengerProgress(boardTime,DOCKSIDE_WALK_MS,600)));
       return;
     }
     if (this.postDelivery) {
@@ -900,9 +904,17 @@ export class DocksideLoader {
         }
       } else {
         if (van) {
-          const corner = companionBoardingPoint(van,{side:1.32,along:-2.74});
-          const passenger = companionBoardingPoint(van,{side:1.21,along:.77});
-          target = samplePath(rear,corner,passenger,Math.min(1,boardTime/2450));
+          // The crate handoff fixes the approach and timing. Use the same
+          // car-relative path sampler as ordinary passengers.
+          const start = vehicleLocalPoint(rear,van);
+          const cached = this.boardRoute;
+          if (!cached || Math.abs(cached.origin.side-start.side) > .001 ||
+              Math.abs(cached.origin.along-start.along) > .001) {
+            this.boardRoute = {...boardingRoute(start,DOCKSIDE_BOARD_ROUTE),
+              origin:start, walkMs:DOCKSIDE_WALK_MS};
+          }
+          this.boardRoute.start = rear;
+          target = sampleBoardingRoute(van,this.boardRoute,boardTime);
           walking = true;
         }
       }

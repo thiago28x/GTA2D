@@ -186,7 +186,7 @@ function evaluatePlatformCollider(x, z, radius, curElev, c, isJumpingOverRail = 
   return null;
 }
 
-function tryPlayerMoveTo(
+export function tryPlayerMoveTo(
   x,
   z,
   colliders = [],

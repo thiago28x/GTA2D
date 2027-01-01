@@ -20,6 +20,7 @@ export function packPedestrian(n) {
       if(!n.companionBoarding)companion.push(null);
       companion.push(n.outfitId);
     }
+    if(n.elevY > 0) companion[6]=round(n.elevY);
     row.push(companion);
   }
   return row;
@@ -32,7 +33,7 @@ export function unpackPedestrian([id, x, z, heading, presetId, pose, animPhase, 
     x, z, heading, presetId, pose, animPhase, ejection,
     dead: !!dead,
     shotDown: dead === SHOT_DOWN,
-    ...(companion ? {wireId:id,companionId:companion[0],vehicleId:companion[1],inVehicle:!!companion[1],
+    ...(companion ? {wireId:id,elevY:companion[6] ?? 0,companionId:companion[0],vehicleId:companion[1],inVehicle:!!companion[1],
       companionBusy:!!companion[2],companionName:companion[3] ?? null,companionBoarding:companion[4] ?? null,
       ...(companion[5]?{outfitId:companion[5]}:{})} : {}),
     routineId: patrol ? "police_patrol" : "stroll",

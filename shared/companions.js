@@ -55,10 +55,14 @@ export function companionPassengerDoor(car) {
   };
 }
 
-export function companionBoardingPath(npc, car) {
+export function vehicleLocalPoint(npc, car) {
   const dx = npc.x-car.x, dz = npc.z-car.z;
   const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
-  const initial = {side:-dx*cos+dz*sin, along:dx*sin+dz*cos};
+  return {side:-dx*cos+dz*sin, along:dx*sin+dz*cos};
+}
+
+export function companionBoardingPath(npc, car) {
+  const initial = vehicleLocalPoint(npc,car);
   const spec = boardingSpec(car);
   const radius = spec?.radius ?? 1.4;
   const end = (spec?.length ? spec.length/2 : radius*1.46)+.33;
@@ -73,6 +77,10 @@ export function companionBoardingPath(npc, car) {
     route.push({side,along:initial.along});
   }
   route.push({side,along});
+  return boardingRoute(initial,route);
+}
+
+export function boardingRoute(initial,route) {
   let from = initial, length = 0;
   const segments = route.map(to => {
     const span = Math.hypot(to.side-from.side,to.along-from.along);
@@ -86,12 +94,12 @@ export function companionBoardingPath(npc, car) {
   return {segments,length,walkMs,door:route.at(-1)};
 }
 
-const FOLLOW_GAP = 1.65;
-export function followCompanionPoint(actor,target,dt,canStand,catchUp=null) {
+export const FOLLOW_GAP = 1.65;
+export function followCompanionPoint(actor,target,dt,canStand,catchUp=null,gap=FOLLOW_GAP,leaderDistance=null) {
   const dx=target.x-actor.x,dz=target.z-actor.z,d=Math.hypot(dx,dz);
-  if(d<=FOLLOW_GAP)return false;
+  if(d<=gap)return false;
   if(d>12 && catchUp){Object.assign(actor,catchUp);return true;}
-  const h=Math.atan2(dx,dz), stride=Math.min(d-FOLLOW_GAP,dt*(d>5?5.1:2.9));
+  const h=Math.atan2(dx,dz), stride=Math.min(d-gap,dt*((leaderDistance ?? d)>5?5.1:2.9));
   for(const off of [0,.48,-.48,.95,-.95,1.5,-1.5]){
     const heading=h+off;
     const next={x:actor.x+Math.sin(heading)*stride,z:actor.z+Math.cos(heading)*stride};
@@ -100,7 +108,7 @@ export function followCompanionPoint(actor,target,dt,canStand,catchUp=null) {
   return false;
 }
 
-export function walkCompanionToDoor(n,car,b,elapsed,dt) {
+export function sampleBoardingRoute(car,b,elapsed) {
   const progress=Math.max(0,elapsed/b.walkMs)*b.length;
   let i=b.segments.findIndex(seg=>seg.span>0 && progress<seg.start+seg.span);
   if(i<0)i=b.segments.length-1;
@@ -109,9 +117,14 @@ export function walkCompanionToDoor(n,car,b,elapsed,dt) {
   const to=companionBoardingPoint(car,leg.to);
   const t=leg.span>0?Math.min(1,(progress-leg.start)/leg.span):1;
   const x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;
+  return {x,z,heading:leg.span>0 ? Math.atan2(to.x-from.x,to.z-from.z) : null};
+}
+
+export function walkCompanionToDoor(n,car,b,elapsed,dt) {
+  const {x,z,heading}=sampleBoardingRoute(car,b,elapsed);
   n.animPhase+=Math.min(5*dt,Math.hypot(n.x-x,n.z-z))*5.3;
   n.x=x;n.z=z;
-  if(leg.span>0)n.heading=Math.atan2(to.x-from.x,to.z-from.z);
+  if(heading!=null)n.heading=heading;
   n.pose="walk";
 }
 

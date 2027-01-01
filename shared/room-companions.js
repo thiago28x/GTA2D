@@ -1,9 +1,10 @@
+import { createPartyFollower, partyExitPoint, beginPartyBoarding, advancePartyBoarding, syncPartyRider, detachPartyRider } from "./party-follower.js";
 import {canTalk} from "./interior-life.js";
 import {INTERIOR_TYPES,isHomeInterior} from "./interiors.js";
 import {chooseDatePair,chooseDateDancePair,dateRoute,makeDateWalk,sampleDateWalk,insideWalkable,dateService,dateServingKind,dateIsFood} from "./date-venues.js";
 import {canMoveTo} from "./vehicle-physics.js";
 import {encodeMessage, PLAYER_MODE, S2C, VEHICLE_STATE} from "./protocol.js";
-import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, companionExitPoints, companionBoardingPath, companionBoardingPoint, followCompanionPoint, walkCompanionToDoor} from "./companions.js";
+import {companionAvailable, companionProfile, COMPANION_EVENT, COMPANION_VENUES, COMPANION_PICKUP, companionCarProblem, followCompanionPoint} from "./companions.js";
 import {pickCompanionLine} from "./companion-copy.js";
 import {DATE_TOPICS,dateTalkOutcome,personalityForCompanion,socialChoices,socialOutcome} from "./date-social.js";
 import {companionHistory,DISCOVERY_TOPICS} from "./companion-journal.js";
@@ -75,17 +76,14 @@ export function createRoomCompanions(room) {
     return car?.state === VEHICLE_STATE.DRIVEN && !companionCarProblem(car,room.map) ? car : null;
   };
   const safe = p => p && canMoveTo(p.x,p.z,room.colliderGrid.query(p.x,p.z,4),.40,.52,room.map);
-  const safeExit = car => {
-    for (const p of companionExitPoints(car)) {
-      if (!safe(p)) continue;
+  const safeExit = car => partyExitPoint(car, p => {
+      if (!safe(p)) return false;
       const blocked = room.vehicles.grid.queryRadius(p.x,p.z,3).some(id => {
         const other = room.vehicles.get(id);
         return other && other !== car && distance(other,p) < (other.spec?.radius ?? 1.45)+.4;
       });
-      if (!blocked) return p;
-    }
-    return null;
-  };
+      return !blocked;
+  });
 
   function availableSocial(player,s){
     if(!socialStages.has(s.stage) || s.car || s.npc.dead || missionOwnsAttention(player) ||
@@ -232,10 +230,9 @@ export function createRoomCompanions(room) {
     if (s.car?.companionSeat === s.id) s.car.companionSeat = null;
     s.car = null;
     if(s.npc.companionClaim===s.id){
-      s.npc.inVehicle=false;
-      s.npc.vehicleId=null;
+      detachPartyRider(s.npc);
+      s.follower?.reset();
       s.npc.companionVehicleId=null;
-      s.npc.companionBoarding=null;
     }
     s.board = null;
   }
@@ -310,7 +307,8 @@ export function createRoomCompanions(room) {
     s.stage="boarding";
     s.autoWait=false;
     s.car=car;
-    s.board={...companionBoardingPath(s.npc,car),at:now,start:{x:s.npc.x,z:s.npc.z}};
+    s.follower?.reset();
+    s.board=beginPartyBoarding(s.npc,car,now);
     s.npc.companionHidden=false;
     car.companionSeat=s.id;
     s.npc.pose="walk";
@@ -964,11 +962,9 @@ export function createRoomCompanions(room) {
         }
         if(p.mode===PLAYER_MODE.ON_FOOT){
           if(s.autoWait){s.autoWait=false;s.stage="following";present(p,s);}
-          const n=s.npc;
-          const catchUp=distance(n,p)>12?streetPoint(p,p.heading):null;
-          const moving=followCompanionPoint(n,p,dt,safe,catchUp);
-          n.pose=moving?"walk":"idle";
-          n.animPhase+=dt*(moving?6:2);
+          s.follower ??= createPartyFollower(s.npc, room.map,
+            (x,z)=>room.colliderGrid.query(x,z,4), leader=>streetPoint(leader,leader.heading));
+          s.follower.follow(p,dt);
         }
         continue;
       }
@@ -980,36 +976,16 @@ export function createRoomCompanions(room) {
       }
       const n=s.npc;
       if(s.stage==="boarding") {
-        const b=s.board;
-        const elapsed=now-b.at;
-        if(elapsed<b.walkMs){
-          // Follow a short car-relative route; no navmesh, curb or traffic gate.
-          // The endpoints track the car as the player creeps or turns.
-          walkCompanionToDoor(n,car,b,elapsed,dt);
-          continue;
-        }
-        const door=companionBoardingPoint(car,b.door);
-        n.x=door.x;n.z=door.z;
-        n.heading=car.heading+Math.PI/2;
-        n.pose="idle";
-        const t=(elapsed-b.walkMs)/COMPANION_PICKUP.seatMs;
-        if(t<1){
-          n.companionBoarding={vehicleId:car.netId,t};
-          continue;
-        }
-        // Boarding is a bounded reservation, even if traffic drove past or
-        // the car moved a few metres. The vehicle validity check still applies.
+        if(!advancePartyBoarding(n,car,s.board,now,dt)) continue;
         s.board=null;
         s.stage="riding";
         s.last={x:car.x,z:car.z};
         s.hp=car.damage?.hp;s.nextReaction=now+3200;
-        n.x=car.x;n.z=car.z;n.heading=car.heading;
-        n.companionBoarding=null;
-        n.companionVehicleId=car.netId;n.inVehicle=true;n.vehicleId=car.netId;
+        n.companionVehicleId=car.netId;
         present(p,s,s.greetedAtBoard?null:"riding");
         continue;
       }
-      n.x=car.x;n.z=car.z;n.heading=car.heading;n.pose="sit_speedboat_idle";
+      syncPartyRider(n,car);n.pose="sit_speedboat_idle";
       s.distance+=Math.min(distance(s.last,car),1.5);
       s.last={x:car.x,z:car.z};
       if(now>=s.nextReaction){
