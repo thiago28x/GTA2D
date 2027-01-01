@@ -1,4 +1,4 @@
-/** Small, bounded authored data shared by Map Editor and the room. */
+/** Authored pirate data shared by Map Editor and the room. Runtime encounter budgets are separate. */
 const GANGS = [
   ["vice-key-1", "Bilge Rats", "runner", "#f07532", "pistol"],
   ["mangrove-bay-2", "Mud Vipers", "skiff", "#b5c946", "revolver"],
@@ -15,7 +15,7 @@ export const PIRATE_GANGS = Object.freeze(Object.fromEntries(GANGS.map(([id,name
   [id,Object.freeze({name,hull,color,weapon})])));
 export const PIRATE_HULLS = Object.freeze(["runner","rib","skiff"]);
 export const PIRATE_TREASURES = Object.freeze(["doubloon","brassCompass","rarePearl","goldIngotFragment","pearlPendant"]);
-export const PIRATE_LIMITS = Object.freeze({ zones:8, chests:12, minRadius:36, maxRadius:120 });
+export const PIRATE_LIMITS = Object.freeze({ minRadius:36, maxRadius:120 });
 export const EMPTY_PIRATE_MAP = Object.freeze({zones:Object.freeze([]),chests:Object.freeze([])});
 export const PIRATE_CHEST_PREFIX = "pirate-chest:";
 export const PIRATE_DROP_PREFIX = "pirate-drop:";
@@ -43,20 +43,19 @@ const zoneOK = z => point(z) && between(z.radius,PIRATE_LIMITS.minRadius,PIRATE_
 const chestOK = c => point(c) && PIRATE_TREASURES.includes(c.itemId) &&
   present(c.yaw,y=>between(y,-Math.PI*2,Math.PI*2)) && present(c.enabled,b=>typeof b==="boolean");
 
-function checked(rows,max,check) {
-  if(!Array.isArray(rows)||rows.length>max)return false;
-  const ids=new Set();
+function checked(rows,check,ids) {
+  if(!Array.isArray(rows))return false;
   return rows.every(row=>{
     if(!check(row)||ids.has(row.id))return false;
     ids.add(row.id);return true;
   });
 }
 export function validPirates(raw) {
+  const ids=new Set();
   return Boolean(raw && typeof raw==="object" && !Array.isArray(raw) &&
     present(raw.enabled,b=>typeof b==="boolean") && present(raw.gang,gangOK) &&
-    checked(raw.zones??[],PIRATE_LIMITS.zones,zoneOK) &&
-    checked(raw.chests??[],PIRATE_LIMITS.chests,chestOK) &&
-    !(raw.chests??[]).some(c=>(raw.zones??[]).some(z=>z.id===c.id)));
+    checked(raw.zones??[],zoneOK,ids) &&
+    checked(raw.chests??[],chestOK,ids));
 }
 export function normalizePirates(raw) {
   if(!validPirates(raw))return null;

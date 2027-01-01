@@ -235,7 +235,7 @@ export class MissionHUD {
     this.shortcutLabel = this.shortcut.querySelector("span");
     this.shortcutLabel.textContent = label;
     this.requirement = document.createElement("small");
-    this.requirement.style.cssText = "color:#a03e24;font-weight:900";
+    this.requirement.style.cssText = "color:#e83a2a;font-weight:900";
     this.requirement.hidden = true;
     this.objective.insertAdjacentElement("afterend", this.requirement);
     this.onAction = onAction;

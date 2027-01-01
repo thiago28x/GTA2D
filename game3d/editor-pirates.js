@@ -3,7 +3,7 @@ import { buildPirateChest } from "./pirate-models.js";
 import { createBoatClearance } from "../shared/boat-navigation.js";
 import { dryPirateChest } from "../shared/pirate-placement.js";
 import { EMPTY_PIRATE_MAP, PIRATE_HULLS, PIRATE_TREASURES, PIRATE_WEAPONS,
-  PIRATE_LIMITS, normalizePirates, pirateGang } from "../shared/pirate-authoring.js";
+  normalizePirates, pirateGang } from "../shared/pirate-authoring.js";
 import { surfaceHeight, OCEAN_SURFACE_Y } from "../shared/island-math.js";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { WEAPONS_BY_ID } from "../shared/weapons.js";
@@ -170,7 +170,6 @@ export class EditorPirates {
       const data=structuredClone(this.data());
       if(this.action==="move")Object.assign(this.current(data).row,{x:p.x,z:p.z});
       else {
-        if(data[kind].length>=PIRATE_LIMITS[kind])return true;
         const id=(kind==="zones"?"zone-":"chest-")+crypto.randomUUID().slice(0,12);
         data[kind].push({id,x:p.x,z:p.z,...(kind==="zones"?{radius:60,chance:.26,crew:1,cooldown:140}:{itemId:"doubloon",yaw:0})});
         this.selected=id;
@@ -195,8 +194,6 @@ export class EditorPirates {
     $("pirateAddZone").classList.toggle("active",this.action==="zones");
     $("pirateAddChest").classList.toggle("active",this.action==="chests");
     $("pirateMove").classList.toggle("active",this.action==="move");
-    $("pirateAddZone").disabled=data.zones.length>=PIRATE_LIMITS.zones;
-    $("pirateAddChest").disabled=data.chests.length>=PIRATE_LIMITS.chests;
     $("pirateMove").disabled=!current;
     $("pirateDelete").disabled=!current;
     $("pirateEnabledRow").hidden=!current;

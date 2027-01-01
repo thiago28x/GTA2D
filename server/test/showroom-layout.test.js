@@ -7,12 +7,14 @@ test("the showroom puts each catalog entry in one matching display lot", () => {
     carId: spec.id, category: spec.category, meta: { length: 4.8, width: 2.2 },
   }));
   const lots = buildShowroomLayout(roster);
-  expect(lots).toHaveLength(9);
+  expect(lots).toHaveLength(10);
   const parked = lots.flatMap(lot => lot.placements.map(p => p.entry.carId));
   expect(parked.toSorted()).toEqual(roster.map(e => e.carId).toSorted());
   for (const [carId, expected] of Object.entries({
     redHatchback: "economy", brownSUV: "offroad", silverLuxurySedan: "classics",
     tractor: "work", yellowTaxiCab: "service", tank: "special",
+    speedboat: "watercraft", jetSki: "watercraft",
+    skyhawk: "aircraft", helicopter: "aircraft", seaplane: "aircraft",
   })) {
     expect(showroomLotFor({ carId, category: VEHICLE_SPECS[carId].category })).toBe(expected);
   }

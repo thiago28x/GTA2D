@@ -343,6 +343,7 @@ const vehicleHud = createVehicleHud({
   status: vehicleHudStageEl, speed: speedOut, unit: speedUnit, translate: t,
 });
 const districtHudEl = document.getElementById("districtHud");
+const districtHudRowEl = document.getElementById("districtHudRow");
 const districtHudNameEl = document.getElementById("districtHudName");
 const hudToggleInputs = {
   minimap: document.getElementById("hudToggleMinimap"),
@@ -1126,15 +1127,6 @@ function tryPirateLoot(){
   return true;
 }
 
-const collectedFlamingos = new Set();
-function updateFlamingoHud() {
-  const el = document.getElementById("hudFlamingos");
-  if (!el) return;
-  el.hidden = false;
-  el.textContent = "🦩 " + collectedFlamingos.size;
-  el.title = collectingItemName("goldenFlamingo");
-}
-updateFlamingoHud();
 const pickupToast = document.createElement("div");
 pickupToast.className = "pickup-status-toast";
 pickupToast.setAttribute("role", "status");
@@ -1162,7 +1154,12 @@ function showPickupToast(text,duration=1800) {
 }
 function updateArmorHud(armor) {
   const fill = document.getElementById("hudArmorFill");
-  if (fill && Number.isFinite(armor)) fill.style.width = `${Math.max(0, Math.min(100, armor))}%`;
+  if (fill && Number.isFinite(armor)) {
+    const value = Math.max(0, Math.min(100, armor));
+    fill.style.width = `${value}%`;
+    const track = document.getElementById("hudArmorTrack");
+    if (track) track.hidden = value <= 0;
+  }
 }
 let interiorWorld = null;
 let interiorRoomClass = null;
@@ -1698,7 +1695,7 @@ const walkingTrail = new WalkingTrail(outdoorEffects, (x, z) =>
   Math.max(surfaceHeight(x, z, regionMap), padHeight(regionMap, x, z)));
 const missionHud = new MissionHUD({
   list: document.getElementById("missionList"),
-  banner: document.getElementById("missionHud"),
+  banner: document.getElementById("districtMission"),
   current: document.getElementById("currentMission"),
   shortcut: document.getElementById("missionShortcut"),
   hudDirector,
@@ -3053,7 +3050,6 @@ const net = new NetClient({
         collectingBag.setItemQuantity(msg.itemId, msg.quantity);
         if(msg.collection)collectingBag.syncProgress(msg.collection);
         if(Number.isFinite(msg.money)){profileMoney=msg.money;updateProfilePanel();}
-        if(msg.rewardFlag){collectedFlamingos.add(msg.rewardFlag);updateFlamingoHud();}
         showPickupToast("+" + (msg.count ?? 1) + " " + collectingItemName(msg.itemId) + (msg.amount>0?" +$"+msg.amount:""));
         sfxUiClick("confirm");
       } else if (msg.code === "BAG_FULL") showPickupToast(bagText("full"));
@@ -3248,14 +3244,6 @@ const net = new NetClient({
     applyMissionState(msg.missions ?? null);
     if (msg.npcs) setWakeContacts(msg.npcs.contacts ?? []);
     if (msg.crime) crimeUi.update(msg.crime);
-    if (Array.isArray(msg.collectibles)) {
-      collectedFlamingos.clear();
-      for (const id of msg.collectibles) {
-        collectedFlamingos.add(id);
-
-      }
-      updateFlamingoHud();
-    }
     updateArmorHud(msg.self?.armor);
     const firstWelcome = !initialWelcomeDone;
     if (msg.worldClock) {
@@ -3810,7 +3798,11 @@ function updateDistrictHud(x, z, now) {
     }
   }
 
-  districtHudEl.hidden = Boolean(interiorState) || !districtHudHideAt || now >= districtHudHideAt;
+  // Mission hints override the district message while a notice is showing.
+  const missionShowing = Boolean(missionHud.banner && !missionHud.banner.hidden);
+  if (districtHudRowEl) districtHudRowEl.hidden = missionShowing;
+  const districtShowing = !isTouchDevice && Boolean(districtHudHideAt) && now < districtHudHideAt;
+  districtHudEl.hidden = !(missionShowing || (districtShowing && !interiorState));
 }
 
 function toggleVehicleInteraction() {
@@ -7388,7 +7380,7 @@ function tick(now) {
     });
     turnMarkers.update(player.isInVehicle && renderer.mode !== "overview" && cue ? navRoute : null,
       player.x, player.z, missionNav.cached?.roadStart);
-    // The walking trail continues to the pin even after the HUD arrow fades.
+    // On foot, the dashed trail provides all route guidance.
     walkingTrail.update(!player.isInVehicle && !player.isSwimming && renderer.mode !== "overview" ? navRoute : null,
       player.x, player.z);
     if (outdoorScene.visible) animateFerrisWheels(now, nightLights.lampFactor);

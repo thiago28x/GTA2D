@@ -7,7 +7,7 @@ export function mountMobileHud(doc) {
   const notices = doc.createElement("div");
   notices.className = "touch-hud-notices";
   rail.append(tools, weapons);
-  notices.append(doc.getElementById("missionHud"), doc.getElementById("missionShortcut"), doc.getElementById("storyCrossing"));
+  notices.append(doc.getElementById("districtHud"), doc.getElementById("missionShortcut"), doc.getElementById("storyCrossing"));
   doc.body.append(notices);
   return notices;
 }

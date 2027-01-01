@@ -105,7 +105,7 @@ export const GAME_SERVICE_COPY = [
   ["Enter ${name}","Entre em ${name}","Entra en ${name}","Entra in ${name}"],
   ["talk: ${name}","fale com ${name}","habla con ${name}","parla: ${name}"],
   ["to enter ${name}","pra entrar em ${name}","para entrar en ${name}","per entrare in ${name}"],
-  ["to talk: ${name}","pra falar com ${name}","para hablar con ${name}","per parlare: ${name}"],
+  ["talk: ${name}","falar ${name}","hablar: ${name}","parlare: ${name}"],
   ["TALK: ${name}","FALAR: ${name}","HABLAR: ${name}","PARLA: ${name}"],
   ["ENTER: ${name}","ENTRAR: ${name}","ENTRAR: ${name}","ENTRA: ${name}"],
   ["ENTER ${name}","ENTRAR: ${name}","ENTRAR: ${name}","ENTRA ${name}"],

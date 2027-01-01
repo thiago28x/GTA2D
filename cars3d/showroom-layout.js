@@ -7,7 +7,8 @@ export const SHOWROOM_LOTS = [
   ["work", "Trucks & Work Vehicles", 7, ["utility", "heavy"]],
   ["service", "Emergency & Service", 4, ["emergency"]],
   ["bikes", "Bikes & Karts", 4, ["motorcycle", "bicycle", "kart"]],
-  ["air-sea", "Boats & Aircraft", 3, ["watercraft", "aircraft"]],
+  ["watercraft", "Watercraft", 3, ["watercraft"]],
+  ["aircraft", "Planes & Helicopters", 3, ["aircraft"]],
   ["special", "Specials", 4, ["special"]],
 ].map(([id, label, columns, categories]) => ({ id, label, columns, categories }));
 

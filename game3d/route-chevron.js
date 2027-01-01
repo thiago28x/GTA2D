@@ -45,7 +45,6 @@ function drawPointer(ctx, angle, onFoot) {
 }
 
 const HUD_HIDE_DIST_DRIVING = 16;
-const HUD_HIDE_DIST_FOOT = 7;
 
 export class RouteChevron {
   constructor() {
@@ -134,7 +133,7 @@ export class RouteChevron {
   }
 
   update({ dt, route, roadStart = 0, x, z, speed, azimuth, onFoot }) {
-    const cue = this.guidance.update(route, roadStart, x, z, Math.abs(speed), onFoot, azimuth);
+    const cue = this.guidance.update(onFoot ? null : route, roadStart, x, z, Math.abs(speed), onFoot, azimuth);
     if (!cue) {
       if (!this.el.hidden) this.el.hidden = true;
       this._hasAngle = false;
@@ -145,8 +144,7 @@ export class RouteChevron {
     // the ground chevrons and green dashed bay indicator are already right ahead.
     const end = route?.at(-1);
     const distToEnd = end ? Math.hypot(end[0] - x, end[1] - z) : Infinity;
-    const hideDist = onFoot ? HUD_HIDE_DIST_FOOT : HUD_HIDE_DIST_DRIVING;
-    if (!cue.turn && distToEnd <= hideDist) {
+    if (!cue.turn && distToEnd <= HUD_HIDE_DIST_DRIVING) {
       if (!this.el.hidden) this.el.hidden = true;
       this._hasAngle = false;
       return cue;

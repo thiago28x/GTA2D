@@ -7,6 +7,12 @@
 - Work on `dev` only; preserve concurrent edits. Do not deploy to production without explicit approval.
 - do less tests in general, max. 3 tests.
 
+## Editor usability and authoring freedom
+
+- **Every editor tool must be fast, intuitive and easy to change.** Prefer direct manipulation of the world: clearly visible selection and resize/rotation handles, hover and placement cues, click-to-select, drag-and-drop or click-and-drag, live previews, and immediate feedback. Keep common edits one or two gestures away; avoid unnecessary dialogs, hidden modes, repetitive clicks, or forcing users to type coordinates. Keep dragging smooth and provide undo/save feedback.
+- **Do not impose arbitrary authoring caps** on objects, zones, paths, population, furniture, or any other editable content. Separate authored capacity from runtime spawn/processing budgets; preserve the owner's freedom to design. Only introduce a limit when genuinely necessary for correctness, safety, storage, or measurable performance, and prefer configurable limits where feasible. Do not silently truncate, reject, or prevent an edit.
+- If a restriction is unavoidable, show the actual limit and current usage in the UI, and provide a visible tooltip or help cue explaining the specific reason and how to proceed. Disabled controls must communicate why they are disabled, including to keyboard and touch users. Never leave unexplained greyed-out buttons.
+
 ## Testing during active development
 
 - Protect stable contracts: transactions and authorization, persistence, protocol/room state, mission progression, editor save/undo, collision and movement. Add focused deterministic regression tests for bugs and run relevant tests before pushing. Do not silence genuine failures.

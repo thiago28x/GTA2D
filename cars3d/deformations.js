@@ -19,7 +19,7 @@ const DOOR_DETACH_IMPACT_SPEED = 10.5; // m/s: tears struck side door off
 const DOOR_SWING_MAX = 1.05;
 
 // Non-car / cab-over / novelty vehicles that should NOT get a front hood rig
-const EXCLUDED_LOTS = new Set(["bikes", "air-sea"]);
+const EXCLUDED_LOTS = new Set(["bikes", "watercraft", "aircraft"]);
 const EXCLUDED_CAR_IDS = new Set([
   "fireTruck",
   "cityBus",

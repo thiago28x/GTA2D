@@ -267,9 +267,15 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
     void persistVehicle(vehicle, { isReset: true });
   }
 
+  function matchesFilter(vehicle) {
+    if (filter.value === "all") return true;
+    if (filter.value === "road") return vehicle.lot !== "watercraft" && vehicle.lot !== "aircraft";
+    return vehicle.lot === filter.value;
+  }
+
   function arrangeRows({ keepRow, focusTarget } = {}) {
     const key = sort.value;
-    const visible = vehicles.filter(({ isAirSea }) => filter.value === "all" || isAirSea === (filter.value === "air-sea"));
+    const visible = vehicles.filter(matchesFilter);
     visible.sort((a, b) => {
       const byName = nameSort.compare(a.name, b.name);
       return key === "name" ? byName : (b[key] ?? -1) - (a[key] ?? -1) || byName;
@@ -299,7 +305,7 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
         const spec = VEHICLE_SPECS[item.id];
         return {
           id: item.id, name: spec?.name ?? item.name ?? item.label,
-          isAirSea: showroomLotFor({ carId: item.id, category: spec?.category }) === "air-sea",
+          lot: showroomLotFor({ carId: item.id, category: spec?.category }),
         };
       });
       for (const vehicle of vehicles) {
@@ -309,7 +315,7 @@ export function installPerformanceModal({ tuning, onOpen, onTune, getSelectedCar
       }
     }
     const targetVehicle = focusCarId ? vehicles.find(({ id }) => id === focusCarId) : null;
-    if (targetVehicle && filter.value !== "all" && targetVehicle.isAirSea !== (filter.value === "air-sea")) {
+    if (targetVehicle && filter.value !== "all" && !matchesFilter(targetVehicle)) {
       filter.value = "all";
     }
     // Sort on open, after committing a slider edit, or when changing sort/filter.

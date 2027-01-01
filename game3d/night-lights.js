@@ -223,10 +223,20 @@ export const MOUNTED_LIGHT_RIGS = {
   helicopter: mountedLights([0, 0.65, 1.18], [1.43, -2.36], true),
 
   airboat: mountedLights([0.19, 0.51, 1.78], [0.42, -1.73]),
-  speedboat: mountedLights([0.48, 0.68, 1.84], [0.75, -1.81]),
-  sailboat: mountedLights([0.46, 0.78, 1.98], [0.84, -2.06]),
+  speedboat: mountedLights([0, 0.78, 1.95], [0.75, -1.81]),
+  sailboat: mountedLights([0, 0.94, 2.12], [0.84, -2.06]),
   jetSki: mountedLights([0, 0.48, 0.99], [0.45, -1.03]),
   wakeComplaint: mountedLights([0, 0.49, 1.09], [0.57, -1.06]),
+  slipHappens: {
+    ...mountedLights([0.50, 2.545, 0.57], [0.795, -3.155], false, 0.055),
+    beam: { w: 3.6, l: 10, zOff: 4.9 },
+    pool: { sx: 2.0, sy: 4.4, zOff: 3.6 },
+  },
+  pierPressure: {
+    ...mountedLights([0.78, 4.125, 0.70], [1.245, -5.20], false, 0.065),
+    beam: { w: 4.2, l: 12, zOff: 5.8 },
+    pool: { sx: 2.4, sy: 4.8, zOff: 4.0 },
+  },
 
   sandBuggy: mountedLights([0.26, 0.66, 1.087], [0.64, -1.09], false, 0.055),
   quadBike: mountedLights([0.2, 0.72, 0.897], [0.62, -0.89], false, 0.07),

@@ -282,3 +282,35 @@ test("interest shares exact road assets until last release and reclaims only the
   expect(geometryDisposed()).toBe(1);
   expect(textureDisposed()).toBe(1);
 });
+
+test("yachts use mounted hardtop headlights and stern taillight instead of car fallback", () => {
+  const glowTex = new THREE.Texture();
+  const beamTex = new THREE.Texture();
+  for (const [carId, minY, maxZ, tailY, maxTailZ] of [
+    ["pierPressure", 4, 1, 1.245, -5],
+    ["slipHappens", 2.4, 1, 0.795, -3],
+  ]) {
+    const spec = MOUNTED_LIGHT_RIGS[carId];
+    expect(spec).toBeDefined();
+    const vehicle = new DrivableVehicle({ carId, id: `${carId}-1` });
+    const entry = createMountedLightRig(vehicle, spec, { glowTex, beamTex });
+    expect(entry.rig.name).toBe("MountedLights");
+    expect(entry.headGlows).toHaveLength(2);
+    expect(entry.headGlows.every(g => g.position.y > minY && g.position.z < maxZ)).toBe(true);
+    expect(entry.tailGlow.position.y).toBeCloseTo(tailY, 3);
+    expect(entry.tailGlow.position.z).toBeLessThan(maxTailZ);
+    disposeVehicleLightRig(entry);
+    vehicle.dispose();
+  }
+  for (const carId of ["speedboat", "sailboat"]) {
+    const spec = MOUNTED_LIGHT_RIGS[carId];
+    const vehicle = new DrivableVehicle({ carId, id: `${carId}-1` });
+    const entry = createMountedLightRig(vehicle, spec, { glowTex, beamTex });
+    expect(entry.headGlows).toHaveLength(1);
+    expect(entry.headGlows[0].position.x).toBe(0);
+    disposeVehicleLightRig(entry);
+    vehicle.dispose();
+  }
+  glowTex.dispose();
+  beamTex.dispose();
+});

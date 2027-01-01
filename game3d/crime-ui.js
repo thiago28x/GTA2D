@@ -5,6 +5,8 @@ import { API_URL } from "./auth.js";
 
 const POPUP_MS = 1600;
 const TOAST_MS = 3600;
+const XP_MS = 3000;
+const XP_FADE_MS = 350;
 const SPREE_MS = 2800;
 const SPREE_FADE_MS = 400;
 const COMBO_WINDOW_MS = 5000;
@@ -177,6 +179,11 @@ export class CrimeUI {
     this.titleEl = document.getElementById("hudTitle");
     this.textEl = document.getElementById("hudXpText");
     this.fillEl = document.getElementById("hudXpFill");
+    this.xpEl = document.getElementById("hudXpWidget");
+    this.xpKey = null;
+    this.lastXpPct = 0;
+    this.xpFadeTimer = null;
+    this.xpHideTimer = null;
     this.spreeEl = document.getElementById("hudSpree");
     this.comboEl = document.getElementById("hudCombo");
     this.combo = new ComboTracker();
@@ -263,6 +270,39 @@ export class CrimeUI {
     }, COMBO_WINDOW_MS);
   }
 
+  hideXp() {
+    clearTimeout(this.xpFadeTimer);
+    clearTimeout(this.xpHideTimer);
+    this.xpFadeTimer = null;
+    this.xpHideTimer = null;
+    if (this.xpEl) {
+      this.xpEl.hidden = true;
+      this.xpEl.classList.remove("is-fading");
+    }
+  }
+
+  // Show the XP widget after a points change, animate the fill from its
+  // last shown width, then fade it back out when changes stop.
+  flashXp(pct) {
+    if (!this.xpEl || !this.fillEl) return;
+    clearTimeout(this.xpFadeTimer);
+    clearTimeout(this.xpHideTimer);
+    this.xpEl.classList.remove("is-fading");
+    if (this.xpEl.hidden) {
+      this.fillEl.style.transition = "none";
+      this.fillEl.style.width = `${this.lastXpPct}%`;
+      this.xpEl.hidden = false;
+      void this.xpEl.offsetWidth;
+      this.fillEl.style.transition = "";
+    }
+    this.fillEl.style.width = `${pct}%`;
+    this.lastXpPct = pct;
+    this.xpFadeTimer = setTimeout(() => {
+      this.xpEl?.classList.add("is-fading");
+    }, XP_MS - XP_FADE_MS);
+    this.xpHideTimer = setTimeout(() => this.hideXp(), XP_MS);
+  }
+
   hideSpree() {
     clearTimeout(this.spreeFadeTimer);
     clearTimeout(this.spreeHideTimer);
@@ -299,7 +339,15 @@ export class CrimeUI {
     if (this.levelEl) this.levelEl.textContent = t(`Lv ${crime.level}`);
     if (this.titleEl) this.titleEl.textContent = t(crime.title);
     if (this.textEl) this.textEl.textContent = `${crime.into}/${crime.needed}`;
-    if (this.fillEl) this.fillEl.style.width = `${Math.round(crime.fraction * 100)}%`;
+    const pct = Math.round(crime.fraction * 100);
+    // Only render the bar when points actually change; the first snapshot
+    // just records state so it does not flash on login.
+    const xpKey = `${crime.level}|${crime.points}|${crime.into}|${crime.needed}`;
+    const xpChanged = this.xpKey !== null && xpKey !== this.xpKey;
+    this.xpKey = xpKey;
+    if (xpChanged) this.flashXp(pct);
+    else if (this.fillEl && this.xpEl && !this.xpEl.hidden) this.fillEl.style.width = `${pct}%`;
+    else if (this.fillEl) this.lastXpPct = pct;
     if (this.spreeEl) {
       if (crime.spree <= 0) {
         this.hideSpree();

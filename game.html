@@ -434,20 +434,16 @@
       padding: 1px;
     }
 
+    .hud-armor-track[hidden] {
+      display: none;
+    }
+
     .hud-armor-fill {
       height: 100%;
       width: 0%;
       background: #4da3ff;
       box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
       transition: width 0.15s linear;
-    }
-
-    .hud-flamingos {
-      color: #f2b33d;
-      font-size: 15px;
-      font-weight: 900;
-      line-height: 1;
-      text-shadow: -1px -1px 0 #1c1821, 1px -1px 0 #1c1821, -1px 1px 0 #1c1821, 1px 1px 0 #1c1821;
     }
 
     .hud-money {
@@ -582,6 +578,23 @@
       width: 0%;
       background: linear-gradient(90deg, #d96b27, #f6c667);
       transition: width 0.25s ease;
+    }
+
+    /* Crime XP widget only appears while points are changing. */
+    .hud-xp-widget {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      transition: opacity 0.35s ease;
+    }
+
+    .hud-xp-widget[hidden] {
+      display: none;
+    }
+
+    .hud-xp-widget.is-fading {
+      opacity: 0;
     }
 
     .hud-spree {
@@ -1570,54 +1583,6 @@
       text-align: right;
     }
 
-    .mission-hud {
-      position: fixed;
-      top: 54px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 4px 14px;
-      width: max-content;
-      max-width: min(72vw, 340px);
-      padding: 8px 12px;
-      background: rgba(18, 23, 30, 0.92);
-      color: #eef2f6;
-      box-shadow: 0 3px 10px #0006;
-      border: 1px solid #ffffff36;
-      border-left: 3px solid #ffd166;
-      border-radius: 6px;
-      pointer-events: none;
-      font-size: 12px;
-    }
-
-    .mission-hud[hidden],
-    body.game-ui-hidden .mission-hud {
-      display: none;
-    }
-
-    .mission-hud strong {
-      grid-column: 1;
-      color: #ffd166;
-    }
-
-    .mission-hud [role=status] {
-      grid-column: 1;
-    }
-
-    .mission-hud time {
-      grid-area: 1 / 2 / span 2;
-      color: #5bf4ed;
-      font-size: 19px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .mission-hud.urgent time {
-      color: #ff8074;
-    }
-
     .person-card {
       display: flex;
       align-items: center;
@@ -2054,6 +2019,37 @@
       display: none;
     }
 
+    /* Mission text lives inside districtHud: plain rectangle, bold title,
+       red requirement (inline style from MissionHUD), no extra decoration. */
+    .district-mission {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .district-mission[hidden],
+    #districtHudRow[hidden] {
+      display: none;
+    }
+
+    .district-mission time {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Title matches the weapon name ("FISTS", .weapon-hud-name);
+       description/requirement sit a bit smaller. */
+    .district-mission strong {
+      font-size: 12px;
+    }
+
+    .district-mission [role=status],
+    .district-mission small,
+    .district-mission time {
+      font-size: 10px;
+    }
+
     .vehicle-hud-row {
       display: flex;
       align-items: baseline;
@@ -2147,7 +2143,7 @@
     .wake-intro[hidden],
     .wake-intro-subtitle[hidden],
     body.wake-cinematic #nametag-overlay,
-    body.wake-cinematic #missionHud,
+    body.wake-cinematic #districtHud,
     body.wake-cinematic #missionShortcut,
     body.game-ui-hidden #missionShortcut,
     #storyCrossing[hidden] {
@@ -2400,7 +2396,7 @@
           <div id="hudHpFill" class="hud-hp-fill"></div>
         </div>
       </div>
-      <div class="hud-armor-track" aria-label="Armor">
+      <div id="hudArmorTrack" class="hud-armor-track" aria-label="Armor" hidden>
         <div id="hudArmorFill" class="hud-armor-fill"></div>
       </div>
       <div class="hud-money-wrap">
@@ -2408,15 +2404,16 @@
         <div id="hudMoneyFx" class="hud-money-fx-layer" aria-hidden="true"></div>
       </div>
       <div class="hud-xp" aria-label="Crime level progress">
-        <div class="hud-xp-label"><span id="hudLevel">Lv 1</span> <span class="hud-xp-title" id="hudTitle">Petty
-            Thug</span> <span id="hudXpText">0/100</span></div>
-        <div class="hud-xp-track">
-          <div id="hudXpFill" class="hud-xp-fill"></div>
+        <div id="hudXpWidget" class="hud-xp-widget" hidden>
+          <div class="hud-xp-label"><span id="hudLevel">Lv 1</span> <span class="hud-xp-title" id="hudTitle">Petty
+              Thug</span> <span id="hudXpText">0/100</span></div>
+          <div class="hud-xp-track">
+            <div id="hudXpFill" class="hud-xp-fill"></div>
+          </div>
         </div>
         <div id="hudSpree" class="hud-spree" hidden></div>
         <div id="hudCombo" class="hud-combo" hidden aria-live="polite"></div>
       </div>
-      <div id="hudFlamingos" class="hud-flamingos" hidden></div>
       <aside id="pursuit" hidden>
         <div id="wantedStars"></div>
       </aside>
@@ -2448,8 +2445,13 @@
     </div>
     <div id="districtHud" class="vehicle-hud district-hud" hidden role="status" aria-live="polite"
       aria-label="Current District">
-      <div class="vehicle-hud-row">
+      <div id="districtHudRow" class="vehicle-hud-row">
         <span id="districtHudName" class="vehicle-hud-name"></span>
+      </div>
+      <div id="districtMission" class="district-mission" hidden>
+        <strong></strong>
+        <span role="status"></span>
+        <time hidden></time>
       </div>
     </div>
     <div id="vehicleHud" class="vehicle-hud" hidden aria-label="Vehicle Status">
@@ -2478,13 +2480,6 @@
   </div>
 
   <button id="storyCrossing" type="button" hidden>Cross to Mangrove Bay</button>
-  <aside id="missionHud" class="mission-hud" aria-label="Current mission" hidden>
-    <div class="mission-tracker-main">
-      <strong></strong>
-      <span role="status"></span>
-    </div>
-    <time hidden></time>
-  </aside>
   <button id="missionShortcut" class="mission-hud-shortcut" type="button" aria-haspopup="dialog"
     aria-keyshortcuts="J" hidden><span>Current mission</span><time hidden></time><kbd>J</kbd></button>
 

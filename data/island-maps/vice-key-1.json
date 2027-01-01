@@ -1,21 +1,4 @@
 {
-  "pirates": {
-    "zones": [
-      {"id":"north-cays","x":-164,"z":-103,"radius":99,"chance":0.36,"crew":1,"cooldown":138},
-      {"id":"west-cays","x":-131,"z":122,"radius":103,"chance":0.36,"crew":1,"cooldown":138},
-      {"id":"east-channel","x":304,"z":-48,"radius":96,"chance":0.36,"crew":2,"cooldown":176},
-      {"id":"north-passage","x":10,"z":-160,"radius":106,"chance":0.36,"crew":1,"cooldown":155},
-      {"id":"sundial-offing","x":75,"z":158,"radius":95,"chance":0.36,"crew":1,"cooldown":155},
-      {"id":"south-cays","x":63,"z":255,"radius":112,"chance":0.36,"crew":2,"cooldown":178},
-      {"id":"eastern-offing","x":315,"z":100,"radius":111,"chance":0.36,"crew":1,"cooldown":155}
-    ],
-    "chests": [
-      {"id":"lee-cay","x":-263.69,"z":158.78,"itemId":"doubloon","yaw":0.6},
-      {"id":"drift-key","x":-152.7,"z":173.027,"itemId":"rarePearl","yaw":1.85},
-      {"id":"scrub-islet","x":-190.71,"z":-143.38,"itemId":"brassCompass","yaw":3.18},
-      {"id":"lone-sandbar","x":120.53,"z":248.03,"itemId":"pearlPendant","yaw":-0.9}
-    ]
-  },
   "version": 2,
   "regionId": "vice-key-1",
   "name": "Vice Key",
@@ -40611,6 +40594,112 @@
     ],
     "humans": {},
     "wildlife": {}
+  },
+  "pirates": {
+    "zones": [
+      {
+        "id": "north-cays",
+        "x": -164,
+        "z": -103,
+        "radius": 99,
+        "chance": 0.36,
+        "crew": 1,
+        "cooldown": 138
+      },
+      {
+        "id": "west-cays",
+        "x": -131,
+        "z": 122,
+        "radius": 103,
+        "chance": 0.36,
+        "crew": 1,
+        "cooldown": 138
+      },
+      {
+        "id": "east-channel",
+        "x": 304,
+        "z": -48,
+        "radius": 96,
+        "chance": 0.36,
+        "crew": 2,
+        "cooldown": 176
+      },
+      {
+        "id": "north-passage",
+        "x": 6.602,
+        "z": -162.303,
+        "radius": 106,
+        "chance": 0.36,
+        "crew": 1,
+        "cooldown": 155
+      },
+      {
+        "id": "sundial-offing",
+        "x": 75,
+        "z": 158,
+        "radius": 95,
+        "chance": 0.36,
+        "crew": 1,
+        "cooldown": 155
+      },
+      {
+        "id": "south-cays",
+        "x": 63,
+        "z": 255,
+        "radius": 112,
+        "chance": 0.36,
+        "crew": 2,
+        "cooldown": 178
+      },
+      {
+        "id": "eastern-offing",
+        "x": 315,
+        "z": 100,
+        "radius": 111,
+        "chance": 0.36,
+        "crew": 1,
+        "cooldown": 155
+      },
+      {
+        "id": "zone-8a3b0305-0d2",
+        "x": -110.541,
+        "z": -311.42,
+        "radius": 60,
+        "chance": 0.26,
+        "crew": 1,
+        "cooldown": 140
+      }
+    ],
+    "chests": [
+      {
+        "id": "lee-cay",
+        "x": -263.69,
+        "z": 158.78,
+        "yaw": 0.6,
+        "itemId": "doubloon"
+      },
+      {
+        "id": "drift-key",
+        "x": -152.7,
+        "z": 173.027,
+        "yaw": 1.85,
+        "itemId": "rarePearl"
+      },
+      {
+        "id": "scrub-islet",
+        "x": -190.71,
+        "z": -143.38,
+        "yaw": 3.18,
+        "itemId": "brassCompass"
+      },
+      {
+        "id": "lone-sandbar",
+        "x": 120.53,
+        "z": 248.03,
+        "yaw": -0.9,
+        "itemId": "pearlPendant"
+      }
+    ]
   },
   "pedestrians": {
     "spacing": 12,

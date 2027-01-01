@@ -565,6 +565,10 @@ body.th-game.touch-device .hud-bottom-right { padding: 12px 7px 6px; }
 body.th-game.touch-device .weapon-hud-name { font-size: 10px; }
 body.th-game.touch-device .weapon-hud-ammo { font-size: 11px; }
 body.th-game.touch-device .vehicle-hud-name { font-size: 9px; }
+body.th-game.touch-device .district-mission strong { font-size: 10px; }
+body.th-game.touch-device .district-mission [role="status"],
+body.th-game.touch-device .district-mission small,
+body.th-game.touch-device .district-mission time { font-size: 9px; }
 body.th-game .weapon-hud-status { color: var(--th-pink); font-weight: 900; text-transform: uppercase; }
 
 /* --- vehicle HUD --- */
@@ -581,6 +585,11 @@ body.th-game .vehicle-hud-name {
   font-family: var(--th-display);
   font-style: italic;
 }
+/* Mission title inside districtHud matches the weapon name size. */
+body.th-game .district-mission strong { font-size: 13px; }
+body.th-game .district-mission [role="status"],
+body.th-game .district-mission small,
+body.th-game .district-mission time { font-size: 11px; }
 /* DMG % sits inside the bar: ink text reads on the green fill and on
    the empty cream track; warn/danger keep their colors. */
 body.th-game .vehicle-hud-stage {
@@ -658,42 +667,6 @@ body.th-game .interact-prompt-sep {
   opacity: 0.55;
   margin: 0 2px;
 }
-
-/* --- mission objective banner --- */
-body.th-game .mission-hud {
-  background: var(--th-cream);
-  color: var(--th-ink);
-  border: 3px solid var(--th-ink);
-  border-radius: 0;
-  box-shadow: var(--th-shadow-sm);
-  padding: 12px 16px 10px;
-  overflow: hidden;
-}
-body.th-game .mission-hud::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 8px;
-  background: var(--th-checker);
-}
-body.th-game .mission-hud strong {
-  color: var(--th-ink);
-  font-family: var(--th-display);
-  font-style: italic;
-  text-transform: uppercase;
-  margin-top: 4px;
-}
-body.th-game .mission-hud [role="status"] { color: var(--th-muted); font-weight: 700; }
-body.th-game .mission-hud time {
-  color: var(--th-pink);
-  font-family: var(--th-display);
-  font-style: italic;
-  font-size: 24px;
-}
-body.th-game .mission-hud.urgent time { color: var(--th-red); animation: thPulse 0.5s infinite alternate; }
-@keyframes thPulse { from { transform: scale(1); } to { transform: scale(1.12); } }
 
 /* --- mission complete receipt (JOB DONE) --- */
 .mission-receipt {
@@ -1274,9 +1247,7 @@ body.th-game.touch-device .weapon-hud-slot {
 }
 body.th-game.touch-device .vehicle-hud { padding: var(--hud-pad-sm) var(--hud-pad); }
 body.th-game.touch-device #vehicleHud,
-body.th-game.touch-device #districtHud,
 body.th-game.touch-device .hud-xp { display: none; }
-body.th-game.touch-device .mission-hud { padding: var(--hud-pad-sm) var(--hud-pad); gap: 2px 8px; }
 body.th-game.touch-device .chat-window {
   left: max(var(--hud-edge), env(safe-area-inset-left));
   width: min(330px, calc(100vw - (var(--hud-edge) * 2)));
@@ -1945,19 +1916,8 @@ body.th-game .mission-card .mission-action:disabled { background: #ece7f0; color
 body.th-game .mission-card .mission-action.is-abandon:enabled { background: var(--th-pink); color: #fff; }
 body.th-game .mission-card .mission-action.is-abandon:hover:not(:disabled) { background: var(--th-red); color: #fff; }
 
-/* Objective notice, shortcut, and saved current objective within Missions. */
-body.th-game .mission-hud {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: max-content;
-  max-width: min(92vw, 430px);
-}
-body.th-game .mission-hud[hidden],
+/* Shortcut, and saved current objective within Missions. */
 body.th-game .mission-hud-shortcut[hidden] { display: none; }
-body.th-game .mission-tracker-main { min-width: 0; flex: 1; }
-body.th-game .mission-tracker-main strong,
-body.th-game .mission-tracker-main [role="status"] { display: block; }
 body.th-game .mission-hud-shortcut {
   position: fixed;
   top: 54px;
@@ -1988,6 +1948,8 @@ body.th-game .mission-current time {
   font-weight: 900;
 }
 /* Dockside uses the timed mission shortcut. Leave the driving view and turn cue clear. */
+/* Mission shortcut HUD retired; keep the element for MissionHUD's internal updates only. */
+body.th-game #missionShortcut { display: none !important; }
 body.th-game #missionShortcut.dockside-drive {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;
@@ -2035,16 +1997,11 @@ body.th-game .mission-current strong {
   font-size: 15px;
 }
 body.th-game .mission-current p { margin: 0; }
-body.th-game .mission-hud[data-status="failed"] { box-shadow: 4px 4px 0 var(--th-red); }
-body.th-game .mission-hud[data-status="succeeded"],
-body.th-game .mission-hud[data-status="reward_pending"] { box-shadow: 4px 4px 0 var(--th-green); }
-
 body.th-game .mobile-stick.is-sprinting .mobile-stick-knob {
   background: var(--th-teal);
 }
 
 /* Touch HUD: fit the local map and mission tracker in non-overlapping columns. */
-body.th-game.touch-device .hud-flamingos,
 body.th-game.touch-device .hud-xp-label {
   display: none;
 }
@@ -2105,18 +2062,10 @@ body.th-game.touch-device .mobile-action-vehicle-name {
     width: var(--touch-map-width);
     height: auto;
   }
-  body.th-game.touch-device .mission-hud,
   body.th-game.touch-device .mission-hud-shortcut {
     top: max(8px, env(safe-area-inset-top));
     left: calc(env(safe-area-inset-left, 0px) + var(--touch-map-width) + 16px);
     transform: none;
-  }
-  body.th-game.touch-device .mission-hud {
-    right: calc(env(safe-area-inset-right, 0px) + 190px);
-    width: auto;
-    padding: 10px 8px 6px;
-    gap: 6px;
-    font-size: 11px;
   }
   body.th-game.touch-device .mission-hud-shortcut {
     min-height: 44px;
@@ -2284,7 +2233,6 @@ body.th-game span.mission-chip.is-abandoned { color: var(--th-cream); }
   body.th-game.touch-device.chat-open .vehicle-hud,
   body.th-game.touch-device.chat-open .interact-prompt,
   body.th-game.touch-device.chat-open .weapon-wheel-overlay,
-  body.th-game.touch-device.chat-open #missionHud,
   body.th-game.touch-device.chat-open #missionShortcut,
   body.th-game.touch-device.chat-open #nametag-overlay,
   body.th-game.touch-device.chat-open #districtHud,

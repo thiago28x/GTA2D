@@ -197,13 +197,13 @@ body.th-game.touch-device .touch-hud-notices {
   pointer-events: none;
 }
 body.th-game.touch-device .touch-hud-notices > [hidden] { display: none !important; }
-body.th-game.touch-device .touch-hud-notices > :is(#missionHud,.dockside-respray-sms,.mission-receipt,.waifu-toast,.pickup-status-toast) {
+body.th-game.touch-device .touch-hud-notices > :is(#districtHud,.dockside-respray-sms,.mission-receipt,.waifu-toast,.pickup-status-toast) {
   order: -1;
 }
 body.th-game.touch-device .touch-hud-notices:has(:is(.dockside-respray-sms,.mission-receipt):not([hidden])) #routeChevron {
   display: none;
 }
-body.th-game.touch-device .touch-hud-notices > :is(#missionHud, #missionShortcut,
+body.th-game.touch-device .touch-hud-notices > :is(#districtHud, #missionShortcut,
   #storyCrossing, .dockside-respray-sms, .mission-receipt, .waifu-toast, .pickup-status-toast, #routeChevron) {
   position: relative !important;
   inset: auto !important;
@@ -215,10 +215,9 @@ body.th-game.touch-device .touch-hud-notices > :is(#missionHud, #missionShortcut
 }
 body.th-game.touch-device .touch-hud-notices button,
 body.th-game.touch-device .touch-hud-notices .mission-receipt { pointer-events: auto; }
-body.th-game.touch-device .touch-hud-notices #missionHud {
+body.th-game.touch-device .touch-hud-notices #districtHud {
   width: min(100%, 360px);
   max-width: 100%;
-  padding: 11px 6px 5px;
   font-size: 11px;
   overflow-wrap: anywhere;
 }
