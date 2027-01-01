@@ -14,35 +14,45 @@ export async function handleCollectingClaim(room, player, id) {
     return reply({ ok: false, code: "UNAVAILABLE" });
   }
   const drops = worldFind ? room.beachFinds : room.combat.fruitTrees.drops;
-  const drop = drops.reserve(id, player, room.combat.time);
+  const group = worldFind ? [drops.reserve(id, player, room.combat.time)]
+    : drops.reserveGroup(id, player, room.combat.time);
+  const [drop] = group;
   if (!drop) return reply({ ok: false, code: "UNAVAILABLE" });
-  let granted = false;
+  const flamingo = drop.itemId === "goldenFlamingo";
+  let granted = 0, tx, failure;
   try {
-    // The same unique ID is used by every contender. A lost DB response cannot
-    // create a second grant: another player's replay is rejected by the ledger.
-    const flamingo=drop.itemId==="goldenFlamingo";
-    const tx=flamingo?await room.store.claimYardFlamingo(player.id,id,drop.rewardFlag):
-      await room.store.applyEconomyTx({ playerId: player.id, idempotencyKey: id,
-        itemId: drop.itemId, deltaQty: 1, reason: worldFind ? "pickup_collecting" : "pickup_fruit" });
-    if (!tx.ok) return reply({ ok: false, code: tx.error || "TX_FAILED" });
-    granted = true;
-    drops.finish(drop, true);
-    for (const other of room.players.values()) {
-      try { other.sendFn(encodeMessage({ type: S2C.PICKUP_TAKEN, pickupType, pickupId: id })); } catch {}
+    // Reserve before awaiting. Each ID retains its own exclusive ledger
+    // receipt, including when only part of a group fits in the bag.
+    for (const item of group) {
+      const result = flamingo ? await room.store.claimYardFlamingo(player.id,id,drop.rewardFlag)
+        : await room.store.applyEconomyTx({ playerId: player.id, idempotencyKey: item.id,
+          itemId: item.itemId, deltaQty: 1, reason: worldFind ? "pickup_collecting" : "pickup_fruit" });
+      if (!result.ok) {
+        failure = result.error;
+        break;
+      }
+      tx = result;
+      drops.finish(item, true);
+      granted++;
+      const taken = encodeMessage({ type: S2C.PICKUP_TAKEN, pickupType, pickupId: item.id });
+      for (const other of room.players.values()) {
+        try { other.sendFn(taken); } catch {}
+      }
     }
-    if(flamingo){
-      if(tx.rewardFlag)player.collected.add(tx.rewardFlag);
-      player.money=tx.money;
-    }
-    // Existing receipt is durable even if a progress read fails. A future
-    // inventory/ledger sync recovers the permanent discovery.
-    let collection;try{await room.store.recordCollectionDiscovery?.(player.id,drop.itemId);collection=await room.store.getCollectionProgress?.(player.id);}catch{}
-    return reply({ok:true,itemId:drop.itemId,quantity:tx.itemQuantity,collection,
-      ...(flamingo?{money:tx.money,amount:tx.amount,rewardFlag:tx.rewardFlag}: {})});
   } catch (error) {
     console.warn("[collecting] Grant failed", error?.message);
-    return reply({ ok: false, code: "TX_FAILED" });
   } finally {
-    if (!granted) drops.finish(drop, false);
+    for (let i=granted; i<group.length; i++) drops.finish(group[i], false);
   }
+  if (!granted) return reply({ ok:false, code:failure || "TX_FAILED" });
+  if(flamingo){
+    if(tx.rewardFlag)player.collected.add(tx.rewardFlag);
+    player.money=tx.money;
+  }
+  // Existing receipt is durable even if a progress read fails. A future
+  // inventory/ledger sync recovers the permanent discovery.
+  let collection;try{await room.store.recordCollectionDiscovery?.(player.id,drop.itemId);collection=await room.store.getCollectionProgress?.(player.id);}catch{}
+  return reply({ok:true,itemId:drop.itemId,quantity:tx.itemQuantity,collection,
+    ...(!worldFind ? {count:granted} : {}),
+    ...(flamingo?{money:tx.money,amount:tx.amount,rewardFlag:tx.rewardFlag}: {})});
 }

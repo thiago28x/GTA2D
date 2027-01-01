@@ -1,7 +1,6 @@
 import * as THREE from "three";
-import { FRUIT_READY_MS } from "../shared/fruit-drops.js";
+import { FRUIT_READY_MS, FRUIT_PICKUP_RADIUS, FRUIT_PICKUP_LIMIT } from "../shared/fruit-drops.js";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
-import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
 import { TREE_CROP_SIZE } from "../shared/fruit-tree-config.js";
 import { createPickupGlints, glintPulse } from "./pickup-glint.js";
 
@@ -296,11 +295,21 @@ export function createFruitTreeEffects(scene, trees, {
 
   function nearestPickup(player) {
     if (!group.visible) return null;
-    let nearest = null, distance = COLLECTING_PICKUP_RADIUS;
+    const at = now();
+    let nearest = null, distance = FRUIT_PICKUP_RADIUS;
     for (const drop of drops) {
-      if (!drop.id || !drop.landed || now() < drop.readyAt || now() >= drop.expiresAt) continue;
+      if (!drop.id || !drop.landed || at < drop.readyAt || at >= drop.expiresAt) continue;
       const d = Math.hypot(player.x - drop.x, player.z - drop.z);
       if (d <= distance) { distance = d; nearest = drop; }
+    }
+    if (nearest) {
+      let count = 0;
+      for (const drop of drops) {
+        if (drop.itemId !== nearest.itemId || !drop.landed || at < drop.readyAt || at >= drop.expiresAt) continue;
+        if ((player.x-drop.x)**2 + (player.z-drop.z)**2 <= FRUIT_PICKUP_RADIUS**2) count++;
+        if (count === FRUIT_PICKUP_LIMIT) break;
+      }
+      nearest.pickupCount = count;
     }
     return nearest;
   }

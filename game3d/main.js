@@ -2994,7 +2994,7 @@ const net = new NetClient({
         if(msg.collection)collectingBag.syncProgress(msg.collection);
         if(Number.isFinite(msg.money)){profileMoney=msg.money;updateProfilePanel();}
         if(msg.rewardFlag){collectedFlamingos.add(msg.rewardFlag);updateFlamingoHud();}
-        showPickupToast("+1 " + collectingItemName(msg.itemId) + (msg.amount>0?" +$"+msg.amount:""));
+        showPickupToast("+" + (msg.count ?? 1) + " " + collectingItemName(msg.itemId) + (msg.amount>0?" +$"+msg.amount:""));
         sfxUiClick("confirm");
       } else if (msg.code === "BAG_FULL") showPickupToast(bagText("full"));
       return;
@@ -6881,7 +6881,7 @@ function tick(now) {
       if(label){text=isTouchDevice?label:`E · ${label}`;mobileLabel=label.toUpperCase();}
       mobileHandler=() => wildlifeView.fishAtNearest();
     } else if (fruitNear) {
-      const label = collectingPickupLabel(fruitNear.itemId);
+      const label = collectingPickupLabel(fruitNear.itemId) + (fruitNear.pickupCount > 1 ? " ×" + fruitNear.pickupCount : "");
       text = isTouchDevice ? label : "[E] " + label;
       mobileLabel = label;
       mobileHandler = tryCollectingPickup;

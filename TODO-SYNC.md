@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex added 4 m pickup of up to ten matching fruit. Three pickup tests passed including overlapping claims and partial capacity.
 - [x] Codex added close tree melee assist and held harvest. Selection, combat priority and room validation passed. Owner control review pending.
 - [x] Codex added local melee shakes to non-crop trees and cached harvest leaves. Three focused tests passed. Owner visual review pending.
 - [x] Codex added canopy grain, lime contrast, stems and shared harvest effects. Anchor, mixed batch and release tests passed. Owner visual review pending.

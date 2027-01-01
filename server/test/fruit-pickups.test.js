@@ -22,7 +22,8 @@ test("fruit claims are exclusive, durable, capacity checked and range/scene gate
   const drops = createFruitDrops();
   const room = { store, players, combat: { time: 0, fruitTrees: { drops } } };
   const tree = { fruit: "mango", x: 0, z: 0 };
-  const [first, second] = drops.release(tree, 2, 0, 4);
+  const [first] = drops.release(tree, 1, 0, 4);
+  const [second] = drops.release({...tree,x:10}, 1, 0, 3);
   const a = players.get("a"), b = players.get("b");
   Object.assign(a, { x: first.x, z: first.z });
   Object.assign(b, { x: first.x, z: first.z });
@@ -46,4 +47,47 @@ test("fruit claims are exclusive, durable, capacity checked and range/scene gate
   const [third] = drops.release(tree,1,1500,3);
   room.combat.time = 24000;
   expect((await handleFruitClaim(room,b,third.id)).ok).toBe(false);
+});
+async function grove() {
+  const store=createStore();
+  await store.init();
+  const players=new Map(), messages=[];
+  for (const id of ["one","two"]) {
+    await store.loadOrCreatePlayer({id,username:id,spawn:{x:0,z:0,heading:0}});
+    players.set(id,{id,x:0,z:0,mode:PLAYER_MODE.ON_FOOT,sendFn:s=>messages.push({id,...JSON.parse(s)})});
+  }
+  const drops=createFruitDrops();
+  const room={players,store,combat:{time:1500,fruitTrees:{drops}}};
+  return {room,drops,store,messages,a:players.get("one"),b:players.get("two")};
+}
+
+test("one wider pickup reserves at most ten ready fruit of the selected type across trees",async()=>{
+  const {room,drops,store,a,b,messages}=await grove();
+  const fruit="keyLime";
+  const [first]=drops.release({fruit,x:2.4,z:0},1,0,0);
+  const others=[...drops.release({fruit,x:0,z:0},6,0,0),...drops.release({fruit,x:-1,z:0},5,0,0)];
+  const skip=[...drops.release({fruit:"mango",x:0,z:0},2,0,0),
+    ...drops.release({fruit,x:0,z:0},1,1400,0),...drops.release({fruit,x:10,z:0},1,0,0)];
+  const nearest=others.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))[0];
+  const [claim,race]=await Promise.all([handleFruitClaim(room,a,first.id),handleFruitClaim(room,b,nearest.id)]);
+  expect(claim).toMatchObject({ok:true,count:10,quantity:10,itemId:fruit});
+  expect(race.ok).toBe(false);
+  expect(await store.getInventory(b.id)).toEqual([]);
+  const remaining=drops.snapshot(room.combat.time);
+  expect(remaining).toHaveLength(2+skip.length);
+  for(const drop of skip) expect(remaining.map(d=>d.id)).toContain(drop.id);
+  expect(messages.filter(m=>m.id===b.id && m.type==="pickup_taken")).toHaveLength(10);
+  expect((await handleFruitClaim(room,a,first.id)).ok).toBe(false);
+  expect(await store.getInventory(a.id)).toEqual([{itemId:fruit,quantity:10}]);
+});
+
+test("a partial group fills the stack and releases every unclaimed fruit for another player",async()=>{
+  const {room,drops,store,a,b}=await grove();
+  await store.applyEconomyTx({playerId:a.id,idempotencyKey:"fill",itemId:"mango",deltaQty:BAG_ITEM_LIMIT-2});
+  const [first]=drops.release({fruit:"mango",x:0,z:0},6,0,0);
+  expect(await handleFruitClaim(room,a,first.id)).toMatchObject({ok:true,count:2,quantity:BAG_ITEM_LIMIT});
+  const left=drops.snapshot(room.combat.time);
+  expect(left).toHaveLength(4);
+  expect(await handleFruitClaim(room,b,left[0].id)).toMatchObject({ok:true,count:4,quantity:4});
+  expect(drops.snapshot(room.combat.time)).toEqual([]);
 });

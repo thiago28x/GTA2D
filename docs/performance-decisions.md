@@ -440,3 +440,6 @@ One lazy 40 Hz clip stores 60 frames of six leaf transforms (23,040 bytes of mat
 
 ## Close tree melee assist
 Selection uses the existing trunk grid on a swing. Held harvest rechecks at the weapon and crop cadence. Only the short facing adjustment runs between strikes. No new rendering assets or HUD elements. Three focused selection and combat tests passed. Device feel and frame timings unmeasured.
+
+## Grouped fruit pickup
+The existing proximity check samples the clock once and counts matching landed drops only when fruit is in reach. No new render objects. One claim triggers up to ten individual ledger grants and a single collection progress read. Three in-memory pickup tests passed. Live database latency and device frame times unmeasured.
