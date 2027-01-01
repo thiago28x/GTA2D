@@ -264,7 +264,7 @@ export const SCENARIO_ENERGY = { chill: 1, cruise: 2, groove: 3, tension: 3, hea
 export function scenarioForContext({ wantedStars = 0, vehicleSpeed = 0, nearCollectible = false, swimming = false } = {}) {
   if (wantedStars >= 3) return "heat";
   if (wantedStars >= 1) return "tension";
-  if (Math.abs(vehicleSpeed) > 18) return "groove";
+  if (Math.abs(vehicleSpeed) > 15) return "groove";
   if (nearCollectible || swimming) return "chill";
   return "cruise";
 }
@@ -316,7 +316,7 @@ export function createMusicController({
   const deckTracks = new WeakMap(), savedTimes = new Map();
   const isBeach = id => (tracks.beach ?? []).some(item => item.id === id);
   let period = null, station = null;
-  let scenario = "cruise", pendingScenario = null, pendingSince = 0;
+  let scenario = "cruise", pendingScenario = null, pendingSince = 0, scenarioSince = 0;
   let decks, active = null, selected = null, pending = null, fade = null;
   let needsGesture = null;
   let enabled = true, unlocked = false, volume = DEFAULT_VOLUME;
@@ -326,18 +326,32 @@ export function createMusicController({
     if (Number.isFinite(saved)) volume = Math.max(0, Math.min(1, saved));
   } catch { /* Browser storage is optional. */ }
 
-  // Energy up switches now; energy down needs 12s of calm, so losing the
-  // cops for one second does not kill the chase track mid-pursuit.
+  // Scenario changes must be rare and sticky: a quick gas tap or walking
+  // past a fruit tree must never flip the song. Wanted heat/tension answer
+  // immediately; groove needs 8s of sustained speed, chill needs 6s of
+  // sustained collecting, and any energy drop needs 20s of calm plus a
+  // 45s minimum stay in the current scenario.
+  const SCENARIO_HOLD_MS = { heat: 0, tension: 0, groove: 8000, chill: 6000, cruise: 20000 };
   function resolveScenario(context, timestamp) {
     const desired = scenarioForContext(context);
-    if (!station || (SCENARIO_ENERGY[desired] ?? 2) >= (SCENARIO_ENERGY[scenario] ?? 2)) {
+    if (!station) {
       scenario = desired;
+      scenarioSince = timestamp;
       pendingScenario = null;
-    } else if (pendingScenario !== desired) {
+      return scenario;
+    }
+    if (desired === scenario) { pendingScenario = null; return scenario; }
+    if (pendingScenario !== desired) {
       pendingScenario = desired;
       pendingSince = timestamp;
-    } else if (timestamp - pendingSince >= 12000) {
+      if ((SCENARIO_HOLD_MS[desired] ?? 20000) > 0) return scenario;
+    }
+    const heldMs = timestamp - pendingSince;
+    const up = desired === "heat" || desired === "tension" || (SCENARIO_ENERGY[desired] ?? 2) > (SCENARIO_ENERGY[scenario] ?? 2);
+    const needMs = SCENARIO_HOLD_MS[desired] ?? 20000;
+    if (heldMs >= needMs && (up || timestamp - scenarioSince >= 45000)) {
       scenario = desired;
+      scenarioSince = timestamp;
       pendingScenario = null;
     }
     return scenario;
@@ -392,7 +406,10 @@ export function createMusicController({
         heard.add(key);
         period = nextPeriod;
       }
-      track = choices[(indexes[key] ?? 0) % choices.length];
+      // Keep the current song if it already fits the new scenario pool:
+      // a scenario change alone should not restart the music.
+      track = choices.find(item => item.id === selected?.id)
+        ?? choices[(indexes[key] ?? 0) % choices.length];
       nextStation = `outdoor:${key}`;
     }
     station = nextStation;
