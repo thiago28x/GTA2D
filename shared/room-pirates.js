@@ -4,12 +4,15 @@ import { isOnLandOrBridge } from "./island-math.js";
 import { dryPirateChest } from "./pirate-placement.js";
 import { isPlayerInWater } from "./player-physics.js";
 import { PLAYER_MODE, S2C, encodeMessage } from "./protocol.js";
+import { SpatialGrid } from "./spatial-grid.js";
 import { applyDirectDamage } from "./vehicle-damage.js";
 import { grantWeapon, WEAPONS_BY_ID } from "./weapons.js";
 import { EMPTY_PIRATE_MAP, PIRATE_DROP_PREFIX, pirateChestId, pirateGang } from "./pirate-authoring.js";
 
 const STEP=.1, PROBE=.75, WARNING=5.5, PURSUIT=35, RETREAT=5;
-const MAX_FIGHTS=2, MAX_BOATS=3, MAX_DROPS=10, DROP_LIFETIME=78;
+const MAX_FIGHTS=2, MAX_ATTACKERS=3, MAX_DROPS=10, DROP_LIFETIME=78;
+const SIGHT=115, ENGAGE=62, RESPAWN=48, WRECK_TIME=5.25;
+const HEADINGS=[0,.45,-.45,.9,-.9,1.55,-1.55];
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 const angle=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
@@ -25,18 +28,102 @@ export class RoomPirates {
     this.room=room;this.rng=rng;this.parkedVehicles=parkedVehicles;
     const map=room.map, config=map?.pirates??EMPTY_PIRATE_MAP;
     // A separate mission preview must not roll random open-world encounters.
-    this.zones=room.docksidePlaytest?.workshop||config.enabled===false?[]:config.zones.filter(z=>z.enabled!==false&&z.chance>0);
+    this.zones=room.docksidePlaytest?.workshop||config.enabled===false?[]:config.zones.filter(z=>z.enabled!==false);
     this.chests=new Map(config.chests.filter(c=>c.enabled!==false&&dryPirateChest(c,map)&&
       room.police.valid(c,.6)).map(c=>[pirateChestId(room.regionId,c.id),c]));
     this.gang=pirateGang(room.regionId,config);
     this.encounters=new Map();
     this.boats=new Map();
+    this.grid=new SpatialGrid(32);
+    this.slots=[];
     this.drops=new Map();
     this.eligibility=new Map(); // keyed by account; discard on departure
     this.cooldowns=new Map();  // zone cap survives departure or target switches
     this.notices=new Map();
     this.time=0;this.acc=0;this.nextProbe=0;this.seq=0;
     this.nav=room.vehicles.boatTraffic?.navigator??null;
+    for (let i=0;i<this.zones.length;i++) {
+      const zone=this.zones[i], nodes=this.patrolNodes(zone,i);
+      for(let index=0;index<zone.crew;index++){
+        const slot={zone,nodes,index,offset:index*7+i*3,readyAt:0,boat:null,
+          hull:index===0?(zone.hull??this.gang.hull):(this.gang.hull==="rib"?"skiff":"rib")};
+        this.slots.push(slot);
+        if(!this.fillSlot(slot,true))slot.readyAt=4;
+      }
+    }
+    if(this.slots.length)room.vehicles.pirateTrafficNear=(x,z,r)=>this.boatsNear(x,z,r);
+  }
+
+  *boatsNear(x,z,r){
+    for(const id of this.grid.queryRadius(x,z,r))yield this.boats.get(id);
+  }
+
+  patrolNodes(zone,index){
+    const nav=this.navigator();
+    const nodes=[];
+    if(!nav)return nodes;
+    // Bounded, zone-local waypoints. Test the legs as they are used; a circle
+    // on the editor can span a cay without sending any craft through it.
+    for(let r=0;r<3;r++)for(let i=0;i<12;i++){
+      const p=linear(zone,(i+r*.47)*Math.PI/6+index*.618,zone.radius*[.42,.66,.22][r]);
+      if(nav.clear(p.x,p.z))nodes.push(p);
+    }
+    if(nav.clear(zone.x,zone.z))nodes.push({x:zone.x,z:zone.z});
+    return nodes;
+  }
+
+  fillSlot(slot,initial=false){
+    const {nodes,offset,zone,index,hull}=slot;
+    const nav=this.navigator();
+    for(let i=0;i<nodes.length;i++){
+      const at=nodes[(i+offset)%nodes.length];
+      const distance=initial?9:Math.min(this.room.interestRadius,SIGHT)+9;
+      if(this.room.grid.queryRadius(at.x,at.z,distance).some(id=>{
+        const p=this.room.players.get(id);return p&&!p.interior&&!p.departing;
+      }) || !this.laneClear(at,at))continue;
+      // Every home must have a usable leg, not just a single safe point
+      // hemmed in by piers, islands or other parked boats.
+      let goal=null;
+      for(let j=1;j<nodes.length;j++){
+        const q=nodes[(i+offset+j)%nodes.length], d=dist2(at,q);
+        if(d>=12**2&&d<=Math.max(46,zone.radius*.75)**2&&nav.clearLeg(at,q)){
+          goal=q;break;
+        }
+      }
+      if(!goal)continue;
+      const id="pirate-"+(++this.seq);
+      const yaw=angle(at,goal);
+      const boat={...at,id,slot,goal,hull,heading:yaw,index,weapon:index===0?this.gang.weapon:"pistol",
+        speed:3.4,steer:0,encounter:null,crewHp:index===0?64:50,hullHp:MODELS[hull].hp,
+        shots:0,shot:null,nextShot:Infinity,down:false,blocked:0,replanAt:0,cruise:4.6+(offset%5)*.22};
+      slot.boat=boat;
+      this.boats.set(id,boat);this.grid.upsert(id,boat.x,boat.z);
+      return true;
+    }
+    return false;
+  }
+
+  roam(b){
+    this.routePlans--;
+    const {nodes,zone}=b.slot, candidates=[];
+    const maxLeg=Math.max(29,Math.min(54,zone.radius*.67));
+    for(const at of nodes){
+      const d=dist2(b,at);
+      if(d<10**2||d>maxLeg**2||at===b.goal)continue;
+      const yaw=angle(b,at);
+      // Prefer a gentle continuation without picking the same route lap.
+      const score=1.4*Math.cos(wrap(yaw-b.heading))+this.rng()*.9;
+      candidates.push({at,yaw,score});
+    }
+    candidates.sort((a,b)=>b.score-a.score);
+    let best=null, tries=0;
+    for(const {at,yaw} of candidates){
+      if(b.blocked>1.1&&!this.trafficClear(b,linear(b,yaw,5)))continue;
+      if(++tries>3)break;
+      if(this.navigator().clearLeg(b,at)){best=at;break;}
+    }
+    b.goal=best;b.replanAt=this.time+(best?1.1:.8+this.rng()*.85);
+    return best;
   }
 
   waterPlayer(p) {
@@ -59,131 +146,157 @@ export class RoomPirates {
     return zone;
   }
   laneClear(a,b,ignoreTarget=null) {
-    if(!this.navigator().clearLeg(a,b))return false;
+    return this.navigator().clearLeg(a,b)&&this.trafficClear(a,b,ignoreTarget);
+  }
+  trafficClear(a,b,ignoreTarget=null) {
     const d=Math.sqrt(dist2(a,b));
     for(const id of this.room.vehicles.grid.queryRadius(a.x,a.z,d+6)){
       const v=this.room.vehicles.get(id);
       if(!v || v===ignoreTarget || !isBoatTrafficObstacle(v.spec) || (v.altitude||0)>2.5 || v.sinking)continue;
       const r=2+Math.min(4,v.spec.radius??1.8);
-      if(dist2(a,v)<r*r&&dist2(b,v)>dist2(a,v))continue;
+      if(dist2(a,v)<r*r&&(a.x-v.x)*(b.x-a.x)+(a.z-v.z)*(b.z-a.z)>0)continue;
       if(distanceToBoatLegSq(a,b,v.x,v.z)<r*r)return false;
     }
-    for(const p of this.room.players.values()){
-      if(p.mode!==PLAYER_MODE.SWIMMING || p===ignoreTarget || !available(p))continue;
-      if(dist2(a,p)<13&&dist2(b,p)>dist2(a,p))continue;
+    for(const id of this.room.grid.queryRadius(a.x,a.z,d+4)){
+      const p=this.room.players.get(id);
+      if(p?.mode!==PLAYER_MODE.SWIMMING || p===ignoreTarget || !available(p))continue;
+      if(dist2(a,p)<13&&(a.x-p.x)*(b.x-a.x)+(a.z-p.z)*(b.z-a.z)>0)continue;
       if(distanceToBoatLegSq(a,b,p.x,p.z)<13)return false;
     }
-    for(const v of this.boats.values()){
+    for(const v of this.boatsNear(a.x,a.z,d+5)){
       if(v===a || (v.down && this.time-v.downAt>2))continue;
-      if(dist2(a,v)<25&&dist2(b,v)>dist2(a,v))continue;
+      if(dist2(a,v)<25&&(a.x-v.x)*(b.x-a.x)+(a.z-v.z)*(b.z-a.z)>0)continue;
       if(distanceToBoatLegSq(a,b,v.x,v.z)<25)return false;
     }
     return true;
   }
-  spawn(p,target,zone) {
-    const nav=this.navigator();
-    if(!nav?.clear(target.x,target.z))return false;
-    if(this.boats.size>=MAX_BOATS||this.encounters.size>=MAX_FIGHTS)return false;
-    // Start out at sea on a visible, connected water leg. Never materialize
-    // next to an uninvolved player, onto another hull or on a dock approach.
-    // An initial sighting belongs in the traveler's forward quarter,
-    // not silently behind a low swimming camera. Both flanks stay available.
-    const face=Number.isFinite(p.heading)?p.heading:0;
-    const flank=this.rng()<.5?-1:1;
-    const angleSeed=face+(this.rng()-.5)*.53,places=[];
-    const arcs=[0,.66,-.71,1.12,-1.15,1.66,-1.74,2.25,-2.24,2.65,-2.73,Math.PI];
-    const want=Math.min(zone.crew,MAX_BOATS-this.boats.size);
-    for(let i=0;i<12&&places.length<want;i++){
-      const head=angleSeed+arcs[i]*flank;
-      const pos=linear(target,head,34+(i%3)*7);
-      if(dist2(pos,zone)>(zone.radius+5)**2||!nav.clear(pos.x,pos.z)||
-         places.some(q=>dist2(pos,q)<14**2)||
-         [...this.room.players.values()].some(other=>available(other)&&dist2(other,pos)<23**2)||
-         !this.laneClear(pos,target,target))continue;
-      places.push(pos);
-    }
-    if(!places.length)return false;
+  attackCapacity() {
+    if(this.encounters.size>=MAX_FIGHTS)return 0;
+    let engaged=0;
+    for(const e of this.encounters.values())engaged+=e.ids.length;
+    return Math.max(0,MAX_ATTACKERS-engaged);
+  }
+
+  startPursuit(p,zone,boats){
     const encounter={p,zone,started:this.time,phase:"warning",ids:[],boatDamage:0,swimDamage:0,nextHit:this.time+WARNING};
     this.encounters.set(p.id,encounter);
     this.cooldowns.set(zone.id,this.time+zone.cooldown);
-    this.eligibility.set(p.id,{zone:zone.id,coolUntil:this.time+zone.cooldown+30});
-    const hues=[zone.hull??this.gang.hull,this.gang.hull==="rib"?"skiff":"rib"];
-    for(let i=0;i<places.length;i++){
-      const at=places[i],hull=hues[i], id="pirate-"+(++this.seq);
-      const boat={...at,id,home:at,hull,heading:angle(at,p),index:i,weapon:i===0?this.gang.weapon:"pistol",
-        speed:4.3,steer:0,encounter,crewHp:i===0?64:50,hullHp:MODELS[hull].hp,
-        shots:0,shot:null,nextShot:this.time+WARNING+i*1.25,down:false,blocked:0};
-      this.boats.set(id,boat);
-      encounter.ids.push(id);
+    this.eligibility.set(p.id,{coolUntil:this.time+zone.cooldown+30});
+    for(const b of boats){
+      b.encounter=encounter;b.blocked=0;b.nextShot=this.time+WARNING+encounter.ids.length*1.25;
+      encounter.ids.push(b.id);
     }
-    return true;
   }
+
   probe() {
     for(const [id] of this.eligibility)if(!this.room.players.has(id))this.eligibility.delete(id);
     for(const [id,n] of this.notices)if(n.until<=this.time||!this.room.players.has(id))this.notices.delete(id);
-    if(this.boats.size>=MAX_BOATS||this.encounters.size>=MAX_FIGHTS)return;
+    let capacity=this.attackCapacity();
+    if(!capacity||!this.grid.size)return;
     for(const p of this.room.players.values()){
-      if(this.encounters.has(p.id))continue;
-      // Cheap zone rejection before shore probes or querying vehicles.
-      const zone=this.zoneAt(p);
-      if(!zone||!available(p)){
-        const prior=this.eligibility.get(p.id);
-        if(prior&&!(prior.coolUntil>this.time))this.eligibility.delete(p.id);
-        continue;
-      }
-      const old=this.eligibility.get(p.id);
-      if((old?.coolUntil??0)>this.time)continue;
-      if(old?.zone===zone.id&&old.attemptAt>this.time)continue;
+      const prior=this.eligibility.get(p.id);
+      if(this.encounters.has(p.id)||(prior?.coolUntil??0)>this.time||(prior?.nextRoll??0)>this.time)continue;
+      // Query by existing boats, not by all authored zones. Nobody is created
+      // here. From shore, or with no visible water approach, crews just cruise.
+      if(!available(p))continue;
       const target=this.waterPlayer(p);
-      if(!target){this.eligibility.delete(p.id);continue;}
-      if(old?.zone!==zone.id||old?.coolUntil){
-        this.eligibility.set(p.id,{zone:zone.id,attemptAt:this.time+2.8+this.rng()*2.7});
-        continue;
+      if(!target)continue;
+      const nearby=[];
+      for(const b of this.boatsNear(target.x,target.z,ENGAGE)){
+        const z=b.slot.zone;
+        if(b.down||b.encounter||z.chance<=0||(this.cooldowns.get(z.id)??0)>this.time||
+           dist2(target,z)>z.radius**2||dist2(b,target)<15**2)continue;
+        nearby.push(b);
       }
-      this.eligibility.set(p.id,{zone:zone.id,attemptAt:this.time+8+this.rng()*7});
-      if((this.cooldowns.get(zone.id)??0)>this.time||this.rng()>=zone.chance)continue;
-      if(this.spawn(p,target,zone))break;
+      if(!nearby.length)continue;
+      nearby.sort((a,b)=>dist2(a,target)-dist2(b,target));
+      const lead=nearby.find(b=>this.navigator().clearLeg(b,target));
+      if(!lead)continue;
+      const {zone}=lead.slot;
+      this.eligibility.set(p.id,{nextRoll:this.time+8+this.rng()*7});
+      if(this.rng()>=zone.chance)continue;
+      const crew=[lead];
+      if(capacity>1){
+        const escort=nearby.find(b=>b!==lead&&b.slot.zone===zone&&this.navigator().clearLeg(b,target));
+        if(escort)crew.push(escort);
+      }
+      this.startPursuit(p,zone,crew);
+      capacity=this.attackCapacity();
+      if(!capacity)break;
     }
   }
   retreat(e,result="escaped") {
     if(e.phase==="retreat")return;
     e.phase="retreat";e.retreatAt=this.time;this.notices.set(e.p.id,{result,until:this.time+4});
+    for(const id of e.ids){
+      const b=this.boats.get(id);
+      if(b){b.goal=null;b.replanAt=0;}
+    }
   }
-  move(b,target,e,dt) {
-    const withdrawing=e.phase==="retreat";
-    const range=target?Math.sqrt(dist2(b,target)):0;
-    const bearing=target?angle(b,target):b.heading;
-    let goal=withdrawing?angle(b,b.home):bearing;
-    let desired=withdrawing?10:MODELS[b.hull].speed;
-    if(e.phase==="warning")desired=7.75;
-    if(!withdrawing&&range<18){
-      // Peel by instead of ramming. Each crew favors a different side.
+  movePatrol(b,dt) {
+    let point=b.goal;
+    if(this.routePlans>0&&(!point||dist2(b,point)<5**2||b.blocked>1.2)&&b.replanAt<=this.time)point=this.roam(b);
+    if(!point){b.speed=0;b.steer=0;return;}
+    const heading=angle(b,point), remaining=Math.sqrt(dist2(b,point));
+    const delta=wrap(heading-b.heading), angular=dt*1.85;
+    const turn=clamp(delta,-angular,angular);
+    b.heading=wrap(b.heading+turn);b.steer=turn/angular;
+    const desired=Math.abs(delta-turn)<.30 ? Math.min(b.encounter?7:b.cruise,Math.sqrt(10*remaining)):0;
+    b.speed+=clamp(desired-b.speed,-dt*10,dt*4);
+    const advance=Math.min(remaining,b.speed*dt);
+    if(!advance)return;
+    // Follow a checked straight leg and recheck the exact step in case it
+    // grazes a clearance boundary between the longer leg's samples.
+    const ahead=linear(b,heading,Math.min(remaining,advance+2.2));
+    if(!this.trafficClear(b,ahead)){
+      b.speed=0;b.blocked+=dt;return;
+    }
+    const next=linear(b,heading,advance);
+    if(!this.navigator().clear(next.x,next.z)){
+      b.speed=0;b.goal=null;b.blocked+=dt;b.replanAt=0;return;
+    }
+    b.blocked=Math.max(0,b.blocked-dt*2);
+    b.x=next.x;b.z=next.z;this.grid.upsert(b.id,b.x,b.z);
+  }
+  move(b,target,dt) {
+    const e=b.encounter;
+    if(!e||e.phase==="retreat"||!target)return this.movePatrol(b,dt);
+    const zone=b.slot.zone, range=Math.sqrt(dist2(b,target));
+    let goal=angle(b,target), desired=e.phase==="warning"?7.75:MODELS[b.hull].speed;
+    if(range<18){
+      // Separate the crews without ramming the target.
       goal+=((b.index&1)?-1:1)*(range<10?1.42:.76);
       desired=range<10?3.8:Math.min(9,desired*.7);
     }
-    if(!withdrawing&&target&&Math.abs(target.speed||0)<1.5)desired=Math.min(desired,8.5);
-    if(withdrawing&&dist2(b,b.home)<5**2){desired=6;goal=b.heading;}
+    if(Math.abs(target.speed||0)<1.5)desired=Math.min(desired,8.5);
     if(b.blocked>3)goal=b.heading+(b.index&1?-1:1)*1.1;
     const dtTurn=dt*(b.hull==="rib"?1.8:2.2);
     b.speed+=clamp(desired-b.speed,-dt*10,dt*5.2);
     const travel=b.speed*dt;
-    let chosen=null;
-    for(const offset of [0,.45,-.45,.9,-.9,1.55,-1.55]){
-      const h=b.heading+clamp(wrap(goal+offset-b.heading),-dtTurn,dtTurn);
-      const next=linear(b,h,travel), look=linear(b,h,travel+2.2);
-      if(dist2(next,e.zone)>(e.zone.radius+12)**2)continue;
-      if(!withdrawing&&target&&distanceToBoatLegSq(b,next,target.x,target.z)<7.8**2&&dist2(next,target)<=dist2(b,target))continue;
-      if(this.laneClear(b,look,target)){chosen={h,next};break;}
+    const limit=(zone.radius+10)**2;
+    const allowed=Math.max(limit,dist2(b,zone));
+    let lowTurn=false,highTurn=false;
+    for(const offset of HEADINGS){
+      const turn=clamp(wrap(goal+offset-b.heading),-dtTurn,dtTurn);
+      if(turn===-dtTurn){if(lowTurn)continue;lowTurn=true;}
+      if(turn===dtTurn){if(highTurn)continue;highTurn=true;}
+      const h=b.heading+turn;
+      const look=linear(b,h,travel+2.2);
+      if(dist2(look,zone)>allowed || !this.laneClear(b,look,target))continue;
+      const next=linear(b,h,travel);
+      if(!this.navigator().clear(next.x,next.z))continue;
+      if(distanceToBoatLegSq(b,next,target.x,target.z)<7.8**2&&dist2(next,target)<=dist2(b,target))continue;
+      b.steer=turn/dtTurn;b.heading=wrap(h);
+      b.x=next.x;b.z=next.z;b.blocked=Math.max(0,b.blocked-dt*2);
+      this.grid.upsert(b.id,b.x,b.z);
+      return;
     }
-    if(chosen){
-      b.steer=wrap(chosen.h-b.heading)/dtTurn;b.heading=wrap(chosen.h);
-      b.x=chosen.next.x;b.z=chosen.next.z;b.blocked=Math.max(0,b.blocked-dt*2);
-    }else{
-      b.speed=Math.max(0,b.speed-dt*23);
-      b.heading=wrap(b.heading+clamp(wrap(goal-b.heading),-dtTurn,dtTurn)+(b.index&1?-1:1)*dt*.52);
-      b.steer=0;b.blocked+=dt;
-      if(b.blocked>6&&!withdrawing)this.retreat(e);
-    }
+    b.speed=Math.max(0,b.speed-dt*23);
+    const turn=clamp(wrap(goal-b.heading),-dtTurn,dtTurn);
+    const away=(b.index&1?-1:1)*dt*.52;
+    b.heading=wrap(b.heading+(Math.abs(turn)<.08?away:turn));
+    b.steer=0;b.blocked+=dt;
+    if(b.blocked>6)this.retreat(e);
   }
   fire(b,e,target) {
     const p=e.p;
@@ -214,40 +327,57 @@ export class RoomPirates {
     b.shots++;
   }
   step(dt) {
-    if(!this.zones.length&&!this.drops.size)return;
+    if(!this.slots.length&&!this.drops.size)return;
     this.time+=dt;
-    if(this.time>=this.nextProbe){this.nextProbe=this.time+PROBE;this.probe();}
+    if(this.time>=this.nextProbe){
+      this.nextProbe=this.time+PROBE;
+      for(const slot of this.slots){
+        if(!slot.boat&&slot.readyAt<=this.time&&!this.fillSlot(slot))slot.readyAt=this.time+3.2;
+      }
+      this.probe();
+    }
     this.acc+=dt;
     if(this.acc<STEP)return;
     const tick=this.acc;this.acc=0;
     for(const [id,d] of this.drops)if(d.expires<=this.time&&!d.pending)this.drops.delete(id);
     for(const [id,e] of this.encounters){
       const p=this.room.players.get(id), target=p===e.p?this.waterPlayer(p):null;
-      if(!target||dist2(p,e.zone)>(e.zone.radius+10)**2||
-         this.time-e.started>WARNING+PURSUIT)this.retreat(e);
-      else if(e.phase==="warning"&&this.time-e.started>=WARNING)e.phase="chase";
-      let alive=0,kept=0;
+      let alive=0,close=0;
       for(const boatId of e.ids){
         const b=this.boats.get(boatId);
-        if(!b)continue;
-        if(b.down){
-          if(this.time-b.downAt>=5.25)this.boats.delete(boatId);
-          else kept++;
-          continue;
-        }
-        if(e.phase==="retreat"&&this.time-e.retreatAt>=RETREAT){this.boats.delete(boatId);continue;}
-        if(e.phase==="chase"&&dist2(b,p)>81**2){this.retreat(e);}
-        alive++;kept++;
-        this.move(b,target,e,tick);
-        this.fire(b,e,target);
+        if(!b||b.down)continue;
+        alive++;
+        if(target&&dist2(b,target)<=81**2)close++;
       }
-      if(!kept)this.encounters.delete(id);
-      else if(!alive)this.retreat(e,"won");
+      if(!alive){this.retreat(e,"won");this.encounters.delete(id);continue;}
+      if(e.phase!=="retreat"){
+        if(!target||!close||dist2(target,e.zone)>(e.zone.radius+10)**2||this.time-e.started>WARNING+PURSUIT){
+          this.retreat(e);
+        }else if(e.phase==="warning"&&this.time-e.started>=WARNING)e.phase="chase";
+      }
+      if(e.phase==="retreat"&&this.time-e.retreatAt>=RETREAT){
+        for(const boatId of e.ids){const b=this.boats.get(boatId);if(b)b.encounter=null;}
+        this.encounters.delete(id);continue;
+      }
+      e.target=target;
+    }
+    // Limit expensive leg searches per step, without limiting authored zones.
+    this.routePlans=2;
+    for(const [id,b] of this.boats){
+      if(b.down){
+        if(this.time-b.downAt>=WRECK_TIME){
+          this.boats.delete(id);this.grid.remove(id);b.slot.boat=null;
+          b.slot.offset+=11;b.slot.readyAt=b.downAt+RESPAWN+this.rng()*12;
+        }
+        continue;
+      }
+      this.move(b,b.encounter?.target,tick);
+      if(b.encounter)this.fire(b,b.encounter,b.encounter.target);
     }
   }
   applyHit(shooter,b,type,damage) {
     if(!available(shooter)||this.boats.get(b?.id)!==b||b.down||!Number.isFinite(damage)||damage<=0)return;
-    // A warning craft is already a fair target. Neither the crew nor its
+    // Patrolling crews are already fair targets. Neither the crew nor its
     // hull belongs to police/civilian crime scoring.
     if(type==="pirateCrew")b.crewHp=Math.max(0,b.crewHp-damage);
     else b.hullHp=Math.max(0,b.hullHp-damage);
@@ -270,14 +400,14 @@ export class RoomPirates {
   }
   snapshot(p) {
     if(!available(p)||(!this.boats.size&&!this.drops.size&&!this.chests.size&&!this.notices.size))return;
-    const range=Math.min(this.room.interestRadius,115);
+    const range=Math.min(this.room.interestRadius,SIGHT);
     const boats=[];
-    for(const b of this.boats.values()){
-      if(dist2(p,b)>range**2)continue;
+    for(const b of this.boatsNear(p.x,p.z,range)){
+      const e=b.encounter;
       boats.push({id:b.id,x:round(b.x),z:round(b.z),heading:round(b.heading),speed:round(b.speed),
         steer:round(b.steer),hull:b.hull,weapon:b.weapon,shots:b.shots,shot:b.shot??null,
-        down:b.down,phase:b.encounter.phase,owner:b.encounter.p.netId,
-        aim:b.encounter.phase==="chase"?[round(b.encounter.p.x),round(b.encounter.p.z)]:null});
+        down:b.down,phase:e?.phase??"patrol",owner:e?.p.netId??null,
+        aim:e?.phase==="chase"?[round(e.p.x),round(e.p.z)]:null});
     }
     const drops=[];
     for(const d of this.drops.values())if(d.owner===p.id&&dist2(p,d)<56**2)

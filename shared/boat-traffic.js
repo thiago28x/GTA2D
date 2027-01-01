@@ -37,6 +37,11 @@ function obstaclePoints(registry,boat,range,observers) {
     if (id === boat.netId || !other || (other.altitude || 0) > 2.5 || !isBoatTrafficObstacle(other.spec)) continue;
     points.push({ x:other.x,z:other.z, radius:radius+hullRadius(other.spec)+.75 });
   }
+  if (registry.pirateTrafficNear) {
+    for (const pirate of registry.pirateTrafficNear(boat.x,boat.z,range)) {
+      if (!pirate.down)points.push({ x:pirate.x,z:pirate.z,radius:radius+2.65 });
+    }
+  }
   for (const p of observers) {
     if ((!p.passive || p.mode === PLAYER_MODE.SWIMMING) && distance(boat,p) < range) {
       points.push({ x:p.x,z:p.z,radius:radius+1.1 });

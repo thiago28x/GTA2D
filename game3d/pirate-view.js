@@ -19,6 +19,33 @@ const adultCrew = [
     hairColor:"#322329",glasses:"aviator",bottomColor:"#2f4357"},
 ];
 
+// Two shared pixel-art badges, independent of system emoji fonts.
+function pirateBadgeMaterial(alert){
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=32;
+  const ctx=canvas.getContext("2d");
+  const fill=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+  const ink="#212638", ivory="#fff4dc";
+  fill(ink,3,1,26,25);fill(ink,1,3,30,21);fill(ink,12,26,8,3);fill(ink,14,29,4,2);
+  const bg=alert?"#d92f4d":"#454454";
+  fill(bg,4,3,24,21);fill(bg,3,5,26,17);fill(bg,14,24,4,4);
+  if(alert){
+    fill("#ffb0a7",6,4,20,2);
+    fill(ivory,13,6,6,11);fill(ivory,13,19,6,3);
+  }else{
+    fill(ivory,10,5,12,2);fill(ivory,7,7,18,11);
+    fill(ivory,10,18,12,4);fill(ivory,10,22,3,2);fill(ivory,15,22,3,2);fill(ivory,20,22,2,2);
+    fill(ink,9,10,5,5);fill(ink,18,10,5,5);fill(ink,15,16,2,3);
+    fill(ink,14,20,1,3);fill(ink,18,20,1,3);
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.generateMipmaps=false;
+  texture.minFilter=THREE.NearestFilter;
+  texture.magFilter=THREE.NearestFilter;
+  return new THREE.SpriteMaterial({map:texture,transparent:true,alphaTest:.5,depthWrite:false,toneMapped:false});
+}
+
 export class PirateView {
   constructor(scene,map){
     this.scene=scene;this.map=map;this.gang=pirateGang(map.regionId,map.pirates);
@@ -28,6 +55,7 @@ export class PirateView {
     this.muzzle=new THREE.Vector3();
     this.waveSample={};
     this.time=0;
+    this.badges=null;
   }
   sync(data){
     this.data=data;
@@ -57,14 +85,22 @@ export class PirateView {
     boat.group.rotation.y=b.heading;
     crew.group.position.set(0,boat.seatY,boat.crewZ);
     boat.group.add(crew.group);
+    this.badges??={patrol:pirateBadgeMaterial(false),alert:pirateBadgeMaterial(true)};
+    const badge=new THREE.Sprite(this.badges.patrol);
+    badge.name="Pirate overhead status";
+    badge.center.set(.5,0);
+    badge.position.set(0,boat.seatY+1.42,boat.crewZ);
+    badge.scale.set(.78,.78,1);
+    boat.group.add(badge);
     const wake=createYachtWake(spec);
     boat.group.add(wake.mesh);
     this.group.add(boat.group);
-    return {data:b,boat,crew,gun,wake,waves:new WatercraftWaveMotion("speedboat"),
+    return {data:b,boat,crew,gun,wake,badge,waves:new WatercraftWaveMotion("speedboat"),
       x:b.x,z:b.z,heading:b.heading,shots:b.shots,recoil:0,fall:0,poseAt:0,waveY:OCEAN_SURFACE_Y,
       dispose(){
         gun.group.removeFromParent();gun.dispose();
         crew.group.removeFromParent();crew.dispose();
+        badge.removeFromParent();
         wake.mesh.removeFromParent();wake.dispose();boat.dispose();
       }};
   }
@@ -118,13 +154,19 @@ export class PirateView {
         if(build<=0||sq(b,player)>112**2)continue;
         build--;a=this.buildBoat(b);this.boats.set(b.id,a);
       }
-      const {boat,crew,gun,wake,waves}=a;
+      const {boat,crew,gun,wake,badge,waves}=a;
       const p=boat.group.position,d=Math.sqrt(sq(b,player));
       const t=1-Math.exp(-14*dt);
       a.x+=(b.x-a.x)*t;a.z+=(b.z-a.z)*t;a.heading=wrap(a.heading+wrap(b.heading-a.heading)*t);
       if(b.down)a.fall+=dt;
       const fallen=clamp((a.fall-.15)/2.7,0,1);
       const down=b.down;
+      // Skull identifies a patrol; the red ! marks a crew targeting this player.
+      const alert=(b.phase==="warning"||b.phase==="chase")&&b.owner===netId;
+      badge.material=alert?this.badges.alert:this.badges.patrol;
+      badge.visible=!down;
+      const badgeSize=clamp(d*.043,.72,4.6);
+      badge.scale.set(badgeSize,badgeSize,1);
       const pose=this.waterPose;
       pose.x=a.x;pose.z=a.z;pose.heading=a.heading;pose.speed=b.speed;pose.steer=b.steer;pose.group=boat.group;
       pose.halfD=boat.length*.5;pose.halfW=boat.width*.5;pose.sinking=down;
@@ -190,5 +232,9 @@ export class PirateView {
       if(a.gun)a.gun.group.rotation.y=this.time*.9;
     }
   }
-  clear(){this.sync(null);}
+  clear(){
+    this.sync(null);
+    if(this.badges)for(const material of Object.values(this.badges)){material.map.dispose();material.dispose();}
+    this.badges=null;
+  }
 }

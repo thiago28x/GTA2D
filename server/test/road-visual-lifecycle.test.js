@@ -149,3 +149,86 @@ test("sidewalks use wider slabs, ribbon UVs, raised curbs, crosswalk ramps, and 
     world.dispose();
   }
 });
+
+test("secondary sidewalks stop cleanly at primary sidewalk outer edges with mitered non-folded corners", async () => {
+  const { loadRegionMap } = await import("../world/map-loader.js");
+  const primary = createRoadPath({ id: "primary-ew", type: "suburb", sidewalk: "standard", points: [[-30, 0], [30, 0]] });
+  const secondary = createRoadPath({ id: "secondary-skew", type: "residential", sidewalk: "standard", points: [[-10, 26], [10, -26]] });
+  const makeMat = () => new THREE.MeshLambertMaterial();
+  const makeMats = () => ({
+    bridgeStyles: { concrete: makeMat(), teal: makeMat(), coral: makeMat() },
+    bridgeSlab: makeMat(),
+    roadMat: makeMat(), sidewalkMat: makeMat(), curbSidewalkMat: makeMat(), apronMat: makeMat(),
+    grassMat: makeMat(), shoulderMat: makeMat(), whiteLineMat: makeMat(), yellowLineMat: makeMat(),
+    fadedJunctionMat: makeMat(), sandRoadMat: makeMat(), sandRutMat: makeMat(),
+    dirtMat: makeMat(), dirtRutMat: makeMat(), cobbleMat: makeMat(), woodMat: makeMat(),
+    poleMat: makeMat(), armMat: makeMat(), wireMat: makeMat(),
+  });
+  const mats = makeMats();
+  const world = buildRoadAndPoleGroups({ regionId: "vice-key-1", terrain: { halfLen: 124 }, roads: { paths: [primary, secondary] } }, mats, [], []);
+  try {
+    const primaryOuter = getRoadTypeSpec("suburb").width / 2 + getSidewalkSpec("standard").extraWidth / 2;
+    let secondaryTopVerts = 0;
+    let flippedTopTris = 0;
+    world.roadGroup.traverse(o => {
+      if (!o.isMesh || o.material !== mats.curbSidewalkMat) return;
+      const pos = o.geometry.attributes.position;
+      const norm = o.geometry.attributes.normal;
+      if (o.userData.roadId === "secondary-skew") {
+        for (let i = 0; i < pos.count; i++) {
+          if (norm.getY(i) <= 0.5) continue;
+          secondaryTopVerts++;
+          // Secondary sidewalk must not overlap primary road's sidewalk corner square.
+          expect(Math.abs(pos.getZ(i))).toBeGreaterThanOrEqual(primaryOuter - 0.08);
+        }
+      }
+      const idx = o.geometry.index;
+      if (idx) {
+        for (let i = 0; i < idx.count; i += 3) {
+          const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+          if (norm.getY(a) > 0.5 && norm.getY(b) > 0.5 && norm.getY(c) > 0.5) {
+            const ny = (pos.getZ(b) - pos.getZ(a)) * (pos.getX(c) - pos.getX(a)) -
+              (pos.getX(b) - pos.getX(a)) * (pos.getZ(c) - pos.getZ(a));
+            if (ny < -1e-4) flippedTopTris++;
+          }
+        }
+      }
+    });
+    expect(secondaryTopVerts).toBeGreaterThan(0);
+    expect(flippedTopTris).toBe(0);
+  } finally {
+    world.dispose();
+  }
+
+  // Also verify full Vice Key road build has finite, non-folded sidewalk geometry.
+  const vkMats = makeMats();
+  vkMats.roadMat.userData.viceKeyUniformPaving = true;
+  const vk = buildRoadAndPoleGroups(loadRegionMap("vice-key-1"), vkMats, [], []);
+  try {
+    let walkMeshes = 0, flipped = 0;
+    vk.roadGroup.traverse(o => {
+      if (!o.isMesh || o.material !== vkMats.curbSidewalkMat) return;
+      walkMeshes++;
+      const pos = o.geometry.attributes.position;
+      const norm = o.geometry.attributes.normal;
+      for (let i = 0; i < pos.count; i++) {
+        expect(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i))).toBe(true);
+      }
+      const idx = o.geometry.index;
+      if (idx) {
+        for (let i = 0; i < idx.count; i += 3) {
+          const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+          if (norm.getY(a) > 0.5 && norm.getY(b) > 0.5 && norm.getY(c) > 0.5) {
+            const ny = (pos.getZ(b) - pos.getZ(a)) * (pos.getX(c) - pos.getX(a)) -
+              (pos.getX(b) - pos.getX(a)) * (pos.getZ(c) - pos.getZ(a));
+            if (ny < -1e-4) flipped++;
+          }
+        }
+      }
+    });
+    expect(walkMeshes).toBeGreaterThan(40);
+    expect(flipped).toBe(0);
+  } finally {
+    vk.dispose();
+  }
+});

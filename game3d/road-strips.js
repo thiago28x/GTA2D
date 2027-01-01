@@ -332,8 +332,8 @@ export function roadStrip(row, offset, width, top, thickness, material, distance
           const s = ly > 0 ? 0.80 : 0.52;
           colors[c] = s * 0.96; colors[c + 1] = s * 0.99; colors[c + 2] = s * 0.94;
         } else if (Math.abs(origNz) > 0.5) {
-          const s = ly > 0 ? 0.84 : 0.56;
-          colors[c] = colors[c + 1] = colors[c + 2] = s;
+          const s = ly > 0 ? 0.78 : 0.46;
+          colors[c] = s * 0.97; colors[c + 1] = s * 0.99; colors[c + 2] = s;
         } else if (origNy > 0.5 && rampThroat > 0.85 && uAcross <= 0.28) {
           // Subtle warm tactile warning pad at the lowered crosswalk curb throat.
           colors[c] = 1.0; colors[c + 1] = 0.90; colors[c + 2] = 0.62;

@@ -8,9 +8,11 @@ Last updated: 2026-12-31. Primary target: Map 1 / Vice Key (`vice-key-1`), espec
 
 Printed shirts, 2026-12-31. Tropical torso faces use twice the texel resolution per axis and a shared 12x14 sleeve print per palette. This increases atlas memory for printed shirts. Materials remain cached without extra geometry or per-frame painting. Sleeve reuse checked. Hardware timing and visual review pending.
 
-## Pirate encounters, 2027-01-01
+## Pirate patrols, 2027-01-01
 
-Only enabled zones are checked. Initial room probes run at 0.75-second intervals and water clearance reuses the existing boat navigator or is built on first wet encounter. A room caps active fights at two and craft at three; only nearby encounter/loot/chest rows travel in snapshots. The active client view loads lazily, builds at most one new crew/hull rig per frame, uses one opaque vertex-color batch per hull plus helm/outboards, and reuses existing wave, wake, pose and bounded particle systems. Gunfire adds no transient shader lights. The new actors add small scene cost only around a fight, and are disposed on leaving interest. No graphics defaults change. Focused simulation and authoring tests passed; hardware timings and real GPU delta are unmeasured.
+Vice Key now starts actual crewed boats in the authored zones instead of generating hulls for an attack. The authored boat count controls the patrol, independent of pursuit chance; a 0% zone is still visible. Short checked water legs reuse civilian navigation and a separate spatial grid handles nearby patrol snapshots, encounters, and collision avoidance. Civilian boat counts and berth timings are unchanged. Pursuit rolls are still probed at 0.75-second intervals and separately limited to two simultaneous fights and three attacking boats. Returning crews keep their hull and ID. Defeated crews clear their wreck and refill only after a delay and out of view.
+
+The client keeps its lazy view, one rig assembly per frame, interest cutoff, batched hull, and existing wave/wake and animation systems. Cost is now present near active patrols even when nobody is fighting, not just around pursuers. Local Solo screenshot confirmed a patrol rendered at North Passage. A 100-second simulation on the saved Vice Key map with normal marine traffic started 10 boats in 8 zones; the north swimmer and south speedboat got patrols in their first snapshots. All 10 ship IDs survived, with no sampled navigation-clearance failures. The pirate step alone measured 1.32 ms median / 3.60 ms p95 in that run, not whole-room or GPU timings. Patrols check exact positions and share a two-leg-search-per-step budget.
 
 ## Poors exterior polish, 2026-12-31
 

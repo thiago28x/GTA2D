@@ -121,15 +121,172 @@ function visibleMarking(row, offset, nearby, includeWalk = false, openings = nul
 }
 
 
+// Deterministic priority so exactly one sidewalk owns the corner square where
+// two sidewalked paved roads meet (preventing coplanar z-fighting and steps).
+function ownsSidewalkCorner(roadA, specA, widthA, roadB, specB, widthB) {
+  if (specA.upgradeRank !== specB.upgradeRank) return specA.upgradeRank > specB.upgradeRank;
+  if (widthA !== widthB) return widthA > widthB;
+  return String(roadA.id) > String(roadB.id);
+}
+
+// Clip a sidewalk ribbon against nearby paved roads, keeping blocker metadata
+// at each cut end. Primary roads clip to the crossing road's asphalt edge;
+// secondary roads stop cleanly at the primary road's outer sidewalk edge.
+function clipSidewalkSpans(row, offset, road, spec, width, pavedNearby) {
+  if (!pavedNearby.length) return [{ path: row, startCut: null, endCut: null }];
+  const cuts = [];
+  const steps = row.length - 1;
+  for (let i = 0; i < steps; i++) {
+    const a = row[i], b = row[i + 1];
+    const x = a[0] + offset * a[2], z = a[1] + offset * a[3];
+    const dx = b[0] + offset * b[2] - x, dz = b[1] + offset * b[3] - z;
+    for (const s of pavedNearby) {
+      let lo = 0, hi = 1;
+      const clip = (p, d, min, max) => {
+        if (Math.abs(d) < 1e-8) return p >= min && p <= max;
+        const u = (min - p) / d, v = (max - p) / d;
+        lo = Math.max(lo, Math.min(u, v));
+        hi = Math.min(hi, Math.max(u, v));
+        return lo < hi;
+      };
+      const px = x - s.x, pz = z - s.z;
+      const subToWalk = s.walk > 0 && !ownsSidewalkCorner(road, spec, width, s.road, s.spec, s.width);
+      const half = subToWalk ? s.asphaltHalf + s.walk : s.asphaltHalf;
+      if (clip(px * s.u + pz * s.v, dx * s.u + dz * s.v, -0.15, s.len + 0.15) &&
+          clip(px * s.v - pz * s.u, dx * s.v - dz * s.u, -half, half)) {
+        const kind = subToWalk ? "sidewalk" : "asphalt";
+        cuts.push({ from: (i + lo) / steps, to: (i + hi) / steps, startBlocker: s, endBlocker: s, startKind: kind, endKind: kind });
+      }
+    }
+  }
+  if (!cuts.length) return [{ path: row, startCut: null, endCut: null }];
+  cuts.sort((a, b) => a.from - b.from || b.to - a.to);
+  const merged = [];
+  for (const cut of cuts) {
+    const prev = merged.at(-1);
+    if (!prev || cut.from > prev.to + 1e-6) {
+      merged.push({ ...cut });
+    } else if (cut.to > prev.to) {
+      prev.to = cut.to;
+      prev.endBlocker = cut.endBlocker;
+      prev.endKind = cut.endKind;
+    }
+  }
+  const spans = [];
+  let cursor = 0;
+  let prevCut = null;
+  for (const cut of merged) {
+    if (cut.from - cursor > 1e-5) {
+      spans.push({
+        path: sliceRoadSection(row, cursor, cut.from),
+        startCut: prevCut ? { blocker: prevCut.endBlocker, kind: prevCut.endKind } : null,
+        endCut: { blocker: cut.startBlocker, kind: cut.startKind },
+      });
+    }
+    cursor = Math.max(cursor, cut.to);
+    prevCut = cut;
+  }
+  if (cursor < 1 - 1e-5) {
+    spans.push({
+      path: sliceRoadSection(row, cursor, 1),
+      startCut: prevCut ? { blocker: prevCut.endBlocker, kind: prevCut.endKind } : null,
+      endCut: null,
+    });
+  }
+  return spans;
+}
+
+// Align cut sidewalk ends cleanly to the intersecting road edge (mitering) and
+// smoothly match bridge-ramp elevation when joining a raised primary sidewalk.
+function alignSidewalkCuts(row, offset, walk, startCut, endCut) {
+  if (!startCut && !endCut || row.length < 2) return row;
+  const sidePts = row.map(v => [v[0] + v[2] * offset, v[1] + v[3] * offset]);
+  const dists = [0];
+  for (let i = 1; i < sidePts.length; i++) {
+    dists.push(dists[i - 1] + Math.hypot(sidePts[i][0] - sidePts[i - 1][0], sidePts[i][1] - sidePts[i - 1][1]));
+  }
+  const total = dists.at(-1);
+  if (total < 0.08) return row;
+
+  // Insert local guard stations so mitering and height transitions stay near
+  // the corner and never twist a long straight sidewalk span.
+  const guardDists = [...dists];
+  const guardSpan = Math.min(1.6, total * 0.42);
+  if (startCut && guardSpan > 0.08) guardDists.push(guardSpan);
+  if (endCut && guardSpan > 0.08) guardDists.push(total - guardSpan);
+  guardDists.sort((a, b) => a - b);
+  const stations = [];
+  let seg = 0;
+  for (const d of guardDists) {
+    if (stations.length && Math.abs(d - stations.at(-1).d) < 1e-4) continue;
+    while (seg < dists.length - 2 && dists[seg + 1] < d) seg++;
+    const spanLen = dists[seg + 1] - dists[seg];
+    const t = spanLen > 1e-9 ? (d - dists[seg]) / spanLen : 0;
+    stations.push({ d, v: row[seg].map((val, k) => val + (row[seg + 1][k] - val) * t) });
+  }
+  if (stations.length < 2) return row;
+
+  const applyEnd = (cut, isStart) => {
+    if (!cut?.blocker) return;
+    const idx = isStart ? 0 : stations.length - 1;
+    const adjIdx = isStart ? 1 : stations.length - 2;
+    const v = stations[idx].v;
+    const adj = stations[adjIdx].v;
+    const s = cut.blocker;
+    const cx = v[0] + v[2] * offset, cz = v[1] + v[3] * offset;
+    const ax = adj[0] + adj[2] * offset, az = adj[1] + adj[3] * offset;
+    const segDx = ax - cx, segDz = az - cz;
+    const adjLen = Math.hypot(segDx, segDz);
+    const rx = v[2], rz = v[3];
+    const dot = s.u * rx + s.v * rz;
+    if (adjLen > 0.05 && Math.abs(dot) >= 0.45) {
+      const tx = segDx / adjLen, tz = segDz / adjLen;
+      const mx = s.u / dot, mz = s.v / dot;
+      const edgeShift = 0.5 * walk * Math.abs((mx - rx) * tx + (mz - rz) * tz);
+      const maxShift = Math.min(walk * 0.85, adjLen * 0.72);
+      const blend = edgeShift > maxShift && edgeShift > 1e-6 ? maxShift / edgeShift : 1;
+      const nx = rx + (mx - rx) * blend;
+      const nz = rz + (mz - rz) * blend;
+      v[2] = nx;
+      v[3] = nz;
+      v[0] = cx - nx * offset;
+      v[1] = cz - nz * offset;
+    }
+
+    if (cut.kind === "sidewalk") {
+      const tS = Math.max(0, Math.min(1, ((cx - s.x) * s.u + (cz - s.z) * s.v) / Math.max(1e-6, s.len)));
+      const targetLift = (s.h0 || 0) + ((s.h1 || 0) - (s.h0 || 0)) * tS;
+      const delta = targetLift - v[4];
+      if (Math.abs(delta) > 0.002 && Math.abs(delta) <= 0.65) {
+        const rampDist = Math.min(2.2, total * 0.48);
+        for (const st of stations) {
+          const distFromEnd = isStart ? st.d : total - st.d;
+          if (distFromEnd < rampDist) {
+            st.v[4] += delta * (1 - distFromEnd / rampDist);
+          }
+        }
+      }
+    }
+  };
+
+  applyEnd(startCut, true);
+  applyEnd(endCut, false);
+  return stations.map(st => st.v);
+}
+
 // A shallow fillet trims only the street-facing edge of a sidewalk at a
 // genuinely clipped intersection mouth. Reuse the same ribbon, leaving its
 // outer verge and every uncut/driveway station alone.
 function roundWalkCuts(row, offset, width, startCut, endCut) {
   if (!startCut && !endCut) return row;
+  const centerAt = v => [v[0] + v[2] * offset, v[1] + v[3] * offset];
   const distances = [0];
-  for (let i = 1; i < row.length; i++) distances.push(distances[i-1] + Math.hypot(row[i][0]-row[i-1][0], row[i][1]-row[i-1][1]));
+  for (let i = 1; i < row.length; i++) {
+    const a = centerAt(row[i - 1]), b = centerAt(row[i]);
+    distances.push(distances[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
   const total = distances.at(-1);
-  const radius = Math.min(0.38, width * 0.48, total * 0.35);
+  const radius = Math.min(0.52, width * 0.42, total * 0.35);
   if (radius < 0.08) return row;
   const steps = [...distances];
   for (const fraction of [1/3,2/3,1]) {
@@ -163,20 +320,25 @@ function roundWalkCuts(row, offset, width, startCut, endCut) {
 // It is opaque, world-UV asphalt (never a coplanar grime decal).
 function appendWalkCornerBacking(out, row, offset, width, top, start) {
   const path=start?row:row.slice().reverse();
-  let remaining=.80;
+  const centerAt = v => [v[0] + v[2] * offset, v[1] + v[3] * offset];
+  let remaining=.95;
   const first=path[0], stations=[first];
   for(let i=1;i<path.length && remaining>1e-6;i++){
-    const a=path[i-1], b=path[i], length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const a=path[i-1], b=path[i];
+    const ca=centerAt(a), cb=centerAt(b);
+    const length=Math.hypot(cb[0]-ca[0],cb[1]-ca[1]);
     if(length<1e-6)continue;
     const t=Math.min(1,remaining/length);
     stations.push(a.map((v,k)=>v+(b[k]-v)*t));
     remaining-=length;
   }
   if(stations.length<2)return;
-  const second=stations[1], length=Math.hypot(second[0]-first[0],second[1]-first[1]);
+  const second=stations[1];
+  const cf=centerAt(first), cs=centerAt(second);
+  const length=Math.hypot(cs[0]-cf[0],cs[1]-cf[1]);
   if(length<1e-6)return;
-  stations.unshift([first[0]-.60*(second[0]-first[0])/length,
-    first[1]-.60*(second[1]-first[1])/length,first[2],first[3],first[4]]);
+  stations.unshift([first[0]-.60*(cs[0]-cf[0])/length,
+    first[1]-.60*(cs[1]-cf[1])/length,first[2],first[3],first[4]]);
   const side=Math.sign(offset);
   const point=(v,lat)=>[v[0]+v[2]*lat,top+v[4],v[1]+v[3]*lat];
   const inner=offset-side*(width/2+.23), outer=offset+side*width/2;
@@ -387,24 +549,29 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       const apronDrop = Math.max(0, sidewalkTopY - apronTopY);
       for (const side of [-1, 1]) {
         const offset = side * (width+walk)/2;
-        const clear = pavedNearby.length ? visibleMarking(row, offset, pavedNearby) : [row];
+        const clear = clipSidewalkSpans(row, offset, road, spec, width, pavedNearby);
         for (const span of clear) {
           const openings = [];
-          const pieces = entrances.length ? visibleMarking(span, offset, entrances, false, openings) : [span];
+          const pieces = entrances.length ? visibleMarking(span.path, offset, entrances, false, openings) : [span.path];
           for (const path of pieces) {
             const sameEnd = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]) < 1e-6;
+            const atSpanStart = sameEnd(path[0], span.path[0]);
+            const atSpanEnd = sameEnd(path.at(-1), span.path.at(-1));
+            const startJoin = atSpanStart ? span.startCut : null;
+            const endJoin = atSpanEnd ? span.endCut : null;
             const fillet = isConcreteWalk && !raised;
-            const startCut = fillet && !sameEnd(span[0],row[0]) && sameEnd(path[0],span[0]);
-            const endCut = fillet && !sameEnd(span.at(-1),row.at(-1)) && sameEnd(path.at(-1),span.at(-1));
-            const startOpen = fillet && !sameEnd(path[0],span[0]);
-            const endOpen = fillet && !sameEnd(path.at(-1),span.at(-1));
+            const startAsphaltCut = fillet && startJoin?.kind === "asphalt";
+            const endAsphaltCut = fillet && endJoin?.kind === "asphalt";
+            const startOpen = fillet && !atSpanStart;
+            const endOpen = fillet && !atSpanEnd;
+            const aligned = alignSidewalkCuts(path, offset, walk, startJoin, endJoin);
             if(cornerBacking && surfaceMat===mats.roadMat){
               // Extend under the original curb footprint without changing
               // the roadway's authoritative drive/walk geometry.
-              if(startCut)appendWalkCornerBacking(cornerBacking,path,offset,walk,asphaltTopY-.004,true);
-              if(endCut)appendWalkCornerBacking(cornerBacking,path,offset,walk,asphaltTopY-.004,false);
+              if(startAsphaltCut)appendWalkCornerBacking(cornerBacking,aligned,offset,walk,asphaltTopY-.004,true);
+              if(endAsphaltCut)appendWalkCornerBacking(cornerBacking,aligned,offset,walk,asphaltTopY-.004,false);
             }
-            const shaped = roundWalkCuts(path, offset, walk, startCut, endCut);
+            const shaped = roundWalkCuts(aligned, offset, walk, startAsphaltCut, endAsphaltCut);
             const curbRamps = isConcreteWalk && !raised
               ? projectCrosswalkRamps(shaped, offset, crosswalks, rampDrop)
               : null;
@@ -680,15 +847,20 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   const graded = hasTerrainGrade(map);
   const layouts = joinedRoadSections(sampledRoads, bridges);
   const pavement = [];
-  for (const { road, samples, width } of sampledRoads) {
+  for (const { road, spec, samples, width } of sampledRoads) {
+    const profile = bridges?.profiles.get(road);
     for (let i = 1; i < samples.length; i++) {
       const [x,z] = samples[i-1];
       const dx = samples[i][0]-x, dz = samples[i][1]-z;
       const len = Math.hypot(dx,dz);
       if (len < 0.05) continue;
-      const half = width/2 + 0.1;
-      const walk = getSidewalkSpec(road.sidewalk).extraWidth/2;
-      pavement.push({ road, width, x, z, u: dx/len, v: dz/len, len, half, walk, range: len+half+walk+3 });
+      const asphaltHalf = width/2;
+      const half = asphaltHalf + 0.1;
+      const onBridge = Boolean(profile?.wet?.[i-1]);
+      const walk = onBridge && road.skipSidewalkAtBridge ? 0 : getSidewalkSpec(road.sidewalk).extraWidth/2;
+      const h0 = profile?.heights?.[i-1] || 0;
+      const h1 = profile?.heights?.[i] || 0;
+      pavement.push({ road, spec, width, x, z, u: dx/len, v: dz/len, len, half, asphaltHalf, walk, h0, h1, range: len+half+walk+3 });
     }
   }
   const nearbyPavement = createPavementLookup(pavement, sampledRoads.reduce((max,entry)=>Math.max(max,entry.width),0), {indexed:indexPavement});

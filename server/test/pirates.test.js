@@ -59,13 +59,19 @@ test("every authored zone is navigable and each placed chest round-trips on dry 
   ]}}).ok).toBe(false);
 });
 
-test("water dwell starts one warned encounter, stays nonlethal and drops pursuit on land",async()=>{
+test("startup patrols become a warned pursuit then return without despawning",async()=>{
   const {room,p,q,boat}=await setup();
   try{
     const hp=boat.damage.hp;
-    steps(room,2);expect(room.pirates.boats.size).toBe(0);
-    steps(room,3);expect(room.buildSnapshotFor(p.id).snapshot.pirates.phase).toBe("warning");
-    expect(room.pirates.boats.size).toBeGreaterThan(0);
+    const initial=room.buildSnapshotFor(p.id).snapshot.pirates.boats;
+    const ids=initial.map(b=>b.id).sort();
+    expect(ids).toHaveLength(2);
+    expect(initial.every(b=>b.phase==="patrol"&&b.owner===null)).toBe(true);
+    steps(room,2);
+    const warned=room.buildSnapshotFor(p.id).snapshot.pirates;
+    expect(warned.phase).toBe("warning");
+    expect(warned.boats.map(b=>b.id).sort()).toEqual(ids);
+    expect(warned.boats.some(b=>b.phase==="warning"&&b.owner===p.netId)).toBe(true);
     expect(boat.damage.hp).toBe(hp);
     expect(room.buildSnapshotFor(q.id).snapshot.pirates?.phase).toBeUndefined();
     steps(room,18);
@@ -74,21 +80,24 @@ test("water dwell starts one warned encounter, stays nonlethal and drops pursuit
     expect(q.law.hp).toBe(100);
     p.vehicleId=null;p.mode=PLAYER_MODE.ON_FOOT;p.x=0;p.z=0;
     steps(room,6);
-    expect(room.pirates.boats.size).toBe(0);
+    expect([...room.pirates.boats.keys()].sort()).toEqual(ids);
+    expect([...room.pirates.boats.values()].every(b=>!b.encounter)).toBe(true);
     expect(room.pirates.encounters.size).toBe(0);
     p.x=boat.x;p.z=boat.z;p.vehicleId=boat.netId;p.mode=PLAYER_MODE.IN_VEHICLE;
-    steps(room,12);expect(room.pirates.boats.size).toBe(0);
+    steps(room,12);expect(room.pirates.encounters.size).toBe(0);
+    expect([...room.pirates.boats.keys()].sort()).toEqual(ids);
+    expect([...room.pirates.boats.values()].every(b=>room.pirates.navigator().clear(b.x,b.z))).toBe(true);
   }finally{await room.stop();}
 });
 
-test("real combat unlocks owner-only floating weapons and each chest pays once",async()=>{
+test("patrol combat pays once and its slot refills offscreen without duplicates",async()=>{
   const {room,store,p,q,boat}=await setup();
   try{
     const nope=await room.handlePickupClaim(p.id,pirateChestId(id,"hidden-case"));
     expect(nope.ok).toBe(false);
-    steps(room,5);
     const pirate=[...room.pirates.boats.values()].find(b=>b.weapon==="revolver");
     expect(pirate).toBeDefined();
+    expect(pirate.encounter).toBeNull();
     p.loadout=createLoadout({owned:["pistol"],seed:1});
     for(let i=0;i<15&&!pirate.down;i++){
       room.combat.time+=180;
@@ -117,5 +126,21 @@ test("real combat unlocks owner-only floating weapons and each chest pays once",
     expect(await store.getInventory(p.id)).toContainEqual({itemId:"doubloon",quantity:1});
     expect(await store.getPlayerFlags(p.id,"pirate-chest:")).toContain(chestId);
     expect(room.buildSnapshotFor(p.id).snapshot.pirates.chests[0][4]).toBe(1);
+
+    const slot=pirate.slot;
+    // Watch the wreck and hold near its patrol water past refill time.
+    p.x=q.x=60;p.z=q.z=0;p.mode=q.mode=PLAYER_MODE.ON_FOOT;
+    room.grid.upsert(p.id,p.x,p.z);room.grid.upsert(q.id,q.x,q.z);
+    steps(room,65);
+    expect(room.pirates.boats.has(pirate.id)).toBe(false);
+    expect(slot.boat).toBeNull();
+    p.x=q.x=-235;p.z=q.z=-50;
+    room.grid.upsert(p.id,p.x,p.z);room.grid.upsert(q.id,q.x,q.z);
+    steps(room,6);
+    expect(slot.boat?.id).toBeDefined();
+    expect(slot.boat.id).not.toBe(pirate.id);
+    steps(room,50);
+    expect(room.pirates.boats.size).toBe(2);
+    expect(room.pirates.grid.size).toBe(2);
   }finally{await room.stop();}
 });

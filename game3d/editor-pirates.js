@@ -23,9 +23,9 @@ const t=makeUiTranslator([
   ["Delete","Excluir","Eliminar","Elimina"],
   ["Active","Ativo","Activo","Attivo"],
   ["Radius (m)","Raio (m)","Radio (m)","Raggio (m)"],
-  ["Chance per roll (%)","Chance por tentativa (%)","Probabilidad por intento (%)","Probabilità per tentativo (%)"],
-  ["Boats","Barcos","Lanchas","Barche"],
-  ["Cooldown (s)","Intervalo (s)","Intervalo (s)","Pausa (s)"],
+  ["Pursuit chance per roll (%)","Chance de perseguição (%)","Probabilidad de persecución (%)","Probabilità di inseguimento (%)"],
+  ["Patrol boats","Barcos de patrulha","Lanchas de patrulla","Barche di pattuglia"],
+  ["Pursuit cooldown (s)","Intervalo entre perseguições (s)","Pausa entre persecuciones (s)","Pausa tra inseguimenti (s)"],
   ["Hull","Casco","Casco","Scafo"],
   ["Gang default","Padrão da gangue","Predeterminado de la banda","Predefinito della banda"],
   ["Runabout","Lancha rápida","Lancha rápida","Motoscafo"],
@@ -40,9 +40,9 @@ const t=makeUiTranslator([
   ["Click navigable open water.","Clique em água aberta navegável.","Haz clic en agua abierta navegable.","Fai clic in acque aperte navigabili."],
   ["Click dry, clear ground to hide the chest.","Clique em solo seco e livre para esconder o baú.",
     "Haz clic en tierra seca y despejada para esconder el cofre.","Fai clic su terra asciutta e libera per nascondere il forziere."],
-  ["Select a center marker on the map or use the list. Zones only trigger in navigable water.",
-    "Selecione um marcador no mapa ou use a lista. As zonas só funcionam em água navegável.",
-    "Selecciona un marcador en el mapa o usa la lista. Las zonas solo se activan en agua navegable.",
+  ["Select a zone or chest on the map. Boats patrol the zone; pursuit chance only controls attacks.",
+    "Selecione uma zona ou um baú no mapa. Os barcos patrulham a zona; a chance de perseguição só controla ataques.",
+    "Selecciona una zona o un cofre en el mapa. Las lanchas patrullan la zona; la probabilidad de persecución solo controla los ataques.",
     "Seleziona un indicatore sulla mappa o usa l’elenco. Le zone si attivano solo in acqua navigabile."],
   ["This is not navigable open water.","Esta água não é navegável.","Esta agua no es navegable.","Quest’acqua non è navigabile."],
   ["Choose dry ground clear of buildings and props.","Escolha solo seco e livre de prédios e objetos.",
@@ -72,9 +72,9 @@ export class EditorPirates {
       <label id="pirateEnabledRow" hidden><input id="pirateEnabled" type="checkbox"> Active</label>
       <div id="pirateZoneFields" hidden>
         <label>Radius (m) <input id="pirateRadius" type="number" min="36" max="120" step="1"></label>
-        <label>Chance per roll (%) <input id="pirateChance" type="number" min="0" max="60" step="1"></label>
-        <label>Boats <select id="pirateCrew"><option>1</option><option>2</option></select></label>
-        <label>Cooldown (s) <input id="pirateCooldown" type="number" min="80" max="600" step="5"></label>
+        <label>Pursuit chance per roll (%) <input id="pirateChance" type="number" min="0" max="60" step="1"></label>
+        <label>Patrol boats <select id="pirateCrew"><option>1</option><option>2</option></select></label>
+        <label>Pursuit cooldown (s) <input id="pirateCooldown" type="number" min="80" max="600" step="5"></label>
         <label>Hull <select id="pirateHull"></select></label>
       </div>
       <div id="pirateChestFields" hidden>
@@ -216,7 +216,7 @@ export class EditorPirates {
     }
     const kind=this.action==="move"?current?.kind:this.action;
     $("pirateHint").textContent=t(kind==="zones"?"Click navigable open water.":kind==="chests"?
-      "Click dry, clear ground to hide the chest.":"Select a center marker on the map or use the list. Zones only trigger in navigable water.");
+      "Click dry, clear ground to hide the chest.":"Select a zone or chest on the map. Boats patrol the zone; pursuit chance only controls attacks.");
     this.overlay(data,gang.color);
   }
   clear(){
