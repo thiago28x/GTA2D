@@ -396,3 +396,6 @@ Reused 115 leafy placements with unchanged transforms. Each of five forms lazily
 
 ## Mangrove Bay optional foliage
 Eight editor assets each build one cached vertex-colored geometry on demand (308–1,450 triangles) with one shared material. Verified reuse through the placement factory. No map or brush changes, new texture dependencies or per-frame work. Hardware timings and in-game appearance unmeasured.
+
+## Regional harvests
+Species share the existing crop assignment, instanced drop effects and bounded hive selection. Local branch anchors are computed at mesh creation. No new update loop, textures or lights. The current Vice Key map retains 43 harvestable trees. Mangrove Bay adds 15 and Rust Harbor adds 12 trees excluded from static batching so they can shake. These are assignment counts only. Hardware timing and in-game appearance are unmeasured.

@@ -15,6 +15,8 @@ const DEFAULT_ANCHOR = { center: [0, 1.94, 0], radius: 0.95 };
 // Local foliage coordinates keep fruit against the crown even on tilted,
 // rotated, scaled, or actively shaking trees. Only changed rows are rewritten.
 function cropPoints(root) {
+  const points = root.userData.fruitPoints;
+  if (points?.length === TREE_CROP_SIZE) return points.map(p => new THREE.Vector3(...p));
   const { center: [x, y, z], radius } = root.userData.fruitAnchor ?? DEFAULT_ANCHOR;
   return Array.from({ length: TREE_CROP_SIZE }, (_, i) => {
     const angle = i * Math.PI * 2 / TREE_CROP_SIZE + 0.16;

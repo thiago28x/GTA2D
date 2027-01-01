@@ -9,6 +9,13 @@ const cropChoices = kind => Object.freeze(Object.keys(COLLECTING_ITEMS)
   .filter(id => (COLLECTING_ITEMS[id].subtype === "treeFruit" && COLLECTING_ITEMS[id].treeKind === kind)));
 const palms = cropChoices("palm");
 const leafy = cropChoices("leafy");
+const speciesCrops = new Map([
+  ["mangrove-tree", "keyLime"], ["bay-black-mangrove", "guava"],
+  ["bay-buttonwood", "papaya"], ["bay-sea-grape", "guava"], ["bay-gumbo-limbo", "mango"],
+  ["rust-shore-pine", "pineNuts"], ["rust-black-spruce", "pineNuts"],
+  ["rust-blue-spruce", "wildBerries"], ["rust-balsam-fir", "wildBerries"],
+].map(([type, fruit]) => [type, Object.freeze([fruit])]));
+const crops = new Set([...palms, ...leafy, ...Array.from(speciesCrops.values()).flat()]);
 
 export const TREE_CROP_SIZE = 6;
 export const TREE_REFILL_MS = 45_000;
@@ -17,7 +24,7 @@ export const TREE_HIT_INTERVAL_MS = 320;
 export function fruitChoices(entry) {
   if (entry?.source !== "added" || entry.category !== "foliage") return noFruit;
   if (palmAssets.has(entry.assetType)) return palms;
-  return entry.assetType === "leafy" ? leafy : noFruit;
+  return entry.assetType === "leafy" ? leafy : speciesCrops.get(entry.assetType) ?? noFruit;
 }
 
 export function validTreeFruit(entry, fruit) {
@@ -51,7 +58,7 @@ export function resolveFruitAssignments(records, minimum=2) {
     else if(entry.fruit==null)candidates.push(entry);
   }
   candidates.sort((a,b)=>stableHash(a.id)-stableHash(b.id)||a.id.localeCompare(b.id));
-  for(const fruit of [...palms,...leafy]){
+  for(const fruit of crops){
     for(const entry of candidates){
       if((counts.get(fruit)??0)>=minimum)break;
       if(result.has(entry.id)||!fruitChoices(entry).includes(fruit))continue;

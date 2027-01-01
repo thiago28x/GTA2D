@@ -60,6 +60,9 @@ export function createHarborConifer(type) {
   if(!geometries.has(type)) geometries.set(type,buildGeometry(type));
   material ??= new THREE.MeshLambertMaterial({vertexColors:true});
   const tree=new THREE.Mesh(geometries.get(type),material);
+  // Hang the crop just below the outer branches of the lowest whorl.
+  const [height, base, radius, , lean] = forms[type];
+  tree.userData.fruitAnchor = { center:[lean*base/height, base-radius*.12, 0], radius:radius*.81 };
   tree.castShadow=tree.receiveShadow=true;
   return tree;
 }

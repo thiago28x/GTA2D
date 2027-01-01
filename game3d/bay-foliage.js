@@ -6,7 +6,7 @@ const radial = (a,r,y) => new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
 
 function buildPlant(type) {
   // Bake rigid parts once per species. Only the finished mesh survives.
-  const positions=[], colors=[];
+  const positions=[], colors=[], fruitPoints=[];
   const up=new THREE.Vector3(0,1,0);
   const facets=new THREE.IcosahedronGeometry(1);
   const stem=new THREE.CylinderGeometry(.62,1,1,5,1,true);
@@ -86,6 +86,9 @@ function buildPlant(type) {
     limb(foot,fork,height*.052,bark);
     for(let i=0;i<9;i++){
       const a=i*2.4, r=spread*(1-i*.091), y=height*(.59+i*.045);
+      const depth=type==="bay-gumbo-limbo" ? .7 : type==="bay-buttonwood" ? .74
+        : type==="bay-sea-grape" ? .58 : height*.15;
+      if(i<6 && type!=="bay-hibiscus") fruitPoints.push(radial(a,r,y-depth).toArray());
       const elbow=radial(a,r*.68,y*.73), end=radial(a,r,y);
       limb(i%3===0 ? foot : fork,elbow,height*.03,bark);
       limb(elbow,end,height*.019,bark);
@@ -132,13 +135,15 @@ function buildPlant(type) {
   geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
-  return geometry;
+  return {geometry,fruitPoints};
 }
 
 export function createBayPlant(type) {
   if(!cache.has(type)) cache.set(type,buildPlant(type));
   material ??= new THREE.MeshLambertMaterial({vertexColors:true});
-  const plant=new THREE.Mesh(cache.get(type),material);
+  const {geometry,fruitPoints}=cache.get(type);
+  const plant=new THREE.Mesh(geometry,material);
+  if(fruitPoints.length) plant.userData.fruitPoints=fruitPoints;
   plant.castShadow=plant.receiveShadow=true;
   return plant;
 }

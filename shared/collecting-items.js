@@ -50,6 +50,7 @@ const critter = (name, model, worldSpawn, color, options = {}) => find(name, "wi
   group: model, subtype: model, model, worldSpawn, color, inventory: stack(10), uses: list(), observationOnly: true,
   sourceLabel: "Living wildlife (observation only)", spawn: spawn([worldSpawn], 3), ...options,
 });
+const fieldGift = offer("researcher", 0, 0, "donation", { gift: true });
 const fruit = (name, icon, options = {}) => find(name, "fruit", icon, {
   subtype: "treeFruit", treeKind: "leafy", inventory: stack(10), sourceLabel: "Shake matching fruit trees",
   sinks: offers(offer("grocer", 3), offer("juice", 0, 0, "recipe", { output: options.recipeOutput ?? "juice" })),
@@ -65,6 +66,14 @@ export const COLLECTING_ITEMS = Object.freeze({
   guava: fruit(labels("Guava", "Goiaba", "Guayaba", "Guava"), "🍈", { color: "#f0a65e" }),
   banana: fruit(labels("Banana", "Banana", "Plátano", "Banana"), "🍌", { color: "#f9da4e", recipeOutput: "smoothie" }),
   papaya: fruit(labels("Papaya", "Mamão", "Papaya", "Papaya"), "🍈", { color: "#ff8438" }),
+  pineNuts: fruit(labels("Pine Nuts", "Pinhões", "Piñones", "Pinoli"), "🌰", {
+    treeKind: "pine", color: "#dfab62", sourceLabel: "Shake shore pines and black spruces",
+    sinks: offers(offer("grocer", 3), fieldGift, offer("cook", 0, 0, "recipe", { output: "snack", inputQty: 2 })),
+  }),
+  wildBerries: fruit(labels("Wild Berries", "Frutas silvestres", "Frutos del bosque", "Frutti di bosco"), "🫐", {
+    treeKind: "fir", color: "#be416a", sourceLabel: "Shake blue spruces and balsam firs",
+    sinks: offers(offer("grocer", 3), fieldGift, offer("juice", 0, 0, "recipe", { output: "juice", inputQty: 2 })),
+  }),
   honeycomb: find(labels("Honeycomb chunk", "Pedaço de favo de mel", "Trozo de panal", "Pezzo di favo"), "pantry", "🍯", {
     model: "honeycomb", worldSpawn: "hive", color: "#d89523", buyFrom: list("honeyStand"), favorites: list("foodie"),
     sourceLabel: "Wild hives and beekeeping boxes", sinks: offers(offer("grocer", 4),offer("cook",0,0,"recipe",{output:"honeyTea",inputQty:1})), uses: list("eat", "cook", "gift", "sell"), spawn: spawn(["grove"], 3),

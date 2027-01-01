@@ -213,7 +213,7 @@ export function createCollectionVenueUI({send = () => {}, onClose = () => {}, ca
         minus.onclick=()=>{selections.set(id,quantity-1);render();};plus.onclick=()=>{selections.set(id,quantity+1);render();};
         q.append(minus,count,plus);actions.append(q);
       }
-      const action=node("button","collection-action",bagText(offer.id==="cook"?"cook":buttonText[offer.kind]??"deliver"));
+      const action=node("button","collection-action",bagText(offer.gift?"giftFind":offer.id==="cook"?"cook":buttonText[offer.kind]??"deliver"));
       action.type="button";action.disabled=!enough||Boolean(pending);
       action.onclick=()=>submit(id,offer,quantity);
       actions.append(action);row.append(actions);list.append(row);

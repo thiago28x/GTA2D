@@ -10,7 +10,7 @@ export const HONEY_REFILL_MS = 60_000;
 export const MAX_NATURAL_HIVES = 6;
 const MIN_TREE_GAP = 30;
 const REFILL_RETRY_MS = 3000;
-const leafyTypes = new Set(["leafy", "poinciana"]);
+const hiveHosts = new Set(["leafy", "poinciana", "bay-cypress", "rust-oak", "rust-tamarack"]);
 
 function hashId(id) {
   let hash = 2166136261;
@@ -23,7 +23,7 @@ export function honeyFindSources(map, colliders = []) {
   const objects = (map.objects ?? []).filter(o => o.source === "added" && !o.deleted && typeof o.id === "string" &&
     Array.isArray(o.pos) && o.pos.length >= 3 && o.pos.slice(0,3).every(Number.isFinite));
   const fruitAssignments=resolveFruitAssignments(map.objects);
-  const trees = objects.filter(o => leafyTypes.has(o.assetType) && !fruitAssignments.has(o.id))
+  const trees = objects.filter(o => hiveHosts.has(o.assetType) && !fruitAssignments.has(o.id))
     .sort((a,b) => hashId(a.id) - hashId(b.id) || a.id.localeCompare(b.id));
   const boxes = objects.filter(o => o.assetType === BEEHIVE_PROP.type);
   if (!trees.length && !boxes.length) return [];
@@ -47,7 +47,9 @@ export function honeyFindSources(map, colliders = []) {
       const x = tx + dx * .59 * scale, z = tz + dz * .59 * scale;
       const approach = .59 * scale + 1.3;
       if (!isSafe(x,z) || !clear(tx+dx*approach,tz+dz*approach)) continue;
-      const y = landHeight(tx,tz,map) + dy + 1.02 * scale;
+      // The hive stem reaches about .8 m above its base.
+      const height = tree.assetType === "bay-cypress" ? 2.1 : tree.assetType === "rust-tamarack" ? 1.19 : 1.02;
+      const y = landHeight(tx,tz,map) + dy + height * scale;
       sources.push({ x,y,z,heading,scale,sourceKind:"treeHive" });
       break;
     }
