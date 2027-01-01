@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex added a shared fruit landing sound. Two impact and pickup tests passed. Owner mix review pending.
 - [x] Codex made hibiscus blooms harvestable. Three tests passed for drops, pickup and refill. Owner visual review pending.
 - [x] Codex fixed wild hive melee drops and support. Three checks passed including geometry for 30 hosts across ten authored maps. Pelican Strip still rejects mansion_spanish. Owner visual review pending.
 - [x] Codex added 4 m pickup of up to ten matching fruit. Three pickup tests passed including overlapping claims and partial capacity.

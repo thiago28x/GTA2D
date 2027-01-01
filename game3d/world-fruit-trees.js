@@ -5,7 +5,7 @@ import { createFruitTreeEffects } from "./fruit-tree-effects.js";
 
 // Bind stable map IDs to rendered foliage once. Only these exact roots are
 // kept out of static foliage batches, so the visual can shake their matrices.
-export function createWorldFruitTrees(scene, world, map, ground, medians = []) {
+export function createWorldFruitTrees(scene, world, map, ground, medians = [], onImpact) {
   const state = createFruitTrees(map);
   const roots = new Set();
   const trees = [];
@@ -38,7 +38,7 @@ export function createWorldFruitTrees(scene, world, map, ground, medians = []) {
     roots.add(obj);
     trees.push({ id, fruit: target.fruit, root: obj });
   }
-  const effects = createFruitTreeEffects(scene, trees, { ground });
+  const effects = createFruitTreeEffects(scene, trees, { ground, onImpact });
   function* nearby(origin, includeHidden = false) {
     for (let dx=-8;dx<=8;dx+=8) for (let dz=-8;dz<=8;dz+=8) {
       const cell = cells.get(key(origin.x+dx,origin.z+dz));

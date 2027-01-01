@@ -130,14 +130,19 @@ test("tree release shakes a frozen root and settles at the authorized pickup on 
   root.matrixAutoUpdate = root.matrixWorldAutoUpdate = false;
   let now = 0;
   const fruit = "freshCoconut";
-  const fx = createFruitTreeEffects(scene,[{id:"tree",fruit,root}],{now:()=>now,random:()=>.25});
+  let impacts = 0;
+  const fx = createFruitTreeEffects(scene,[{id:"tree",fruit,root}],{
+    now:()=>now, random:()=>.25, onImpact:()=>impacts++,
+  });
   const drop = {id:"drop",itemId:fruit,x:1,z:2,readyInMs:FRUIT_READY_MS,ttlMs:22000};
   fx.trigger({treeId:"tree",fruit,count:1,remaining:TREE_CROP_SIZE-1,drops:[drop]});
   const mesh = scene.children[0].children.find(m=>m.isMesh && !m.isInstancedMesh && m.castShadow);
   const height = mesh.position.y;
+  expect(impacts).toBe(0);
   now = FRUIT_READY_MS * .62;
   fx.update(.04);
   expect(root.rotation.z).not.toBe(0);
+  expect(impacts).toBe(1);
   const low = mesh.position.y;
   expect(low).toBeLessThan(height);
   now = FRUIT_READY_MS * .81;
@@ -148,6 +153,9 @@ test("tree release shakes a frozen root and settles at the authorized pickup on 
   fx.update(.04);
   expect(fx.nearestPickup(drop)?.id).toBe(drop.id);
   expect([mesh.position.x,mesh.position.z]).toEqual([drop.x,drop.z]);
+  fx.sync([], [drop]);
+  fx.update(.04);
+  expect(impacts).toBe(1);
   fx.update(.04,false);
   expect(root.rotation.z).toBe(0);
   expect(root.matrixWorldAutoUpdate).toBe(false);

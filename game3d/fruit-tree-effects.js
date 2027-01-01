@@ -75,6 +75,7 @@ export function createFruitTreeEffects(scene, trees, {
   now = () => performance.now(),
   random = Math.random,
   dropLifetime = DROP_LIFETIME,
+  onImpact,
 } = {}) {
   const group = new THREE.Group();
   group.name = "Fruit tree effects";
@@ -436,7 +437,7 @@ export function createFruitTreeEffects(scene, trees, {
   }
 
   // End exactly on the room pickup point by the end of its ready delay.
-  function animateRelease(drop, at) {
+  function animateRelease(drop, at, player) {
     const { mesh, velocity } = drop;
     const t = THREE.MathUtils.clamp(1 - (drop.readyAt - at) / FRUIT_READY_MS, 0, 1);
     const down = Math.min(1, t / .62);
@@ -452,6 +453,7 @@ export function createFruitTreeEffects(scene, trees, {
     const spin = drop.itemId === "hibiscusFlower" ? Math.sin(t*Math.PI) : t;
     mesh.rotation.set(spin * velocity.x * 3, 0, spin * velocity.z * 3);
     if (down === 1 && !drop.bounces) {
+      onImpact?.(mesh.position, player);
       drop.bounces++;
       drop.squash = IMPACT_DURATION;
     }
@@ -473,7 +475,7 @@ export function createFruitTreeEffects(scene, trees, {
         continue;
       }
       if (!drop.landed && drop.id) {
-        animateRelease(drop, at);
+        animateRelease(drop, at, player);
       } else if (!drop.landed) {
         velocity.y -= 9 * dt;
         mesh.position.addScaledVector(velocity, dt);
@@ -483,6 +485,7 @@ export function createFruitTreeEffects(scene, trees, {
         if (mesh.position.y <= floor) {
           mesh.position.y = floor;
           drop.squash = IMPACT_DURATION;
+          if (!drop.bounces) onImpact?.(mesh.position, player);
           drop.bounces++;
           velocity.y = Math.abs(velocity.y) * 0.38;
           velocity.x *= 0.57;

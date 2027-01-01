@@ -617,7 +617,7 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
 });
 const medianEntries = island.medianTrees.map(obj => ({obj}));
 const fruitTreeEffects = createWorldFruitTrees(outdoorEffects, world, regionMap,
-  (x, z) => surfaceHeight(x, z, regionMap), medianEntries);
+  (x, z) => surfaceHeight(x, z, regionMap), medianEntries, playFruitImpact);
 const beachCollectibles = createBeachCollectiblesView(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap), fruitTreeEffects.bindHive);
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isHarvestRoot(entry.obj))
@@ -4921,16 +4921,31 @@ installUiClickSounds(sfxUiClick, {
       el.classList?.contains("weapon-wheel-slot")) && !el.disabled),
 });
 
-const splashSamples = new Map();
-async function playWaterSplash(size, volume = 1) {
+let lastFruitImpact = -Infinity;
+function playFruitImpact(point, listener) {
+  if (!listener) return;
+  const distance = Math.hypot(point.x-listener.x, point.z-listener.z);
+  const now = performance.now();
+  // A handful landing together should sound like one soft impact.
+  if (distance >= 14 || now-lastFruitImpact < 65) return;
+  lastFruitImpact = now;
+  playSample("fruit-land", .65 * (1-distance/14) ** 2);
+}
+
+function playWaterSplash(size, volume = 1) {
+  return playSample(size + "-water-splash", volume);
+}
+
+const sfxSamples = new Map();
+async function playSample(name, volume) {
   if (volume <= 0 || sfxVolume <= 0 || isTabInactive()) return;
   const ctx = ensureAudio();
   if (!ctx) return;
-  let sample = splashSamples.get(size);
+  let sample = sfxSamples.get(name);
   if (!sample) {
-    const url = new URL("../assets/music/sfx/" + size + "-water-splash.wav", import.meta.url);
+    const url = new URL("../assets/music/sfx/" + name + ".wav", import.meta.url);
     sample = fetch(url).then(response => response.arrayBuffer()).then(bytes => ctx.decodeAudioData(bytes));
-    splashSamples.set(size, sample);
+    sfxSamples.set(name, sample);
   }
   try {
     const buffer = await sample;
@@ -4942,7 +4957,7 @@ async function playWaterSplash(size, volume = 1) {
     source.connect(gain).connect(sfxMaster);
     source.start();
   } catch {
-    splashSamples.delete(size);
+    sfxSamples.delete(name);
   }
 }
 
