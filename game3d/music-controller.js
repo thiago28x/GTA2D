@@ -95,6 +95,26 @@ const MUSIC_TRACKS = {
       title: "Neon Coastline Cruise",
       src: new URL("../assets/music/day/day-Neon Coastline Cruise.m4a", import.meta.url).href,
     },
+    {
+      id: "day-coral-aero",
+      title: "Coral Aero",
+      src: new URL("../assets/music/day/coral-aero.mp3", import.meta.url).href,
+    },
+    {
+      id: "day-psx-beach-circuit",
+      title: "PSX Beach Circuit",
+      src: new URL("../assets/music/day/psx-beach-circuit.mp3", import.meta.url).href,
+    },
+    {
+      id: "day-jungle-coast-liquid",
+      title: "Jungle Coast Liquid",
+      src: new URL("../assets/music/day/jungle-coast-liquid.mp3", import.meta.url).href,
+    },
+    {
+      id: "day-pastel-marina-funk",
+      title: "Pastel Marina Funk",
+      src: new URL("../assets/music/day/pastel-marina-funk.mp3", import.meta.url).href,
+    },
   ],
   night: [
     {
@@ -126,6 +146,26 @@ const MUSIC_TRACKS = {
       id: "night-blade-driver",
       title: "Blade Driver",
       src: new URL("../assets/music/night/night-blade-driver.m4a", import.meta.url).href,
+    },
+    {
+      id: "night-midnight-juno-rain",
+      title: "Midnight Juno Rain",
+      src: new URL("../assets/music/night/midnight-juno-rain.mp3", import.meta.url).href,
+    },
+    {
+      id: "night-aquarium-after-dark",
+      title: "Aquarium After Dark",
+      src: new URL("../assets/music/night/aquarium-after-dark.mp3", import.meta.url).href,
+    },
+    {
+      id: "night-psx-neon-jungle",
+      title: "PSX Neon Jungle",
+      src: new URL("../assets/music/night/psx-neon-jungle.mp3", import.meta.url).href,
+    },
+    {
+      id: "night-magenta-boardwalk",
+      title: "Magenta Boardwalk",
+      src: new URL("../assets/music/night/magenta-boardwalk.mp3", import.meta.url).href,
     },
   ],
 };
