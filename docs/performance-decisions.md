@@ -399,3 +399,6 @@ Eight editor assets each build one cached vertex-colored geometry on demand (308
 
 ## Regional harvests
 Species share the existing crop assignment, instanced drop effects and bounded hive selection. Local branch anchors are computed at mesh creation. No new update loop, textures or lights. The current Vice Key map retains 43 harvestable trees. Mangrove Bay adds 15 and Rust Harbor adds 12 trees excluded from static batching so they can shake. These are assignment counts only. Hardware timing and in-game appearance are unmeasured.
+
+## Mangrove Bay Lowbank gallery
+Five Map 2 cottages use a static loft and gallery plan. Isolated mesh builds yielded 58 children each versus 56–61 on the remaining cottages, before batching. Reuses timber and paints, with no new lights or frame updates. Map 1 unchanged. Hardware timing, memory and street appearance unmeasured.

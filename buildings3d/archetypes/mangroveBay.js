@@ -29,6 +29,11 @@ export function buildMangroveAsset(spec,seed=1){
   };
   const b=(x,y,z,a,yw,zw,col)=>add(box,col,x,y,z,a,yw,zw);
   const cy=(x,y,z,a,b,col)=>add(cylinder,col,x,y,z,a,b,a);
+  // Even Lowbank seeds use the gallery plan, retaining the same property and lot.
+  if(spec===bay.stilt && seed%2===0){
+    lowbankGallery(g,b,spec,plank);
+    return g;
+  }
   if(["fishshop","bayhome","netshed"].includes(kind)){
     const home=kind==="bayhome",shed=kind==="netshed",floor=spec.compactHome ? .49 : home ? .72 : .30;
     // Wall top meets the roof eave underside exactly for every footprint:
@@ -191,6 +196,67 @@ export function buildMangroveAsset(spec,seed=1){
     add(flat,plank,0,.031,0,1,1,1,true,false);
   }
   return g;
+}
+
+// A tall net loft beside a lower, recessed living wing. The long roof
+// shelters the gallery all the way to the original stair landing.
+function lowbankGallery(group,b,{w,d},plank){
+  const front=d/2, floor=.72, split=-.85, inset=1.25;
+  const left=w/2+split, right=w-left, loftX=-right/2, hallX=left/2;
+  for(const x of [-w/2+.24,split,w/2-.24]){
+    for(const z of [-front+.24,front-.24]) b(x,floor/2,z,.26,floor,.26,neutral);
+  }
+  b(0,floor,0,w+.16,.22,d+.16,trim);
+  b(loftX,2.36,0,left,3.28,d,plank);
+  b(hallX,2.06,-inset/2,right,2.68,d-inset,plank);
+
+  // The two ridges run at right angles. Stop the lower one at the loft wall.
+  function roof(x,z,length,span,eave,rise,across,finish){
+    const attic=createGableEndWalls(length,span,rise,plank);
+    attic.position.set(x,eave,z);
+    if(!across) attic.rotation.y=Math.PI/2;
+    group.add(attic);
+    const pitch=Math.atan2(rise,span/2), run=span/2+.22;
+    const slope=run/Math.cos(pitch), y=eave+rise+.08-run*Math.tan(pitch)/2;
+    for(const side of [-1,1]){
+      const offset=side*run/2;
+      if(across){
+        b(x,y,z+offset,length+.3,.16,slope+.04,finish).rotation.x=side*pitch;
+        b(x,eave-.04,z+side*run,length+.32,.18,.1,trim);
+      }else{
+        b(x+offset,y,z,slope+.04,.16,length+.42,finish).rotation.z=-side*pitch;
+        b(x+offset,y,front+.21,slope+.06,.19,.1,trim).rotation.z=-side*pitch;
+      }
+    }
+    b(x,eave+rise+.16,z,across?length+.34:.16,.12,across?.16:length+.45,navy);
+  }
+  roof(loftX,0,d,left,4,1.14,false,roofMat);
+  roof(hallX,.55,right,d+1.1,3.4,.57,true,tin);
+  for(let i=0;i<3;i++) b(loftX,4.28+i*.13,front+.04,1.02-i*.2,.07,.09,dark);
+
+  function sash(x,z,width){
+    b(x,2.11,z+.05,width,1.22,.12,trim);
+    b(x,2.11,z+.12,width-.18,1.04,.06,navy);
+    b(x,2.11,z+.16,.07,1.06,.04,trim);
+    b(x,1.48,z+.13,width+.18,.1,.3,trim);
+  }
+  sash(loftX,front,2.18);
+  for(const side of [-1,1]) b(loftX+side*1.31,2.11,front+.07,.38,1.21,.11,navy);
+  const door=w*.2, wall=front-inset;
+  sash(.15,wall,1.32);
+  sash(3.29,wall,1.32);
+  b(door,1.89,wall+.06,1.2,2.18,.14,trim);
+  b(door,1.85,wall+.15,1,2.08,.08,dark);
+  b(door,2.26,wall+.2,.71,.83,.05,navy);
+  b(hallX,floor,front+.61,right,.22,1.22,plank);
+  for(const x of [split+.1,door-.98,door+.98,w/2-.1]){
+    b(x,1.7,front+1.04,.15,3.4,.15,neutral);
+  }
+  for(const [a,c] of [[split+.1,door-.98],[door+.98,w/2-.1]]){
+    for(const y of [1.05,1.64,3.25]) b((a+c)/2,y,front+1.04,c-a,.1,.13,trim);
+    b((a+c)/2,1.34,front+1.04,Math.hypot(c-a,.59),.09,.09,neutral).rotation.z=Math.atan2(.59,c-a);
+  }
+  for(let i=0;i<4;i++) b(door,.1+i*.2,front+1.84-i*.21,1.78,.2,.32,neutral);
 }
 
 // Rotate a solid gable to face the water. Continuous tin slopes share the
