@@ -402,3 +402,8 @@ Species share the existing crop assignment, instanced drop effects and bounded h
 
 ## Mangrove Bay Lowbank gallery
 Five Map 2 cottages use a static loft and gallery plan. Isolated mesh builds yielded 58 children each versus 56–61 on the remaining cottages, before batching. Reuses timber and paints, with no new lights or frame updates. Map 1 unchanged. Hardware timing, memory and street appearance unmeasured.
+
+## Mangrove Bay and Rust Harbor mesh variations
+Repaired mangrove fruit anchors and varied canopies using shared parts. Map 2 replaces 19 scrub clumps with cached hibiscus and palmetto meshes. Rush blooms use the existing water batch. New cottage, veranda and workshop geometry uses the existing timber and roof finishes. Harbor balconies, tanks, container details and mast heads use static finish batches. No new lights or per-frame work.
+
+Built 1,003 placements through the editor factory with stub canvas textures and checked finite bounds. Mangroves had 19 mesh parts, oaks 14 and scrub 7–10. Slabs and point blocks had nine meshes each, masts four, tanks three and containers two or three before city batching. These are mesh counts, not GPU measurements. Additional triangles and larger silhouettes may increase cost. No Map 1 map edits. Street appearance, hardware timing, memory and load impact remain unmeasured.

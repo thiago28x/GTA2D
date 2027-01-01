@@ -308,6 +308,25 @@ export function createMarshSawgrass(seed = 1) {
   return plant;
 }
 
+// Crown centres in local space. The first five carry the main scaffold limbs.
+const oakForms = [
+  // Low spreading table
+  { trunk:2.08, depth:.76, crown:[
+    [-1.55,2.91,.1],[1.54,2.99,.22],[.13,3.07,-1.24],[-.16,2.88,1.28],[0,3.64,0],
+    [-1.04,3.35,-.82],[1.13,3.42,-.72],[.96,3.38,.88],
+  ] },
+  // Tall vaulted dome
+  { trunk:2.62, depth:1.19, crown:[
+    [-.99,3.49,.26],[1,3.52,-.24],[-.32,3.68,-1],[.34,3.73,1],[0,4.94,0],
+    [-.69,4.48,-.35],[.72,4.51,.36],[.16,4.4,-.71],
+  ] },
+  // Two uneven leaders with a saddle between them
+  { trunk:2.21, depth:1, crown:[
+    [-1.32,3.5,-.24],[1.27,3.13,.28],[-.84,3.38,.84],[1.05,3.48,-.76],[-1.19,4.56,.13],
+    [1.51,4.01,.1],[-.61,3.86,-.9],[.64,3.39,1.08],
+  ] },
+];
+
 let harborPlants;
 export function createHarborPlant(type, seed) {
   if(!harborPlants){
@@ -341,6 +360,23 @@ export function createHarborPlant(type, seed) {
       stem.rotation.z=(rand()-.5)*.32;
       if(i%2===0)piece(s.bushGeo,pick(h.weed),x+.035,height,z,.13,.33,.13,false);
     }
+  } else if(type==="scrub" && seed%5===3){
+    // Dry forks rising out of low ochre ground cover.
+    for(let i=0;i<4;i++){
+      const angle=i*2.4+rand()*.32, x=Math.cos(angle), z=Math.sin(angle);
+      const height=.55+rand()*.45;
+      const branch=piece(h.limb,pick(h.wood),x*.28,height/2,z*.28,.39,Math.hypot(.56,height),.39,false);
+      branch.rotation.set(0,-angle,-Math.atan2(.56,height),"YXZ");
+      piece(s.bushGeo,pick(h.weed),x*.55,height,z*.55,.83,.41,.61,false);
+      if(i%2===0)piece(s.bushGeo,pick(h.hedge),x*.24,.22,z*.24,1.51,.74,1.26,false);
+    }
+  } else if(type==="scrub" && seed%5===4){
+    // Uneven, windblown thickets with an upswept edge.
+    for(let i=0;i<7;i++){
+      const a=i*2.4, r=.22+rand()*.43, x=Math.cos(a)*r;
+      const height=1.16+.72*x+rand()*.6;
+      piece(s.bushGeo,pick(h.hedge),x,height*.31,Math.sin(a)*r,1.1,height,.86,false).rotation.z=-.32;
+    }
   } else if(type==="scrub"){
     for(let i=0;i<6;i++){
       const a=i*2.4,r=.18+rand()*.45;
@@ -349,7 +385,7 @@ export function createHarborPlant(type, seed) {
     for(let i=0;i<4;i++)piece(s.bladeGeo,pick(h.weed),(rand()-.5)*1.6,.17,(rand()-.5)*1.48,.54,.70+rand(),.55,false);
   }else if(type==="tuft"){
     for(let i=0;i<7;i++)piece(s.bladeGeo,pick(h.weed),(rand()-.5)*.83,.118,(rand()-.5)*.72,.51,.60+rand()*.8,.52,false).rotation.z=(rand()-.5)*.65;
-  } else{
+  } else if(type==="poplar" || type==="classicOak"){
     const poplar=type==="poplar", trunk=poplar?3.5:2.28, color=seed%7===0?h.yellow:h.oak;
     piece(s.trunkGeo,pick(poplar?h.birch:h.wood),0,trunk*.49,0,poplar?.56:.87,trunk/2,poplar?.56:.87);
     const crown=poplar?4.25:3.06;
@@ -366,6 +402,21 @@ export function createHarborPlant(type, seed) {
       }
       piece(i<4?s.canopyMidGeo:s.canopySmallGeo,pick(color),cx,cy,cz,
         poplar?.61+rand()*.31:.93+rand()*.49,poplar?1.03+rand()*.44:.70+rand()*.35,poplar?.65+rand()*.29:.87+rand()*.63);
+    }
+  } else{
+    const {trunk,depth,crown}=oakForms[state%oakForms.length], color=seed%7===0?h.yellow:h.oak;
+    piece(s.trunkGeo,pick(h.wood),0,trunk*.49,0,1.14,trunk/2,1.14);
+    const up=new THREE.Vector3(0,1,0), link=new THREE.Vector3();
+    for(let i=0;i<crown.length;i++){
+      const [x,y,z]=crown[i], cx=x+rand()*.24-.12, cy=y+rand()*.22, cz=z+rand()*.24-.12;
+      if(i<5){
+        const base=trunk*(.69+i*.065);
+        link.set(cx,cy-.27-base,cz);
+        const beam=piece(h.limb,pick(h.wood),cx/2,base+link.y/2,cz/2,1.12,link.length(),1.12);
+        beam.quaternion.setFromUnitVectors(up,link.normalize());
+      }
+      piece(i<4?s.canopyMidGeo:s.canopySmallGeo,pick(color),cx,cy,cz,
+        1.08+rand()*.31,depth*(.88+rand()*.23),1.04+rand()*.35);
     }
   }
   return group;
@@ -385,20 +436,27 @@ export function createMangroveTree(seed=1) {
     o.quaternion.setFromUnitVectors(up,delta.normalize());
     o.castShadow=true;g.add(o);
   }
-  group.userData.fruitPoints=[];
-  const bough=[.13,1.56+r()*.32,-.14];
+  g.userData.fruitPoints=[];
+  const form=q%3, spreading=form===0, swept=form===2;
+  const bough=[swept?.49:.13,(spreading?1.33:swept?1.62:1.94)+r()*.25,-.14];
   for(let i=0;i<6;i++){
-    const a=i*2.39996+r()*.36,radius=.42+r()*.45;
-    limb([Math.cos(a)*radius,.018,Math.sin(a)*radius],[bough[0]*.45,.94+ r()*.39,bough[2]*.52],1.07);
+    const a=i*2.39996+r()*.36,radius=(spreading?.67:.42)+r()*.45;
+    const t=.42+r()*.33;
+    limb([Math.cos(a)*radius,.018,Math.sin(a)*radius],
+      [-.13+(bough[0]+.13)*t,.42+(bough[1]-.42)*t,.07+(bough[2]-.07)*t],1.07);
   }
   limb([-.13,.42,.07],bough,1.85);
   for(let i=0;i<6;i++){
-    const a=i*2.39996,radius=.47+r()*.81,tx=Math.cos(a)*radius,tz=Math.sin(a)*radius;
-    const ty=2.11+(i%3)*.33+r()*.36;
-    group.userData.fruitPoints.push([tx,ty-(i%2 ? .5 : .68),tz]);
+    const a=i*2.39996, radius=(.47+r()*.72)*(spreading?1.24:swept?1:.72);
+    const tx=bough[0]+Math.cos(a)*radius+(swept?.39:0), tz=Math.sin(a)*radius;
+    const rise=spreading?.16*(i%3):swept?.71-.42*tx:.24*i;
+    const ty=bough[1]+.57+rise+r()*.24;
     limb(bough,[tx,ty-.29,tz],.98);
     const leaves=new THREE.Mesh(i%2?s.canopySmallGeo:s.canopyMidGeo,shades[i%4]);
     leaves.position.set(tx,ty,tz);leaves.scale.set(.94+r()*.47,.61+r()*.29,.90+r()*.38);
+    if(spreading) leaves.scale.setY(leaves.scale.y*.77);
+    else if(!swept) leaves.scale.setY(leaves.scale.y*1.28);
+    g.userData.fruitPoints.push([tx,ty-(i%2?.71:.99)*leaves.scale.y,tz]);
     leaves.rotation.y=a;leaves.castShadow=true;leaves.receiveShadow=true;g.add(leaves);
   }
   return g;

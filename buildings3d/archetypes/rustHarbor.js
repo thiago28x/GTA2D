@@ -29,6 +29,7 @@ const exteriorDetails = new Map([
 
 const STEEL = "#414c4c", DARK = "#292f32", CONCRETE = "#88877c";
 const GLASS = "#324f54", AMBER = "#e9b969", LINE = "#c4a86a", WHITE = "#e5d8bb";
+let tankCap;
 const UNIT_BOX = new THREE.BoxGeometry();
 const UNIT_CYLINDER = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -874,15 +875,30 @@ export function buildHarborAsset(spec, seed = 1) {
   } else if (kind==="panel" || kind==="prison") {
     const prison=kind==="prison";
     const concrete=prison?"#79766d":"#8e8d7e";
-    box(0,h/2,0,w,h,d,color);
+    // Set the living rooms back behind continuous balcony decks. The
+    // stair towers stay on the original entry line on both street faces.
+    const gallery=!prison && seed%2===0;
+    const setback=gallery ? .78 : 0;
+    box(0,h/2,0,w,h,d-2*setback,color);
     box(0,.32,0,w+.3,.64,d+.3,CONCRETE);
     box(0,h+.12,0,w+.38,.34,d+.38,STEEL);
     const floors=Math.floor(h/2.9), bays=Math.round(w/(prison?3.3:3.0));
     for(const face of [-1,1]){
       for(let a=0;a<bays;a++) {
         const x=w*((a+.5)/bays-.5), stair=!prison && a%5===2;
+        if(gallery){
+          const pitch=w/bays;
+          if(stair){
+            box(x,h/2,face*(d/2-setback/2),pitch,h,setback,color);
+            box(x,h+1.12,face*(d/2-1.12),pitch,2.24,2.24,concrete);
+            box(x,h+2.28,face*(d/2-1.12),pitch+.32,.18,2.58,STEEL);
+            box(x,h+1.48,face*(d/2+.04),pitch*.69,.53,.1,DARK);
+          }else{
+            box(x-pitch/2,h/2,face*(d/2-.03),.14,h,1.54,concrete);
+          }
+        }
         for(let b=0;b<floors;b++) {
-          const y=1.63+b*2.84, z=face*(d/2+.12);
+          const y=1.63+b*2.84, z=face*(d/2+.12-(stair?0:setback));
           if(stair && b===0) {
             box(x,1.2,z,1.55,2.4,.28,DARK);
             box(x,2.56,z+face*.35,2.4,.22,1.0,concrete);
@@ -891,13 +907,25 @@ export function buildHarborAsset(spec, seed = 1) {
             box(x,y,z,width+.22,height+.18,.29,concrete);
             box(x,y,z+face*.17,width,height,.08,rng()<.17&&!prison?AMBER:GLASS);
             for(const bar of prison?[-.30,0,.30]:[.29]) box(x+bar,y,z+face*.23,.075,height,.07,STEEL);
-            if(!prison && !stair && (a+b+seed)%3!==0) {
+            if(gallery && !stair){
+              const pitch=w/bays, yDeck=y-.81;
+              box(x,yDeck,face*(d/2+.04),pitch,.18,1.66,concrete);
+              const paint=(b<2 || b>=floors-2)?"#627775":"#8e6753";
+              box(x,yDeck+.42,face*(d/2+.77),pitch-.12,.68,.12,paint);
+              box(x,yDeck+.8,face*(d/2+.77),pitch,.09,.16,STEEL);
+            }else if(!prison && !stair && (a+b+seed)%3!==0) {
               box(x,y-.81,z+face*.46,2.16,.17,.93,concrete);
               box(x,y-.52,z+face*.90,2.11,.55,.10,a%6<3?"#627775":"#8e6753");
             }
           }
         }
-        box(x-w/(2*bays),h*.5,face*(d/2+.03),.13,h,.10,concrete);
+        if(!gallery)box(x-w/(2*bays),h*.5,face*(d/2+.03),.13,h,.10,concrete);
+      }
+    }
+    if(gallery){
+      for(const side of [-1,1]){
+        box(side*(w/2-.08),h/2,0,.18,h,d,concrete);
+        box(0,h+.44,side*(d/2+.36),w+.36,.34,1.09,STEEL);
       }
     }
     for(const x of [-w*.27,0,w*.30]) box(x,h+.43,-.85,1.45,.65,2.16,concrete);
@@ -1038,11 +1066,29 @@ export function buildHarborAsset(spec, seed = 1) {
       for(const z of [-1.5,0,1.5])cyl(x,2.95,z,.45,.62,CONCRETE);
     }
   } else if(kind==="tank"){
+    const style=Math.abs(seed)%5, dome=style===2;
     cyl(0,.32,0,w, .64, CONCRETE);
-    cyl(0,h*.51,0,w*.85,h*.93,color);
+    cyl(0,h*.51-(dome ? .15 : 0),0,w*.85,h*.93-(dome ? .30 : 0),color);
     cyl(0,h*.95,0,w*.88,.32,STEEL);
     for(const y of [2,5,8,11]) cyl(0,y,0,w*.867,.23,STEEL);
-    cyl(0,h,0,w*.69,.65,STEEL);
+    if(dome){
+      tankCap ??= new THREE.SphereGeometry(.5,16,5,0,Math.PI*2,0,Math.PI/2);
+      part(tankCap,0,h*.95,0,w*.866,1.65,w*.866,color);
+      cyl(0,h+.21,0,.88,.23,STEEL);
+      for(const x of [-.08,.49]){
+        beam([x,h-.05,d*.45],[x,h,d*.36],.08,STEEL);
+        for(const y of [1,4,7,10])box(x,y,d*.43,.08,.09,d*.04,STEEL);
+      }
+    }else cyl(0,h,0,w*.69,.65,STEEL);
+    if(style===3){
+      // Twin risers with flange collars and returns over the roof.
+      for(const x of [-1.95,-1.31]){
+        cyl(x,h*.52,5.14,.31,h*.94,STEEL);
+        for(const y of [1.4,6,10.7])cyl(x,y,5.14,.47,.13,color);
+        beam([x,h*.98,5.14],[x,h*.98,3.54],.31,STEEL);
+      }
+      for(const y of [2,5,8,11])box(-1.63,y,4.98,1.15,.14,.58,STEEL);
+    }
     for(let y=.6;y<h;y+=.5) box(.21,y,d*.45,.52,.055,.08,STEEL);
     for(const x of [-.08,.49]) box(x,h/2,d*.45,.08,h,.09,STEEL);
   } else if(kind==="stack"){
@@ -1093,13 +1139,20 @@ export function buildHarborAsset(spec, seed = 1) {
     box(0,.96,w*.453,.64,.51,.11,DARK);
     box(.16,.96,w*.47,.18,.055,.055,WHITE);
   } else if(kind==="container") {
+    const cargo=Math.floor(Math.abs(seed)/3)%3;
     function freightBox(base,width,depth,height,paint,isTop){
+      const reefer=cargo===1&&!isTop, worn=cargo===0&&!isTop;
+      if(reefer)paint="#ced3c3";
       const hw=width/2, hd=depth/2, rail=.153;
       const shade=(factor)=>"#"+new THREE.Color(paint).multiplyScalar(factor).getHexString();
       const frame=shade(.69), bevel=shade(.83), seam=shade(.50), shell=shade(.92);
       const low=base+rail, high=base+height-rail;
       const roof=base+height-.047;
-      box(0,base+height*.5,0,width-.25,height-.135,depth-.25,shell);
+      // Fold a door back against the rusty single units. A shallow dark
+      // cargo bay keeps the visual opening within the solid lot boundary.
+      const open=worn && seed%3===0;
+      const recess=open ? .72 : 0;
+      box(recess/2,base+height*.5,0,width-.25-recess,height-.135,depth-.25,shell);
       // True trapezoidal folds use a strip of quads, not full boxes for every rib.
       const corrugation=(count,reach,wall,side,alongX)=>{
         const point=(u,y,r)=>alongX?[u,y,side*r]:[-side*r,y,u];
@@ -1114,7 +1167,13 @@ export function buildHarborAsset(spec, seed = 1) {
         for(let i=0;i<count;i++){
           const start=-reach+i*step;
           const xs=[start,start+step*.22,start+step*.67,start+step*.83,start+step];
-          const zs=[wall-.09,wall-.017,wall-.017,wall-.09,wall-.09];
+          const dent=worn&&alongX&&(i===6||i===7||i===18);
+          const zs=[wall-.09,wall-(dent ? .08 : .017),wall-.017,wall-.09,wall-.09];
+          if(worn&&alongX&&i%5===0){
+            const length=.26+rng()*.68;
+            box(xs[1]+.056,high-length/2,side*(wall-.016),.107,length,.009,"#854731");
+            box(xs[1]+.09,high-.082,side*(wall-.01),.18,.164,.008,"#ad6943");
+          }
           for(let j=0;j<4;j++){
             quad(point(xs[j],low,zs[j]),point(xs[j+1],low,zs[j+1]),
               point(xs[j+1],high,zs[j+1]),point(xs[j],high,zs[j]),j===1?paint:j===3?shell:bevel);
@@ -1124,7 +1183,16 @@ export function buildHarborAsset(spec, seed = 1) {
       const folds=Math.max(1,Math.round((width-.28)/.47));
       for(const side of [-1,1])corrugation(folds,hw-.14,hd,side,true);
       // Doors face local -X; the opposite end is a ribbed bulkhead.
-      corrugation(6,hd-.14,hw,-1,false);
+      if(reefer){
+        box(hw-.098,base+height/2,0,.082,high-low,depth-.29,STEEL);
+        box(hw-.042,high-.48,0,.031,.85,depth-.48,DARK);
+        for(let i=0;i<6;i++)box(hw-.016,high-.14-i*.13,0,.03,.054,depth-.53,galvanizedPaint);
+        for(const side of [-1,1]){
+          box(hw-.042,low+.60,side*.65,.031,1.08,1.21,paint);
+          box(hw-.016,low+.79,side*.65,.03,.12,.36,DARK);
+          box(hw*.76,high-.21,side*hd,1.32,.29,.022,"#36748b");
+        }
+      }else corrugation(6,hd-.14,hw,-1,false);
       for(const z of [-hd+.068,hd-.068])for(const y of [base+rail*.5,base+height-rail*.5]){
         box(0,y,z,width,rail,.136,frame);
       }
@@ -1137,8 +1205,16 @@ export function buildHarborAsset(spec, seed = 1) {
       }
       for(let i=1;i<=10;i++)box(-hw+width*i/11,roof,0,.074,.042,depth-.29,bevel);
       const end=-hw;
-      box(end+.052,base+height*.5,0,.099,height-rail*2,depth-.29,seam);
+      box(end+.052+recess,base+height*.5,0,.099,height-rail*2,depth-.29,open?DARK:seam);
+      if(open){
+        box(end+.41,low,0,.85,.08,depth-.28,frame);
+        box(end+.41,high,0,.85,.08,depth-.28,frame);
+        box(end+.79,base+height*.5,-hd-.056,hd-.18,height-rail*2,.08,paint);
+        for(const x of [.34,1.21])box(end+x,base+height*.5,-hd-.12,.06,height-.39,.06,STEEL);
+        box(end+.47,low+.27,-.48,.54,.54,.73,"#947251");
+      }
       for(const side of [-1,1]){
+        if(open && side<0)continue;
         const z=(hd-.15)*.5*side;
         box(end+.034,base+height*.5,z,.081,height-rail*2-.058,hd-.18,paint);
         for(const y of [low+.25,high-.25])box(end+.002,y,z,.052,.102,hd-.245,frame);
@@ -1236,9 +1312,32 @@ export function buildHarborAsset(spec, seed = 1) {
     }
   } else if(kind==="mast" || kind==="beacon"){
     cyl(0,.19,0,w,.38,CONCRETE);
-    cyl(0,h*.49,0,kind==="beacon"?w*.54:.26,h*.96,color);
-    box(0,h-.42,0,kind==="beacon"?2.0:3,.19,.45,STEEL);
-    for (const x of [-.92,0,.92]) box(x,h-.56,.28,.47,.26,.45,kind==="beacon"?"#f6a087":AMBER);
+    const head=kind==="beacon"?1:Math.abs(seed)%3;
+    if(head===2){
+      for(const side of [-1,1]){
+        box(side*.32,h*.48,0,.12,h*.94,.18,color);
+        for(let j=0;j<5;j++){
+          const y=.32+j*2.17;
+          beam([side*.32,y,0],[-side*.32,y+2.17,0],.07,STEEL);
+        }
+      }
+    }else cyl(0,h*.49,0,kind==="beacon"?w*.54:.26,h*.96,color);
+    if(head===1){
+      box(0,h-.42,0,kind==="beacon"?2.0:3,.19,.45,STEEL);
+      for (const x of [-.92,0,.92]) box(x,h-.56,.28,.47,.26,.45,kind==="beacon"?"#f6a087":AMBER);
+    }else if(head===2){
+      box(0,h-.89,0,1.86,1.12,.32,STEEL);
+      for(const y of [h-.64,h-1.14])for(const x of [-.57,0,.57]){
+        box(x,y,.29,.45,.37,.29,AMBER);
+      }
+    }else{
+      for(const side of [-1,1]){
+        const x=side*1.04;
+        beam([0,h-1.82,0],[x,h-.58,0],.18,STEEL);
+        box(x,h-.65,0,.89,.62,.43,STEEL);
+        box(x,h-.71,.31,.74,.42,.26,AMBER);
+      }
+    }
   } else if(kind==="ship"){
     // Hard chine, stepped bow, white bridge, and a deck full of short cans.
     box(-2,1.1,0,w*.84,3.5,d,STEEL);
@@ -1354,6 +1453,7 @@ function detailPanel({box,beam,w,d,h,seed,STEEL,DARK,GLASS,AMBER,CONCRETE}) {
       box(x,2.6,z(1.04),1.93,.075,.04,AMBER);
       box(x,h-.32,z(.34),2.64,.47,.72,paint);
     }
+    if(seed%2===0) continue;
     // Put the lift housings behind the antenna masts and existing vent row.
     box(x,h+1.04,3.85,3.75,1.56,3.65,CONCRETE);
     box(x,h+1.82,3.85,4.08,.2,3.99,STEEL);
@@ -1415,6 +1515,16 @@ function detailHighrise({box,beam,w,d,h,seed,STEEL,DARK,GLASS,AMBER,CONCRETE}) {
     box(x(-.1),h+.51,0,.22,.48,d-.41,CONCRETE);
   }
 
+  if(seed%2===0){
+    // Rear mechanical penthouse under a deep cantilevered sunshade.
+    box(0,h+1.55,-4.8,11.8,2.58,4.2,CONCRETE);
+    box(0,h+2.94,-4.8,13.5,.26,5.6,STEEL);
+    for(const side of [-1,1]){
+      box(0,h+1.83,-4.8+side*2.11,10.9,1.13,.14,GLASS);
+      for(let i=-3;i<=3;i++) box(i*1.52,h+1.83,-4.8+side*2.2,.13,1.32,.26,accent);
+    }
+    return;
+  }
   // Stepped lift overrun forward of the existing vent bank and aerials.
   box(stair,h+1.14,4.1,5.7,1.74,4.6,CONCRETE);
   box(stair,h+2.07,4.1,6.14,.21,5,STEEL);

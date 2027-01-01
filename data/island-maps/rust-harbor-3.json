@@ -11221,7 +11221,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-terminal-lights-3",
@@ -11245,7 +11245,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-terminal-lights-4",
@@ -11725,7 +11725,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-dock-light-b",
@@ -11749,7 +11749,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-manifest-warehouse",
@@ -11989,7 +11989,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-icewater-cans-0",
@@ -12901,7 +12901,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-salvage-back-light",
@@ -15189,7 +15189,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-mill-lights-2",
@@ -15213,7 +15213,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-mill-lights-3",
@@ -15261,7 +15261,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-mill-lights-5",
@@ -15285,7 +15285,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-little-hook-signal",
@@ -18533,7 +18533,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-grayside-light-3",
@@ -18557,7 +18557,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-grayside-light-4",
@@ -18605,7 +18605,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-grayside-light-6",
@@ -18629,7 +18629,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-east-address-1",
@@ -20381,7 +20381,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-shale-yard-light-3",
@@ -20405,7 +20405,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-shale-yard-light-4",
@@ -20453,7 +20453,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-shale-yard-light-6",
@@ -20477,7 +20477,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-shale-freight-cans-1",
@@ -50725,7 +50725,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-deepwater-yard-light-3",
@@ -50749,7 +50749,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-deepwater-yard-light-4",
@@ -50797,7 +50797,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 2
     },
     {
       "id": "rh-deepwater-yard-light-6",
@@ -50821,7 +50821,7 @@
         "z": 0
       },
       "assetType": "house:rh-mast",
-      "seed": 1
+      "seed": 3
     },
     {
       "id": "rh-deepwater-short-fence-1",
