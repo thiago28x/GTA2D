@@ -7,7 +7,7 @@ import {
   traceRocket,
 } from "./weapons.js";
 import { getSeatedVehicleConfig, isSeatedOpenVehicle } from "./rider-config.js";
-import { createFruitTrees, canShakeTree } from "./fruit-trees.js";
+import { createFruitTrees, canShakeTree, closeTreeHeading, aimedMeleeContact } from "./fruit-trees.js";
 import { S2C, encodeMessage } from "./protocol.js";
 import { createEjection } from "./ejection.js";
 import { applyDirectDamage, getDamageSpeedMultiplier } from "./vehicle-damage.js";
@@ -79,7 +79,7 @@ export class Combat {
     return list;
   }
 
-  attack(p, { weaponId, heading, shotId }) {
+  attack(p, { weaponId, heading, shotId, treeAssist }) {
     if (weaponId === "tankCannon") return this.fireTankCannon(p, heading);
     if (
       typeof weaponId !== "string" ||
@@ -102,9 +102,25 @@ export class Combat {
     if (now > this.time + 45 || (state.mag <= 0 && !weapon.infiniteAmmo)) return false;
     const melee = weapon.category === "melee";
     const offset = melee ? 0.35 : 0.65;
-    const origin = { x: p.x + Math.sin(heading) * offset, z: p.z + Math.cos(heading) * offset };
-    const targets = this.targets(p);
+    let origin = { x: p.x + Math.sin(heading) * offset, z: p.z + Math.cos(heading) * offset };
+    let targets = this.targets(p);
     if (canShakeTree(weaponId) && !p.vehicleId) targets.push(...this.fruitTrees.near(p.x,p.z));
+    if (treeAssist && melee && !p.vehicleId) {
+      if (aimedMeleeContact(p,heading,weapon,targets)) {
+        // A new combatant entering a held harvest must not be auto-attacked.
+        if (treeAssist.repeat) return false;
+      } else if (treeAssist.id == null) {
+        targets = []; // Local scenery shake only.
+      } else {
+        const tree = canShakeTree(weaponId) && this.fruitTrees.entries.get(treeAssist.id);
+        if (!tree) return false;
+        const angle = closeTreeHeading(p,tree,targets);
+        if (angle === null) return false;
+        heading = angle;
+        origin = {x:p.x,z:p.z};
+        targets = [tree];
+      }
+    }
     const result = fireWeapon(loadout, weaponId, origin, heading, targets, now, loadout.rng);
     if (!result.fired) return false;
     if (!melee) {

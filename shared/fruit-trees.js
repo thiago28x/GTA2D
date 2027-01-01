@@ -1,5 +1,6 @@
 import { resolveFruitAssignments, TREE_CROP_SIZE, TREE_HIT_INTERVAL_MS, TREE_REFILL_MS } from "./fruit-tree-config.js";
 
+import { isOccludedByBlocker, meleeContact } from "./weapons.js";
 import { createFruitDrops } from "./fruit-drops.js";
 import { createCollectibleRoadGuard } from "./collectible-road-guard.js";
 import { onCustomLand, isOnLandOrBridge } from "./island-math.js";
@@ -12,6 +13,25 @@ const FRUIT_PER_HIT = Object.freeze({ fists: 2, bat: 3 });
 
 export function canShakeTree(weaponId) {
   return Object.hasOwn(FRUIT_PER_HIT, weaponId);
+}
+
+export function trunkRadius(scale = 1, roots = false) {
+  return Math.max(.35, (roots ? .95 : .55) * scale);
+}
+
+export function closeTreeHeading(player, tree, blockers) {
+  const dx = tree.x-player.x, dz = tree.z-player.z;
+  const distance = Math.hypot(dx,dz);
+  if (distance > 1.5 || isOccludedByBlocker(player,tree,distance,blockers)) return null;
+  return Math.atan2(dx,dz);
+}
+
+// Keep the original strike when the player aimed at a combat target.
+// Assisted swings must never redirect damage onto a bystander.
+export function aimedMeleeContact(player, heading, weapon, targets) {
+  const origin = {x:player.x+.35*Math.sin(heading), z:player.z+.35*Math.cos(heading)};
+  return targets.some(t => !t.blocker && t.type !== "collider" && t.type !== "fruitTree" &&
+    !t.dead && !t.inactive && meleeContact(origin,heading,weapon,t,targets));
 }
 
 // Used by the authoritative room, local solo, and the isolated preview.
@@ -52,7 +72,7 @@ export function createFruitTrees(map) {
     const fruit = assignments.get(entry.id);
     if (!fruit) continue;
     const [x, , z] = entry.pos;
-    const tree = { id: entry.id, type: "fruitTree", fruit, x, z, radius: Math.max(0.15, 0.28 * (entry.scale || 1)) };
+    const tree = { id: entry.id, type: "fruitTree", fruit, x, z, radius: trunkRadius(entry.scale, entry.assetType === "mangrove-tree" || entry.assetType === "bay-black-mangrove") };
     tree.ref = tree; // Normal melee target contract.
     entries.set(tree.id, tree);
     const cell = key(x, z);

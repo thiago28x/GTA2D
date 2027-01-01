@@ -540,5 +540,5 @@ export function createFruitTreeEffects(scene, trees, {
     if (row) beginShake(row);
   }
 
-  return { shakeCrop, shakeTree: tree => beginShake(rows.get(tree.cropId) ?? tree), shakeHost, trigger, update, sync, applyCrop, addPickup, removePickup, nearestPickup, dispose };
+  return { hasFruit: id => rows.get(id)?.remaining > 0, shakeCrop, shakeTree: tree => beginShake(rows.get(tree.cropId) ?? tree), shakeHost, trigger, update, sync, applyCrop, addPickup, removePickup, nearestPickup, dispose };
 }

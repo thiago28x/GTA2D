@@ -46,6 +46,7 @@ import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage, batchSmallGroundFoliage } from "./foliage-instances.js";
 import { createBeachCollectiblesView } from "./beach-collectibles-view.js";
 import { createWorldFruitTrees } from "./world-fruit-trees.js";
+import { TREE_HIT_INTERVAL_MS } from "../shared/fruit-tree-config.js";
 import { canShakeTree, FRUIT_TREE_EVENT } from "../shared/fruit-trees.js";
 import { populateIslandWorld } from "./world.js";
 import { WorldVehiclesManager } from "./world-vehicles.js";
@@ -5435,7 +5436,16 @@ function fireTankCannon() {
   return true;
 }
 
-function attemptFire() {
+let treeSwing = null;
+
+function faceTree(heading, dt) {
+  const delta = heading - player.heading;
+  const turn = Math.atan2(Math.sin(delta),Math.cos(delta));
+  turnToShot(player.heading + turn * (1-Math.exp(-22*dt)));
+}
+
+function attemptFire(repeatTree = false) {
+  if (!repeatTree) treeSwing = null;
   if (wildlifeView.fishing || wildlifeView.cameraOpen || isCrossingDoor() || handoffLocked) return false;
   if (captureUntil) return;
   if (characterMenu.open || characterMenu.waitingForTap) return false;
@@ -5450,7 +5460,8 @@ function attemptFire() {
   if (!weapon) return false;
   const now = performance.now();
   const lastFireMs = loadout.weapons[weaponId]?.lastFireMs;
-  if (now - lastFireMs < 1000 / weapon.fireRate - 0.001) return false;
+  const interval = 1000 / weapon.fireRate;
+  if (now - lastFireMs < interval - .001) return false;
 
   const inDriveBy = player.isInVehicle;
   if (inDriveBy && !player.canDriveBy(weaponId)) return false;
@@ -5459,11 +5470,21 @@ function attemptFire() {
   const targets = buildCombatTargets(excludeVehId, weapon.range + 6);
   if (!inDriveBy && !interiorState && canShakeTree(weaponId)) targets.push(...fruitTreeEffects.state.near(player.x,player.z));
   const assisted = previewArcadeAim(weapon, targets);
-  const aimHeading = assisted?.heading ?? (isTouchDevice
+  const intended = assisted?.heading ?? (isTouchDevice
     ? (aimAssist.steering ?? player.heading) : getPointerAimHeading());
-  turnToShot(aimHeading);
+  const tree = !inDriveBy && weapon.category === "melee"
+    ? fruitTreeEffects.chooseTree(player,intended,weapon,targets,repeatTree ? treeSwing.trunk : null)
+    : null;
+  if (repeatTree && !tree) {
+    treeSwing = null;
+    return false;
+  }
+  const aimHeading = tree?.heading ?? intended;
+  if (tree) faceTree(aimHeading, .016);
+  else turnToShot(aimHeading);
 
-  const muzzleOffset = weapon.category === "melee" ? 0.35 : 0.65;
+  const treeId = tree && canShakeTree(weaponId) ? tree.trunk.cropId : null;
+  const muzzleOffset = tree ? 0 : weapon.category === "melee" ? 0.35 : 0.65;
   const origin = {
     x: player.x + Math.sin(aimHeading) * muzzleOffset,
     z: player.z + Math.cos(aimHeading) * muzzleOffset,
@@ -5474,7 +5495,7 @@ function attemptFire() {
     weaponId,
     origin,
     aimHeading,
-    targets,
+    tree ? (treeId ? [fruitTreeEffects.state.entries.get(treeId)] : []) : targets,
     now,
     loadout.rng
   );
@@ -5493,7 +5514,10 @@ function attemptFire() {
   if (weaponId === "rpg" && result.projectile && net.isOnline) {
     result.projectile.shotId = ++rocketSequence;
   }
-  net.sendAttack(weaponId, aimHeading, result.projectile?.shotId);
+  if (tree) treeSwing = { ...tree, weaponId, until:now+220,
+    next:now+Math.max(interval,TREE_HIT_INTERVAL_MS+30) };
+  net.sendAttack(weaponId, intended, result.projectile?.shotId,
+    tree ? {id:treeId,repeat:repeatTree} : undefined);
   player.triggerWeaponAttack(weapon);
   playWeaponSound(weaponId, "shot");
 
@@ -5502,7 +5526,7 @@ function attemptFire() {
   const muzzle3d = { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z };
 
   if (weapon.category === "melee") {
-    if (!inDriveBy) fruitTreeEffects.hitScenery(origin, aimHeading, weapon, targets, result.hits);
+    if (!inDriveBy) fruitTreeEffects.hitScenery(origin, aimHeading, weapon, targets, result.hits, tree?.trunk);
     if (!net.isOnline) for (const hit of result.hits) {
       if (hit.targetType!=="fruitTree") continue;
       const event=fruitTreeEffects.state.hit(hit.targetId,weaponId,now);
@@ -7073,7 +7097,13 @@ function tick(now) {
     aimAssist.preview = previewArcadeAim(equipped);
     aimAssist.refreshAt = now + 55;
   }
-  if (canFireNow && pointerAim.fireHeld && (isTouchDevice || pointerAim.hasPointer)) {
+  if (treeSwing && (!canFireNow || player.isInVehicle || equipped?.id !== treeSwing.weaponId)) treeSwing = null;
+  if (treeSwing && !pointerAim.fireHeld) treeSwing.repeat = false;
+  if (treeSwing && !treeSwing.repeat && now >= treeSwing.until) treeSwing = null;
+  if (treeSwing) {
+    faceTree(treeSwing.heading, dt);
+    if (treeSwing.repeat && pointerAim.fireHeld && now >= treeSwing.next) attemptFire(true);
+  } else if (canFireNow && pointerAim.fireHeld && (isTouchDevice || pointerAim.hasPointer)) {
     const heading = aimAssist.preview?.heading ?? (isTouchDevice
       ? (aimAssist.steering ?? player.heading) : getPointerAimHeading());
     turnToShot(heading, false);

@@ -3,7 +3,8 @@
 ## Play and author
 
 - In Map Editor, select one authored palm or leafy tree and choose **Tree fruit**: **Auto**, **None**, or a compatible catalog fruit. Auto gives roughly one in eight compatible trees a stable fruit type without writing an override. Palms grow Fresh Coconut; leafy trees support the other five fruits.
-- Use ordinary aim/melee with Fists or Baseball Bat. A valid fist hit releases up to two fruit; a bat releases up to three. Each tree has six fruit. Its crop refills 45 seconds after the first accepted hit. The room owns online stock; reconnects receive the current count. Solo uses the same rules.
+- Within 1.5 m, melee swings turn toward the nearest unobstructed trunk. A tree with fruit gets a 35 cm preference. An aimed combat hit takes priority. Hold attack with fists or a bat to keep harvesting that tree until it runs out, moves out of reach, or a combat target interrupts. Release and press again to choose another tree.
+- Outside assistance range, aim at the trunk with fists or a baseball bat. A valid fist hit releases up to two fruit; a bat releases up to three. Each tree has six fruit. Its crop refills 45 seconds after the first accepted hit. The room owns online stock; reconnects receive the current count. Solo uses the same rules.
 - `/fruit-tree-test.html` uses the same crop yields and visual code, with a manual refill and the existing quick-test controls. It does not save anything. Game drops are shared room-local pickups: approach the fallen fruit and use E (or the mobile interact button). Each successful pickup is granted by the inventory ledger into the real B bag. Up to 12 slots, stacked by catalog limits; weapons are not bag items. Unclaimed fruit disappears after 22 seconds. No selling, housing or trading yet. The old random test finds are shown separately.
 
 ## Ownership and extension points

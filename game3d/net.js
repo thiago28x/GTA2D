@@ -512,8 +512,8 @@ export class NetClient {
     return seq;
   }
 
-  sendAttack(weaponId, heading, shotId) {
-    if (this.isOnline) this.ws.send(encodeMessage({ type: C2S.ATTACK, weaponId, heading, shotId }));
+  sendAttack(weaponId, heading, shotId, treeAssist) {
+    if (this.isOnline) this.ws.send(encodeMessage({ type: C2S.ATTACK, weaponId, heading, shotId, treeAssist }));
   }
 
   sendVehicleEnter(vehicleId) {

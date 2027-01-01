@@ -444,6 +444,7 @@ export function createMangroveTree(seed=1) {
     o.quaternion.setFromUnitVectors(up,delta.normalize());
     o.castShadow=true;g.add(o);
   }
+  g.userData.exposedRoots=true;
   g.userData.fruitPoints=[];
   const form=q%3, spreading=form===0, swept=form===2;
   const bough=[swept?.49:.13,(spreading?1.33:swept?1.62:1.94)+r()*.25,-.14];

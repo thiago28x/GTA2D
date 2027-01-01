@@ -543,7 +543,7 @@ function distanceToTargetCenter(origin, target) {
   };
 }
 
-function isOccludedByBlocker(origin, targetPoint, maxDist, candidates) {
+export function isOccludedByBlocker(origin, targetPoint, maxDist, candidates) {
   const dx = targetPoint.x - origin.x;
   const dz = targetPoint.z - origin.z;
   const len = Math.hypot(dx, dz);
@@ -664,7 +664,8 @@ export function fireWeapon(
       matched.push({ target, dist: info.surfaceDist, centerDist: info.centerDist });
     }
 
-    matched.sort((a, b) => (b.target.priority ? 1 : 0) - (a.target.priority ? 1 : 0) || a.dist - b.dist);
+    matched.sort((a, b) => Number(a.target.type === "fruitTree") - Number(b.target.type === "fruitTree")
+      || (b.target.priority ? 1 : 0) - (a.target.priority ? 1 : 0) || a.dist - b.dist);
     const hits = [];
     for (let i = 0; i < Math.min(maxHits, matched.length); i++) {
       const { target, dist } = matched[i];

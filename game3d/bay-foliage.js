@@ -154,6 +154,7 @@ export function createBayPlant(type) {
   if (geometry.attributes.uv) canopy ??= new THREE.MeshLambertMaterial({vertexColors:true,map:canopyGrain()});
   const plant=new THREE.Mesh(geometry,geometry.attributes.uv ? canopy : material);
   if(type==="bay-cypress") plant.userData.treeTrunk=true;
+  if(type==="bay-black-mangrove" || type==="bay-cypress") plant.userData.exposedRoots=true;
   if(fruitPoints.length) plant.userData.fruitPoints=fruitPoints;
   plant.castShadow=plant.receiveShadow=true;
   return plant;
