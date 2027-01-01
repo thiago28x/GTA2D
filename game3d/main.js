@@ -4922,14 +4922,14 @@ installUiClickSounds(sfxUiClick, {
 });
 
 let lastFruitImpact = -Infinity;
-function playFruitImpact(point, listener) {
+function playFruitImpact(point, listener, light) {
   if (!listener) return;
   const distance = Math.hypot(point.x-listener.x, point.z-listener.z);
   const now = performance.now();
   // A handful landing together should sound like one soft impact.
   if (distance >= 14 || now-lastFruitImpact < 65) return;
   lastFruitImpact = now;
-  playSample("fruit-land", .65 * (1-distance/14) ** 2);
+  playSample(light ? "light-land" : "fruit-land", .65 * (1-distance/14) ** 2);
 }
 
 function playWaterSplash(size, volume = 1) {

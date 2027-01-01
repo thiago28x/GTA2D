@@ -91,7 +91,10 @@ test("hibiscus blooms detach on impact, land as pickups and regrow after harvest
   const state=createFruitTrees({objects:[{assetType,id,source:"added",category:"foliage",pos:[0,0,0]}]});
   const scene=new THREE.Scene(), fruit="hibiscusFlower";
   let now=0;
-  const fx=createFruitTreeEffects(scene,[{id,fruit,root}],{now:()=>now,random:()=>.5});
+  const impacts=[];
+  const fx=createFruitTreeEffects(scene,[{id,fruit,root}],{
+    now:()=>now, random:()=>.5, onImpact:(_point,_player,light)=>impacts.push(light),
+  });
   const player={x:0,z:0};
   const hit=state.hit(id,"fists",now);
   fx.trigger(hit);
@@ -102,6 +105,7 @@ test("hibiscus blooms detach on impact, land as pickups and regrow after harvest
   expect(fx.nearestPickup(player)).toBeNull();
   now=hit.drops[0].readyInMs;
   fx.update(.05);
+  expect(impacts).toEqual(Array(hit.count).fill(true));
   expect(falling[0].position.y).toBeLessThan(start);
   expect(fx.nearestPickup(player)).toMatchObject({itemId:fruit,pickupCount:hit.count});
   for(const drop of hit.drops) fx.removePickup(drop.id);

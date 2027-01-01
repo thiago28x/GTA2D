@@ -4,6 +4,7 @@ import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { TREE_CROP_SIZE } from "../shared/fruit-tree-config.js";
 import { createPickupGlints, glintPulse } from "./pickup-glint.js";
 
+const LIGHT_DROPS = new Set(["hibiscusFlower", "wildBerries", "pineNuts"]);
 const MAX_DROPS = 90;
 const MAX_LEAVES = 60;
 const BURST_SIZE = 6;
@@ -360,7 +361,7 @@ export function createFruitTreeEffects(scene, trees, {
       const angle = random() * Math.PI * 2;
       const velocity = new THREE.Vector3(Math.cos(angle) * (1.2 + random()), 0.65 + random(), Math.sin(angle) * (1.2 + random()));
       if (releasedDrops?.[i]) addPickup(releasedDrops[i], mesh, velocity);
-      else drops.push({ mesh, velocity, age: 0, bounces: 0, landed: false, squash: 0 });
+      else drops.push({ itemId: row.fruit, mesh, velocity, age: 0, bounces: 0, landed: false, squash: 0 });
       if (!releasedDrops?.[i]) group.add(mesh);
     }
   }
@@ -453,7 +454,7 @@ export function createFruitTreeEffects(scene, trees, {
     const spin = drop.itemId === "hibiscusFlower" ? Math.sin(t*Math.PI) : t;
     mesh.rotation.set(spin * velocity.x * 3, 0, spin * velocity.z * 3);
     if (down === 1 && !drop.bounces) {
-      onImpact?.(mesh.position, player);
+      onImpact?.(mesh.position, player, LIGHT_DROPS.has(drop.itemId));
       drop.bounces++;
       drop.squash = IMPACT_DURATION;
     }
@@ -485,7 +486,7 @@ export function createFruitTreeEffects(scene, trees, {
         if (mesh.position.y <= floor) {
           mesh.position.y = floor;
           drop.squash = IMPACT_DURATION;
-          if (!drop.bounces) onImpact?.(mesh.position, player);
+          if (!drop.bounces) onImpact?.(mesh.position, player, LIGHT_DROPS.has(drop.itemId));
           drop.bounces++;
           velocity.y = Math.abs(velocity.y) * 0.38;
           velocity.x *= 0.57;

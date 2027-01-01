@@ -132,7 +132,7 @@ test("tree release shakes a frozen root and settles at the authorized pickup on 
   const fruit = "freshCoconut";
   let impacts = 0;
   const fx = createFruitTreeEffects(scene,[{id:"tree",fruit,root}],{
-    now:()=>now, random:()=>.25, onImpact:()=>impacts++,
+    now:()=>now, random:()=>.25, onImpact:(_point,_player,light)=>{ expect(light).toBe(false); impacts++; },
   });
   const drop = {id:"drop",itemId:fruit,x:1,z:2,readyInMs:FRUIT_READY_MS,ttlMs:22000};
   fx.trigger({treeId:"tree",fruit,count:1,remaining:TREE_CROP_SIZE-1,drops:[drop]});
