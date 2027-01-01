@@ -15,7 +15,6 @@ const exteriorDetails = new Map([
   [HARBOR_ASSETS.gate, detailGate],
   [HARBOR_ASSETS.customs, detailCustoms],
   [HARBOR_ASSETS.drydock, detailDrydock],
-  [HARBOR_ASSETS.duplex, detailDuplex],
   [HARBOR_ASSETS.market, detailMarket],
   [HARBOR_ASSETS.diner, detailDiner],
   [HARBOR_ASSETS.foundry, detailFoundry],
@@ -1272,8 +1271,8 @@ export function buildHarborAsset(spec, seed = 1) {
     for(let i=0;i<16;i++) box((rng()-.5)*w*.77,.83+rng()*.55,(rng()-.5)*d*.65,1+rng()*3,.45+rng(),1.45,colors[i%colors.length]);
     box(w*.37,1.19,0,4.4,1.9,3.5,STEEL); box(w*.37,2.39,0,3.4,.52,2.6,GLASS);
   }
-  const detail = exteriorDetails.get(spec);
-  if (detail) detail({batches, box, beam, cyl, w, d, h, color, seed, STEEL, DARK, WHITE, GLASS, AMBER, CONCRETE, LINE});
+  const detail = kind === "duplex" ? detailDuplex : exteriorDetails.get(spec);
+  if (detail) detail({spec, batches, box, beam, cyl, w, d, h, color, seed, STEEL, DARK, WHITE, GLASS, AMBER, CONCRETE, LINE});
 
   const wallStyle=({brick:"brick",duplex:"brick",shop:"brick",prison:"brick",shed:"metal",
     panel:"concrete",frame:"concrete",wall:"concrete",cooling:"concrete",reactor:"concrete",
@@ -1860,8 +1859,8 @@ function harborFace(batches,paint,a,b,c,d) {
 }
 
 // Three workers' cottages: saltbox, paired gables, and a sawtooth clerestory.
-function detailDuplex({batches,box,beam,w,d,h,color,seed,STEEL,DARK,WHITE,CONCRETE}) {
-  const style=(seed>>>0)%3, edge=w/2, front=d/2;
+function detailDuplex({spec,batches,box,beam,w,d,h,color,seed,STEEL,DARK,WHITE,CONCRETE}) {
+  const style=spec.duplexStyle ?? (seed>>>0)%3, edge=w/2, front=d/2;
   const ridge=seed%2 ? -w*.18 : w*.18;
   const profile=style===0 ? [[-edge,.16],[ridge,2.22],[edge,.16]]
     : style===1 ? [[-edge,.16],[-w*.25,1.83],[0,.27],[w*.25,1.83],[edge,.16]]

@@ -3,12 +3,13 @@ import { existsSync, statSync } from "node:fs";
 import { HOME_LISTINGS, findHomeListings, homeListingImage } from "../../shared/home-listings.js";
 import { PRESETS } from "../../buildings3d/recipes.js";
 import { MANGROVE_ASSETS } from "../../shared/mangrove-assets.js";
+import { HARBOR_ASSETS } from "../../shared/rust-harbor.js";
 import map from "../../data/island-maps/vice-key-1.json";
 
 test("every residential model has one curated, priced listing with a local photo", () => {
   const expected = Object.entries(PRESETS).filter(([, p]) => ["family", "stilt", "trailer", "rich"].includes(p.category)).map(([id]) => id);
   expected.push(...Object.entries(MANGROVE_ASSETS).filter(([, p]) => p.kind === "bayhome").map(([id]) => "mb-" + id),
-    "rh-duplex", "rh-trailer-home");
+    ...Object.entries(HARBOR_ASSETS).filter(([, p]) => ["duplex", "trailerhome"].includes(p.kind)).map(([id]) => "rh-" + id));
   expect(HOME_LISTINGS.map(({ id }) => id).sort()).toEqual(expected.sort());
   for (const home of HOME_LISTINGS) {
     expect(home.curated).toBe(true);

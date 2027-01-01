@@ -12,6 +12,8 @@ export const HARBOR_CONIFERS = Object.freeze({
   "rust-tamarack": "Tamarack",
 });
 
+const duplex = { kind: "duplex", w: 11, d: 7, h: 4.7, color: "#a29b7d" };
+
 export const HARBOR_ASSETS = Object.freeze({
   freight:   { name: "Northstar Freight Shed", kind: "shed", w: 44, d: 24, h: 10, color: "#426777", sign: "NORTHSTAR / FREIGHT" },
   drydock:   { name: "Breaker Dry Dock Workshop", kind: "shed", w: 34, d: 28, h: 13, color: "#704a3f", sign: "BREAKER / DRY DOCK 03" },
@@ -19,7 +21,11 @@ export const HARBOR_ASSETS = Object.freeze({
   customs:   { name: "Port Customs House", kind: "brick", w: 23, d: 14, h: 12, color: "#9a6c54", sign: "RUST HARBOR / PORT AUTHORITY" },
   loft:      { name: "Boiler Street Lofts", kind: "brick", w: 18, d: 13, h: 14, color: "#7b5047", sign: "BOILER / LOFTS" },
   tenement:  { name: "Switchyard Flats", kind: "brick", w: 12, d: 10, h: 9, color: "#a17c58", sign: "SWITCHYARD FLATS" },
-  duplex:    { name: "Workers’ Duplex", kind: "duplex", w: 11, d: 7, h: 4.7, color: "#a29b7d" },
+  // Retain the original seeded asset for older saves and editor layouts.
+  duplex: { ...duplex, name: "Workers’ Duplex" },
+  "duplex-saltbox": { ...duplex, name: "Saltbox Duplex", duplexStyle: 0 },
+  "duplex-twin-gable": { ...duplex, name: "Twin Gable Duplex", duplexStyle: 1 },
+  "duplex-sawtooth": { ...duplex, name: "Sawtooth Duplex", duplexStyle: 2 },
   fuel:      { name: "Burnoff Fuel & Service", kind: "fuel", w: 14, d: 8, h: 4.6, color: "#dc8a43", sign: "BURNOFF / FUEL + SERVICE", brand: ["#ac593e","#fbd18a","bolt"] },
   diner:     { name: "Night Shift Diner", kind: "shop", w: 15, d: 8, h: 4.8, color: "#46948a", sign: "NIGHT SHIFT / DINER", brand: ["#396c6a","#f2bc77","mug"] },
   pawn:      { name: "Deadbolt Pawn", kind: "shop", w: 11, d: 8, h: 5.4, color: "#997053", sign: "DEADBOLT / PAWN", brand: ["#685480","#ffe49b","diamond"] },
