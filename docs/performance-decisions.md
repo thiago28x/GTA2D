@@ -431,3 +431,9 @@ Nearby loaded crops share one instanced star batch using the pickup glint geomet
 One lazy 32×32 nearest-filtered mipmapped texture supplies crown flecks. Mixed seeded cells copy crown UVs and sample a neutral texel on the remaining parts. This adds two floats per vertex and a texture fetch in affected cells. The mixed-cell fixture retained its triangle count and neutral bark. Mangroves previously emitted two anchor sets together, bypassing the six-point crop path.
 
 One instanced stem batch uses cached local transforms. Glints share a sampled pulse and tree hints share one camera rotation per frame. One instanced leaf batch replaces individual meshes, sharing gravity and rotation per burst. Anchor, mixed batch and release tests passed. Hardware frame times, load and memory impact unmeasured.
+
+## Tree contact and leaf playback
+
+Ordinary tree trunks use an 8 m grid queried only on local melee swings. The grid shares combat contact math without changing damage or harvest slots. Cluster pivots and road median trees remain separate during static city merging, then enter foliage batching. A moving placement temporarily leaves the batch and uses the original geometry, material and local transforms. Extra per-part binding memory, transient mesh allocations on contact and differences in median cell grouping are unmeasured.
+
+One lazy 40 Hz clip stores 60 frames of six leaf transforms (23,040 bytes of matrix data). Playback copies poses and offsets each burst to the harvest location. Empty releases skip the burst. Synthetic merged and instanced fixtures preserved triangle totals through motion and restoration. Repeated releases and empty hits passed. Hardware timing, Map 1 stress and owner visual review pending.

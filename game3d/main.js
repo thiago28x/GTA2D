@@ -613,7 +613,9 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
   cityMaterialBatching: cityEnabled("cityMaterialBatching"),
   spatialGeometryCenters: cityEnabled("citySpatialCenters"),
 });
-const fruitTreeEffects = createWorldFruitTrees(outdoorEffects, world, regionMap, (x, z) => surfaceHeight(x, z, regionMap));
+const medianEntries = island.medianTrees.map(obj => ({obj}));
+const fruitTreeEffects = createWorldFruitTrees(outdoorEffects, world, regionMap,
+  (x, z) => surfaceHeight(x, z, regionMap), medianEntries);
 const beachCollectibles = createBeachCollectiblesView(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap), fruitTreeEffects.shakeHive);
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isHarvestRoot(entry.obj))
@@ -626,6 +628,8 @@ if (cityEnabled("cityFoliageInstances")) {
 }
 if (cityEnabled("cityFoliageMerge")) {
   foliageBatches.push(batchSeededFoliage(world.group, treeSources));
+  if (medianEntries.length) foliageBatches.push(batchSeededFoliage(island.roadGroup,
+    medianEntries.map(entry => ({entry,obj:entry.obj})), {minRoots:1}));
 }
 if (cityEnabled("cityGroundFoliage")) {
   const smallGround = batchSmallGroundFoliage(world.group, world.cullables, { map:regionMap });
@@ -5498,6 +5502,7 @@ function attemptFire() {
   const muzzle3d = { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z };
 
   if (weapon.category === "melee") {
+    if (!inDriveBy) fruitTreeEffects.hitScenery(origin, aimHeading, weapon, targets, result.hits);
     if (!net.isOnline) for (const hit of result.hits) {
       if (hit.targetType!=="fruitTree") continue;
       const event=fruitTreeEffects.state.hit(hit.targetId,weaponId,now);

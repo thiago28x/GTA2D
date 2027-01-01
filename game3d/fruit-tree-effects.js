@@ -8,6 +8,27 @@ import { createPickupGlints, glintPulse } from "./pickup-glint.js";
 const MAX_DROPS = 90;
 const MAX_LEAVES = 60;
 const BURST_SIZE = 6;
+// One lazy clip for every tree and hive. Playback only translates the
+// cached local poses to each burst origin, with no random or physics work.
+const LEAF_FPS = 40;
+let clip;
+function leafFrames() {
+  if (clip) return clip;
+  const pose = new THREE.Matrix4(), tumble = new THREE.Euler();
+  const paths = [[-.4,.1,-.7,.3],[.2,.4,.45,.8],[.3,-.3,.8,-.4],
+    [-.1,-.4,-.4,-.9],[.04,.2,-.2,.6],[-.27,-.1,.35,-.5]];
+  clip = Array.from({length: LEAF_FPS*1.5}, (_, frame) => {
+    const t = frame / LEAF_FPS;
+    const data = new Float32Array(BURST_SIZE*16);
+    paths.forEach(([x,z,vx,vz],i) => {
+      pose.makeRotationFromEuler(tumble.set(t*8+i,0,t*5-i));
+      pose.setPosition(x+t*vx, t*(.8-2*t), z+t*vz).toArray(data,i*16);
+    });
+    return data;
+  });
+  return clip;
+}
+
 const DROP_LIFETIME = 22;
 const SHAKE_DURATION = 1.15;
 const DROP_RADIUS = 0.15;
@@ -50,7 +71,7 @@ export function createFruitTreeEffects(scene, trees, {
   leaves.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   leaves.visible = false;
   group.add(leaves);
-  const tumble = new THREE.Euler();
+  leaves.boundingSphere = new THREE.Sphere();
   const instanceMatrix = new THREE.Matrix4();
   const worldPoint = new THREE.Vector3();
   const stemMatrix = new THREE.Matrix4();
@@ -221,6 +242,7 @@ export function createFruitTreeEffects(scene, trees, {
       current.elapsed = 0;
       return;
     }
+    row.enterMotion?.();
     const matrixFlags = [];
     root.traverse(node => {
       matrixFlags.push([node, node.matrixAutoUpdate, node.matrixWorldAutoUpdate]);
@@ -241,6 +263,7 @@ export function createFruitTreeEffects(scene, trees, {
       node.matrixWorldAutoUpdate = world;
     }
     if (shake.row.bucket) writeCrop(shake.row);
+    shake.row.exitMotion?.();
   }
 
   function addPickup(drop, mesh = null, velocity = null) {
@@ -304,14 +327,7 @@ export function createFruitTreeEffects(scene, trees, {
 
   function scatterLeaves() {
     if (bursts.length >= MAX_LEAVES / BURST_SIZE) bursts.shift();
-    const spread = new Float32Array(BURST_SIZE*4);
-    for (let i=0; i<spread.length; i+=4) {
-      spread[i] = random() - .5;
-      spread[i+1] = random() - .5;
-      spread[i+2] = random()*2 - 1;
-      spread[i+3] = random()*2 - 1;
-    }
-    bursts.push({ origin: worldPoint.clone(), spread, age: 0 });
+    bursts.push({ origin: worldPoint.clone(), age: 0 });
   }
 
   function trigger(event) {
@@ -324,8 +340,10 @@ export function createFruitTreeEffects(scene, trees, {
     beginShake(row);
     // Never recreate fruit if a crop update was already applied.
     const released = Math.max(0, Math.min(before - row.remaining, event.count || 0));
-    spawnDrops(row, Array.isArray(event.drops)?Math.min(released,event.drops.length):released, event.drops);
+    const count = Array.isArray(event.drops) ? Math.min(released,event.drops.length) : released;
+    spawnDrops(row, count, event.drops);
     for (const drop of event.drops ?? []) addPickup(drop);
+    if (!count) return;
     worldPoint.copy(row.points[0]).applyMatrix4(row.root.matrixWorld);
     scatterLeaves();
   }
@@ -442,30 +460,35 @@ export function createFruitTreeEffects(scene, trees, {
 
   function animateLeaves(dt) {
     if (!bursts.length) return;
+    const frames = leafFrames();
+    const attribute = leaves.instanceMatrix;
     leaves.count = 0;
+    leaves.boundingSphere.makeEmpty();
     for (let i = bursts.length - 1; i >= 0; i--) {
       const burst = bursts[i];
-      const t = burst.age += dt;
-      if (t > 1.5) {
+      burst.age += dt;
+      const frame = frames[Math.floor(burst.age * LEAF_FPS)];
+      if (!frame) {
         bursts.splice(i, 1);
         continue;
       }
-      // Gravity and tumble are shared by the burst. Only offsets vary.
-      const { origin, spread } = burst;
-      const y = origin.y + t * (.8 - 2*t);
-      instanceMatrix.makeRotationFromEuler(tumble.set(t*8,0,t*5));
-      for (let j=0; j<spread.length; j+=4) {
-        instanceMatrix.setPosition(origin.x + spread[j] + t*spread[j+2], y,
-          origin.z + spread[j+1] + t*spread[j+3]);
-        leaves.setMatrixAt(leaves.count++, instanceMatrix);
+      const { origin } = burst;
+      leaves.boundingSphere.expandByPoint(origin);
+      const start = leaves.count*16;
+      attribute.array.set(frame, start);
+      for (let j=start+12; j<start+frame.length; j+=16) {
+        attribute.array[j] += origin.x;
+        attribute.array[j+1] += origin.y;
+        attribute.array[j+2] += origin.z;
       }
+      leaves.count += BURST_SIZE;
     }
     leaves.visible = leaves.count > 0;
     if (leaves.visible) {
-      leaves.computeBoundingSphere();
-      leaves.instanceMatrix.clearUpdateRanges();
-      leaves.instanceMatrix.addUpdateRange(0, leaves.count*16);
-      leaves.instanceMatrix.needsUpdate = true;
+      leaves.boundingSphere.radius += 5;
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, leaves.count*16);
+      attribute.needsUpdate = true;
     }
   }
 
@@ -512,5 +535,10 @@ export function createFruitTreeEffects(scene, trees, {
     refills.clear();
   }
 
-  return { shakeHost, trigger, update, sync, applyCrop, addPickup, removePickup, nearestPickup, dispose };
+  function shakeCrop(id) {
+    const row = rows.get(id);
+    if (row) beginShake(row);
+  }
+
+  return { shakeCrop, shakeTree: tree => beginShake(rows.get(tree.cropId) ?? tree), shakeHost, trigger, update, sync, applyCrop, addPickup, removePickup, nearestPickup, dispose };
 }

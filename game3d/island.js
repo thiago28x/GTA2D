@@ -225,7 +225,7 @@ function tintWalkCurb(mesh, offset) {
  * Builds a single editable road path mesh group (surface, sidewalks, shoulders,
  * lane stripes, boulevard median, or dirt ruts).
  */
-function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, nearbyPavement, layout, graded, refineGrade, footprints, cornerBacking) {
+function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryColliders, profile, crosswalks, nearbyPavement, layout, graded, refineGrade, footprints, cornerBacking, medianTrees) {
   const spec = getRoadTypeSpec(road.type);
   const swSpec = getSidewalkSpec(road.sidewalk);
   const group = new THREE.Group();
@@ -515,6 +515,7 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
       tree.userData.roadId = road.id;
       tree.userData.gradeUpright = true;
       footprints?.trees.push(tree);
+      medianTrees.push(tree);
       group.add(tree);
     };
     const walkSpacing = (spacing, startDist, place) => {
@@ -615,6 +616,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
   const paved = arm => !isSoftSurface(getRoadTypeSpec(arm.type).surface) && arm.type !== "alley";
   const crossings = junctions.filter(j => j.arms.filter(paved).length >= 3);
   const roadGroup = new THREE.Group();
+  const medianTrees = [];
   roadGroup.name = "RoadNetwork";
   const poleGroup = new THREE.Group();
   poleGroup.name = "UtilityPoles";
@@ -662,7 +664,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     const openings = planted ? junctions.filter(j => j.arms.length >= 3 ||
       j.arms.some(a => a.roadId !== entry.id && !getRoadTypeSpec(a.type).hasMedian)) : junctions;
     const stripes = marked.filter(a => a.roadId === entry.id);
-    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, nearbyPavement, layouts.get(entry.road), graded, graded, footprints, cornerBacking));
+    roadGroup.add(buildSingleRoadMesh(entry.road, entry.samples, openings, mats, halfLen, poleColliders, profile, stripes, nearbyPavement, layouts.get(entry.road), graded, graded, footprints, cornerBacking, medianTrees));
   }
   if(cornerBacking)addWalkCornerBacking(roadGroup,cornerBacking,mats.roadMat);
   for (const joint of bridges?.joints ?? []) {
@@ -780,7 +782,7 @@ export function buildRoadAndPoleGroups(map, mats, poleColliders, cullables, foot
     poleGroup.removeFromParent();
   }
   const editorRoadSource = editorPreview ? {map,sampledRoads,layouts,bridges} : null;
-  return { roadGroup, poleGroup, junctions, setPlanterDensity, getPlanterGroup: id => planterBatches.get(id), disposePlanters, dispose, editorRoadSource };
+  return { roadGroup, poleGroup, medianTrees, junctions, setPlanterDensity, getPlanterGroup: id => planterBatches.get(id), disposePlanters, dispose, editorRoadSource };
 }
 
 // Shared flat opaque paint. Only ground-level paved approaches with a
@@ -1705,6 +1707,7 @@ export function buildIslandTerrain(map = null, roadFootprints = null, {
       if (isletGroup) isletGroup.visible = visible;
     },
     get roadGroup() { return roadGroup; },
+    get medianTrees() { return roadLayers.medianTrees; },
     get editorRoadSource() { return roadLayers.editorRoadSource; },
     get walkways() { return walkways; },
     get poleGroup() { return poleGroup; },

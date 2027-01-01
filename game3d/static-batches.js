@@ -211,7 +211,7 @@ export function batchStaticCity(island, world, {
   for (const { group, cullables } of [island, world]) {
     group.updateMatrixWorld(true);
     if (optimizeViceKey) optimizeViceKeyStaticRendering(group);
-    const boundaries = new Set();
+    const boundaries = new Set(group === island.group ? island.medianTrees : undefined);
     const eligible = new Set();
     if (group === island.group && island.isletGroup) boundaries.add(island.isletGroup);
     for (const { obj, lodNear, lodFar, buildingDetail, tier } of cullables) {
@@ -221,6 +221,8 @@ export function batchStaticCity(island, world, {
         eligible.add(buildingDetail);
       }
       boundaries.add(obj);
+      // Preserve individual trunk pivots inside multi-tree placements.
+      if (obj.userData.treeCluster) for (const child of obj.children) boundaries.add(child);
       if (lodNear) boundaries.add(lodNear);
       if (lodFar) boundaries.add(lodFar);
       const trailerDetail = obj.children.find(child => child.userData.trailerCloseDetail);

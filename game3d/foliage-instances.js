@@ -26,6 +26,55 @@ function canInstance(matrix) {
     Math.abs(e[4]*e[8]+e[5]*e[9]+e[6]*e[10]) < y*z*1e-5;
 }
 
+// Retain the binding to shared geometry, not a second set of render meshes.
+// During a shake only, the original culling root takes over from its cell.
+function rememberPart(source, mesh) {
+  const entry = source.entry;
+  if (!entry?.shakeable) return;
+  if (mesh === source.obj) {
+    entry.treeLayers = mesh.layers.mask;
+    return;
+  }
+  (entry.treeParts ??= []).push({
+    parent: mesh.parent, geometry: mesh.geometry, material: mesh.material,
+    matrix: mesh.matrix, cast: mesh.castShadow, receive: mesh.receiveShadow,
+  });
+}
+
+export function enterTreeMotion(entry) {
+  if (!entry.setFoliageVisibility) return;
+  if (entry.motion) {
+    entry.motion.users++;
+    return;
+  }
+  const visibility = entry.setFoliageVisibility;
+  visibility(false);
+  entry.setFoliageVisibility = () => {};
+  const meshes = [];
+  if (entry.treeLayers) entry.obj.layers.mask = entry.treeLayers;
+  for (const part of entry.treeParts ?? []) {
+    const mesh = new THREE.Mesh(part.geometry, part.material);
+    mesh.castShadow = part.cast;
+    mesh.receiveShadow = part.receive;
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.copy(part.matrix);
+    part.parent.add(mesh);
+    mesh.updateMatrixWorld(true);
+    meshes.push(mesh);
+  }
+  entry.motion = { users: 1, visibility, meshes };
+}
+
+export function exitTreeMotion(entry) {
+  const motion = entry.motion;
+  if (!motion || --motion.users) return;
+  for (const mesh of motion.meshes) mesh.removeFromParent();
+  if (entry.treeLayers) entry.obj.layers.disableAll();
+  entry.setFoliageVisibility = motion.visibility;
+  entry.setFoliageVisibility(entry.obj.visible);
+  entry.motion = null;
+}
+
 function makeBatch(parent, records, dirty) {
   const first = records[0].mesh;
   const mesh = new THREE.InstancedMesh(first.geometry, first.material, records.length);
@@ -142,6 +191,7 @@ export function batchFoliageInstances(parent, sources, { cellSize = 24, minRoots
         if (!parts) bindings.set(source.entry, parts = []);
         parts.push({ batch, record });
       }
+      rememberPart(source, mesh);
       if (mesh === source.obj) {
         // Keep the culling root and metadata, but submit only its GPU instance.
         mesh.layers.disableAll();
@@ -294,6 +344,7 @@ export function batchSeededFoliage(parent, sources, { cellSize = 24, minRoots = 
         }
         for (let i = 0; i < part.n; i++) original[offset++] = vertex + (g.index?.getX(i) ?? i);
         vertex += position.count;
+        rememberPart(source, part.mesh);
         if (part.mesh === source.obj) part.mesh.layers.disableAll();
         else part.mesh.removeFromParent();
       }

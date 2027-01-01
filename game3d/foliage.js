@@ -166,6 +166,7 @@ export function createGroundBush(scale = 1.0, flowering = false) {
 export function createTreeCluster(rng, style = "mixed") {
   const group = new THREE.Group();
 
+  group.userData.treeCluster = true;
   if (style === "palm") {
     const count = 2 + (rng() > 0.45 ? 1 : 0);
     const angles = [0, 2.1, 4.2];
@@ -348,6 +349,7 @@ export function createHarborPlant(type, seed) {
     };
   }
   const s=getShared(), h=harborPlants, group=new THREE.Group();
+  if (["oak","classicOak","poplar"].includes(type)) group.userData.treeTrunk = true;
   let state=seed>>>0;
   const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
   const pick=arr=>arr[Math.floor(rand()*arr.length)];

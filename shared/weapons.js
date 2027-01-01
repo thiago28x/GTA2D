@@ -560,6 +560,24 @@ function isOccludedByBlocker(origin, targetPoint, maxDist, candidates) {
   return false;
 }
 
+// Cosmetic scenery uses the same contact rules without taking a damage slot.
+export function meleeContact(origin, aimHeading, weapon, target, candidates) {
+  const halfArcRad = ((weapon.meleeArcDeg || 55) * 0.5) * DEG_TO_RAD;
+  const info = distanceToTargetCenter(origin, target);
+  if (info.surfaceDist > weapon.range) return null;
+
+  const angleToTarget = Math.atan2(info.dx, info.dz);
+  const angDiff = Math.abs(normalizeAngle(angleToTarget - aimHeading));
+  // Allow close-in targets right on top of the swing origin as well as arc hits
+  const angularPadding = info.centerDist > 0.05
+    ? Math.atan2(target.radius || Math.max(target.halfW || 0, target.halfD || 0) || 0.3, info.centerDist)
+    : Math.PI;
+  if (angDiff > halfArcRad + angularPadding) return null;
+  if (isOccludedByBlocker(origin, target, info.centerDist, candidates)) return null;
+
+  return info;
+}
+
 /**
  * Pure AoE explosion resolver for RPG rockets and explosives.
  * Applies linear distance falloff and wall occlusion.
@@ -635,25 +653,14 @@ export function fireWeapon(
 
   // 1) Melee arc sweep (fists, combat knife, baseball bat)
   if (weapon.category === "melee") {
-    const halfArcRad = ((weapon.meleeArcDeg || 55) * 0.5) * DEG_TO_RAD;
     const maxHits = weapon.maxMeleeHits || 1;
     const matched = [];
 
     for (let i = 0; i < candidates.length; i++) {
       const target = candidates[i];
       if (!target || target.inactive === true || target.dead === true || isBlocker(target)) continue;
-      const info = distanceToTargetCenter(origin, target);
-      if (info.surfaceDist > weapon.range) continue;
-
-      const angleToTarget = Math.atan2(info.dx, info.dz);
-      const angDiff = Math.abs(normalizeAngle(angleToTarget - aimHeading));
-      // Allow close-in targets right on top of the swing origin as well as arc hits
-      const angularPadding = info.centerDist > 0.05
-        ? Math.atan2(target.radius || Math.max(target.halfW || 0, target.halfD || 0) || 0.3, info.centerDist)
-        : Math.PI;
-      if (angDiff > halfArcRad + angularPadding) continue;
-      if (isOccludedByBlocker(origin, target, info.centerDist, candidates)) continue;
-
+      const info = meleeContact(origin, aimHeading, weapon, target, candidates);
+      if (!info) continue;
       matched.push({ target, dist: info.surfaceDist, centerDist: info.centerDist });
     }
 
