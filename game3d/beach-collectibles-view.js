@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
 import { COLLECTING_PICKUP_RADIUS } from "../shared/collecting-bag.js";
 
+import { HIVE_FALL_MS } from "../shared/honey-finds.js";
+import { FRUIT_PICKUP_RADIUS } from "../shared/fruit-drops.js";
 import { BEACH_DRAW_RADIUS } from "../shared/beach-collectibles.js";
 import { worldFindMotion } from "../shared/world-find-motion.js";
 import { makeFrog, makeLizard } from "./wildlife-find-models.js";
@@ -10,7 +12,7 @@ import { createGroundFindModels } from "./ground-find-models.js";
 const DRAW_RADIUS = BEACH_DRAW_RADIUS;
 
 // One shared primitive set and palette, no per-crab textures or geometry.
-export function createBeachCollectiblesView(scene, ground, shakeHive, now = () => performance.now()) {
+export function createBeachCollectiblesView(scene, ground, bindHive, now = () => performance.now()) {
   const group = new THREE.Group();
   group.name = "Small world collectibles";
   scene.add(group);
@@ -104,13 +106,29 @@ export function createBeachCollectiblesView(scene, ground, shakeHive, now = () =
     mesh.rotation.y = pose.heading;
   }
 
+  function startFall(entry) {
+    const {item,mesh} = entry;
+    entry.detach();
+    if (!group.visible || !mesh.visible) return;
+    entry.fall = {start:now(), floor:ground(item.x,item.z)};
+    entry.shake?.();
+  }
+
+  function dropHive(id) {
+    const entry = entries.get(id);
+    if (entry?.item.sourceKind !== "treeHive" || entry.item.fallen || !entry.item.available) return;
+    entry.item.fallen = true;
+    startFall(entry);
+  }
+
   function setAvailable(entry, available) {
-    const { item, mesh } = entry;
-    if (item.sourceKind === "treeHive" && available === false && item.available !== false && group.visible && mesh.visible) {
-      entry.fall = { start: now(), floor: ground(item.x, item.z), drift: .15 + Math.random() * .22 };
-      shakeHive?.(item);
-    }
+    const {item} = entry;
+    const harvested = item.available !== false && available === false;
     item.available = available;
+    if (item.sourceKind === "treeHive" && harvested) {
+      if (!item.fallen) startFall(entry);
+      else entry.fall = null;
+    }
   }
 
   function remove(id, discardSource = false) {
@@ -119,6 +137,7 @@ export function createBeachCollectiblesView(scene, ground, shakeHive, now = () =
       setAvailable(entry, false);
       return;
     }
+    if (entry?.item.sourceKind === "treeHive") entry.item.available = false;
     entry?.mesh.removeFromParent();
     entries.delete(id);
   }
@@ -136,6 +155,10 @@ export function createBeachCollectiblesView(scene, ground, shakeHive, now = () =
     for (const item of items) {
       const existing = entries.get(item.id);
       if (existing?.item.itemId === item.itemId) {
+        if (item.sourceKind === "treeHive" && item.fallen && !existing.item.fallen) {
+          existing.item.fallen = true;
+          existing.detach();
+        }
         setAvailable(existing, item.available);
         continue;
       }
@@ -147,6 +170,10 @@ export function createBeachCollectiblesView(scene, ground, shakeHive, now = () =
         model==="lizard"?makeLizard(primitives,item.itemId):groundModels.create(item.itemId, item);
       if(!rig)continue;
       const entry = { item: item.sourceKind ? { ...item } : item, ...rig };
+      if (item.sourceKind === "treeHive") {
+        entry.shake = bindHive?.(entry.item);
+        if (item.fallen) entry.detach();
+      }
       entry.mesh.visible = false;
       group.add(entry.mesh);
       entries.set(item.id, entry);
@@ -154,14 +181,16 @@ export function createBeachCollectiblesView(scene, ground, shakeHive, now = () =
   }
 
   function nearestPickup(player) {
-    let closest = null, distance = COLLECTING_PICKUP_RADIUS;
+    let closest = null, distance = Infinity;
     if (!group.visible) return null;
     const time = roomTime();
-    for (const { item } of entries.values()) {
-      if (COLLECTING_ITEMS[item.itemId]?.observationOnly || item.available === false || (player.x - item.x)**2 + (player.z - item.z)**2 > (COLLECTING_PICKUP_RADIUS + 2.4)**2) continue;
+    for (const { item, fall } of entries.values()) {
+      const reach = item.fallen ? FRUIT_PICKUP_RADIUS : COLLECTING_PICKUP_RADIUS;
+      if (fall || COLLECTING_ITEMS[item.itemId]?.observationOnly || item.available === false ||
+          (player.x - item.x)**2 + (player.z - item.z)**2 > (reach + 2.4)**2) continue;
       const pose = worldFindMotion(item, time);
       const d = Math.hypot(player.x - pose.x, player.z - pose.z);
-      if (d <= distance) { closest = { ...item, x: pose.x, z: pose.z }; distance = d; }
+      if (d <= reach && d <= distance) { closest = { ...item, x: pose.x, z: pose.z }; distance = d; }
     }
     return closest;
   }
@@ -172,27 +201,26 @@ export function createBeachCollectiblesView(scene, ground, shakeHive, now = () =
     const time = roomTime();
     for (const entry of entries.values()) {
       const { item, mesh } = entry;
+      if (item.fallen && entry.land && (!entry.fall || now()-entry.fall.start >= HIVE_FALL_MS*.62)) {
+        entry.land();
+        entry.land = null;
+      }
+      if (entry.fall) {
+        const {start,floor} = entry.fall;
+        const t = (now()-start)/HIVE_FALL_MS;
+        if (t < 1 && (player.x-item.x)**2+(player.z-item.z)**2 <= DRAW_RADIUS**2) {
+          entry.animate(item,time,ground,0,false);
+          const down = Math.min(1,t/.62), bounce = Math.max(0,(t-.62)/.38);
+          mesh.position.y = item.y + (floor-item.y)*down*down + .75*bounce*(1-bounce);
+          mesh.rotation.z = .32*Math.sin(t*9)*(1-t);
+          mesh.scale.setScalar(item.scale * (item.fallen ? 1 : 1-THREE.MathUtils.smoothstep(t,.78,1)));
+          continue;
+        }
+        entry.fall = null;
+        mesh.rotation.z = 0;
+      }
       if (item.sourceKind === "treeHive" && item.available === false) {
-        const fall = entry.fall;
-        const t = fall ? (now() - fall.start) / 900 : 1;
-        if (t >= 1) {
-          mesh.visible = false;
-          entry.fall = null;
-          continue;
-        }
-        if ((player.x-item.x)**2 + (player.z-item.z)**2 > DRAW_RADIUS**2) {
-          mesh.visible = false;
-          continue;
-        }
-        entry.animate(item, time, ground, 0, false);
-        const down = Math.min(1, t / .62);
-        const bounce = Math.max(0, (t - .62) / .38);
-        const drift = fall.drift * t;
-        mesh.position.set(item.x + Math.sin(item.heading)*drift,
-          item.y + (fall.floor-item.y)*down*down + .75*bounce*(1-bounce),
-          item.z + Math.cos(item.heading)*drift);
-        mesh.rotation.z = .32 * Math.sin(t * 9);
-        mesh.scale.setScalar(item.scale * (1 - THREE.MathUtils.smoothstep(t, .78, 1)));
+        mesh.visible = false;
         continue;
       }
       if ((player.x - item.x)**2 + (player.z - item.z)**2 > (DRAW_RADIUS + 2.4)**2) {
@@ -204,6 +232,7 @@ export function createBeachCollectiblesView(scene, ground, shakeHive, now = () =
       mesh.visible = distance <= DRAW_RADIUS;
       if (!mesh.visible) continue;
       if (entry.animate) entry.animate(pose,time,ground,distance,item.available !== false); else animateCrab(entry, pose, time);
+      if (item.fallen) mesh.position.y = entry.floor ??= ground(item.x,item.z);
       // At the last metre of the draw radius taper the silhouette instead
       // of snapping a full-sized crab onto the sand.
       const modelScale = item.sourceKind === "treeHive" ? item.scale : 1;
@@ -222,5 +251,5 @@ export function createBeachCollectiblesView(scene, ground, shakeHive, now = () =
     materials.clear();
   }
 
-  return { sync, syncClock, remove, nearestPickup, update, dispose };
+  return { sync, syncClock, dropHive, remove, nearestPickup, update, dispose };
 }

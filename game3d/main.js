@@ -45,6 +45,7 @@ import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage, batchSmallGroundFoliage } from "./foliage-instances.js";
 import { createBeachCollectiblesView } from "./beach-collectibles-view.js";
+import { HIVE_FALL_EVENT } from "../shared/honey-finds.js";
 import { createWorldFruitTrees } from "./world-fruit-trees.js";
 import { TREE_HIT_INTERVAL_MS } from "../shared/fruit-tree-config.js";
 import { canShakeTree, FRUIT_TREE_EVENT } from "../shared/fruit-trees.js";
@@ -617,7 +618,7 @@ const disposeCityRenderBatches = batchStaticCity(island, world, {
 const medianEntries = island.medianTrees.map(obj => ({obj}));
 const fruitTreeEffects = createWorldFruitTrees(outdoorEffects, world, regionMap,
   (x, z) => surfaceHeight(x, z, regionMap), medianEntries);
-const beachCollectibles = createBeachCollectiblesView(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap), fruitTreeEffects.shakeHive);
+const beachCollectibles = createBeachCollectiblesView(outdoorEffects, (x, z) => surfaceHeight(x, z, regionMap), fruitTreeEffects.bindHive);
 const foliageBatches = [];
 const treeSources = world.cullables.filter(entry => entry.tier === "tree" && entry.obj.parent === world.group && !fruitTreeEffects.isHarvestRoot(entry.obj))
   .map(entry => ({ entry, obj: entry.obj }));
@@ -2832,6 +2833,7 @@ const net = new NetClient({
       else if(msg.op==="fishStart"||msg.op==="fishFinish")wildlifeView.fishingResult(msg);
       return;
     }
+    if (msg.event === HIVE_FALL_EVENT) { beachCollectibles.dropHive(msg.pickupId); return; }
     if (msg.event === "beach_collectibles") { beachCollectibles.sync(msg.items, msg.beachTime); return; }
     if (msg.event===FRUIT_TREE_EVENT) {
       if (!interiorState && Math.hypot(player.x-msg.x,player.z-msg.z)<80) fruitTreeEffects.trigger(msg);
@@ -5517,7 +5519,7 @@ function attemptFire(repeatTree = false) {
   if (tree) treeSwing = { ...tree, weaponId, until:now+220,
     next:now+Math.max(interval,TREE_HIT_INTERVAL_MS+30) };
   net.sendAttack(weaponId, intended, result.projectile?.shotId,
-    tree ? {id:treeId,repeat:repeatTree} : undefined);
+    tree ? {id:tree.hiveId ?? treeId,repeat:repeatTree} : undefined);
   player.triggerWeaponAttack(weapon);
   playWeaponSound(weaponId, "shot");
 

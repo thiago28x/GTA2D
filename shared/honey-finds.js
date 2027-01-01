@@ -1,3 +1,5 @@
+import { FRUIT_PICKUP_RADIUS } from "./fruit-drops.js";
+import { trunkRadius } from "./fruit-trees.js";
 import { BEEHIVE_PROP } from "./beehive-prop.js";
 import { clearanceTest } from "./beach-routes.js";
 import { COLLECTING_PICKUP_RADIUS } from "./collecting-bag.js";
@@ -6,6 +8,9 @@ import { createCollectibleRoadGuard } from "./collectible-road-guard.js";
 import { resolveFruitAssignments } from "./fruit-tree-config.js";
 import { landHeight, onCustomLand } from "./island-math.js";
 
+export const HIVE_FALL_MS = 900;
+export const HIVE_FALL_EVENT = "tree_hive_fall";
+export const HIVE_OFFSET = .59;
 export const HONEY_REFILL_MS = 60_000;
 export const MAX_NATURAL_HIVES = 6;
 const MIN_TREE_GAP = 30;
@@ -44,13 +49,13 @@ export function honeyFindSources(map, colliders = []) {
       const dx = Math.sin(heading), dz = Math.cos(heading);
       // Anchor the hive stem under the actual leafy canopy. Pick the open
       // side of the trunk, where the player can stand to harvest it.
-      const x = tx + dx * .59 * scale, z = tz + dz * .59 * scale;
-      const approach = .59 * scale + 1.3;
+      const x = tx + dx * HIVE_OFFSET * scale, z = tz + dz * HIVE_OFFSET * scale;
+      const approach = HIVE_OFFSET * scale + 1.3;
       if (!isSafe(x,z) || !clear(tx+dx*approach,tz+dz*approach)) continue;
       // The hive stem reaches about .8 m above its base.
       const height = tree.assetType === "bay-cypress" ? 2.1 : tree.assetType === "rust-tamarack" ? 1.19 : 1.02;
       const y = landHeight(tx,tz,map) + dy + height * scale;
-      sources.push({ x,y,z,heading,scale,treeId:tree.id,sourceKind:"treeHive" });
+      sources.push({ x,y,z,heading,scale,treeId:tree.id,radius:trunkRadius(scale,tree.assetType==="bay-cypress"),sourceKind:"treeHive" });
       break;
     }
   }
@@ -73,16 +78,30 @@ export function honeyFindSources(map, colliders = []) {
 // a fresh ledger ID, but simultaneous claims share exactly one reservation.
 export function createHoneyFinds(sources, protectionRadius) {
   const stock = new Map(), depleted = new Set();
+  const targets = new Map();
   let nextCheck = Infinity;
   const add = source => {
     const drop = { ...source, id: "wildfind:" + crypto.randomUUID(), itemId: "honeycomb" };
     stock.set(drop.id,drop);
+    if (source.treeId) {
+      const {treeId,heading,scale,x,z,radius} = source;
+      targets.set(treeId, {id:treeId,type:"fruitTree",hive:true,drop,
+        x:x-Math.sin(heading)*HIVE_OFFSET*scale, z:z-Math.cos(heading)*HIVE_OFFSET*scale, radius});
+    }
     return drop;
   };
   for (const source of sources) add(source);
   const due = now => now >= nextCheck;
   return {
-    due,
+    due, targets,
+    knock(treeId, now) {
+      const target = targets.get(treeId);
+      if (!target || target.inactive || target.drop.pending) return null;
+      target.inactive = true;
+      target.drop.fallen = true;
+      target.drop.readyAt = now + HIVE_FALL_MS;
+      return {event:HIVE_FALL_EVENT, pickupId:target.drop.id};
+    },
     advance(now, players) {
       if (!due(now)) return false;
       let changed = false;
@@ -96,20 +115,20 @@ export function createHoneyFinds(sources, protectionRadius) {
           nextCheck = Math.min(nextCheck,now+REFILL_RETRY_MS);
           continue;
         }
-        const {x,y,z,heading,scale,sourceKind} = drop;
+        const {x,y,z,heading,scale,sourceKind,treeId,radius} = drop;
         stock.delete(drop.id);
         depleted.delete(drop);
-        add({x,y,z,heading,scale,sourceKind});
+        add({x,y,z,heading,scale,sourceKind,treeId,radius});
         changed = true;
       }
       return changed;
     },
-    snapshot: () => [...stock.values()].map(({id,itemId,x,y,z,heading,scale,sourceKind,refillAt}) =>
-      ({id,itemId,x,y,z,heading,scale,sourceKind,available:refillAt===undefined})),
+    snapshot: () => [...stock.values()].map(({id,itemId,x,y,z,heading,scale,sourceKind,treeId,fallen,refillAt}) =>
+      ({id,itemId,x,y,z,heading,scale,sourceKind,treeId,fallen,available:refillAt===undefined})),
     reserve(id,player,now) {
       const drop = stock.get(id);
-      if (!drop || drop.pending || depleted.has(drop) || !Number.isFinite(player.x) || !Number.isFinite(player.z) ||
-          Math.hypot(player.x-drop.x,player.z-drop.z)>COLLECTING_PICKUP_RADIUS+.35) return null;
+      if (!drop || drop.pending || now < drop.readyAt || depleted.has(drop) || !Number.isFinite(player.x) || !Number.isFinite(player.z) ||
+          Math.hypot(player.x-drop.x,player.z-drop.z)>(drop.fallen ? FRUIT_PICKUP_RADIUS : COLLECTING_PICKUP_RADIUS)+.35) return null;
       drop.pending = true;
       drop.claimedAt = now;
       return drop;
@@ -118,6 +137,7 @@ export function createHoneyFinds(sources, protectionRadius) {
     finish(drop,granted) {
       drop.pending = false;
       if (!granted) return;
+      if (drop.treeId) targets.get(drop.treeId).inactive = true;
       drop.refillAt = drop.claimedAt + HONEY_REFILL_MS;
       depleted.add(drop);
       nextCheck = Math.min(nextCheck,drop.refillAt);

@@ -6,6 +6,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 
 ## Next / blockers
 - [x] Codex made hibiscus blooms harvestable. Three tests passed for drops, pickup and refill. Owner visual review pending.
+- [x] Codex fixed wild hive melee drops and support. Three checks passed including geometry for 30 hosts across ten authored maps. Pelican Strip still rejects mansion_spanish. Owner visual review pending.
 - [x] Codex added 4 m pickup of up to ten matching fruit. Three pickup tests passed including overlapping claims and partial capacity.
 - [x] Codex added close tree melee assist and held harvest. Selection, combat priority and room validation passed. Owner control review pending.
 - [x] Codex added local melee shakes to non-crop trees and cached harvest leaves. Three focused tests passed. Owner visual review pending.

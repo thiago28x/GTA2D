@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { COLLECTING_ITEMS } from "../shared/collecting-items.js";
+import { HIVE_OFFSET } from "../shared/honey-finds.js";
 import { createPickupGlints } from "./pickup-glint.js";
 
 export function createGroundFindModels({part,shell,box,dark,palette}) {
@@ -16,6 +17,7 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
     ink:new THREE.MeshLambertMaterial({color:"#396b77"}),
     coral:new THREE.MeshLambertMaterial({color:"#e6ae72"}),
     hiveFiber:new THREE.MeshLambertMaterial({color:"#b69a68"}),
+    bark:new THREE.MeshLambertMaterial({color:"#70462c"}),
     hiveBand:new THREE.MeshLambertMaterial({color:"#997944"}),
   };
   const c=materials;
@@ -25,6 +27,7 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
     if (!item?.model || item.retired || item.previewOnly) return null;
     const model=item.model;
     const mesh=new THREE.Group();
+    let branch, stem;
     const {main,legs:shade,accent,belly}=palette(id);
     const add=(geo,material,pos,scale)=>part(mesh,geo,material,pos,scale);
     const disc=(mat,y,r,h)=>add(cylinder,mat,[0,y,0],[r,h,r]);
@@ -37,7 +40,14 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
         add(cylinder,c.hiveBand,[0,y,0],[r,.048,r*.87]);
         add(cylinder,c.hiveFiber,[0,y+.033,0],[r*.985,.026,r*.85]);
       }
-      bar(c.hiveBand,0,.665,0,.075,.27,.073).rotation.z=.10;
+      // Local -Z points toward the trunk. Overlap its axis and the neck
+      // so neither tree yaw nor sparse crowns can leave the hive suspended.
+      const rise=.19;
+      branch=bar(c.bark,0,.77-rise/2,-HIVE_OFFSET/2,.112,.115,Math.hypot(HIVE_OFFSET,rise)+.16);
+      branch.name = "Hive support";
+      branch.rotation.x=-Math.atan2(rise,HIVE_OFFSET);
+      stem=bar(c.hiveBand,0,.665,0,.075,.27,.073);
+      stem.rotation.z=.10;
       add(shell,dark,[0,.174,.197],[.058,.045,.032]);
     } else if (source?.sourceKind === "apiary") {
       // A placed box already has its full permanent model in the world.
@@ -242,7 +252,7 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
     const sparkle = glints.attach(mesh, bounds ? bounds.max.y+.06 : source.sourceKind==="treeHive" ? .28 : .13);
     if (source?.sourceKind === "treeHive") sparkle.position.z = .24;
     let placed=false;
-    return {mesh,animate(pose,time,ground,distance,available){
+    const rig = {mesh,animate(pose,time,ground,distance,available){
       if (!placed) {
         mesh.position.set(pose.x, source?.y ?? (ground(pose.x,pose.z)+groundOffset), pose.z);
         mesh.rotation.y=pose.heading;
@@ -250,6 +260,21 @@ export function createGroundFindModels({part,shell,box,dark,palette}) {
       }
       glints.update(sparkle,pose.x,pose.z,time,distance,available);
     }};
+    if (branch) {
+      rig.detach = () => { branch.visible=stem.visible=false; };
+      rig.land = () => {
+        // Break open on impact, leaving the actual collectible on the ground.
+        mesh.clear();
+        mesh.name = "Fallen honeycomb";
+        for (const [x,z] of [[-.12,.06],[.12,.06],[0,-.145]]) {
+          add(hex,c.honey,[x,.071,z],[.14,.14,.14]);
+          add(hex,c.bronze,[x,.142,z],[.088,.009,.088]);
+        }
+        sparkle.position.set(0,.23,0);
+        mesh.add(sparkle);
+      };
+    }
+    return rig;
   }
   return {create,dispose(){cylinder.dispose();hex.dispose();shard.dispose();ring.dispose();glints.dispose();for(const m of Object.values(materials))m.dispose();}};
 }

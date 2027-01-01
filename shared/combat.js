@@ -105,6 +105,10 @@ export class Combat {
     let origin = { x: p.x + Math.sin(heading) * offset, z: p.z + Math.cos(heading) * offset };
     let targets = this.targets(p);
     if (canShakeTree(weaponId) && !p.vehicleId) targets.push(...this.fruitTrees.near(p.x,p.z));
+    const honey = melee && !p.vehicleId && this.room.beachFinds?.honey;
+    if (honey) for (const tree of honey.targets.values()) {
+      if (!tree.inactive && Math.hypot(tree.x-p.x,tree.z-p.z)<7) targets.push(tree);
+    }
     if (treeAssist && melee && !p.vehicleId) {
       if (aimedMeleeContact(p,heading,weapon,targets)) {
         // A new combatant entering a held harvest must not be auto-attacked.
@@ -112,8 +116,8 @@ export class Combat {
       } else if (treeAssist.id == null) {
         targets = []; // Local scenery shake only.
       } else {
-        const tree = canShakeTree(weaponId) && this.fruitTrees.entries.get(treeAssist.id);
-        if (!tree) return false;
+        const tree = honey?.targets?.get(treeAssist.id) ?? (canShakeTree(weaponId) && this.fruitTrees.entries.get(treeAssist.id));
+        if (!tree || tree.inactive) return false;
         const angle = closeTreeHeading(p,tree,targets);
         if (angle === null) return false;
         heading = angle;
@@ -142,7 +146,8 @@ export class Combat {
       shotId: Number.isSafeInteger(shotId) ? shotId : undefined });
     for (const hit of result.hits) {
       if (hit.targetType !== "fruitTree") continue;
-      const event = this.fruitTrees.hit(hit.targetId,weaponId,this.time);
+      const event = hit.ref?.hive ? honey.knock(hit.targetId,this.time)
+        : this.fruitTrees.hit(hit.targetId,weaponId,this.time);
       if (!event) continue;
       const payload = encodeMessage({ type:S2C.PLAYER_EVENT,...event });
       for (const other of this.room.players.values()) {

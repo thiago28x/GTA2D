@@ -65,7 +65,7 @@ test("honey harvest uses the real bag claim, preserves the hive and refills only
 test("common pickups glint nearby, animals never glint, and spent hives bounce away once",()=>{
   const scene = new THREE.Scene();
   let now = 0, shakes = 0;
-  const view = createBeachCollectiblesView(scene,()=>0,()=>shakes++,()=>now);
+  const view = createBeachCollectiblesView(scene,()=>0,()=>()=>shakes++,()=>now);
   const player = {x:0,z:0};
   view.sync([{id:"plug",itemId:"sparkPlug",x:0,z:0,heading:0},
     {id:"crab",itemId:"crab-blue",x:0,z:0,heading:0,phase:0},
@@ -181,4 +181,100 @@ test("fruit shine follows a remaining fruit, stops on depletion and returns on r
   player.z = 100;
   expect(hasPulse()).toBe(false);
   fx.dispose();
+});
+
+test("wild hive supports reach their rendered hosts across authored regions",async()=>{
+  const {REGIONS}=await import("../../shared/regions.js");
+  const {normalizeIslandMap}=await import("../../shared/island-map-schema.js");
+  const {buildIslandStaticLayout}=await import("../../shared/island-layout.js");
+  const {landHeight}=await import("../../shared/island-math.js");
+  const {createAssetObject}=await import("../../game3d/editor-assets.js");
+  const scene=new THREE.Scene(), view=createBeachCollectiblesView(scene,()=>0);
+  const totals={};
+  function check(region,source) {
+    const host=region.objects.find(o=>o.id===source.treeId);
+    const {obj}=createAssetObject(host.assetType,host.seed,undefined,undefined,undefined,undefined,
+      {regionId:region.regionId,stableId:host.id});
+    obj.position.fromArray(host.pos);
+    obj.position.y+=landHeight(obj.position.x,obj.position.z,region);
+    obj.scale.setScalar(host.scale??1);
+    obj.rotation.y=host.rotY??0;
+    obj.updateMatrixWorld(true);
+    view.sync([{...source,id:host.id,itemId:"honeycomb",available:true}],0);
+    view.update(source,true);
+    scene.updateMatrixWorld(true);
+    const support=scene.getObjectByName("Hive support");
+    const tip=support.localToWorld(new THREE.Vector3(0,0,.5));
+    const base=support.localToWorld(new THREE.Vector3(0,0,-.5));
+    const ray=new THREE.Raycaster(tip,base.clone().sub(tip).normalize(),0,tip.distanceTo(base));
+    if (!ray.intersectObject(obj,true).length) throw Error("Disconnected hive on "+region.regionId+" "+host.id);
+    totals[host.assetType]=(totals[host.assetType]??0)+1;
+  }
+  for (const {id} of REGIONS) {
+    // Inspect authored placements even when a separate building validation
+    // error would make the room loader substitute a default map.
+    const region=normalizeIslandMap(await Bun.file(new URL("../../data/island-maps/"+id+".json",import.meta.url)).json(),id);
+    const {colliders}=buildIslandStaticLayout({map:region});
+    for(const source of honeyFindSources(region,colliders)) if(source.treeId) check(region,source);
+  }
+  console.log("Checked wild hive supports",totals);
+  // Exercise all host families even if the current maps omit one.
+  for (const assetType of ["leafy","poinciana","rust-oak","bay-cypress","rust-tamarack"]) {
+    const region={...map,objects:[{...tree,fruit:"none",assetType,rotY:1.2}]};
+    check(region,honeyFindSources(region)[0]);
+  }
+  view.dispose();
+},30000);
+
+test("melee knocks a hive down once, reconnects see ground honey, and refill restores the target",async()=>{
+  const {Combat}=await import("../../shared/combat.js");
+  const {HIVE_FALL_EVENT,HIVE_FALL_MS}=await import("../../shared/honey-finds.js");
+  const {createWorldFruitTrees}=await import("../../game3d/world-fruit-trees.js");
+  const {createLeafyTree}=await import("../../game3d/foliage.js");
+  const {WEAPONS_BY_ID}=await import("../../shared/weapons.js");
+  const beachFinds=createWorldCollectibles([],{honey:honeyFindSources(map)});
+  const hive=beachFinds.snapshot().find(d=>d.treeId===tree.id);
+  const events=[], p={id:"a",x:tree.pos[0],z:tree.pos[2]+1,mode:PLAYER_MODE.ON_FOOT,sendFn:s=>events.push(JSON.parse(s))};
+  const room={map,beachFinds,players:new Map([[p.id,p]]),colliders:[],vehicles:{vehicles:new Map()},police:{units:[],people:{npcs:[]}}};
+  const combat=new Combat(room);
+  const scene=new THREE.Scene(), obj=createLeafyTree("poinciana");
+  obj.userData.stableId=tree.id;
+  obj.position.fromArray(tree.pos);
+  scene.add(obj);
+  const trees=createWorldFruitTrees(scene,{cullables:[{obj,tier:"tree"}]},map,()=>0);
+  const view=createBeachCollectiblesView(scene,()=>0,trees.bindHive,()=>combat.time);
+  view.sync([hive],0);
+  view.update(p,true);
+  const selected=trees.chooseTree(p,0,WEAPONS_BY_ID.fists,[]);
+  expect(selected.hiveId).toBe(tree.id);
+  const attack={weaponId:"fists",heading:0,treeAssist:{id:selected.hiveId}};
+  expect(combat.attack(p,attack)).toBe(true);
+  expect(events[0]).toMatchObject({event:HIVE_FALL_EVENT,pickupId:hive.id});
+  view.dropHive(hive.id);
+  const mesh=scene.getObjectByName("Hanging wild beehive");
+  combat.time=HIVE_FALL_MS/2;
+  view.update(p,true);
+  expect(mesh.position.y).toBeLessThan(hive.y);
+  expect(view.nearestPickup(p)).toBeNull();
+  expect(beachFinds.reserve(hive.id,p,combat.time)).toBeNull();
+  combat.attack(p,attack);
+  expect(events).toHaveLength(1);
+  combat.time=HIVE_FALL_MS;
+  view.update(p,true);
+  expect(mesh.position.y).toBe(0);
+  expect(view.nearestPickup(p)?.id).toBe(hive.id);
+  view.sync([],combat.time);
+  view.sync(beachFinds.snapshot(),combat.time);
+  view.update(p,true);
+  expect(view.nearestPickup(p)?.fallen).toBe(true);
+  const reserved=beachFinds.reserve(hive.id,p,combat.time);
+  beachFinds.finish(reserved,true);
+  view.remove(hive.id);
+  expect(view.nearestPickup(p)).toBeNull();
+  combat.time+=HONEY_REFILL_MS;
+  beachFinds.advance(combat.time,[]);
+  expect(combat.attack(p,{weaponId:"bat",heading:Math.PI})).toBe(true);
+  expect(events).toHaveLength(2);
+  expect(events[1].pickupId).not.toBe(hive.id);
+  view.dispose();trees.dispose();
 });

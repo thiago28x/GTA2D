@@ -446,3 +446,8 @@ The existing proximity check samples the clock once and counts matching landed d
 
 ## Hibiscus harvest
 Replaced baked petals with one instanced flower batch sharing geometry with falling and restored pickups. No stem slots for blooms. Harvestable shrubs use the existing moving tree path. Three focused tests passed. Hardware timings and visual review pending.
+
+## Wild hive support and melee
+Bind the room's host IDs through the existing trunk grid on welcome and refill. This supersedes local source selection and keeps idle hosts in normal foliage batches. The support uses one shared box geometry and bark material. Detached hives reuse the leaf clip and replace the shell with shared hex pieces on impact. Melee examines at most six natural hosts.
+
+A geometry ray along each support intersected the host mesh on 30 wild hives across the ten normalized authored maps and on synthetic examples of all five host families. Pelican Strip strict loading remains blocked by the unrelated mansion_spanish asset. Direct harvest and melee fall, pickup and refill checks passed. Hardware timing and in-game appearance unmeasured.

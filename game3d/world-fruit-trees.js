@@ -1,4 +1,3 @@
-import { honeyFindSources } from "../shared/honey-finds.js";
 import { meleeContact } from "../shared/weapons.js";
 import { enterTreeMotion, exitTreeMotion } from "./foliage-instances.js";
 import { createFruitTrees, canShakeTree, closeTreeHeading, aimedMeleeContact, trunkRadius } from "../shared/fruit-trees.js";
@@ -8,8 +7,6 @@ import { createFruitTreeEffects } from "./fruit-tree-effects.js";
 // kept out of static foliage batches, so the visual can shake their matrices.
 export function createWorldFruitTrees(scene, world, map, ground, medians = []) {
   const state = createFruitTrees(map);
-  const hosts = new Map(honeyFindSources(map, world.colliders)
-    .filter(source => source.treeId).map(source => [source.treeId, source]));
   const roots = new Set();
   const trees = [];
   // Local cosmetic contacts are separate from the authoritative crop and
@@ -37,20 +34,15 @@ export function createWorldFruitTrees(scene, world, map, ground, medians = []) {
         for (const child of obj.children) indexTrunk(entry,child);
       } else indexTrunk(entry,obj,target?.id);
     }
-    const host = hosts.get(id);
-    if (host) {
-      roots.add(obj);
-      host.root = obj;
-    }
     if (!target || roots.has(obj)) continue;
     roots.add(obj);
     trees.push({ id, fruit: target.fruit, root: obj });
   }
   const effects = createFruitTreeEffects(scene, trees, { ground });
-  function* nearby(origin) {
+  function* nearby(origin, includeHidden = false) {
     for (let dx=-8;dx<=8;dx+=8) for (let dz=-8;dz<=8;dz+=8) {
       const cell = cells.get(key(origin.x+dx,origin.z+dz));
-      if (cell) for (const trunk of cell) if (trunk.entry.obj.visible) yield trunk;
+      if (cell) for (const trunk of cell) if (includeHidden || trunk.entry.obj.visible) yield trunk;
     }
   }
 
@@ -59,18 +51,21 @@ export function createWorldFruitTrees(scene, world, map, ground, medians = []) {
     for (const trunk of nearby(player)) {
       if (locked && trunk !== locked) continue;
       const loaded = effects.hasFruit(trunk.cropId);
+      const hiveId = trunk.hive?.available && !trunk.hive.fallen ? trunk.hive.treeId : null;
       if (locked && !loaded) return null;
       const angle = closeTreeHeading(player,trunk,targets);
       if (angle === null) continue;
-      const rank = Math.hypot(player.x-trunk.x,player.z-trunk.z) - (loaded ? .35 : 0);
+      const rank = Math.hypot(player.x-trunk.x,player.z-trunk.z) - (loaded || hiveId ? .35 : 0);
       if (rank >= score) continue;
       score = rank;
-      best = {trunk, heading:angle, repeat:loaded && canShakeTree(weapon.id)};
+      best = {trunk, hiveId, heading:angle, repeat:loaded && canShakeTree(weapon.id)};
     }
     return best && !aimedMeleeContact(player,heading,weapon,targets) ? best : null;
   }
 
-  function shakeTrunk({root,entry,cropId}) {
+  function shakeTrunk({root,entry,cropId,hive}) {
+    // Keep the support aligned until the room confirms detachment.
+    if (hive?.available && !hive.fallen) return;
     effects.shakeTree({ root, cropId,
       enterMotion:()=>enterTreeMotion(entry), exitMotion:()=>exitTreeMotion(entry) });
   }
@@ -98,13 +93,18 @@ export function createWorldFruitTrees(scene, world, map, ground, medians = []) {
       shakeTrunk(contacts[i].trunk);
     }
   }
-  function shakeHive(item) {
-    for (const host of hosts.values()) {
-      if (host.root && Math.hypot(host.x-item.x, host.z-item.z) < .01) {
-        effects.shakeHost(host.root, item);
-        break;
-      }
+  // Bind authoritative hive IDs after welcome/refill. They can use normal
+  // scenery batching until a hit just like any other non-fruit tree.
+  function bindHive(item) {
+    if (!item.treeId) return;
+    for (const trunk of nearby(item,true)) {
+      if (trunk.root.userData.stableId !== item.treeId) continue;
+      trunk.hive = item;
+      return () => {
+        shakeTrunk(trunk);
+        effects.shakeHost(trunk.root, item);
+      };
     }
   }
-  return { ...effects, state, chooseTree, hitScenery, shakeHive, isHarvestRoot: obj => roots.has(obj) };
+  return { ...effects, state, chooseTree, hitScenery, bindHive, isHarvestRoot: obj => roots.has(obj) };
 }

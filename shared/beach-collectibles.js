@@ -86,6 +86,7 @@ export function createWorldCollectibles(routes, habitats, random = Math.random, 
   const honey = createHoneyFinds(habitats.honey ?? [], BEACH_PROTECTION_RADIUS);
   const registries = [beach,...wildlife,...ground,lawns,honey];
   return {
+    honey,
     advance(now,players=[]) {
       if(!registries.some(registry=>registry.due(now)))return false;
       const observers=[...players];
