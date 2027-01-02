@@ -21,6 +21,7 @@
   </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --left-panel-width: 300px; }
     html, body {
       width: 100%;
       height: 100%;
@@ -32,9 +33,10 @@
     }
     #viewport {
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: var(--left-panel-width);
       display: block;
       image-rendering: pixelated;
       cursor: grab;
@@ -46,7 +48,7 @@
     .hud-badge {
       position: fixed;
       top: 14px;
-      left: 14px;
+      left: calc(var(--left-panel-width) + 14px);
       background: rgba(20, 24, 31, 0.86);
       border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 8px 12px;
@@ -62,7 +64,7 @@
 
     .json-bar {
       position: fixed;
-      left: 14px;
+      left: calc(var(--left-panel-width) + 14px);
       bottom: 14px;
       right: 326px;
       background: rgba(20, 24, 31, 0.88);
@@ -108,6 +110,20 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+    /* Attached left panel: flush to the window edge, full height, no floating frame. */
+    .panel-left {
+      left: 0;
+      top: 0;
+      right: auto;
+      bottom: 0;
+      width: var(--left-panel-width);
+      max-height: none;
+      border-radius: 0;
+      border-top: none;
+      border-bottom: none;
+      border-left: none;
+      background: rgba(17, 20, 26, 0.96);
     }
     .panel h1 {
       font-size: 13px;
@@ -269,6 +285,9 @@
       flex-shrink: 0;
       border: 1px solid rgba(0, 0, 0, 0.4);
     }
+    @media (max-width: 1150px) {
+      :root { --left-panel-width: 252px; }
+    }
   </style>
 </head>
 <body>
@@ -290,7 +309,7 @@
     <span id="meshStats">Vertices: 0 &nbsp;|&nbsp; Polys: 0</span>
   </div>
 
-  <aside class="panel">
+  <aside class="panel panel-left">
     <h1>3D Pixel NPCs <span>Modular</span></h1>
     <a href="/holiday2026.html#xmas-velvet-kiss" class="holiday-dev-link" hidden style="display:none;color:#f6c667;border:1px solid #7e6a42;padding:8px;border-radius:5px;font-size:12px;text-decoration:none">🎄 Christmas ’26 Mesh Studio ↗</a>
 
@@ -352,6 +371,31 @@
     </div>
 
     <div class="section">
+      <div class="section-title">Animação (Rig Único)</div>
+      <div class="btn-grid-3">
+        <button data-anim="idle">Idle</button>
+        <button data-anim="walk" class="active">Andar</button>
+        <button data-anim="run">Correr</button>
+        <button data-anim="panic">Pânico</button>
+        <button data-anim="downed">Caído</button>
+        <button id="btnPlayPause">Pausar</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <button id="btnReferencePose" type="button" aria-pressed="false" hidden>Pose de referência</button>
+      <label for="selEmote" class="section-title">Visualizador de emotes</label>
+      <select id="selEmote"></select>
+      <div class="row">
+        <button id="btnReplayEmote" type="button" disabled>Reiniciar</button>
+        <label><input type="checkbox" id="chkLoopEmote" checked disabled /> Em loop</label>
+      </div>
+    </div>
+  </aside>
+
+  <aside class="panel">
+
+    <div class="section">
       <div class="section-title">Roupas (Slots Modulares)</div>
       <div class="row">
         <label for="selTop">Torso</label>
@@ -402,28 +446,6 @@
           <input type="color" id="colHair" title="Cor do cabelo e barba" />
           <input type="color" id="colHat" title="Cor do chapéu" />
         </div>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-title">Animação (Rig Único)</div>
-      <div class="btn-grid-3">
-        <button data-anim="idle">Idle</button>
-        <button data-anim="walk" class="active">Andar</button>
-        <button data-anim="run">Correr</button>
-        <button data-anim="panic">Pânico</button>
-        <button data-anim="downed">Caído</button>
-        <button id="btnPlayPause">Pausar</button>
-      </div>
-    </div>
-
-    <div class="section">
-      <button id="btnReferencePose" type="button" aria-pressed="false" hidden>Pose de referência</button>
-      <label for="selEmote" class="section-title">Visualizador de emotes</label>
-      <select id="selEmote"></select>
-      <div class="row">
-        <button id="btnReplayEmote" type="button" disabled>Reiniciar</button>
-        <label><input type="checkbox" id="chkLoopEmote" checked disabled /> Em loop</label>
       </div>
     </div>
 
