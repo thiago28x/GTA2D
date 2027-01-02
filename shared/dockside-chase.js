@@ -7,6 +7,10 @@ import { canMoveTo } from "./vehicle-physics.js";
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const round = n => Math.round(n * 100) / 100;
 const living = b => b.hp > 0 && !b.escaped;
+export const DOCKSIDE_WAVES = [
+  { traveled: 32, remaining: 40 },
+  { traveled: 215, remaining: 100 },
+];
 const pistol = WEAPONS_BY_ID.pistol;
 
 export function createDocksideChase() {
@@ -261,7 +265,8 @@ export function stepDocksideChase(c, ctx) {
   }
   if (c.phase === "quiet" && c.wave < 2 && ctx.drivingVan && c.ms >= c.nextSpawn && !c.bikers.length) {
     const remaining = ctx.target ? distance(ctx.target, ctx.van) : Infinity;
-    if (c.distance >= (c.wave ? 215 : 32) || remaining < (c.wave ? 100 : 40))
+    const trigger = DOCKSIDE_WAVES[c.wave];
+    if (c.distance >= trigger.traveled || remaining < trigger.remaining)
       launch(c, ctx, remaining < 40);
   }
   if (c.phase === "chasing") {

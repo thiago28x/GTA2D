@@ -22,11 +22,11 @@ const LIVE_CHECKPOINT = "vice_key_story_checkpoint";
 const LIVE_CHECKPOINT_MS = 5000;
 const MARTA_TRIAL = "martas_check_in";
 export const ALVAREZ_FARE = "taxi_diner_shift";
-const TAXI_NOTICE = "Marta made her shift. You're on the list. Open Phone → Taxi Jobs when you want another fare.";
+export const TAXI_NOTICE = "Marta made her shift. You're on the list. Open Phone → Taxi Jobs when you want another fare.";
 const taxiUnlocked = (session) => session.completed.has(MARTA_TRIAL);
 const repeatableFare = (session, mission) => !!session.story && mission?.id === ALVAREZ_FARE;
 const MARTA_FARES = new Set(['martas_check_in', 'taxi_hotel_run']);
-const MARTA_RIDE_LINES = {
+export const MARTA_RIDE_LINES = {
   0: "Hey, cutie. I’m Marta. Laurel Bay, please.",
   2: "Thanks! I’ve got to clock in. Text me later?",
 };

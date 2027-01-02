@@ -54,7 +54,7 @@ export function validateWorkshop(input) {
   const ids = new Set([WAKE_UP_BROKE]);
   for (const mission of input.missions) {
     if(RESERVED_WORKSHOP_IDS.has(mission?.id))fail(mission.id+": this ID is reserved for a menu contract or generated courier overtime mission.");
-    if (!shape(mission, ["id", "version", "category", "title", "giver", "requires", "briefing", "preview", "reward", "steps"]) ||
+    if (!shape(mission, ["id", "version", "category", "title", "giver", "requires", "briefing", "preview", "reward", "steps", "docksideDialogue"]) ||
         typeof mission.id !== "string" || !ID.test(mission.id) || ids.has(mission.id) || !Number.isSafeInteger(mission.version)
         || mission.version < 1 || !Object.hasOwn(MISSION_CATEGORIES, mission.category)
         || !text(mission.title, 80) || !selectNpc(mission.giver) || !text(mission.briefing, 900)
@@ -71,6 +71,11 @@ export function validateWorkshop(input) {
     const legalTokens = mission.id === DOCKSIDE_MISSION ? ["cash", "car"] : ["cash"];
     if ([mission.briefing, mission.preview].some((line) => placeholders(line).split(",").some((token) => token && !legalTokens.includes(token)))) {
       fail(mission.id + ": unknown message placeholder.");
+    }
+    if (mission.docksideDialogue !== undefined && (mission.id !== DOCKSIDE_MISSION ||
+        !shape(mission.docksideDialogue, ["intro", "loading"]) ||
+        Object.values(mission.docksideDialogue).some(line => !text(line, 240)))) {
+      fail("Dockside dialogue must contain 1–240 characters per line.");
     }
     validateMissionSteps(mission);
     let passenger = null;

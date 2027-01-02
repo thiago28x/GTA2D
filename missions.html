@@ -26,18 +26,43 @@
     <section class="card timeline" aria-label="Mission timeline">
       <div class="pickrow">
         <label class="mission-pick"><span>Mission</span><select id="mission"></select></label>
-        <div class="transport" aria-label="Checkpoint controls">
+        <div id="editorActions" class="transport">
+          <button id="discard" disabled>Discard changes</button>
+          <button id="save" disabled>Save changes</button>
+          <button id="play" disabled>▶ Play from start</button>
+        </div>
+        <div id="playActions" hidden class="transport" aria-label="Checkpoint controls">
+          <button id="back">← Editor</button>
           <button id="prev" type="button" aria-label="Previous checkpoint">←</button>
           <button id="retry" type="button">Retry checkpoint</button>
           <button id="next" type="button" aria-label="Next checkpoint">→</button>
         </div>
       </div>
+      <div id="playTimeline" hidden>
       <label class="scrub"><span>Checkpoint</span><input id="timeline" type="range" min="0" max="0" value="0"></label>
       <div id="beats" class="beats"></div>
       <div id="branches" class="branches"></div>
+      </div>
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </section>
-    <div class="workspace">
+    <div id="editor" hidden>
+      <section class="card panel" aria-label="Mission overview">
+        <div id="summary"></div>
+        <h2>Sequence</h2>
+        <div id="sequence"></div>
+      </section>
+      <section class="card panel" aria-label="Mission copy">
+        <div class="pickrow">
+          <h2>Messages &amp; dialogue</h2>
+          <select id="filter" aria-label="Filter messages">
+            <option value="">All lines</option><option>Phone</option><option>Dialogue</option><option>Objectives</option>
+          </select>
+        </div>
+        <p class="hint">English source in story order. Phone objectives replace the previous tip. Choices and requirements depend on play.</p>
+        <div id="transcript"></div>
+      </section>
+    </div>
+    <div id="game" hidden class="workspace">
       <section class="viewport" aria-label="Game viewport">
         <iframe id="missionStudioGame" title="Playable mission sandbox" allow="fullscreen"></iframe>
         <div id="loading" class="loading"><span>Connecting to the game…</span></div>

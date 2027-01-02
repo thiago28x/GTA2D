@@ -116,6 +116,7 @@ async function read(endpoint, command) {
     headers: { ...(command ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: "Bearer " + token } : {}) },
   });
+  if (!res.ok && res.headers.get("content-type")?.includes("text/plain")) throw new Error(await res.text());
   let result;
   try { result = await res.json(); } catch { throw { code: "disconnected" }; }
   if (!res.ok) throw result;
@@ -135,10 +136,11 @@ function message(error) {
 async function command(body, done) {
   if (!connected || busy) return;
   busy = true;
-  ++pollEpoch;
+  const epoch = ++pollEpoch;
   setControls();
   try {
     const result = await read("control", body);
+    if (epoch !== pollEpoch) return;
     inspect(result.state);
     if (body.action === "scenario") viewTime = body.time;
     if (body.action === "jump") {
@@ -159,8 +161,8 @@ async function command(body, done) {
         : done;
     feedback(t(checkpointHint));
     frame.contentWindow?.focus();
-  } catch (error) { feedback(message(error), true); }
-  finally { busy = false; setControls(); }
+  } catch (error) { if (epoch === pollEpoch) feedback(message(error), true); }
+  finally { if (epoch === pollEpoch) { busy = false; setControls(); } }
 }
 async function jump(to) {
   const step = mission?.steps[to];
@@ -172,60 +174,284 @@ async function jump(to) {
     "Checkpoint loaded. Drive or walk into the objective to continue.");
 }
 
+let source, baseline, playing = false, session = 0, timer;
+const number = i => String(i + 1).padStart(2, "0");
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function action(text, click) {
+  const button = element("button", text);
+  button.onclick = click;
+  return button;
+}
+function dirty() {
+  return source && JSON.stringify(source.catalog) !== baseline;
+}
+function editorControls() {
+  const changed = dirty();
+  byId("save").disabled = busy || !changed;
+  byId("discard").disabled = busy || !changed;
+  byId("play").disabled = busy || !mission || changed;
+  byId("editor").inert = busy;
+  missionList.disabled = busy;
+  for (const button of byId("sequence").querySelectorAll("button")) button.disabled = changed;
+}
+function buildCards(id) {
+  const { meta, catalog } = source;
+  const wake = { ...meta.wake.english, ...catalog.wake.copy };
+  cards = [
+    { id: meta.wake.id, title: wake["wake.title"], briefing: wake["wake.briefing"],
+      steps: meta.wake.steps.map(s => ({ ...s, label: wake[s.label] })) },
+    ...catalog.missions, ...meta.generated, ...meta.legacy.filter(m => m.trigger.type === "menu"),
+  ];
+  missionList.replaceChildren(...cards.map((card, i) => new Option(number(i) + "  " + card.title, card.id)));
+  if (cards.some(m => m.id === id)) missionList.value = id;
+  pickMission();
+}
+async function loadSource(save = false) {
+  busy = true;
+  editorControls();
+  feedback(save ? "Saving story…" : "Loading story…");
+  try {
+    const response = await fetch("/__mission-editor", { cache: "no-store", signal: AbortSignal.timeout(15000),
+      ...(save ? { method:"PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: source.revision, catalog: source.catalog }) } : {}) });
+    const data = await response.json();
+    if (!response.ok || data.sourceError) throw new Error(data.error || data.sourceError || "Story unavailable.");
+    source = data;
+    baseline = JSON.stringify(data.catalog);
+    buildCards(mission?.id || new URLSearchParams(location.search).get("mission"));
+    byId("editor").hidden = false;
+    feedback(save ? "Saved. Playtest to try the updated story." : "");
+  } catch (error) { feedback(error.message, true); }
+  finally { busy = false; editorControls(); }
+}
+function npc(id) {
+  return [...source.meta.npcs, ...source.meta.additionalPassengers].find(n => n.id === id)?.name || id;
+}
+function resolved(text) {
+  return text?.replaceAll("${cash}", "$" + mission.reward?.cash.toLocaleString("en-US"))
+    .replaceAll("${car}", source.meta.script.car);
+}
+function overview() {
+  const { meta } = source, script = meta.script;
+  if (mission.id === meta.wake.id) {
+    const key = meta.wake.steps[0].label;
+    mission.steps[0].label = source.catalog.wake.copy[key] ?? meta.wake.english[key];
+  }
+  const summary = byId("summary"), sequence = byId("sequence");
+  const details = element("dl");
+  function fact(label, value) {
+    if (value) details.append(element("dt", label), element("dd", value));
+  }
+  fact("Giver", mission.giverName || npc(mission.giver?.npcId));
+  fact("Requires", mission.requires?.map(id => cards.find(m => m.id === id)?.title || id).join(", "));
+  if (mission.reward?.cash != null) fact("Reward", "$" + mission.reward.cash.toLocaleString("en-US"));
+  const delivery = mission.steps.find(s => s.modifiers?.docksideStage === "delivery");
+  if (delivery) {
+    fact("Companion", "Travis · loads the crate and rides shotgun");
+    fact("Pursuit", script.waves.length + " biker waves · " + delivery.modifiers.timeLimitSec + " s");
+    fact("Fails if", "Driver or van lost, cargo destroyed, or time runs out");
+  }
+  summary.replaceChildren(element("h2", mission.title), element("p", resolved(mission.briefing)), details);
+  sequence.replaceChildren();
+  mission.steps.forEach((step, i) => {
+    const row = element("article"), head = element("div", null, "pickrow");
+    head.append(element("strong", number(i) + "  " + (meta.anchors[step.anchor] || step.anchor || "Opening")),
+      action("▶ Play from here", () => play(i)));
+    const mods = step.modifiers || {};
+    const tags = [step.mode, step.vehicleModel || step.vehicleKind, step.role, npc(step.passenger?.npcId),
+      npc(step.interaction?.npcId), step.interaction?.action, mods.timeLimitSec && mods.timeLimitSec + " s",
+      mods.requireWantedClear && "Lose wanted level", mods.failIfWanted && "Stay clean", mods.escort && "Escort"];
+    row.append(head, element("p", resolved(step.label)), element("small", tags.filter(Boolean).join(" · ")));
+    if (mods.docksideStage === "load") {
+      row.append(element("p", "Stop the van. Travis carries the crate, loads it and boards in " + script.loadMs / 1000 + " s.", "hint"));
+    }
+    if (step === delivery) {
+      const rules = element("ul");
+      rules.append(element("li", "Bikers fire at the van. Travis shoots visible attackers from the passenger seat."));
+      script.waves.forEach((w, j) => rules.append(element("li", "Wave " + (j + 1) + " · " + w.traveled +
+        " m driven or under " + w.remaining + " m left" + (j ? ", after the previous wave clears and cooldown ends." : "."))));
+      rules.append(element("li", "Escape or defeat the bikers. Stop in the delivery zone for " + script.unloadMs / 1000 + " s to unload."));
+      row.append(rules);
+    }
+    sequence.append(row);
+  });
+}
+function transcript() {
+  const { meta, catalog } = source, script = meta.script;
+  const list = byId("transcript"), filter = byId("filter").value;
+  const editable = catalog.missions.includes(mission);
+  const travis = mission.id === "get_travis_a_car";
+  const giver = npc(mission.giver?.npcId) || mission.giverName;
+  const wake = mission.id === meta.wake.id;
+  let count = 0;
+  list.replaceChildren();
+  function line(groups, label, value, write, limit = 240) {
+    if (value == null) return;
+    const order = number(count++);
+    if (filter && !groups.includes(filter)) return;
+    const row = element("article"), head = element("div", null, "pickrow");
+    head.append(element("strong", order + "  " + label));
+    const copy = element("p", resolved(value));
+    row.append(head, copy);
+    if (write && (editable || wake)) {
+      const edit = action("Edit", () => {
+        if (row.querySelector("textarea")) { transcript(); return; }
+        const field = element("textarea");
+        field.value = value;
+        field.rows = 3;
+        field.maxLength = limit;
+        field.setAttribute("aria-label", label);
+        field.oninput = () => {
+          write(field.value);
+          copy.textContent = resolved(field.value);
+          feedback(dirty() ? "Unsaved changes · Save before playtesting." : "");
+          overview();
+          editorControls();
+        };
+        edit.textContent = "Done";
+        row.insertBefore(field, copy);
+        field.focus();
+      });
+      head.append(edit);
+    } else head.append(element("small", "Scripted"));
+    list.append(row);
+  }
+  if (wake) {
+    const wakeLine = (group, label, key) => line(group, label, catalog.wake.copy[key] ?? meta.wake.english[key],
+      text => { catalog.wake.copy[key] = text; }, 900);
+    wakeLine("Objectives", "Opening objective", meta.wake.steps[0].label);
+    for (const [time, who, key] of meta.wake.cues) wakeLine("Dialogue", time + " s · " + npc(who), key);
+  } else {
+    const offer = !travis && mission.trigger?.type !== "menu";
+    line(offer ? "Phone" : "Menu", offer ? "Incoming SMS · " + giver +
+      (mission.id === "dockside_drop" ? " · " + script.delayMs / 1000 + " s after handoff" : "") : "Mission preview",
+      mission.preview, v => mission.preview = v, 200);
+    line(offer ? "Phone" : "Menu", offer ? "Open offer · " + giver : "Briefing", mission.briefing, v => mission.briefing = v, 900);
+    mission.steps.forEach((s, i) => {
+      const stage = s.modifiers?.docksideStage;
+      if (s.modifiers?.travisStage === "take") line("Objectives", "Approach · On foot", script.approach);
+      const phone = offer;
+      line(phone ? "Phone Objectives" : "Objectives", "Step " + (i + 1) + (phone ? " · Phone objective · " + giver : " · Objective"),
+        s.label, v => s.label = v);
+      if (stage === "meet") script.intro.forEach(({ line: text, durationMs }, j) =>
+        line("Dialogue", "Redban · " + durationMs / 1000 + " s", j ? text : mission.docksideDialogue?.intro ?? text,
+          j ? null : v => (mission.docksideDialogue ??= {}).intro = v));
+      if (stage === "load") line("Dialogue", "Travis · Loading", mission.docksideDialogue?.loading ?? script.loading,
+        v => (mission.docksideDialogue ??= {}).loading = v);
+      if (s.modifiers?.travisStage === "spray") line("Phone", "SMS · Travis · Respray receipt", script.respray);
+      if (s.interaction?.line) line("Dialogue", "Dialogue · " + (npc(s.interaction.npcId) || giver), s.interaction.line, v => s.interaction.line = v);
+      for (const option of s.options || []) line("Dialogue", "Choice · " + option.id, option.label, v => option.label = v);
+    });
+    if (["martas_check_in", "taxi_hotel_run"].includes(mission.id)) {
+      line("Dialogue", "Marta · Start of drop-off leg", script.marta[0]);
+      line("Dialogue", "Marta · Fare complete", script.marta[2]);
+      if (mission.id === "martas_check_in") line("Phone", "SMS · Nico Jetlag · Taxi jobs unlocked in live play", script.taxi);
+    }
+    if (travis) line("Dialogue", script.reaction.sender + " · Handoff", script.reaction.text);
+  }
+  if (!list.childElementCount) list.append(element("p", "No matching lines.", "hint"));
+}
 function pickMission() {
   mission = cards.find(card => card.id === missionList.value);
   index = 0;
   selection = Object.create(null);
+  if (!playing) {
+    overview();
+    transcript();
+    editorControls();
+    for (const panel of document.querySelectorAll(".panel")) panel.scrollTop = 0;
+    return;
+  }
   render();
   if (mission?.blocked) feedback(t("Cannot load this beat. Missing map marker:") + " " + mission.blocked, true);
   else if (connected) void jump(0);
 }
-async function poll() {
+function showGame(active) {
+  playing = active;
+  for (const id of ["playTimeline", "playActions", "game"]) byId(id).hidden = !active;
+  for (const id of ["editor", "editorActions"]) byId(id).hidden = active;
+}
+function stop(reason = "") {
+  ++session;
+  ++pollEpoch;
+  clearTimeout(timer);
+  connected = busy = false;
+  frame.removeAttribute("src");
+  live = viewTime = null;
+  showGame(false);
+  buildCards(mission.id);
+  feedback(reason, !!reason);
+}
+async function poll(run) {
   const epoch = pollEpoch;
   try {
     const view = await read("state");
-    if (!busy && epoch === pollEpoch) {
-      const first = !connected;
-      connected = true;
-      byId("loading").hidden = true;
-      inspect(view);
-      if (first) {
-        settings();
-        if (!mission.blocked) await jump(index);
-      }
+    if (session !== run || busy || epoch !== pollEpoch) return;
+    const first = !connected;
+    connected = true;
+    byId("loading").hidden = true;
+    inspect(view);
+    if (first) {
+      settings();
+      if (!mission.blocked) await jump(index);
     }
   } catch (error) {
-    if ((connected || performance.now() > connectBy) && !busy && epoch === pollEpoch) {
-      connected = false;
-      setControls();
-      feedback(message(error), true);
-    }
+    if (session !== run || epoch !== pollEpoch) return;
+    const detail = frame.contentDocument?.querySelector("#loadingScreen.error #loadingErrorDetail")?.textContent;
+    if (detail || connected || performance.now() > connectBy) stop(detail || message(error));
   } finally {
-    setTimeout(poll, connected ? 1000 : 600);
+    if (session === run) timer = setTimeout(() => poll(run), connected ? 1000 : 600);
   }
 }
-async function start() {
-  if (!config?.missionStudio) {
-    byId("launch").hidden = false;
-    return;
-  }
-  byId("studio").hidden = false;
+async function play(to) {
+  if (busy || dirty() || playing) return;
+  const run = ++session;
+  busy = true;
+  editorControls();
   feedback(t("Connecting to the game…"));
   try {
-    cards = (await read("catalog")).missions;
-    if (!cards.length) throw { code: "world_unavailable" };
-    for (const card of cards) missionList.add(new Option(storyText(card.title), card.id));
-    pickMission();
+    const runtime = (await read("catalog")).missions;
+    const card = runtime.find(m => m.id === mission.id);
+    if (!card || card.steps[to]?.id !== mission.steps[to]?.id) throw new Error("Checkpoint changed. Reload the editor.");
+    if (card.blocked) throw new Error(t("Cannot load this beat. Missing map marker:") + " " + card.blocked);
+    cards = runtime;
+    mission = card;
+    index = to;
+    missionList.replaceChildren(...cards.map((m, i) => new Option(number(i) + "  " + storyText(m.title), m.id)));
+    missionList.value = mission.id;
+    showGame(true);
+    byId("loading").hidden = false;
+    render();
     const gameUrl = new URL("/game.html", location.href);
     gameUrl.searchParams.set("lang", locale);
     if (config.missionStudioMount) gameUrl.searchParams.set("missionStudio", "1");
     frame.src = gameUrl.href;
     connectBy = performance.now() + 35_000;
-    void poll();
+    busy = false;
+    missionList.disabled = true;
+    void poll(run);
   } catch (error) {
-    feedback(message(error), true);
+    stop(error.message || message(error));
   }
 }
+byId("play").onclick = () => play(0);
+byId("back").onclick = () => stop();
+byId("filter").onchange = transcript;
+byId("save").onclick = () => loadSource(true);
+byId("discard").onclick = () => {
+  if (!confirm("Discard unsaved changes across all missions?")) return;
+  source.catalog = JSON.parse(baseline);
+  buildCards(mission.id);
+  feedback("");
+};
+window.addEventListener("beforeunload", event => {
+  if (dirty()) { event.preventDefault(); event.returnValue = ""; }
+});
 missionList.addEventListener("change", pickMission);
 timeline.addEventListener("change", () => void jump(Number(timeline.value)));
 byId("prev").addEventListener("click", () => void jump(index - 1));
@@ -245,4 +471,7 @@ window.addEventListener("message", event => {
   if (event.origin === location.origin && event.source === frame.contentWindow &&
       event.data?.type === "mission-studio:ready") settings();
 });
-void start();
+if (config?.missionStudio) {
+  byId("studio").hidden = false;
+  void loadSource();
+} else byId("launch").hidden = false;

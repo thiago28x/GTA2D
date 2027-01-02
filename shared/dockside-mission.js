@@ -62,7 +62,7 @@ export function stepDocksideStage(player, run, stage, ctx) {
       state.phase = "talking";
       state.phaseStartedAt = now;
       const { line, durationMs } = REDBAN_INTRO_LINES[state.lineIndex];
-      setCaption(state, "dockside:intro:" + state.lineIndex, line, now, durationMs);
+      setCaption(state, "dockside:intro:" + state.lineIndex, (state.lineIndex === 0 && run.mission?.docksideDialogue?.intro) || line, now, durationMs);
       return { changed: true };
     }
     // Talking: walking away pauses the conversation where it left off.
@@ -102,7 +102,7 @@ export function stepDocksideStage(player, run, stage, ctx) {
       state.phase = "loading";
       state.phaseStartedAt = now;
       state.stoppedMs = 0;
-      setCaption(state, "dockside:loading", WORKER_LOAD_LINE, now, 3600, "worker");
+      setCaption(state, "dockside:loading", run.mission?.docksideDialogue?.loading ?? WORKER_LOAD_LINE, now, 3600, "worker");
       return { changed: true };
     }
     // Loading: driving off resets the sequence; the worker takes the

@@ -25,10 +25,13 @@ export function withTravisOpeningAssets(map) {
   const garage = existing ?? { ...RESPRAY_DEFAULT_GARAGE, pos: [...RESPRAY_DEFAULT_GARAGE.pos], pad: { ...RESPRAY_DEFAULT_GARAGE.pad } };
   const generated = garageApproachAssets(garage);
   const generatedIds = new Set(generated.map(({id}) => id));
+  // The scripted motorhome has no trailer parking bay. Keep the authored lot intact.
+  const motorhome = { ...trailer, assetType: TRAVIS_MOTORHOME_ASSET, name: "Travis’s Motorhome" };
+  delete motorhome.trailerParking;
   return {
     ...map,
     objects: [...map.objects.filter((entry) => !(entry.id === PAY_N_SPRAY_ID && entry.deleted) && !generatedIds.has(entry.id)).map((entry) =>
-      entry.id === trailer.id ? { ...entry, assetType: TRAVIS_MOTORHOME_ASSET, name: "Travis’s Motorhome" } : entry),
+      entry.id === trailer.id ? motorhome : entry),
       ...(existing ? [] : [garage]), ...generated,
     ],
   };

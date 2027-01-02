@@ -131,10 +131,12 @@ export function createStaticRoutes({
         html = html.replace(/(["'])(?:\.\/|\/)?([A-Za-z0-9._/-]+)(?=[?"'])/g,
           (match, quote, path) => entryAssets.has(path) ? quote + gameAssetRoot + "/" + path : match);
       }
+      const editorMount = localMissionStudio && relPath === "/missions.html" && localDev?.missionStudioRouter?.mount;
       const gameConfig = {
         version: config.gameVersion,
         devMode: config.devMode,
-        apiUrl: resolvePublicOrigin(req, url, config) + (missionStudio ? (localDev.missionStudioMount || "") : ""),
+        apiUrl: resolvePublicOrigin(req, url, config) + (editorMount || (missionStudio ? (localDev.missionStudioMount || "") : "")),
+        ...(editorMount ? { missionStudio: true, missionStudioMount: editorMount } : {}),
         lang: acceptLanguage(req),
         ...(productionRelease ? { release: productionRelease } : {}),
         ...(relPath === "/admin.html" ? { localAdmin: isDirectLocalRequest(req, srv) } : {}),

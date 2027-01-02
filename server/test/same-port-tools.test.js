@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { resolve, join } from "node:path";
-import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { validateIslandMap } from "../../shared/island-map-schema.js";
 import { writeIslandMapFile } from "../world/map-writer.js";
 import { createGameServer } from "../index.js";
 import { createLocalMissionStudio } from "../local-mission-studio.js";
@@ -58,9 +59,14 @@ test("same dev listener keeps the game, editor, Items Lab and mounted story stat
     const studio = await (await req("/missions.html")).text();
     expect(studio).toContain('"missionStudio":true');
     expect(studio).toContain('"apiUrl":"' + server.url + prefix + '"');
+    const editor = await (await req("/__mission-editor")).json();
+    expect(editor.catalog.missions.some(m => m.id === "dockside_drop")).toBe(true);
+    expect((await req("/__mission-editor", { headers: { Origin: "https://example.org" } })).status).toBe(404);
+    expect(calls).toBe(0);
     const hosted = await (await req("/game.html?missionStudio=1")).text();
     expect(hosted).toContain('"docksidePlaytest":true');
-    expect((await req(prefix + "/data/island-maps/vice-key-1.json")).ok).toBe(true);
+    const playable = await (await req(prefix + "/data/island-maps/vice-key-1.json")).json();
+    expect(validateIslandMap(playable, "vice-key-1").ok).toBe(true);
     expect(calls).toBe(1);
     expect(disposable.server).toBeNull();
     expect(disposable.store).not.toBe(server.store);
@@ -107,6 +113,10 @@ test("production cannot mount either local tool, even on a loopback test listene
 test("refresh picks up atomically saved map bytes while an older Studio snapshot exists", async () => {
   const tempRoot = mkdtempSync(join(tmpdir(), "vice-studio-source-"));
   const dataDir = join(tempRoot, "data");
+  const storyDir = join(dataDir, "missions");
+  const storyFile = join(storyDir, "story-workshop.json");
+  mkdirSync(storyDir, { recursive: true });
+  copyFileSync(join(root, "data/missions/story-workshop.json"), storyFile);
   const mapsDir = join(dataDir, "island-maps");
   const mapFile = join(mapsDir, "vice-key-1.json");
   mkdirSync(mapsDir, { recursive: true });
@@ -118,16 +128,27 @@ test("refresh picks up atomically saved map bytes while an older Studio snapshot
     }),
   });
   try {
+    // The authoring surface works even before the playable map exists.
+    const edit = (body) => router.fetch("/__mission-editor", new Request("http://localhost/__mission-editor",
+      body ? { method: "PUT", headers: { "Content-Type": "application/json" }, body } : {}),
+      { requestIP: () => ({ address: "127.0.0.1" }) });
+    const { revision, catalog } = await (await edit()).json();
+    catalog.missions.find(m => m.id === "dockside_drop").docksideDialogue = { intro: "Studio test" };
+    const body = JSON.stringify({ revision, catalog });
+    expect((await edit(body)).ok).toBe(true);
+    expect(JSON.parse(readFileSync(storyFile, "utf8"))).toEqual(catalog);
+    expect((await edit(body)).status).toBe(409);
     const map = JSON.parse(readFileSync(join(root, "data/island-maps/vice-key-1.json"), "utf8"));
     writeIslandMapFile(mapFile, { ...map, name: "First Studio copy" });
-    expect(await (await router.fetch("/missions.html")).json()).toEqual({ name: "First Studio copy" });
+    expect(await (await router.fetch("/__mission-studio/catalog")).json()).toEqual({ name: "First Studio copy" });
     // This is a disposable copy, never the real authored map.
     writeIslandMapFile(mapFile, { ...map, name: "Second Studio copy" });
-    expect(await (await router.fetch("/__mission-studio/catalog")).json()).toEqual({ name: "First Studio copy" });
-    expect(await (await router.fetch("/missions.html")).json()).toEqual({ name: "Second Studio copy" });
+    expect(await (await router.fetch("/game.html")).json()).toEqual({ name: "First Studio copy" });
+    expect(await (await router.fetch("/__mission-studio/catalog")).json()).toEqual({ name: "Second Studio copy" });
     expect(closed).toBe(1);
   } finally {
     await router.stop();
+    unlinkSync(storyFile); rmdirSync(storyDir);
     unlinkSync(mapFile);
     rmdirSync(mapsDir); rmdirSync(dataDir); rmdirSync(tempRoot);
   }

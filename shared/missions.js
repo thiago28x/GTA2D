@@ -226,6 +226,8 @@ export function interactMission(runner, player, request, authority = {}) {
   return stepMission(runner, player, 0, { ...authority, interactionRequest: request });
 }
 
+export const JAKE_APPROACH_LABEL = "Walk with Luana to Jake's blue stilt house.";
+
 export function getMissionState(runner) {
   const run = runner.run;
   if (!run) return null;
@@ -282,7 +284,7 @@ export function getMissionState(runner) {
       } : {}),
       ...(approachingJake ? {
         kind: "reach_zone", stepId: "take", mode: "foot",
-        label: "Walk with Luana to Jake's blue stilt house.",
+        label: JAKE_APPROACH_LABEL,
       } : step.modifiers?.travisStage === "take" ? { kind: "take_car", stepId: "take" } : {}),
       ...(step.passenger ? { passenger: resolveMissionNpc(step.passenger) } : {}),
       ...(!approachingJake && step.vehicleModel ? { vehicleModel: step.vehicleModel } : {}),

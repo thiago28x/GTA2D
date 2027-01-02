@@ -12,7 +12,7 @@ export const RESPRAY_RADIUS = 4.2;
 const QUOTE_MS = 120_000;
 const QUOTE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const CSS_COLOR = /^#[0-9a-f]{6}$/i;
-const TRAVIS_SMS = "this guy owes me a favor, paint job is already paid";
+export const TRAVIS_SMS = "this guy owes me a favor, paint job is already paid";
 
 function paintOverride(car) {
   if (typeof car.colorHex === "string" && CSS_COLOR.test(car.colorHex)) return car.colorHex.toLowerCase();
