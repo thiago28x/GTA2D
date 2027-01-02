@@ -7700,6 +7700,7 @@ if (inSceneDirector && soloRoom && net.soloRoom === soloRoom) {
   sceneDirector = createSceneDirector({renderer,player,dayNight,regionId:activeRegionId,
     ready: signal=>waitForDirector(()=>spawnSettledAt && renderedAfterSpawn,signal,"game load"),
     venueMatches,
+    venues:()=>interiorDoors.map(({doorId,label,type,x,z})=>({doorId,label,type,x,z})),
     async openVenue(venue,signal) {
       const door=venue.doorId && interiorDoors.find(d=>d.doorId===venue.doorId);
       if (venue.doorId && !door) throw Error("Director: authored door not found: " + venue.doorId);

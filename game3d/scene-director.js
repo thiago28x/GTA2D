@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { applyNpcEmote } from "../npcs3d/emotes.js";
+import { NPC_STUDIO_PRESETS } from "../npcs3d/presets.js";
+import { NPC_EMOTES } from "../shared/npc-emote-catalog.js";
 import { buildWorldNpc,NPC_FLOOR_OFFSET } from "./world-npc-look.js";
 import { projectOverlayPoint } from "./nametag.js";
 import { compileDirectorScene } from "./director-timeline.js";
@@ -7,7 +9,7 @@ import { DIRECTOR_SCENES } from "./director-scenes.js";
 
 // Loaded only by the loopback developer Solo capture page.
 export function createSceneDirector({renderer,player,dayNight,regionId,ready,openVenue,
-  venueMatches,floorAt,crowd,clearInput,clearDialogue}) {
+  venueMatches,floorAt,crowd,venues,clearInput,clearDialogue}) {
   const projection=new THREE.Vector3();
   let take=null,last={state:"idle"};
   const status=()=>take ? {id:take.scene.id,state:take.state,seconds:take.time,duration:take.scene.duration} : {...last};
@@ -152,6 +154,10 @@ export function createSceneDirector({renderer,player,dayNight,regionId,ready,ope
   },{capture:true,passive:false});
 
   return {update,get active(){return Boolean(take?.saved);},api:Object.freeze({
-    list:()=>Object.keys(DIRECTOR_SCENES),prepare,play,seek,stop:()=>stop(),status,
+    list:()=>Object.keys(DIRECTOR_SCENES),
+    venues,
+    presets:()=>NPC_STUDIO_PRESETS.map(({id,name})=>({id,name})),
+    emotes:()=>NPC_EMOTES.map(({id,duration})=>({id,duration})),
+    prepare,play,seek,stop:()=>stop(),status,
   })};
 }

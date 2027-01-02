@@ -27,3 +27,33 @@ Each actor has an `id`, a stock NPC `preset`, `x`, `z`, and a `heading` in radia
 | `camera` | `eye`, `target`, optional `fov`. Instant cut. |
 
 The capture runner controls viewport/aspect ratio and encoding; this backend doesn't upload or record anything on its own.
+
+## Agent quickstart
+
+**Select the checkout.** Use the dev checkout containing the director commits. Keep production untouched. If port 5173 is in use, start a separate memory server using `bun server/local-game.js 5197` with `DATABASE_URL` empty, and use that same port in the URL. Don't stop another agent's server.
+
+**Discover, don't guess.** Wait for `window.__TV_DIRECTOR__`, then use:
+
+```js
+const tv = window.__TV_DIRECTOR__;
+tv.list();                       // built-in scene IDs
+tv.venues();                     // real authored door IDs, labels and street anchors for this map
+tv.presets();                    // supported stock looks, by stable ID
+tv.emotes();                     // gesture IDs and native durations in seconds
+await tv.prepare("dance-floor-audit");
+tv.seek(5.3);                    // inspect the punchline or check caption/camera composition
+```
+
+For a new shoot, clone the sample as a plain scene object. Give it a new ID; replace the venue with a discovered door; cast by known preset ID; stage the poses; write the lines and timings. Custom IDs are just labels for the actors in that take. The stage clones their looks and never changes residents, relationship stats or normal dialogue. Prefer one speaker at a time and leave time to read the last line. For a new interior use its floor plan and a framing preview instead of assuming the nightclub coordinates fit. Camera and actor marks use the same coordinates. Take limits are 1–120 seconds, 16 actors, 180 cues and 100 characters per overhead line.
+
+**Capture and deliver.** Use the normal game browser with a fresh throwaway profile. For Reels/Shorts, start with a portrait viewport at 540×960 (fast) or 1080×1920 (native). Prepare and seek to a few beats to confirm captions and faces are visible; when ready, start browser video or composited-frame capture, then call `await tv.play()`. The state changes to `finished` once the exact scene duration is reached. Stop recording and trim to the start/end of that take; exclude the initial load and the restored game HUD. For frame capture, retain presentation timestamps instead of treating uneven browser frame arrivals as a fixed framerate. Encode H.264 MP4 with yuv420p, fast start, and the requested duration. Example for portrait input, trimming a take that starts at 1.2 seconds:
+
+```bash
+ffmpeg -ss 1.2 -i capture.webm -t 7.8 -vf "scale=1080:1920:flags=neighbor,setsar=1" \
+  -r 30 -c:v libx264 -pix_fmt yuv420p -movflags +faststart -an take.mp4
+ffprobe -v error -show_entries stream=width,height,r_frame_rate:format=duration take.mp4
+```
+
+Keep original game audio off unless requested and cleared. Review the opening, punchline and last frame, then send the actual MP4 rather than the capture script. No dashboard, recording automation, upload, or publishing is triggered by this API.
+
+**Common blockers.** No API: confirm exact localhost/127.0.0.1, a dev/local server and both query flags. Wrong map: change `regionId` in the URL. Missing door: call `venues()` again; renamed or deleted authored objects aren't guessed. Busy/timeout: wait for the room fade or reload the disposable tab. Esc or `stop()` resets the take. For a wide portrait camera, test the near foreground and cropped edges; adjust the camera and retake, not the production graphics.

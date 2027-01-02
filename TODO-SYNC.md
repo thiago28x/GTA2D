@@ -5,7 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
-- [x] Dot added loopback Solo scene director and Bad Influence skit. Timeline and authored venue staging checked; see docs/scene-director.md.
+- [x] Dot added loopback Solo scene director and Bad Influence skit. Timeline and authored venue staging checked; agent discovery and capture workflow in docs/scene-director.md.
 - [x] Codex conditional objectives, SMS and reactive dialogue. Dockside surprise verified with two focused tests and Chrome stationary delivery.
 - [x] Codex Mission Studio dynamic vehicle cards and name token. Two workshop tests and Chrome van/bike preview plus token insertion passed.
 - [x] Codex Mission Studio transcript icons and cast portraits. Chrome verified Marta and Nico portraits, SMS filter and edit field.
