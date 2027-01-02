@@ -5,7 +5,7 @@ import { NPC_EMOTES } from "../shared/npc-emote-catalog.js";
 import { buildWorldNpc,NPC_FLOOR_OFFSET } from "./world-npc-look.js";
 import { projectOverlayPoint } from "./nametag.js";
 import { compileDirectorScene } from "./director-timeline.js";
-import { DIRECTOR_SCENES } from "./director-scenes.js";
+import { DIRECTOR_PLAYER_LOOK,DIRECTOR_PLAYER_PRESET,DIRECTOR_SCENES } from "./director-scenes.js";
 
 // Loaded only by the loopback developer Solo capture page.
 export function createSceneDirector({renderer,player,dayNight,regionId,ready,openVenue,
@@ -62,7 +62,7 @@ export function createSceneDirector({renderer,player,dayNight,regionId,ready,ope
       job.overlay.setAttribute("aria-live","polite");
       document.body.append(job.overlay);
       for(const entry of scene.cast) {
-        const npc=buildWorldNpc(entry.preset,{articulated:true});
+        const npc=buildWorldNpc(entry.preset===DIRECTOR_PLAYER_PRESET?DIRECTOR_PLAYER_LOOK:entry.preset,{articulated:true});
         const el=document.createElement("div");
         el.className="world-speech-text";
         el.style.fontSize="clamp(16px,3.6vw,25px)";
@@ -157,7 +157,7 @@ export function createSceneDirector({renderer,player,dayNight,regionId,ready,ope
   return {update,get active(){return Boolean(take?.saved);},api:Object.freeze({
     list:()=>Object.keys(DIRECTOR_SCENES),
     venues,
-    presets:()=>NPC_STUDIO_PRESETS.map(({id,name})=>({id,name})),
+    presets:()=>[DIRECTOR_PLAYER_LOOK,...NPC_STUDIO_PRESETS].map(({id,name})=>({id,name})),
     emotes:()=>NPC_EMOTES.map(({id,duration})=>({id,duration})),
     prepare,play,seek,stop:()=>stop(),status,
   })};

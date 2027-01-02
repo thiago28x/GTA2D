@@ -7,7 +7,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 ## Next / blockers
 - [x] Dot curated all seven bar/club interiors and the Nightclub Crowd paint mix with clubwear, evening and cabana presets. Staff, authored anchors and schedules unchanged.
 - [x] Dot tuned Bad Influence only: character key/rims, glossy floor, haze beams, pink stage and amber VIP. Matched before/after and three other Solo views checked; no hardware timing.
-- [x] Dot added loopback Solo scene director and Bad Influence skit. Timeline and real Solo captions, replay and cleanup checked; docs/scene-director.md documents Music ON, actual engine audio and fixed-step export (234 distinct frames on the verified retake).
+- [x] Dot added the loopback Solo Scene Director with the Blue Hawaiian protagonist and a recast Bad Influence skit. Director timeline and the real portrait preview verified. Capture casting, actual engine music and fixed-step export: docs/scene-director.md.
 - [x] Codex conditional objectives, SMS and reactive dialogue. Dockside surprise verified with two focused tests and Chrome stationary delivery.
 - [x] Codex Mission Studio dynamic vehicle cards and name token. Two workshop tests and Chrome van/bike preview plus token insertion passed.
 - [x] Codex Mission Studio transcript icons and cast portraits. Chrome verified Marta and Nico portraits, SMS filter and edit field.

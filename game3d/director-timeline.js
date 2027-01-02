@@ -1,5 +1,6 @@
 // Validated, seekable scene data. No gameplay state or browser dependencies.
 import { NPC_PRESETS_BY_ID } from "../npcs3d/presets.js";
+import { DIRECTOR_PLAYER_PRESET } from "./director-scenes.js";
 import { NPC_EMOTE_BY_ID } from "../shared/npc-emote-catalog.js";
 
 const id = value => typeof value === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(value);
@@ -43,7 +44,7 @@ export function compileDirectorScene(raw) {
   const actors=new Map();
   for(const a of raw.actors) {
     need(a && id(a.id) && !actors.has(a.id),"actor ids must be valid and unique");
-    need(typeof a.preset==="string" && Object.hasOwn(NPC_PRESETS_BY_ID,a.preset) && coord(a.x) &&
+    need(typeof a.preset==="string" && (a.preset===DIRECTOR_PLAYER_PRESET || Object.hasOwn(NPC_PRESETS_BY_ID,a.preset)) && coord(a.x) &&
       coord(a.z) && coord(a.heading??0),"actor "+a.id+" needs a known preset and valid x, z, heading");
     actors.set(a.id,{id:a.id,preset:a.preset,x:a.x,z:a.z,heading:a.heading??0,moves:[],speeches:[],gestures:[]});
   }

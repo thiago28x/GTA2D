@@ -14,9 +14,9 @@ For filming, `prepare(sceneIdOrObject)` loads the authored location and holds th
 
 ## Author a take
 
-The sample in [director-scenes.js](../game3d/director-scenes.js) is a 7.8-second exchange at Bad Influence Nightclub. Pass another version-1 scene object to `prepare` or `play` without changing game code. Required fields are `id`, `regionId`, `duration` (seconds), `venue`, `camera`, and `actors`. Choose the map through `regionId` in the page URL. Use `venue: {doorId: "..."}` for a placed entrance or `venue: {street: [x,z]}` for an outdoor mark. Optional `hour` locks the light, and `hideCrowd` removes ambient extras from the frame. Inside, positions are room-local; outside, use world coordinates near the street mark.
+The sample in [director-scenes.js](../game3d/director-scenes.js) is a 10.5-second exchange at Bad Influence Nightclub. Pass another version-1 scene object to `prepare` or `play` without changing game code. Required fields are `id`, `regionId`, `duration` (seconds), `venue`, `camera`, and `actors`. Choose the map through `regionId` in the page URL. Use `venue: {doorId: "..."}` for a placed entrance or `venue: {street: [x,z]}` for an outdoor mark. Optional `hour` locks the light, and `hideCrowd` removes ambient extras from the frame. Inside, positions are room-local; outside, use world coordinates near the street mark.
 
-Each actor has an `id`, a stock NPC `preset`, `x`, `z`, and a `heading` in radians (zero faces +Z). The opening camera is `{eye:[x,y,z],target:[x,y,z],fov:45}`. Each cue has a numeric `at` time, a `type`, and these fields:
+Each actor has an `id`, a Director or stock NPC `preset`, `x`, `z`, and a `heading` in radians (zero faces +Z). The opening camera is `{eye:[x,y,z],target:[x,y,z],fov:45}`. Each cue has a numeric `at` time, a `type`, and these fields:
 
 | Cue | Fields |
 | --- | --- |
@@ -38,13 +38,17 @@ The capture runner controls viewport/aspect ratio and encoding; this backend doe
 const tv = window.__TV_DIRECTOR__;
 tv.list();                       // built-in scene IDs
 tv.venues();                     // real authored door IDs, labels and street anchors for this map
-tv.presets();                    // supported stock looks, by stable ID
+tv.presets();                    // supported looks, by stable ID
 tv.emotes();                     // gesture IDs and native durations in seconds
 await tv.prepare("dance-floor-audit");
-tv.seek(5.3);                    // inspect the punchline or check caption/camera composition
+tv.seek(8.9);                    // inspect the punchline or check caption/camera composition
 ```
 
 For a new shoot, clone the sample as a plain scene object. Give it a new ID; replace the venue with a discovered door; cast by known preset ID; stage the poses; write the lines and timings. Custom IDs are just labels for the actors in that take. The stage clones their looks and never changes residents, relationship stats or normal dialogue. Prefer one speaker at a time and leave time to read the last line. For a new interior use its floor plan and a framing preview instead of assuming the nightclub coordinates fit. Camera and actor marks use the same coordinates. Take limits are 1–120 seconds, 16 actors, 180 cues and 100 characters per overhead line.
+
+## Capture casting
+
+Use `capture_blue_hawaiian` for the protagonist in every take unless the requested story explicitly calls for another look. It is the normal player rig in a blue tropical-print shirt, jeans and light shoes; it is only a staged preset and never updates a player profile. For nightlife, start with established adult feminine party looks such as `miami_glam`, `y2k_party`, `fishnet_clubber`, `goth_baddie`, `neon_club` and `rave_girl`, not generic street or beach presets. Cast the speaking lead deliberately and check faces, outfits, and any extra in the portrait frame. If an extra blocks the actors, move the shot or stage the desired background in the disposable take; don't replace the real venue staff.
 
 ## Recording: Music ON, zero stutter
 
@@ -53,18 +57,18 @@ Use a fresh throwaway Solo profile in a focused browser. Record the actual engin
 1. **Prepare and warm up.** Start in portrait (540×960 captures cleanly upscaled to 1080×1920; use native if practical). Use an actual click/key gesture before `tv.prepare(scene)` to unlock the audio context. Wait for the scene and transition to settle. At a club, verify the correct venue track is playing and its media clock is advancing. Preview the start and dialogue beats; let shaders, actors and overlays draw before filming.
 2. **Record the game mix at normal speed.** In the disposable capture tab, mirror the browser's actual WebAudio output by connecting each engine node routed to `audioContext.destination` to a `MediaStreamAudioDestinationNode` as well. Leave the original output connected. Record that stream with `MediaRecorder` (stereo Opus), begin at the `tv.play()` cue, and keep a short tail. Record the audio-clock offset between recorder start and the take start; trim only that offset at mux. A verified browser/system capture of the same in-game mix is also fine. Don't download or lay in the song separately: this should preserve venue music, ambience and effects at their in-game balance.
 3. **Frame-step the video separately.** Prepare the same scene again after the audio pass. In the capture tab only, hold native `requestAnimationFrame` delivery and queue callbacks for manual dispatch. Advance both the rAF timestamp and `performance.now()` by exactly `1000 / 30` ms for each tick so ambient dancers, particles and lighting advance with the actors. Discard some warmup renders (the verified nightclub retake used 12). At frame `i`, call `tv.seek(i / 30)`, run exactly one queued tick, then wait for the real composited PNG screenshot before advancing to the next frame. Include DOM captions, not just the WebGL canvas. Export one frame for each target time; never fill missed timestamps by repeating frames from a real-time recording. Slow capture is fine; delivered playback must be smooth.
-4. **Mux and verify.** Encode equal-duration video and audio as H.264/AAC MP4 with yuv420p and fast start. Example for the 7.8-second take, with numbered PNGs starting at 0000 and `AUDIO_OFFSET` set to the measured trim in seconds:
+4. **Mux and verify.** Encode equal-duration video and audio as H.264/AAC MP4 with yuv420p and fast start. Example for the 10.5-second take, with numbered PNGs starting at 0000 and `AUDIO_OFFSET` set to the measured trim in seconds:
 
 ```bash
 ffmpeg -framerate 30 -i frames/%04d.png \
   -ss "${AUDIO_OFFSET:-0}" -i engine-sound.webm \
-  -map 0:v:0 -map 1:a:0 -t 7.8 -vf "scale=1080:1920:flags=neighbor,setsar=1" \
+  -map 0:v:0 -map 1:a:0 -t 10.5 -vf "scale=1080:1920:flags=neighbor,setsar=1" \
   -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart take.mp4
 ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,channels,duration take.mp4
 ffmpeg -v error -i take.mp4 -map 0:v:0 -f framemd5 -
 ffmpeg -hide_banner -i take.mp4 -vn -af "silencedetect=n=-50dB:d=0.12,volumedetect" -f null -
 ```
 
-Check decoded frame count, uniform frame timestamps and no unintended repeated frames, especially the first three seconds. Play the opening, middle and end and listen for the intended location audio, no silent gaps or clipping, and timing aligned to the take. Gain can be adjusted in the export without changing the engine mix. Check captions and framing before delivering the actual MP4. The corrected Dance Floor Audit was verified at 1080×1920, 7.8 seconds, **234 distinct decoded frames at 30 fps** (90 in the first three seconds), with the actual Bad Influence music in the stereo engine recording.
+Check decoded frame count, uniform frame timestamps and no unintended repeated frames, especially the first three seconds. Play the opening, middle and end and listen for the intended location audio, no silent gaps or clipping, and timing aligned to the take. Gain can be adjusted in the export without changing the engine mix. Check captions and framing before delivering the actual MP4. The corrected Dance Floor Audit was verified at 1080×1920, 10.5 seconds, **315 distinct decoded frames at 30 fps** (90 in the first three seconds), with the actual Bad Influence music in the stereo engine recording.
 
 **Common blockers.** No API: confirm exact localhost/127.0.0.1, a dev/local server and both query flags. Wrong map: change `regionId` in the URL. Missing door: call `venues()` again; renamed or deleted authored objects aren't guessed. Busy/timeout: wait for the room fade or reload the disposable tab. Esc or `stop()` resets the take. If a club is silent, check Music ON, a focused tab, an unlocked running AudioContext, and that the actual venue audio element is advancing. If the browser stutters, retake with fixed steps instead of hiding gaps in the encode. For a wide portrait camera, test the near foreground and cropped edges; adjust the camera and retake, not the production graphics.
