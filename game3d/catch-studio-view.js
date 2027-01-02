@@ -9,7 +9,7 @@ import { crateMesh } from "./mission-world.js";
 import { evaluateOceanWave } from "./water-waves.js";
 
 export function createCatchStudioView({scene,vehicleById,camera}) {
-  let layer=null,plane=null,actor=null,ring=null,crate=null,stowed=[],hud=null,objective=null,radio=null,bubble=null;
+  let layer=null,plane=null,actor=null,ring=null,marker=null,crate=null,stowed=[],hud=null,objective=null,radio=null,bubble=null;
   let state=null,elapsed=0,speechUntil=0,lineId=null,lastLabel=null,firstPose=true;
   const seatPoint=new THREE.Vector3(),hand=new THREE.Vector3(),onScreen=new THREE.Vector3();
   const wave={h:0,dhdx:0,dhdz:0,dhdt:0};
@@ -22,7 +22,7 @@ export function createCatchStudioView({scene,vehicleById,camera}) {
       .catch-studio-hud strong{white-space:normal;text-align:center}
       .catch-studio-radio{background:#202b49e8;border-color:#a8bfff}
       .catch-studio-bubble{position:fixed;z-index:60;max-width:200px;transform:translate(-50%,-100%);text-align:center;pointer-events:none}
-      .catch-studio-bubble[hidden],.catch-studio-radio[hidden],.catch-studio-hud[hidden]{display:none}`;
+      .catch-studio-bubble[hidden],.catch-studio-radio[hidden],.catch-studio-hud[hidden],body.catch-studio-active .dockside-replay-pill{display:none}`;
     document.head.append(style);
     hud=document.createElement("div");hud.className="catch-studio-hud";
     objective=document.createElement("strong");
@@ -37,10 +37,13 @@ export function createCatchStudioView({scene,vehicleById,camera}) {
     ring=new THREE.Mesh(new THREE.RingGeometry(.92,1,32),
       new THREE.MeshBasicMaterial({color:0x83ffcb,side:THREE.DoubleSide,transparent:true,opacity:.83,depthWrite:false,toneMapped:false}));
     ring.rotation.x=-Math.PI/2;
-    layer.add(plane.group,actor.group,crate,ring,...stowed);
+    marker=new THREE.Mesh(new THREE.ConeGeometry(.34,.58,4),ring.material);
+    marker.rotation.z=Math.PI;
+    layer.add(plane.group,actor.group,crate,ring,marker,...stowed);
     scene.add(layer);
   }
   function receive(next) {
+    document.body.classList.toggle("catch-studio-active",Boolean(next));
     if(!next){
       state=null;
       if(layer){layer.visible=false;hud.hidden=true;bubble.hidden=true;}
@@ -137,10 +140,11 @@ export function createCatchStudioView({scene,vehicleById,camera}) {
       }
     }
     const target=s.target;
-    ring.visible=Boolean(target)&&s.status==="active";
+    marker.visible=ring.visible=Boolean(target)&&s.status==="active";
     if(target){
       const radius=q&&q.age>=q.fall?q.radius:Math.min(target.radius??2,3);
-      ring.position.set(target.x,OCEAN_SURFACE_Y+.47,target.z);
+      ring.position.set(target.x,OCEAN_SURFACE_Y+.72,target.z);
+      marker.position.set(target.x,OCEAN_SURFACE_Y+1.15+Math.sin(now*.004)*.14,target.z);
       ring.scale.set(radius,radius,1);
       ring.material.opacity=.55+.28*Math.sin(now*.004);
     }

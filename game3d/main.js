@@ -7677,7 +7677,7 @@ if (inMissionStudio && window.frameElement?.id === "missionStudioGame") {
     catchState=event.data.view;
     if(catchState?.pose && previous?.id!==catchState.id){
       savedBoatCamera??={...renderer.cameraSettings};
-      renderer.setCameraSettings({drivingTilt:31,drivingViewHeight:15});
+      renderer.setCameraSettings({drivingTilt:31,drivingViewHeight:13});
       renderer.azimuth=catchState.pose.heading+Math.PI;
       renderer.elevation=31*Math.PI/180;
       renderer.cameraCollision?.reset();
