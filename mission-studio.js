@@ -281,23 +281,68 @@ function overview() {
     sequence.append(row);
   });
 }
+const messageTypes = {
+  sms: ["SMS", "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4m-3 14h2"],
+  offer: ["Offer", "M3 7h18v13H3zM9 7V4h6v3M3 12h18m-9-1v3"],
+  objective: ["Objective", "M5 22V3m0 1h14l-3 5 3 5H5"],
+  dialogue: ["Dialogue", "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 10h8m-8 4h5"],
+  choice: ["Choice", "M12 21v-7L5 7m0 5V5h7m0 9 7-7m-5-2h5v7"],
+  briefing: ["Briefing", "M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4"],
+};
+function messageBadge(type) {
+  const [name, path] = messageTypes[type];
+  const badge = element("span", name, "message-type");
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS(icon.namespaceURI, "path");
+  shape.setAttribute("d", path);
+  icon.append(shape);
+  badge.prepend(icon);
+  return badge;
+}
+function avatar(id) {
+  const name = npc(id);
+  const initials = name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
+  const node = element("span", initials, "cast-face");
+  node.title = name;
+  const portrait = source.meta.npcs.find(person => person.id === id)?.portrait;
+  if (portrait) {
+    const img = element("img");
+    img.alt = name;
+    img.onerror = () => { node.textContent = initials; };
+    img.src = "/" + portrait;
+    node.replaceChildren(img);
+  }
+  return node;
+}
 function transcript() {
   const { meta, catalog } = source, script = meta.script;
   const list = byId("transcript"), filter = byId("filter").value;
   const editable = catalog.missions.includes(mission);
   const travis = mission.id === "get_travis_a_car";
-  const giver = npc(mission.giver?.npcId) || mission.giverName;
+  const giver = mission.giver?.npcId;
   const wake = mission.id === meta.wake.id;
   let count = 0;
   list.replaceChildren();
-  function line(groups, label, value, write, limit = 240) {
+  function line(type, who, detail, value, write, { limit = 240, phone = false, related } = {}) {
     if (value == null) return;
     const order = number(count++);
-    if (filter && !groups.includes(filter)) return;
+    if (filter && filter !== type && !(filter === "phone" && phone)) return;
     const row = element("article"), head = element("div", null, "pickrow");
-    head.append(element("strong", order + "  " + label));
+    row.dataset.type = type;
+    const faces = element("div", null, "cast");
+    if (who) faces.append(avatar(who));
+    if (related && related !== who) faces.append(avatar(related));
+    const caption = element("div", null, "message-heading");
+    const speaker = who ? npc(who) : "";
+    const label = [messageTypes[type][0], speaker, detail].filter(Boolean).join(" · ");
+    caption.append(element("span", order, "line-order"), messageBadge(type));
+    if (speaker) caption.append(element("strong", speaker));
+    if (detail) caption.append(element("small", detail));
+    head.append(caption);
     const copy = element("p", resolved(value));
-    row.append(head, copy);
+    row.append(faces, head, copy);
     if (write && (editable || wake)) {
       const edit = action("Edit", () => {
         if (row.querySelector("textarea")) { transcript(); return; }
@@ -322,37 +367,37 @@ function transcript() {
     list.append(row);
   }
   if (wake) {
-    const wakeLine = (group, label, key) => line(group, label, catalog.wake.copy[key] ?? meta.wake.english[key],
-      text => { catalog.wake.copy[key] = text; }, 900);
-    wakeLine("Objectives", "Opening objective", meta.wake.steps[0].label);
-    for (const [time, who, key] of meta.wake.cues) wakeLine("Dialogue", time + " s · " + npc(who), key);
+    const wakeLine = (type, who, detail, key) => line(type, who, detail, catalog.wake.copy[key] ?? meta.wake.english[key],
+      text => { catalog.wake.copy[key] = text; }, { limit: 900 });
+    wakeLine("objective", null, "Opening", meta.wake.steps[0].label);
+    for (const [time, who, key] of meta.wake.cues) wakeLine("dialogue", who, time + " s", key);
   } else {
-    const offer = !travis && mission.trigger?.type !== "menu";
-    line(offer ? "Phone" : "Menu", offer ? "Incoming SMS · " + giver +
-      (mission.id === "dockside_drop" ? " · " + script.delayMs / 1000 + " s after handoff" : "") : "Mission preview",
-      mission.preview, v => mission.preview = v, 200);
-    line(offer ? "Phone" : "Menu", offer ? "Open offer · " + giver : "Briefing", mission.briefing, v => mission.briefing = v, 900);
+    const phone = !travis && mission.trigger?.type !== "menu";
+    const delay = mission.id === "dockside_drop" ? script.delayMs / 1000 + " s after handoff" : "";
+    line(phone ? "sms" : "briefing", giver, phone ? delay : "Preview",
+      mission.preview, v => mission.preview = v, { limit: 200, phone });
+    line(phone ? "offer" : "briefing", giver, phone ? "Opened" : "", mission.briefing,
+      v => mission.briefing = v, { limit: 900, phone });
     mission.steps.forEach((s, i) => {
       const stage = s.modifiers?.docksideStage;
-      if (s.modifiers?.travisStage === "take") line("Objectives", "Approach · On foot", script.approach);
-      const phone = offer;
-      line(phone ? "Phone Objectives" : "Objectives", "Step " + (i + 1) + (phone ? " · Phone objective · " + giver : " · Objective"),
-        s.label, v => s.label = v);
+      if (s.modifiers?.travisStage === "take") line("objective", "luana-caminos", "Approach · On foot", script.approach);
+      line("objective", phone ? giver : null, "Step " + (i + 1) + (phone ? " · Phone" : ""),
+        s.label, v => s.label = v, { phone, related: s.passenger?.npcId || s.interaction?.npcId });
       if (stage === "meet") script.intro.forEach(({ line: text, durationMs }, j) =>
-        line("Dialogue", "Redban · " + durationMs / 1000 + " s", j ? text : mission.docksideDialogue?.intro ?? text,
+        line("dialogue", "redban", durationMs / 1000 + " s", j ? text : mission.docksideDialogue?.intro ?? text,
           j ? null : v => (mission.docksideDialogue ??= {}).intro = v));
-      if (stage === "load") line("Dialogue", "Travis · Loading", mission.docksideDialogue?.loading ?? script.loading,
+      if (stage === "load") line("dialogue", "travis-philips", "Loading", mission.docksideDialogue?.loading ?? script.loading,
         v => (mission.docksideDialogue ??= {}).loading = v);
-      if (s.modifiers?.travisStage === "spray") line("Phone", "SMS · Travis · Respray receipt", script.respray);
-      if (s.interaction?.line) line("Dialogue", "Dialogue · " + (npc(s.interaction.npcId) || giver), s.interaction.line, v => s.interaction.line = v);
-      for (const option of s.options || []) line("Dialogue", "Choice · " + option.id, option.label, v => option.label = v);
+      if (s.modifiers?.travisStage === "spray") line("sms", "travis-philips", "Respray receipt", script.respray, null, { phone: true });
+      if (s.interaction?.line) line("dialogue", s.interaction.npcId || giver, "", s.interaction.line, v => s.interaction.line = v);
+      for (const option of s.options || []) line("choice", null, option.id, option.label, v => option.label = v);
     });
     if (["martas_check_in", "taxi_hotel_run"].includes(mission.id)) {
-      line("Dialogue", "Marta · Start of drop-off leg", script.marta[0]);
-      line("Dialogue", "Marta · Fare complete", script.marta[2]);
-      if (mission.id === "martas_check_in") line("Phone", "SMS · Nico Jetlag · Taxi jobs unlocked in live play", script.taxi);
+      line("dialogue", "marta", "Start of drop-off leg", script.marta[0]);
+      line("dialogue", "marta", "Fare complete", script.marta[2]);
+      if (mission.id === "martas_check_in") line("sms", "nico-belic", "Taxi jobs unlocked in live play", script.taxi, null, { phone: true });
     }
-    if (travis) line("Dialogue", script.reaction.sender + " · Handoff", script.reaction.text);
+    if (travis) line("dialogue", script.reaction.npcId, "Handoff", script.reaction.text);
   }
   if (!list.childElementCount) list.append(element("p", "No matching lines.", "hint"));
 }

@@ -169,7 +169,7 @@ export function addCourierOvertime(catalog) {
 export function workshopMeta() {
   return {
     categories: MISSION_CATEGORIES, anchors: WORKSHOP_ANCHORS,reservedMissionIds:[...RESERVED_WORKSHOP_IDS],
-    npcs: namedNpcs().map(({ id, name }) => ({ id, name })),
+    npcs: namedNpcs().map(({ id, name, portrait }) => ({ id, name, portrait })),
     additionalPassengers: [{ id: rescuedSwimmerId, name: "Stranded swimmer" }],
     cars: VEHICLE_IDS.filter(isRoadMissionCar),
     travisCar:{modelId:WAKE_CAR_ID,initialPaint:WAKE_CAR_PAINT},
