@@ -349,6 +349,22 @@ export function roadStrip(row, offset, width, top, thickness, material, distance
     }
   }
   if (colors) geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  // Omit internal +Z/-Z end caps between consecutive segments of the same road
+  // so darkened cap faces never bleed through curved seams as dotted lines.
+  const dropStartCap = options?.capStart === false;
+  const dropEndCap = options?.capEnd === false;
+  if ((dropStartCap || dropEndCap) && geo.index && geo.groups.length >= 6) {
+    const src = geo.index.array;
+    const kept = [];
+    for (let g = 0; g < geo.groups.length; g++) {
+      if (g === 4 && dropEndCap) continue;
+      if (g === 5 && dropStartCap) continue;
+      const { start, count } = geo.groups[g];
+      for (let k = start; k < start + count; k++) kept.push(src[k]);
+    }
+    geo.setIndex(kept);
+    geo.clearGroups();
+  }
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;

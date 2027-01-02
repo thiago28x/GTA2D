@@ -579,7 +579,14 @@ function buildSingleRoadMesh(road, samples, junctions, mats, halfLen, accessoryC
               ? { startDrop: startOpen ? apronDrop : 0, endDrop: endOpen ? apronDrop : 0, length: 0.7 }
               : null;
             const walkOpts = isConcreteWalk
-              ? { sidewalkUv: true, curbSide: side, curbRamps, endRamps }
+              ? {
+                  sidewalkUv: true,
+                  curbSide: side,
+                  curbRamps,
+                  endRamps,
+                  capStart: Boolean(startJoin || startOpen || i === 0),
+                  capEnd: Boolean(endJoin || endOpen || i === samples.length - 2),
+                }
               : null;
             strip(offset, walk, sidewalkTopY, sidewalkThickness, sidewalkMat, shaped, walkOpts);
           }

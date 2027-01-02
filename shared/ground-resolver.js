@@ -1020,7 +1020,8 @@ function* computeGround(map, options, extraSites, overrides, signature, passiveI
   const roadLayout = options.roadLayout || getRoadLayout(map);
   yield;
   const sampledRoads = roadLayout.sampledRoads || [];
-  const roadMargin = Number.isFinite(options.roadMargin) ? options.roadMargin : 0.25;
+  const explicitMargin = Number.isFinite(options.roadMargin);
+  const roadMargin = explicitMargin ? options.roadMargin : 0.25;
   const ribbons = [];
   const roadInfo = [];
   for (const road of sampledRoads) {
@@ -1028,7 +1029,11 @@ function* computeGround(map, options, extraSites, overrides, signature, passiveI
     const spec = road.spec || {};
     const sidewalk = getSidewalkSpec(road.road?.sidewalk ?? spec.defaultSidewalk);
     const width = Number(road.width ?? spec.width) || 5;
-    const half = (width + (sidewalk?.extraWidth || 0)) / 2 + roadMargin;
+    // On sidewalked roads, tuck ground pads slightly under the raised outer
+    // sidewalk lip so curve chords never leave an empty gap beside buildings.
+    const extra = sidewalk?.extraWidth || 0;
+    const margin = !explicitMargin && extra > 0 ? -0.14 : roadMargin;
+    const half = (width + extra) / 2 + margin;
     const ring = roadRibbon(road.samples, half);
     if (ring) { ribbons.push([[ring]]); roadInfo.push({ road, half, ribbon: [[ring]] }); }
   }
