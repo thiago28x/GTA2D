@@ -39,6 +39,8 @@
       image-rendering: pixelated;
       cursor: grab;
     }
+    /* A fixed canvas is a replaced element; keep its CSS box sized for the stage. */
+    #viewport { width: calc(100% - var(--left-panel-width, 0px)); height: 100%; }
     #viewport:active { cursor: grabbing; }
 
     .hud-badge {
@@ -319,6 +321,14 @@
         <span>Carro de Referência (Escala)</span>
         <input type="checkbox" id="chkShowCar" />
       </label>
+      <div class="row">
+        <label for="referenceStage">Ambiente</label>
+        <select id="referenceStage" aria-describedby="referenceStageHelp">
+          <option value="studio">Estúdio</option>
+          <option value="cottage">Sala da Cottage</option>
+        </select>
+      </div>
+      <small id="referenceStageHelp" hidden>Disponível com um NPC no Editor, fora das rotinas de casa.</small>
     </div>
 
     <div class="section">

@@ -10,6 +10,7 @@ import {
   NPC_TOP_STYLES,
 } from "./archetypes.js";
 import { buildNpc } from "./builders.js";
+import { buildCottageReference } from "./cottage-reference.js";
 import { buildCasinoGown } from "./casino-look.js";
 import { buildCasualChicStyleA, STYLE_A_PRESET } from "./casual-chic-style-a.js";
 import { buildGothGirlStyleB, GOTH_GIRL_STYLE_B_PRESET } from "./goth-girl-style-b.js";
@@ -84,6 +85,8 @@ const els = {
   chkPlaceholder: document.getElementById("chkPlaceholder"),
   slotLegend: document.getElementById("slotLegend"),
   chkShowCar: document.getElementById("chkShowCar"),
+  referenceStage: document.getElementById("referenceStage"),
+  referenceStageHelp: document.getElementById("referenceStageHelp"),
   presetSelect: document.getElementById("presetSelect"),
   btnRandom: document.getElementById("btnRandom"),
   btnPrevPreset: document.getElementById("btnPrevPreset"),
@@ -176,8 +179,23 @@ function clearActiveNpcs() {
   activeNpcEntries = [];
 }
 
+let cottageReference = null;
+function syncReferenceStage() {
+  const canShowCottage = viewMode === "single" && !activeEmote?.homePreview;
+  els.referenceStage.disabled = !canShowCottage;
+  els.referenceStageHelp.hidden = canShowCottage;
+  const wantsCottage = canShowCottage && els.referenceStage.value === "cottage";
+  if (wantsCottage && !cottageReference) cottageReference = buildCottageReference(renderer.scene);
+  if (!wantsCottage && cottageReference) {
+    cottageReference.dispose();
+    cottageReference = null;
+  }
+  renderer.studio.floor.visible = !cottageReference;
+  showReferenceCar();
+}
+
 function showReferenceCar() {
-  referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
+  referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview && !cottageReference;
 }
 
 function syncReferencePose() {
@@ -195,6 +213,7 @@ function focusSingleNpc() {
 function rebuildSceneNpcs(refocus = false) {
   clearActiveNpcs();
   syncReferencePose();
+  syncReferenceStage();
   const options = { debugPlaceholder, articulated: true };
 
   if (viewMode === "single") {
@@ -473,6 +492,11 @@ els.chkPlaceholder.addEventListener("change", () => {
   studioLoop.queueRebuild(false);
 });
 
+els.referenceStage.addEventListener("change", () => {
+  syncReferenceStage();
+  studioLoop.invalidate();
+});
+
 els.chkShowCar.addEventListener("change", () => {
   showReferenceCar();
   studioLoop.invalidate();
@@ -560,7 +584,7 @@ function selectEmote(clip) {
   const returning=activeEmote?.homePreview && !clip?.homePreview;
   activeEmote = clip;
   syncReferencePose();
-  showReferenceCar();
+  syncReferenceStage();
   emoteTime = 0;
   els.selEmote.value = clip?.id ?? "";
   els.btnReplayEmote.disabled = els.chkLoopEmote.disabled = !clip;
@@ -702,7 +726,11 @@ document.querySelector('[data-mode="archetypes"]').textContent = `${NPC_BODY_ORD
 document.querySelector('[data-mode="crowd"]').textContent = `${NPC_STUDIO_PRESETS.length} NPCs`;
 studioLoop = createNpcStudioScheduler({
   requestFrame: (fn) => requestAnimationFrame(fn), cancelFrame: (id) => cancelAnimationFrame(id),
-  render: () => renderer.render(), rebuild: rebuildSceneNpcs,
+  render: () => {
+    cottageReference?.updateCamera(renderer.camera);
+    renderer.render();
+  },
+  rebuild: rebuildSceneNpcs,
   advance: advanceAnimation, playing: () => isPlaying && (animState !== "reference" || Boolean(activeEmote)),
 });
 document.addEventListener("visibilitychange", () => studioLoop.setVisible(!document.hidden));
