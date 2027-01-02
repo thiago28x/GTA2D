@@ -19,9 +19,9 @@ test("the same draft round-trips and checks speed and passenger side",()=>{
   saved.plane[2].drop=2;
   expect(normalizeCatchRoute(saved)).toBeNull();
   const boat={x:0,z:0,heading:0,speed:2};
-  expect(isCatchApproach(boat,{x:2,z:0,radius:4})).toBe(true);
-  expect(isCatchApproach(boat,{x:-2,z:0,radius:4})).toBe(false);
-  expect(isCatchApproach({...boat,speed:12},{x:2,z:0,radius:4})).toBe(false);
+  expect(isCatchApproach(boat,{x:-2,z:0,radius:4})).toBe(true);
+  expect(isCatchApproach(boat,{x:2,z:0,radius:4})).toBe(false);
+  expect(isCatchApproach({...boat,speed:12},{x:-2,z:0,radius:4})).toBe(false);
 });
 
 test("Studio-only boat run jumps, scoops all parcels and closes without story progress",async()=>{
@@ -63,6 +63,7 @@ test("Studio-only boat run jumps, scoops all parcels and closes without story pr
       const result=await jump(step.id);
       if(!result.ok)throw Error(JSON.stringify(result));
       expect(result.state.player.mode).toBe("vehicle");
+      expect(room.missions.offerFor(player)).toBeNull();
       expect(result.state.catchView.cargo).toBe(Math.max(0,i-1));
       if(oldId)expect(room.vehicles.get(oldId)).toBeFalsy();
       oldId=result.state.vehicle.id;
@@ -73,7 +74,7 @@ test("Studio-only boat run jumps, scoops all parcels and closes without story pr
     boat.x+=8;advance(.1);
     expect(draft.stepIndex).toBe(1);
     for(const [i,p] of draft.route.drops.entries()){
-      boat.x=p.x-2;boat.z=p.z;boat.heading=0;boat.speed=0;
+      boat.x=p.x+2;boat.z=p.z;boat.heading=0;boat.speed=0;
       if(i===0){
         const id=player.vehicleId;
         player.vehicleId=null;

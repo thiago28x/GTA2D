@@ -320,6 +320,8 @@ export function missionStudioControl(room, player, request) {
       resetPlayer(room,player);
       const session=player.missions;
       session.runner=room.missions.makeRunner().runner;
+      // The sandbox is running a separate draft, not awaiting a campaign offer.
+      session.runner.catalog=[];
       session.playtestRun=null;
       session.playtestJump=crypto.randomUUID();
       movePlayer(room,player,prep.pose);

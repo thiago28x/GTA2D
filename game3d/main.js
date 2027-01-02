@@ -2247,7 +2247,7 @@ function syncNamedNpcs(now, dt = 0) {
       ?? missionState?.catalog?.find(m=>m.id===missionState?.run?.missionId)?.giver?.npcId) : null;
   const hidesTravis = docksideLoader?.stage || travisCinematics?.hidesTravis || missionState?.travisScene?.phase?.startsWith("travis_");
   const bodies = namedNpcBodies.filter((b) => b.npcId !== passengerId && b.npcId !== missionActorId && (!hidesTravis || b.npcId !== "travis-philips") &&
-    (!wakeIntro?.playing || !["luana-caminos", "travis-philips"].includes(b.npcId)));
+    (!(wakeIntro?.playing||catchStudioVisual?.active) || !["luana-caminos", "travis-philips"].includes(b.npcId)));
   updateNamedNpcRoutines(bodies, dt, {
     regionMap,
     pauseAll: Boolean(wakeIntro?.playing || interiorState || npcUi?.storyOpen),
@@ -7670,10 +7670,22 @@ if (soloLayout) {
 }
 if (inMissionStudio && window.frameElement?.id === "missionStudioGame") {
   const { connectMissionStudioView } = await import("./mission-studio-view.js");
-  let fast = true, catchLoad=null, catchState=null;
+  let fast = true, catchLoad=null, catchState=null, savedBoatCamera=null;
   window.addEventListener("message",event=>{
     if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=="mission-studio:catch")return;
+    const previous=catchState;
     catchState=event.data.view;
+    if(catchState?.pose && previous?.id!==catchState.id){
+      savedBoatCamera??={...renderer.cameraSettings};
+      renderer.setCameraSettings({drivingTilt:31,drivingViewHeight:15});
+      renderer.azimuth=catchState.pose.heading+Math.PI;
+      renderer.elevation=31*Math.PI/180;
+      renderer.cameraCollision?.reset();
+      docksidePhone?.resetPlaytest();
+    }else if(!catchState&&savedBoatCamera){
+      renderer.setCameraSettings(savedBoatCamera);
+      savedBoatCamera=null;
+    }
     if(catchStudioVisual){catchStudioVisual.receive(catchState);return;}
     if(catchState&&!catchLoad)catchLoad=import("./catch-studio-view.js").then(({createCatchStudioView})=>{
       catchStudioVisual=createCatchStudioView({scene:world.group,vehicleById:id=>worldVehicles.get(id),camera:()=>renderer.camera});

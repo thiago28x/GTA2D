@@ -28,7 +28,7 @@ export const CATCH_CARD = Object.freeze({
   studioDraft:true, steps:CATCH_STEPS,
 });
 const INITIAL = {
-  launch:{x:-21.5,z:-68.5,heading:1.7},
+  launch:{x:-21.5,z:-76.5,heading:1.7},
   drops:[{x:5,z:-74,radius:5},{x:70,z:-78,radius:5},{x:145,z:-85,radius:5}],
   finish:{x:171.57,z:-78.63,heading:1.34,radius:5.5},
   plane:[{x:-44,z:-87,altitude:12},{x:7,z:-79,altitude:9,drop:0},
@@ -70,8 +70,9 @@ export const catchBoatPoints = ({launch,drops,finish}) => [launch,...drops,finis
 export const catchDistance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 export function isCatchApproach(boat, parcel) {
   const dx=parcel.x-boat.x,dz=parcel.z-boat.z;
-  // Done-Zi passenger side is local +X. Allow nearly straight-on passes.
-  const side=dx*Math.cos(boat.heading)-dz*Math.sin(boat.heading);
+  // Done-Zi passenger is +Z in the boat's +X-forward body space.
+  // In the world that projects to (-cos(yaw), sin(yaw)).
+  const side=-dx*Math.cos(boat.heading)+dz*Math.sin(boat.heading);
   return catchDistance(boat,parcel) <= parcel.radius && side >= -0.3 && Math.abs(boat.speed) <= 9;
 }
 export function catchFlightLeg(route, dropIndex) {

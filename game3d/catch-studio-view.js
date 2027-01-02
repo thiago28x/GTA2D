@@ -108,8 +108,8 @@ export function createCatchStudioView({scene,vehicleById,camera}) {
         actor.setPose("sit_companion",now*.001);
         const reach=Math.sin(progress*Math.PI);
         if(progress>0){
-          actor.parts.bodyPivot.rotation.z-=reach*.54;
-          actor.parts.rightArmPivot.rotation.z+=reach*.94;
+          actor.parts.bodyPivot.rotation.z+=reach*.54;
+          actor.parts.rightArmPivot.rotation.z-=reach*.94;
           actor.parts.rightArmPivot.rotation.x-=reach*.36;
           if(actor.parts.rightElbow)actor.parts.rightElbow.rotation.x-=progress*.46;
         }
