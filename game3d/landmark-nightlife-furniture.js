@@ -101,13 +101,17 @@ export function buildNightlifeFurniture(type,b,p){
       led(.045,.043,.018,w*.29,.15,d*.51,"#9bcdbe");return true;
     }
     case "nightLedWall":{
-      B(w,h,.085,0,h/2,0,"#49374f");
+      B(w,h,.085,0,h/2,0,p.badInfluence?"#38203e":"#49374f");
       B(w+.07,.09,.14,0,.045,.01,black);B(w+.07,.09,.14,0,h-.045,.01,black);
       const n=Math.max(5,Math.round(w/.42));
       for(let i=0;i<n;i++){
         const x=(i+.5-n/2)*w/n, hh=h*.76*(.40+.58*((i*37+23)%11)/10);
         B(w/n*.76,h*.86,.026,x,h*.47,.057,"#3c3349");
-        led(w/n*.21,hh,.027,x,.14+hh/2,.08,i%3===0?"#8ccec9":i%3===1?"#d477ae":"#a990df");
+        if(p.badInfluence){
+          const tint=i%4===0?"#739eab":i%4===1?"#b94a9e":"#b34597";
+          B(w/n*.40,hh+.035,.018,x,.14+hh/2,.078,tint,{glow:.35});
+          led(w/n*.17,hh,.027,x,.14+hh/2,.095,i%4===0?"#abf8ff":"#ff9ed7");
+        }else led(w/n*.21,hh,.027,x,.14+hh/2,.08,i%3===0?"#8ccec9":i%3===1?"#d477ae":"#a990df");
         for(let j=0;j<6;j++)
           led(w/n*.49,.015,.018,x,.21+j*(h-.4)/6,.100,j%2?"#725e9d":"#576d82");
       }
@@ -118,7 +122,8 @@ export function buildNightlifeFurniture(type,b,p){
       B(w,.016,d,0,.008,0,"#373248");
       for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
         const x=(i+.5-nx/2)*w/nx,z=(j+.5-nz/2)*d/nz;
-        B(w/nx-.021,.006,d/nz-.021,x,.019,z,(i+j)%2?"#51516d":"#5a4567");
+        const tint=p.badInfluence?((i+j)%2?"#3d435d":"#493754"):((i+j)%2?"#51516d":"#5a4567");
+        B(w/nx-.021,.006,d/nz-.021,x,.019,z,tint);
         if(i===0||i===nx-1||j===0||j===nz-1)
           led(w/nx*.72,.007,.048,x,.024,z+(j<nz/2?-.24:.24)*d/nz,(i+j)%2?"#c780b7":"#82ced0");
       }

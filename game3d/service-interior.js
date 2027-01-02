@@ -24,6 +24,7 @@ import {auditoriumFloorMesh,buildAuditoriumSkirting} from "./auditorium-floor.js
 import {makeRoomFocus,roomFocusLayer} from "./interior-room-focus.js";
 import {buildInteriorSwingDoor} from "./interior-swing-door.js";
 import {closestFocusWall,roomFocusCeilings} from "./interior-focus-mesh.js";
+import {buildBadInfluenceLook} from "./bad-influence-look.js";
 import {FLOOR_RASTER_TILE,floorRasterBuckets} from "./floor-raster-buckets.js";
 
 const landmarkDefaults=makeUiTranslator(LANDMARK_COPY);
@@ -307,8 +308,9 @@ export function buildServicePropMesh(b,p){
 export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServicePropMesh,editMeshes=null}={}){
   const group=new THREE.Group();group.name=plan.label+" · service interior";parent.add(group);
   const p=serviceFurniturePalette(plan.palette);
+  const badInfluence=plan.exterior?.presetKey==="badInfluence";
   const props=plan.props.map(o=>{
-    const spec={...homePropSpec(o),palette:p};
+    const spec={...homePropSpec(o),palette:p,...(badInfluence?{badInfluence:true}:{})};
     if(plan.floorProfile)spec.y=(spec.y??0)+interiorFloorHeight(plan.floorProfile,spec.x,spec.z);
     return spec;
   });
@@ -438,10 +440,11 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
     upperPieces.push(texturedFloor(w-.08,d-.08,x,y+.0035,z,tex));
   }
   const localLights=usePools?casinoLighting(group,lights,groundWalls,upperWalls):null;
+  const clubLook=badInfluence&&props.some(p=>p.type==="nightDanceTiles")?buildBadInfluenceLook(group,props,motion):null;
   const casinoVisuals=casino&&motion?casinoFixtureVisuals(group,props,focus?.layer):null;
   const venueMotion=landmark&&motion?[buildNightlifeMotion(group,plan,props),
     buildEntertainmentMotion(cinema?.house??group,plan,props,wing?group:null),buildAquariumChapelMotion(group,plan,props),
-    buildAquariumJungleMotion(group,plan,props),buildChapelMotion(group,plan,props)].filter(Boolean):[];
+    buildAquariumJungleMotion(group,plan,props),buildChapelMotion(group,plan,props),clubLook].filter(Boolean):[];
   const landmarkVisuals=venueMotion.length?{
     arcadeScreens:venueMotion.find(m=>m.arcadeScreens)?.arcadeScreens??null,
     update:time=>venueMotion.forEach(m=>m.update?.(time)),
@@ -569,9 +572,11 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
     return hideUpper;
   };
   updateCutaway();
-  return {group,updateCutaway,updateSwingDoors,casinoVisuals,landmarkVisuals,updateActorLighting:localLights?.updateActors,
+  return {group,updateCutaway,updateSwingDoors,casinoVisuals,landmarkVisuals,
+    updateActorLighting:clubLook?.updateActors??localLights?.updateActors,
+    bindActorLighting:clubLook?.bindActor,clearPlayerLighting:clubLook?.clearPlayer,
     updateActorVisibility:focus?.actorVisibility??cinema?.actorVisibility,dispose(){
-    casinoVisuals?.dispose();landmarkVisuals?.dispose();localLights?.dispose();textures.forEach(tex=>tex.dispose());
+    casinoVisuals?.dispose();landmarkVisuals?.dispose();if(!motion)clubLook?.dispose();localLights?.dispose();textures.forEach(tex=>tex.dispose());
     group.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});group.removeFromParent();
   }};
 }

@@ -9,7 +9,7 @@ import { DIRECTOR_SCENES } from "./director-scenes.js";
 
 // Loaded only by the loopback developer Solo capture page.
 export function createSceneDirector({renderer,player,dayNight,regionId,ready,openVenue,
-  venueMatches,floorAt,crowd,venues,clearInput,clearDialogue}) {
+  venueMatches,floorAt,crowd,venues,clearInput,clearDialogue,lightActor}) {
   const projection=new THREE.Vector3();
   let take=null,last={state:"idle"};
   const status=()=>take ? {id:take.scene.id,state:take.state,seconds:take.time,duration:take.scene.duration} : {...last};
@@ -69,6 +69,7 @@ export function createSceneDirector({renderer,player,dayNight,regionId,ready,ope
         el.hidden=true;
         job.actors.push({npc,el,text:""});
         renderer.scene.add(npc.group);
+        lightActor?.(npc);
         job.overlay.append(el);
       }
       // Leave venue background life intact except for extras on cast marks.

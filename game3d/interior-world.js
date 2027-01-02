@@ -111,6 +111,7 @@ export class InteriorWorld {
 
   hide() {
     this.people?.stopServing();
+    this.homeRoom?.clearPlayerLighting?.();
     this.localFridge=null;
     this.localTv.clear();
     this.localSeat.clear();
@@ -659,7 +660,7 @@ export class InteriorWorld {
     }
     this.people?.tick(this.time,player,hideUpper,speakerId);
     this.homeRoom?.updateActorVisibility?.(this.people?.actors,player);
-    this.homeRoom?.updateActorLighting?.(this.people?.actors);
+    this.homeRoom?.updateActorLighting?.(this.people?.actors,player,camera);
     this.localSeat.tick(dt,player);
     this.cashRain?.tick(dt, player);
   }

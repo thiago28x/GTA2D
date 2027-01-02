@@ -84,6 +84,7 @@ const badVIP=[-3.98,-.89,2.20].flatMap((z,i)=>[
   booth(-12.00,z,PI/2,["#805073","#784b82","#733f76"][i]),
   brassTable(-10.60,z,PI/2,"#826876"),
   tableTalk(-9.58,z+.54,-PI/2,"sip"),
+  sconce(-13.56,z,PI/2,1.87,"#ffb875",3.85,.88),
 ]);
 const badBar=[
   p("nightStraightBar",10.81,-1.36,-PI/2,{w:6.00,color:"#744a77",
@@ -96,7 +97,7 @@ const badBar=[
 const badInfluence=serviceRoom({
   label:"Bad Influence Nightclub",width:badWidth,depth:badDepth,wallHeight:4.62,entryWidth:2.75,
   previewElevation:.86,previewAzimuth:.27,style:"landmark",exterior:{presetKey:"badInfluence"},
-  palette:{wall:"#67536e",trim:"#303046",accent:"#c05d98",floor:"#37314a",wood:"#49394d",textile:"#7d5977"},
+  palette:{wall:"#635070",trim:"#2c2b4b",accent:"#c05d98",floor:"#34314e",wood:"#49394d",textile:"#7d5977"},
   zones:[...badWings.zones,zone(0,-1.89,9.6,9.58,"tile","#3c415b"),
     zone(0,-8.13,13.8,4.56,"carpet","#493653"),
     zone(-10.4,-.79,6.7,9.4,"carpet","#523755"),zone(10.78,-.70,5.84,9.52,"tile","#57475f"),
@@ -120,7 +121,7 @@ const badInfluence=serviceRoom({
     p("nightBandStage",0,-8.47,0,{w:6.30,d:3.22,color:"#5b456b"}),
     p("nightLedWall",0,-10.19,0,{w:10.2,h:3.02,color:"#ed83c6"}),
     ...[-1,1].map(s=>p("nightSpeakerTower",s*4.69,-8.97,0,{color:"#434457"})),
-    stageLight(-2.78,-6.58,3.37,"#ee68c0"),stageLight(2.78,-6.58,3.37,"#53d7dc"),
+    stageLight(-2.78,-6.58,3.37,"#ff65bd",4.6),stageLight(2.78,-6.58,3.37,"#68e5ff",4.1),
     stageLight(-2.21,-1.70,3.42,"#9c76ef"),stageLight(2.21,1.72,3.42,"#73d5ea"),
     p("nightReception",-5.79,8.30,PI,{color:"#7f4b77",spots:[spot("serve",0,-.71,0,{role:"Staff"}),spot("queue",0,.79,PI)]}),
     p("nightRopeRail",-3.28,7.81,PI/2,{w:2.8,color:"#c05d98"}),

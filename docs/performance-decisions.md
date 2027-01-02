@@ -1,5 +1,9 @@
 # Turbo Vice performance decisions (living log)
 
+## Bad Influence nightclub lighting, 2027-01-02
+
+Only Bad Influence uses the new actor material variants, colored rim and warm key, tile highlights and two slowly moving cone meshes. Actor variants share source textures and reuse one material per original, restoring originals on exit/rig disposal. The other indoor venues keep their existing actor shading, and the club keeps its two existing nearby fixture lights. The acrylic floor uses one decorative draw and one instanced draw for soft dancer reflections. The beams add two color-only draws; there is no extra render, reflection buffer, point light or shadow pass. No changes to room layout, map distance or graphics defaults. Reviewed matched portrait frames, a wide dance floor, amber VIP booths and the ordinary avatar in local Map 1 Solo. Physical-GPU timing was not measured.
+
 ## Solo Scene Director, 2027-01-02
 
 The capture runtime and cast rigs load only on the explicit localhost developer Solo page. Normal sessions do one inactive director check at camera update and keep existing render passes, lighting and NPC LOD. Takes reuse articulated NPC meshes, emotes and overhead CSS; staged rigs are disposed after completion or cancellation. No online route, render setting change, or hardware performance claim.

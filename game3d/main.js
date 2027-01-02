@@ -7731,6 +7731,7 @@ if (inSceneDirector && soloRoom && net.soloRoom === soloRoom) {
     crowd:()=>interiorState
       ? (interiorWorld?.people?.actors ?? []).map(entry=>entry.built.group)
       : [...npcRenderer.entries.values()].map(entry=>entry.built?.group).filter(Boolean),
+    lightActor:npc=>{ if(interiorState?.type==="badInfluence") interiorWorld?.homeRoom?.bindActorLighting?.(npc); },
     clearInput:clearGameplayInput,
     clearDialogue:()=>{ npcUi.hideDialogue(); worldSpeech.clear(); },
   });
