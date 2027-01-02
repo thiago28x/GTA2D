@@ -1,5 +1,9 @@
 # Turbo Vice performance decisions (living log)
 
+## Catch of the Day Studio draft, 2027-01-02
+
+The load-on-demand game iframe view only creates a plane mesh, one articulated passenger, three small stowed props and one active floating parcel in the isolated run. It uses the existing frame loop, no new lighting, render targets or passes, and takes its state from the loopback Studio inspector. Map Editor projects handles only while the draft is open and the camera or points have changed; the clearance index is loaded on demand. No live campaign effects or hardware timing claim.
+
 ## Unified NPC Studio presentation, 2027-01-02
 
 Studio only: the same 1 px render, warm key and fill, soft single shadow map, fine outline and fading ceramic floor apply to all previews. The normal pass reuses the color pass shadow map. The 1 px default increases preview color/depth/normal target use for formerly 2 px presets; user controls are retained, and there are no changes to the game renderer or gameplay NPC assets. Diva3 is the only revised mesh: 778 triangles compared to the earlier 790, with a larger palm-mounted tote and an opt-in reference pose. Four actual Studio presets and the three orthographic Diva3 views were inspected; no hardware frame benchmark.

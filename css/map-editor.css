@@ -391,3 +391,28 @@ body[data-editor-mode="population"] #trafficPanel {left:auto;right:8px;bottom:48
   margin-bottom: 8px;
 }
 #regionTreeBrushes button { padding: 5px 2px; white-space: normal; font-size: 11px; }
+
+/* Studio-only boat/air route authoring in Stories. */
+.catch-open small{margin-left:auto;color:#89e3da;white-space:nowrap;font-size:10px}
+.catch-form{padding:0 5px 8px}
+.catch-point-list{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0}
+.catch-point-list button{min-width:0;line-height:1.25;text-align:left}
+.catch-point-list .selected{background:#164840;color:#c2fff0;border-color:#57b9a5}
+.catch-form .fields{display:flex;gap:6px;margin:5px 0}
+.catch-form .fields label{display:flex;gap:6px;align-items:center}
+.catch-form .fields input{max-width:70px}
+.catch-form a{color:#a6d7ff;align-self:center;padding:4px 2px}
+.catch-route-svg .catch-leg{fill:none;stroke-width:2.8;stroke-linecap:round}
+.catch-route-svg .catch-leg.water,.catch-route-svg .catch-guide{stroke:#62ffd5}
+.catch-route-svg .catch-leg.air{stroke:#91b7ff;stroke-dasharray:6 5}
+.catch-route-svg .catch-leg.blocked{stroke:#ff886d}
+.catch-route-svg .catch-arrow-water{fill:#62ffd5}
+.catch-route-svg .catch-arrow-air{fill:#91b7ff}
+.catch-route-svg .catch-arrow-warning{fill:#ff886d}
+.catch-route-svg .catch-ring{fill:#62ffd52b;stroke:#62ffd5;stroke-width:1.2;stroke-dasharray:4 3}
+.catch-route-svg .catch-guide{stroke-width:2}
+.story-map-pin.catch-handle{touch-action:none;color:#102b35;background:#9af1dd;border-color:#184943;min-width:25px}
+.story-map-pin.catch-handle.plane{background:#acccff;border-color:#203f6d}
+.story-map-pin.catch-handle.blocked{background:#ff997e;border-color:#703b32}
+.story-map-pin.catch-handle.selected{background:#ffd15d;border-color:#372829}
+.story-map-pin.catch-handle.radius,.story-map-pin.catch-handle.heading{z-index:5;height:20px;min-width:20px;font-size:12px}

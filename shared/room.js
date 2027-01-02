@@ -1652,6 +1652,7 @@ export class GameRoom {
     // Explicit indoor story actions use authoritative local movement and
     // still need receipt persistence while the player remains in the room.
     for (const player of this.players.values()) this.missions?.step(player, clampedDt);
+    this.docksidePlaytest?.studioStep?.(this,clampedDt);
 
     this.lastTickMs = performance.now() - start;
     this._tickSamplesMs.push(this.lastTickMs);

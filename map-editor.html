@@ -4577,6 +4577,10 @@ const storyEditor = createStoryEditor({
   canvas, panel: $("storyInspector"), overlay: $("storyOverlay"),
   // Use saved transforms (including model-relative scale) and the full collision layout.
   readMap: serializeState, readBuildings: storyBuildings, pointAt: groundPoint,
+  waterPointAt: event => {
+    raycaster.setFromCamera(pointerNDC(event), view.camera);
+    return raycaster.ray.intersectPlane(waterPlacementPlane, new THREE.Vector3());
+  },
   readBuilding: (id) => records.get(id),
   modelName: storyAssetLabel, actOnBuildingIssue: actOnStoryBuildingIssue,
   isDry: (x, z) => isOnLandOrBridge(x, z, .5, { terrain: currentTerrain, roads: currentRoads }),
@@ -9010,6 +9014,7 @@ addEventListener("keydown", (e) => {
   }
   if ((e.ctrlKey || e.metaKey) && key === "z") {
     e.preventDefault();
+    if (editorMode === "story" && !e.shiftKey && storyEditor.undoCatchRoute()) return;
     if (editorMode === "roads" && roadEditor.undoLastDrawPoint()) return;
     e.shiftKey ? redo() : undo();
     return;
@@ -9256,6 +9261,8 @@ try {
   const resolvedMapId = editorMapAlias(savedMapId, LEGACY_MAP_IDS);
   if (Object.hasOwn(REGIONS_BY_ID, resolvedMapId)) activeMapId = resolvedMapId;
 } catch {}
+const openCatchDraft = new URLSearchParams(location.search).get("story")==="catch_of_the_day";
+if(openCatchDraft)activeMapId="vice-key-1";
 $("selMap").value = activeMapId;
 restoreCameraPosition(activeMapId);
 const openedMap = await loadMapForRegion(activeMapId);
@@ -9269,6 +9276,10 @@ refreshList();
 refreshSelectionUI();
 pushHistory({ markDirty: false });
 $("loading").remove();
+if(openCatchDraft){
+  setEditorMode("story");
+  storyEditor.openCatchRoute();
+}
 const activeRegion = REGIONS_BY_ID[activeMapId];
 setStatus(
   `${activeRegion.name} loaded from data/island-maps/${activeMapId}.json: ${[...records.values()].filter(r => r.category === "building" && !r.deleted).length} buildings, ` +

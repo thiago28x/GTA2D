@@ -4,6 +4,8 @@ import { currentLanguage, makeUiTranslator, translateStaticUi } from "./shared/u
 import { viceKeyText } from "./game3d/vice-key-mission-i18n.js";
 import { STUDIO_COPY } from "./mission-studio-copy.js";
 import { docksideSessionKey } from "./game3d/dockside-session.js";
+import { CATCH_CARD, CATCH_ID, CATCH_COPY, CATCH_COPY_KEY, CATCH_BOAT, CATCH_PLANE, readCatchRoute, normalizeCatchCopy } from "./shared/catch-day-studio.js";
+import { getVehicleSpec } from "./shared/vehicle-catalog.js";
 
 const locale = currentLanguage();
 const t = makeUiTranslator(STUDIO_COPY);
@@ -23,6 +25,8 @@ let viewTime = null, connectBy = Infinity;
 const scenario = byId("scenario");
 const backend = (config?.missionStudioMount || "") + "/__mission-studio/";
 const tokenKey = docksideSessionKey(config);
+const readCatchCopy=()=>{try{return normalizeCatchCopy(JSON.parse(localStorage.getItem(CATCH_COPY_KEY)));}catch{return normalizeCatchCopy();}};
+let catchCopy=readCatchCopy(), pendingCatchCopy=null;
 document.documentElement.lang = locale === "pt" ? "pt-BR" : locale;
 translateStaticUi(document.body, t, locale);
 document.title = "Turbo Vice | " + t("Mission Studio");
@@ -58,7 +62,8 @@ function inspect(view) {
     dd.textContent = value === null || value === undefined || value === "" ? "—" : String(value);
     return [dt, dd];
   };
-  const { run, step, phase, speaker, player, vehicle } = view ?? {};
+  const { run, step, phase, speaker, player, vehicle, catchView } = view ?? {};
+  if(playing)frame.contentWindow?.postMessage({type:"mission-studio:catch",view:catchView??null},location.origin);
   const words = { active: "Active", succeeded: "Completed", failed: "Failed", abandoned: "Abandoned",
     foot: "On foot", vehicle: "In vehicle", choice: "Choice", interaction: "Interaction", reach_zone: "Reach zone", intro: "Intro" };
   const describe = key => words[key] ? t(words[key]) : key;
@@ -74,6 +79,7 @@ function inspect(view) {
     ...definition("Phase", phase),
     ...definition("NPC", speaker ?? run?.objective?.passenger?.name ?? run?.objective?.interaction?.speaker?.name ?? run?.objective?.interaction?.npcId ?? run?.objective?.npcId),
     ...definition("Vehicle", vehicle?.modelId),
+    ...(catchView ? definition("Cargo", catchView.cargo+" / 3 parcels") : []),
     ...definition("Health", player?.hp === undefined ? null : fmt.format(player.hp)),
     ...definition("Cash", player?.money === undefined ? null : "$" + fmt.format(player.money)),
     ...definition("Wanted stars", player?.wanted),
@@ -125,6 +131,7 @@ async function read(endpoint, command) {
   return result;
 }
 function message(error) {
+  if (error?.code === "catch_route") return error.detail;
   if (error?.code === "missing_anchor") return t("Cannot load this beat. Missing map marker:") + " " + error.detail;
   if (error?.code === "no_safe_spawn") return t("No safe spawn near the marker:") + " " + error.detail;
   if (error?.code === "vehicle_setup") return t("Could not set up the checkpoint vehicle.") + " " + error.detail;
@@ -172,8 +179,15 @@ async function jump(to) {
   index = to;
   render();
   feedback(t("Starting checkpoint…"));
-  await command({ action: "jump", missionId: mission.id, stepId: step.id, choices: { ...selection } },
-    "Checkpoint loaded. Drive or walk into the objective to continue.");
+  const draft=mission.id===CATCH_ID;
+  const body={action:"jump",missionId:mission.id,stepId:step.id,choices:{...selection},
+    ...(draft?{route:readCatchRoute(localStorage),copy:readCatchCopy()}:{} )};
+  if(JSON.stringify(body).length>8192){
+    feedback("This draft exceeds the local checkpoint request’s 8 KB budget. Remove unused plane waypoints or shorten dialogue.",true);
+    return;
+  }
+  await command(body,draft?"Checkpoint loaded. Follow Travis and bring Luana alongside the parcels."
+    :"Checkpoint loaded. Drive or walk into the objective to continue.");
 }
 
 let source, baseline, playing = false, session = 0, timer;
@@ -190,7 +204,7 @@ function action(text, click) {
   return button;
 }
 function dirty() {
-  return source && JSON.stringify(source.catalog) !== baseline;
+  return Boolean(pendingCatchCopy)||source && JSON.stringify(source.catalog) !== baseline;
 }
 function editorControls() {
   const changed = dirty();
@@ -207,10 +221,10 @@ function buildCards(id) {
   cards = [
     { id: meta.wake.id, title: wake["wake.title"], briefing: wake["wake.briefing"],
       steps: meta.wake.steps.map(s => ({ ...s, label: wake[s.label] })) },
-    ...catalog.missions, ...meta.generated, ...meta.legacy.filter(m => m.trigger.type === "menu"),
+    ...catalog.missions, ...meta.generated, ...meta.legacy.filter(m => m.trigger.type === "menu"), CATCH_CARD,
   ];
   missionList.replaceChildren(...cards.map((card, i) => new Option(
-    number(i) + "  " + card.title + (card.enabled === false ? " (" + t("Disabled") + ")" : ""), card.id)));
+    number(i) + "  " + card.title + (card.enabled === false ? " (" + t("Disabled") + ")" : card.studioDraft ? " (Studio draft)" : ""), card.id)));
   if (cards.some(m => m.id === id)) missionList.value = id;
   pickMission();
 }
@@ -219,6 +233,13 @@ async function loadSource(save = false) {
   editorControls();
   feedback(save ? "Saving story…" : "Loading story…");
   try {
+    if(save&&pendingCatchCopy){
+      localStorage.setItem(CATCH_COPY_KEY,JSON.stringify(pendingCatchCopy));
+      catchCopy=readCatchCopy();pendingCatchCopy=null;
+      if(JSON.stringify(source.catalog)===baseline) {
+        transcript();feedback("Studio draft dialogue saved in this browser.");return;
+      }
+    }
     const response = await fetch("/__mission-editor", { cache: "no-store", signal: AbortSignal.timeout(15000),
       ...(save ? { method:"PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ revision: source.revision, catalog: source.catalog }) } : {}) });
@@ -236,6 +257,8 @@ function npc(id) {
   return [...source.meta.npcs, ...source.meta.additionalPassengers].find(n => n.id === id)?.name || id;
 }
 function currentVehicles() {
+  if(mission.id===CATCH_ID)return {steps:Object.fromEntries(CATCH_CARD.steps.map(s=>[s.id,
+    [{id:CATCH_BOAT,role:"Player boat",paints:["#1e8d9e"]},{id:CATCH_PLANE,role:"Travis’s plane",paints:["#ffcc80"]}]]))};
   return source.meta.vehicles.jobs[mission.id];
 }
 function resolved(text) {
@@ -269,6 +292,11 @@ function overview() {
     fact("Fails if", "Driver or van lost, cargo destroyed, or time runs out");
   }
   summary.replaceChildren(element("h2", mission.title), element("p", resolved(mission.briefing)), details);
+  if(mission.studioDraft) {
+    const route=element("a","Edit route in Map Editor → Stories");
+    route.href="/map-editor.html?story=catch_of_the_day";route.target="_blank";route.rel="noopener";
+    summary.append(element("p","Studio draft only. Route and dialogue are saved in this browser.","hint"),route);
+  }
   if (mission.enabled === false) summary.append(element("p", t("Disabled in the story. You can still edit its text here."), "hint"));
   sequence.replaceChildren();
   mission.steps.forEach((step, i) => {
@@ -281,7 +309,7 @@ function overview() {
       mods.requireWantedClear && "Lose wanted level", mods.failIfWanted && "Stay clean", mods.escort && "Escort"];
     row.append(head, element("p", resolved(presentObjective(step, { elapsed: 0 }).label)));
     const vehicles = currentVehicles()?.steps[step.id] ?? [];
-    const names = vehicles.map(v => [v.role, source.meta.vehicles.models[v.id]?.name].filter(Boolean).join(" · "));
+    const names = vehicles.map(v => [v.role, (source.meta.vehicles.models[v.id]??getVehicleSpec(v.id))?.name].filter(Boolean).join(" · "));
     row.append(element("small", [...names, ...tags].filter(Boolean).join(" · ")));
     if (mods.docksideStage === "load") {
       row.append(element("p", "Stop the van. Travis carries the crate, loads it and boards in " + script.loadMs / 1000 + " s.", "hint"));
@@ -340,7 +368,7 @@ function closeVehicle() {
   preview = null;
 }
 function vehicleCard({ id, role, paints }) {
-  const spec = source.meta.vehicles.models[id];
+  const spec = source.meta.vehicles.models[id] ?? (mission.id===CATCH_ID&&id ? getVehicleSpec(id) : null);
   const card = element(spec ? "details" : "div", null, "vehicle-card");
   const summary = element(spec ? "summary" : "span");
   const icon = element("span", spec?.category === "motorcycle" ? "🏍" : "🚗");
@@ -398,7 +426,8 @@ function transcript() {
   closeVehicle();
   const { meta, catalog } = source, script = meta.script;
   const list = byId("transcript"), filter = byId("filter").value;
-  const editable = catalog.missions.includes(mission);
+  const catchDraft=mission.id===CATCH_ID;
+  const editable = catchDraft || catalog.missions.includes(mission);
   const travis = mission.id === "get_travis_a_car";
   const giver = mission.giver?.npcId;
   const wake = mission.id === meta.wake.id;
@@ -454,7 +483,14 @@ function transcript() {
     } else head.append(element("small", "Scripted"));
     list.append(row);
   }
-  if (wake) {
+  if(catchDraft){
+    line("briefing",null,"Studio draft",CATCH_CARD.briefing);
+    const detail={launch:"Departure radio",castOff:"Cast off",splash1:"First splash",splash2:"Second splash",
+      splash3:"Third splash",miss:"Missed approach",pickup:"Parcel recovered",reboard:"Boat left",finish:"Tied up"};
+    for(const [key,[speaker]] of Object.entries(CATCH_COPY))line("dialogue",speaker,detail[key],
+      (pendingCatchCopy??catchCopy)[key], value=>{(pendingCatchCopy??={...catchCopy})[key]=value;});
+    mission.steps.forEach((s,i)=>line("objective",null,"Step "+(i+1),s.label,null,{step:s}));
+  } else if (wake) {
     const wakeLine = (type, who, detail, key) => line(type, who, detail, catalog.wake.copy[key] ?? meta.wake.english[key],
       text => { catalog.wake.copy[key] = text; }, { limit: 900 });
     wakeLine("objective", null, "Opening", meta.wake.steps[0].label);
@@ -547,7 +583,7 @@ async function poll(run) {
     const detail = frame.contentDocument?.querySelector("#loadingScreen.error #loadingErrorDetail")?.textContent;
     if (detail || connected || performance.now() > connectBy) stop(detail || message(error));
   } finally {
-    if (session === run) timer = setTimeout(() => poll(run), connected ? 1000 : 600);
+    if (session === run) timer = setTimeout(() => poll(run), connected ? mission?.id===CATCH_ID ? 160 : 1000 : 600);
   }
 }
 async function play(to) {
@@ -587,6 +623,7 @@ byId("filter").onchange = transcript;
 byId("save").onclick = () => loadSource(true);
 byId("discard").onclick = () => {
   if (!confirm("Discard unsaved changes across all missions?")) return;
+  pendingCatchCopy=null;
   source.catalog = JSON.parse(baseline);
   buildCards(mission.id);
   feedback("");

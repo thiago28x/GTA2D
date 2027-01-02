@@ -1,5 +1,6 @@
 
 import * as THREE from "three";
+import { createCatchRouteEditor } from "./editor-catch-route.js";
 import { soleDocksideMarina, DOCKSIDE_MARINA_ID } from "../shared/dockside-playtest.js";
 import { STORY_POINTS, STORY_REGION } from "../shared/story-anchors.js";
 import { createStoryRouter, routeLines, storyCatalog, storyScene, storySteps } from "./editor-story-routes.js";
@@ -80,7 +81,7 @@ function stepContext(step, distance) {
   ].filter(Boolean).join(" · ");
 }
 
-export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildings, readBuilding, pointAt, isDry, focus, write, status, requestDraw, modelName, actOnBuildingIssue }) {
+export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildings, readBuilding, pointAt, waterPointAt, isDry, focus, write, status, requestDraw, modelName, actOnBuildingIssue }) {
   const labels = element("div", "story-map-labels");
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("aria-hidden", "true");
@@ -148,7 +149,17 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   issuePanel.hidden = true;
   fields.append(detail, shared, issuePanel, grid, rowControls);
   settings.append(element("summary", null, "Building labels"), routeToggle, visibility, filterControls);
-  panel.append(title, note, settings, list, fields);
+  const catchRoute = createCatchRouteEditor({
+    canvas, overlay, pointAt:waterPointAt, focus, requestDraw, status,
+    onToggle(open) {
+      list.hidden=settings.hidden=labels.hidden=pins.hidden=open;
+      svg.style.display=open?"none":"";
+      fields.hidden=open||!selected;
+      if(open) { cancelPlacement(); lotMarker.hidden=true; }
+      else if(active) renderMissions();
+    },
+  });
+  panel.append(title, note, catchRoute.section, settings, list, fields);
 
   let active = false, selected = null, places = {}, raw = null, shownLot = null;
   let pinLabels = [], buildingLabels = [];
@@ -194,7 +205,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
 
   function syncPanel() {
     const def = STORY_POINTS[selected], point = places[selected];
-    fields.hidden = !def || !active;
+    fields.hidden = !def || !active || catchRoute.open;
     let row;
     for (const button of list.querySelectorAll("[data-story-step]")) {
       const match = button.dataset.storyStep === selected;
@@ -339,6 +350,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
     labels.replaceChildren();
     router = null;
     buildingLabels = [];
+    catchRoute.setMap(raw);
     const known = raw.regionId === STORY_REGION;
     if (!known) selected = selectedMission = null;
     const marinaId = soleDocksideMarina(raw)?.id;
@@ -571,12 +583,14 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
   return {
     setActive(enabled) {
       active = enabled;
+      if(!enabled) catchRoute.setOpen(false);
       shownLot = null;
       cancelPlacement();
       overlay.hidden = panel.hidden = !enabled;
       if (active) refresh();
     },
     refresh,
+    openCatchRoute() { if(active)catchRoute.setOpen(true); },
     showWarning(id, startPlacement = false) {
       if (!active) return;
       selectedMission = (pinUsers.get(id) ?? [])[0] ?? null;
@@ -585,7 +599,8 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       const issue = getIssue(id);
       if (startPlacement && issue?.kind === "missing-building") actOnBuildingIssue(issue);
     },
-    cancelPlacement,
+    cancelPlacement() { return catchRoute.cancel() || cancelPlacement(); },
+    undoCatchRoute: () => catchRoute.open && (catchRoute.undo() || true),
     placeOnCanvas(event) {
       if (!active || !clickPlace) return;
       if (commit(selected, pointAt(event))) cancelPlacement();
@@ -595,6 +610,7 @@ export function createStoryEditor({ canvas, panel, overlay, readMap, readBuildin
       // Read layout dimensions before writing any overlay styles.
       const rect=canvas.getBoundingClientRect(),rightEdge=panel.getBoundingClientRect().left-12;
       const epoch=projectionFrame.update(camera,rect.width,rect.height);
+      if(catchRoute.open) { catchRoute.update((x,y,z)=>project(x,y,z,camera,rect),epoch);return; }
       for (const { rec, label, filter, projection } of buildingLabels) {
         if ((selectedMission && !onRoute.checked) || !filters.get(filter).checked || rec.deleted) {
           if(!label.hidden)label.hidden=true;

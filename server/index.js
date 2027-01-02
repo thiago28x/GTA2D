@@ -18,6 +18,7 @@ import { travisOpeningLocations, withTravisOpeningAssets } from "../shared/travi
 import { viceKeyLocations } from "../shared/vice-key-locations.js";
 import { createStoryWorkshop } from "./services/story-workshop.js";
 import { missionStudioCatalog, missionStudioControl, missionStudioState } from "./services/mission-studio.js";
+import { stepStudioCatchRoom } from "./services/catch-day-studio.js";
 import { WAKE_DEBT, WAKE_STARTING_CASH, wakeUpBrokeLocations } from "../shared/wake-up-broke.js";
 import { loadConfig } from "./config.js";
 import { createVersionRoute } from "./http/version-route.js";
@@ -309,7 +310,7 @@ export async function createGameServer(overrides = {}) {
         docksidePlaytest: {
           ...locations, wakeUpBroke: wakeLayout, travisOpening,
           ...(liveViceKeyStory ? { live: true } : {}),
-          ...(missionStudio ? { studio: true } : {}),
+          ...(missionStudio ? { studio: true, studioStep: stepStudioCatchRoom } : {}),
           ...(storyWorkshop || liveViceKeyStory ? { workshop: storyWorkshop ?? liveStory, workshopAnchors: {
             ...martaLocations(map, { allowUnplaced: true, layout }),
             ...viceKeyLocations(map, layout),

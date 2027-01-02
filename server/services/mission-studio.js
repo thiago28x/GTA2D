@@ -1,3 +1,5 @@
+import { CATCH_CARD, CATCH_BOAT, CATCH_ID } from "../../shared/catch-day-studio.js";
+import { abandonCatchRun, catchRun, catchRunView, clearCatchRun, prepareCatchRun, startCatchRun } from "./catch-day-studio.js";
 import { effectiveStep, isRoadMissionCar } from "../../shared/missions.js";
 import { applyMissionChoice } from "../../shared/mission-choice.js";
 import { createMissionEscort } from "../../shared/mission-escort.js";
@@ -34,6 +36,7 @@ export function missionStudioCatalog(room) {
       id, type: "intro", label: wakeText(label, {}, story?.wake.copy ?? null),
     })),
   });
+  if(room.docksidePlaytest?.studio)cards.push(CATCH_CARD);
   return { regionId: room.regionId, missions: cards };
 }
 
@@ -182,6 +185,7 @@ function studioCar(room, player, modelId, colorHex, pose) {
 }
 
 function resetPlayer(room, player) {
+  clearCatchRun(player);
   const { missions: session } = player;
   const run = session.runner.run;
   room.companions.detach(player);
@@ -280,6 +284,9 @@ function missionCar(room, player, run) {
 }
 
 export function missionStudioState(room, player) {
+  const catchView=catchRunView(room,player);
+  if(catchView)return {...catchView,player:{mode:player.mode,hp:player.law.hp,money:player.money,
+    wanted:player.law.stars,x:player.x,z:player.z}};
   const view = room.missions.view(player);
   const run = player.missions.runner.run;
   const step = view.run?.status === "active" && run?.status === "active" ? effectiveStep(run) : null;
@@ -307,6 +314,24 @@ export function missionStudioControl(room, player, request) {
   if (!player.missions?.ready || player.missions.pending.size || player.missions.wake?.saving ||
     player.interior?.busy) return fail("busy");
   if (request.action === "jump") {
+    if(request.missionId===CATCH_ID){
+      const prep=prepareCatchRun(room,player,request);
+      if(!prep.ok)return prep;
+      resetPlayer(room,player);
+      const session=player.missions;
+      session.runner=room.missions.makeRunner().runner;
+      session.playtestRun=null;
+      session.playtestJump=crypto.randomUUID();
+      movePlayer(room,player,prep.pose);
+      const boat=studioCar(room,player,CATCH_BOAT,"#1e8d9e",prep.pose);
+      if(!room.handleVehicleEnter(player.id,boat.netId).ok){
+        room.vehicles.removeVehicle(boat.netId);
+        return fail("vehicle_setup",CATCH_BOAT);
+      }
+      startCatchRun(player,prep,boat);
+      room.missions.publish(player);
+      return {ok:true};
+    }
     const prep = prepare(room, player, request);
     return prep.ok ? install(room, player, prep) : prep;
   }
@@ -322,6 +347,16 @@ export function missionStudioControl(room, player, request) {
     room.studioTime = time === null ? null : time / 24;
     room.missions.publish(player);
     return { ok: true };
+  }
+  const draft=catchRun(player);
+  if(draft){
+    if(draft.status!=="active")return fail("no_run");
+    if(request.action==="abandon"){abandonCatchRun(player);return {ok:true};}
+    if(request.action==="wreck"){
+      const v=room.vehicles.get(draft.boatId);
+      if(v&&room.vehicles.destroyVehicle(v,room.tickCount,room.players))return {ok:true};
+    }
+    return fail("bad_request");
   }
   const run = player.missions.runner.run;
   if (run?.status !== "active") return fail("no_run");

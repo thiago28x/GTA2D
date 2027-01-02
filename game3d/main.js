@@ -6669,6 +6669,7 @@ let graphicsWindowInterrupted = true;
 let lastClockMinute = -1;
 let fpsLastUpdatedAt = lastTime;
 let lastDrawAt = 0;
+let catchStudioVisual=null;
 function tick(now) {
   requestAnimationFrame(tick);
   // Bound resume after a suspended tab, but keep real movement time at low FPS.
@@ -6869,6 +6870,7 @@ function tick(now) {
 
   const waveTime = island.water.elapsedTime + dt;
   const waveSplash = worldVehicles.updateWaterMotion(dt, waveTime, activeVehicle, island.water.waveMask);
+  catchStudioVisual?.update(dt,now,waveTime,!interiorState&&world.group.visible);
   if (!vehicleAudio?.active && waveSplash >= 0.32 && now - lastWaveSplashSfxAt > 340) {
     lastWaveSplashSfxAt = now;
     playVehicleSound("waveSplash", waveSplash);
@@ -7668,7 +7670,16 @@ if (soloLayout) {
 }
 if (inMissionStudio && window.frameElement?.id === "missionStudioGame") {
   const { connectMissionStudioView } = await import("./mission-studio-view.js");
-  let fast = true;
+  let fast = true, catchLoad=null, catchState=null;
+  window.addEventListener("message",event=>{
+    if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=="mission-studio:catch")return;
+    catchState=event.data.view;
+    if(catchStudioVisual){catchStudioVisual.receive(catchState);return;}
+    if(catchState&&!catchLoad)catchLoad=import("./catch-studio-view.js").then(({createCatchStudioView})=>{
+      catchStudioVisual=createCatchStudioView({scene:world.group,vehicleById:id=>worldVehicles.get(id),camera:()=>renderer.camera});
+      catchStudioVisual.receive(catchState);
+    }).catch(error=>{console.error("Catch of the Day presentation",error);catchLoad=null;});
+  });
   connectMissionStudioView(({ time, sky, fast: nextFast }) => {
     dayNight.setManualOverride(time === null ? null : time / 24);
     dayNight.previewSky = sky;

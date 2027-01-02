@@ -28,6 +28,14 @@ For new missions, reuse the step’s optional `presentation` fields (`disclosure
 
 The control endpoints and game socket are under a direct-loopback-only mount and reject ordinary game account tokens. Studio uses separate sessions, rooms and storage, and cannot write maps, call shop/payment endpoints, or pay mission rewards to any account. Jumped runs show outcomes without recording a completion or cash reward; to test actual chapter rewards and progression, play through from the opening in the existing mission workshop. Restart the local dev process only when you need a completely fresh sandbox (ambient world, local inventory and memory). Vice Key is the current story runtime; planned missions without real definitions and Mangrove Bay crossing are not simulated here.
 
+## Catch of the Day (Studio draft only)
+
+1. In Vice Key Map Editor, choose **Story → Catch of the Day**. Drag the boat spawn, three splash points, finish berth and blue seaplane waypoints. Select a point to drag its heading or pickup radius; flight waypoints have an editable altitude. Green legs are boat approaches, blue arrows are the aircraft, and orange warns of blocked water.
+2. Edits save on release, with **Undo**, **Fit route** and **Restore starter**. This draft is stored in this browser at this exact origin, separate from the map. Open Mission Studio using the link in the tool to play the same draft. Another browser, host or port starts with the default route.
+3. Launch **Catch of the Day** in Studio. Drive normally, bring the passenger side beside each parcel at low speed, and slow down at the last berth. A missed parcel stays floating. **Wreck vehicle** tests failure; retry the current beat to restore its expected cargo and boat. Dialogue edits use the regular Save changes button but stay in the browser draft.
+
+The five checkpoints use the detached loopback room, ordinary server boat physics, a run-owned loaner and a scripted plane. The draft never registers a live offer, story prerequisite, receipt, reward, map edit or unlock. The inspector shows the current phase, parcel total and boat health.
+
 ## Adding missions
 
 For Dockside Drop, jump to **load** for the warehouse walk, doors and boarding, or **delivery** to start in the loaded van at Citrus. The destination is the matching Sundial Bait & Ice placement and drop pin on the east side. The measured road and driveway route is about 364 m. At 9–12 m/s that is 30–41 seconds of motion before turns, traffic and parking. The 85-second ice clock allows evasive driving. Test the full approach and the final unload. A stop with a live pursuit must not pay.
