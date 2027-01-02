@@ -40661,6 +40661,60 @@
         "chance": 0.26,
         "crew": 1,
         "cooldown": 140
+      },
+      {
+        "id": "marina-approach",
+        "x": 32,
+        "z": -79,
+        "radius": 64,
+        "chance": 0.55,
+        "crew": 1,
+        "cooldown": 90
+      },
+      {
+        "id": "north-waterfront",
+        "x": 132,
+        "z": -84,
+        "radius": 64,
+        "chance": 0.55,
+        "crew": 1,
+        "cooldown": 90
+      },
+      {
+        "id": "outer-passage",
+        "x": 52,
+        "z": -190,
+        "radius": 64,
+        "chance": 0.55,
+        "crew": 1,
+        "cooldown": 90
+      },
+      {
+        "id": "sundial-crossing",
+        "x": 102,
+        "z": 165,
+        "radius": 64,
+        "chance": 0.55,
+        "crew": 1,
+        "cooldown": 90
+      },
+      {
+        "id": "western-approach",
+        "x": -315,
+        "z": -126,
+        "radius": 64,
+        "chance": 0.55,
+        "crew": 1,
+        "cooldown": 90
+      },
+      {
+        "id": "west-strait",
+        "x": -280,
+        "z": 21,
+        "radius": 64,
+        "chance": 0.55,
+        "crew": 1,
+        "cooldown": 90
       }
     ],
     "chests": [
