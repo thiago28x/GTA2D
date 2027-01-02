@@ -2,7 +2,7 @@ import { getNpc, namedNpcs, resolveMissionNpc } from "./npc-registry.js";
 import { MISSIONS, isRoadMissionCar, validateMissionSteps } from "./missions.js";
 import { DOCKSIDE_CAR_NAME, DOCKSIDE_MISSION, DOCKSIDE_OFFER } from "./dockside-playtest.js";
 import { WAKE_ENGLISH, WAKE_INTRO_CUES, WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION, WAKE_DEBT, WAKE_CAR_ID, WAKE_CAR_PAINT } from "./wake-up-broke.js";
-import { VEHICLE_IDS } from "./vehicle-catalog.js";
+import { VEHICLE_IDS, VEHICLE_SPECS } from "./vehicle-catalog.js";
 import { VENUE_ANCHOR_LABELS } from "./vice-key-locations.js";
 
 export const MISSION_CATEGORIES = Object.freeze({
@@ -40,6 +40,13 @@ const RESERVED_WORKSHOP_IDS=new Set([...Object.values(MISSIONS).filter(m=>m.id!=
 const selectPassenger = (value) => selectNpc(value)
   || (shape(value, ["npcId"]) && value.npcId === rescuedSwimmerId && !!getNpc(rescuedSwimmerId));
 
+// A mission-wide token is only meaningful when the job has one named model.
+export function missionCarName(mission) {
+  if (mission.id === DOCKSIDE_MISSION) return DOCKSIDE_CAR_NAME;
+  const models = new Set(mission.steps.map(step => step?.vehicleModel).filter(Boolean));
+  return models.size === 1 ? VEHICLE_SPECS[models.values().next().value]?.name : undefined;
+}
+
 export function validateWorkshop(input) {
   const fail = (message) => { throw new Error(message); };
   if (!shape(input, ["schema", "wake", "missions"]) || input.schema !== 1 ||
@@ -68,14 +75,14 @@ export function validateWorkshop(input) {
         || new Set(mission.requires).size !== mission.requires.length) {
       fail(mission.id + ": prerequisites must be distinct and appear earlier in the list.");
     }
-    const legalTokens = mission.id === DOCKSIDE_MISSION ? ["cash", "car"] : ["cash"];
-    if ([mission.briefing, mission.preview].some((line) => placeholders(line).split(",").some((token) => token && !legalTokens.includes(token)))) {
-      fail(mission.id + ": unknown message placeholder.");
-    }
     if (mission.docksideDialogue !== undefined && (mission.id !== DOCKSIDE_MISSION ||
         !shape(mission.docksideDialogue, ["intro", "loading"]) ||
         Object.values(mission.docksideDialogue).some(line => !text(line, 240)))) {
       fail("Dockside dialogue must contain 1–240 characters per line.");
+    }
+    const legalTokens = missionCarName(mission) ? ["cash", "car"] : ["cash"];
+    if ([mission.briefing, mission.preview, ...Object.values(mission.docksideDialogue ?? {})].some((line) => placeholders(line).split(",").some((token) => token && !legalTokens.includes(token)))) {
+      fail(mission.id + ": unknown message placeholder.");
     }
     validateMissionSteps(mission);
     let passenger = null;
@@ -134,10 +141,12 @@ export function missionOfferId(mission) {
 const dollars = (cash) => "$" + new Intl.NumberFormat("en-US").format(cash);
 export function materializeWorkshop(snapshot) {
   return snapshot.missions.map((mission) => {
-    const vars = { cash: dollars(mission.reward.cash), car: mission.id === DOCKSIDE_MISSION ? DOCKSIDE_CAR_NAME : "" };
+    const vars = { cash: dollars(mission.reward.cash), car: missionCarName(mission) ?? "" };
     const format = (value) => value.replace(/\$\{(\w+)\}/g, (_match, key) => vars[key] ?? "");
     return {
       ...mission, trigger: { type: "sms" }, briefing: format(mission.briefing), preview: format(mission.preview),
+      ...(mission.docksideDialogue ? { docksideDialogue: Object.fromEntries(
+        Object.entries(mission.docksideDialogue).map(([key, line]) => [key, format(line)])) } : {}),
       steps: mission.steps.map(step=>({
         ...step,label:format(step.label),
         ...(step.interaction?.line ? {interaction:{...step.interaction,line:format(step.interaction.line)}} : {}),

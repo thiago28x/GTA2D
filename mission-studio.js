@@ -232,9 +232,12 @@ async function loadSource(save = false) {
 function npc(id) {
   return [...source.meta.npcs, ...source.meta.additionalPassengers].find(n => n.id === id)?.name || id;
 }
+function currentVehicles() {
+  return source.meta.vehicles.jobs[mission.id];
+}
 function resolved(text) {
   return text?.replaceAll("${cash}", "$" + mission.reward?.cash.toLocaleString("en-US"))
-    .replaceAll("${car}", source.meta.script.car);
+    .replaceAll("${car}", currentVehicles()?.car ?? "${car}");
 }
 function overview() {
   const { meta } = source, script = meta.script;
@@ -263,10 +266,13 @@ function overview() {
     head.append(element("strong", number(i) + "  " + (meta.anchors[step.anchor] || step.anchor || "Opening")),
       action("▶ Play from here", () => play(i)));
     const mods = step.modifiers || {};
-    const tags = [step.mode, step.vehicleModel || step.vehicleKind, step.role, npc(step.passenger?.npcId),
+    const tags = [step.mode === "foot" ? "On foot" : null, step.role, npc(step.passenger?.npcId),
       npc(step.interaction?.npcId), step.interaction?.action, mods.timeLimitSec && mods.timeLimitSec + " s",
       mods.requireWantedClear && "Lose wanted level", mods.failIfWanted && "Stay clean", mods.escort && "Escort"];
-    row.append(head, element("p", resolved(step.label)), element("small", tags.filter(Boolean).join(" · ")));
+    row.append(head, element("p", resolved(step.label)));
+    const vehicles = currentVehicles()?.steps[step.id] ?? [];
+    const names = vehicles.map(v => [v.role, source.meta.vehicles.models[v.id]?.name].filter(Boolean).join(" · "));
+    row.append(element("small", [...names, ...tags].filter(Boolean).join(" · ")));
     if (mods.docksideStage === "load") {
       row.append(element("p", "Stop the van. Travis carries the crate, loads it and boards in " + script.loadMs / 1000 + " s.", "hint"));
     }
@@ -316,7 +322,70 @@ function avatar(id) {
   }
   return node;
 }
+let openVehicle, preview;
+function closeVehicle() {
+  if (openVehicle) openVehicle.open = false;
+  openVehicle = null;
+  preview?.dispose();
+  preview = null;
+}
+function vehicleCard({ id, role, paints }) {
+  const spec = source.meta.vehicles.models[id];
+  const card = element(spec ? "details" : "div", null, "vehicle-card");
+  const summary = element(spec ? "summary" : "span");
+  const icon = element("span", spec?.category === "motorcycle" ? "🏍" : "🚗");
+  icon.setAttribute("aria-hidden", "true");
+  summary.append(icon, element("b", spec?.name ?? role));
+  card.append(summary);
+  if (!spec) return card;
+  for (const paint of paints) {
+    const swatch = element("span", null, "paint");
+    swatch.style.backgroundColor = paint;
+    swatch.title = paint;
+    summary.append(swatch);
+  }
+  summary.append(element("small", role));
+  const stats = element("dl");
+  for (const [key, value] of [
+    ["Model", id], ["Class", spec.category], ["Paint", paints.join(" / ") || "Player choice"],
+    ["Appraisal", "$" + spec.price.toLocaleString("en-US")], ["Health", spec.maxHp + " HP"],
+    ["Top speed", Math.round(spec.maxSpeed * 3.6) + " km/h"], ["Acceleration", +spec.accel.toFixed(2) + " m/s²"],
+  ]) stats.append(element("dt", key), element("dd", value));
+  const body = element("div", null, "vehicle-spec");
+  const view = element("div");
+  const hint = element("small", "Drag to rotate");
+  view.append(hint);
+  body.append(view, stats);
+  card.append(body);
+  card.ontoggle = async () => {
+    if (!card.open || !card.isConnected || playing) {
+      if (openVehicle === card) closeVehicle();
+      return;
+    }
+    closeVehicle();
+    openVehicle = card;
+    const canvas = element("canvas");
+    canvas.setAttribute("aria-label", spec.name + " · Drag to rotate");
+    hint.textContent = "Loading model…";
+    view.replaceChildren(canvas, hint);
+    try {
+      const { dealerPreview } = await import("./game3d/dealer-preview.js");
+      if (openVehicle !== card || !card.open || !canvas.isConnected) return;
+      preview = dealerPreview(canvas);
+      preview.show(id, paints[0]);
+      hint.textContent = paints.length > 1 ? "Drag to rotate · First paint shown" : "Drag to rotate";
+    } catch {
+      if (openVehicle !== card) return;
+      preview?.dispose();
+      preview = null;
+      canvas.hidden = true;
+      hint.textContent = "3D preview unavailable";
+    }
+  };
+  return card;
+}
 function transcript() {
+  closeVehicle();
   const { meta, catalog } = source, script = meta.script;
   const list = byId("transcript"), filter = byId("filter").value;
   const editable = catalog.missions.includes(mission);
@@ -325,7 +394,7 @@ function transcript() {
   const wake = mission.id === meta.wake.id;
   let count = 0;
   list.replaceChildren();
-  function line(type, who, detail, value, write, { limit = 240, phone = false, related } = {}) {
+  function line(type, who, detail, value, write, { limit = 240, phone = false, related, step } = {}) {
     if (value == null) return;
     const order = number(count++);
     if (filter && filter !== type && !(filter === "phone" && phone)) return;
@@ -343,6 +412,7 @@ function transcript() {
     head.append(caption);
     const copy = element("p", resolved(value));
     row.append(faces, head, copy);
+    if (step) for (const vehicle of currentVehicles()?.steps[step.id] ?? []) row.append(vehicleCard(vehicle));
     if (write && (editable || wake)) {
       const edit = action("Edit", () => {
         if (row.querySelector("textarea")) { transcript(); return; }
@@ -360,6 +430,16 @@ function transcript() {
         };
         edit.textContent = "Done";
         row.insertBefore(field, copy);
+        if (currentVehicles()?.car) {
+          const insert = action("+ Vehicle name", () => {
+            if (field.value.length - (field.selectionEnd - field.selectionStart) + 6 > limit) return;
+            field.setRangeText("${car}", field.selectionStart, field.selectionEnd, "end");
+            field.dispatchEvent(new Event("input"));
+            field.focus();
+          });
+          insert.title = "Insert ${car} · " + currentVehicles().car;
+          row.insertBefore(insert, copy);
+        }
         field.focus();
       });
       head.append(edit);
@@ -382,7 +462,7 @@ function transcript() {
       const stage = s.modifiers?.docksideStage;
       if (s.modifiers?.travisStage === "take") line("objective", "luana-caminos", "Approach · On foot", script.approach);
       line("objective", phone ? giver : null, "Step " + (i + 1) + (phone ? " · Phone" : ""),
-        s.label, v => s.label = v, { phone, related: s.passenger?.npcId || s.interaction?.npcId });
+        s.label, v => s.label = v, { phone, step: s, related: s.passenger?.npcId || s.interaction?.npcId });
       if (stage === "meet") script.intro.forEach(({ line: text, durationMs }, j) =>
         line("dialogue", "redban", durationMs / 1000 + " s", j ? text : mission.docksideDialogue?.intro ?? text,
           j ? null : v => (mission.docksideDialogue ??= {}).intro = v));
@@ -417,6 +497,7 @@ function pickMission() {
   else if (connected) void jump(0);
 }
 function showGame(active) {
+  if (active) closeVehicle();
   playing = active;
   for (const id of ["playTimeline", "playActions", "game"]) byId(id).hidden = !active;
   for (const id of ["editor", "editorActions"]) byId(id).hidden = active;

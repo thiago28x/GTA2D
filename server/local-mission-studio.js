@@ -5,11 +5,12 @@ import { DOCKSIDE_WAVES } from "../shared/dockside-chase.js";
 import { TRAVIS_SMS } from "../shared/respray-checkout.js";
 import { MARTA_RIDE_LINES, TAXI_NOTICE } from "./services/mission-service.js";
 import { JAKE_APPROACH_LABEL } from "../shared/missions.js";
+import { studioVehicles } from "./services/studio-vehicles.js";
 import { addCourierOvertime } from "../shared/story-workshop.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { REGIONS } from "../shared/regions.js";
-import { DOCKSIDE_REGION, DOCKSIDE_CAR_NAME } from "../shared/dockside-playtest.js";
+import { DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 import { validateIslandMap } from "../shared/island-map-schema.js";
 import { withTravisOpeningAssets, TRAVIS_REACTION, REDBAN_HANDOFF_DELAY_MS } from "../shared/travis-opening-layout.js";
 
@@ -78,9 +79,10 @@ export function createLocalMissionStudio({ root, branch, createRuntime, config =
           const data = await response.json();
           delete data.meta.unplacedAnchors; // No map loaded until playtest.
           data.meta.generated = addCourierOvertime(data.catalog.missions).filter(m => m.overtime);
+          data.meta.vehicles = studioVehicles([...data.catalog.missions, ...data.meta.generated, ...data.meta.legacy]);
           data.meta.script = {
             intro: REDBAN_INTRO_LINES, loading: WORKER_LOAD_LINE, loadMs: LOAD_TOTAL_MS, unloadMs: UNLOAD_MS,
-            waves: DOCKSIDE_WAVES, car: DOCKSIDE_CAR_NAME, respray: TRAVIS_SMS,
+            waves: DOCKSIDE_WAVES, respray: TRAVIS_SMS,
             approach: JAKE_APPROACH_LABEL, marta: MARTA_RIDE_LINES, taxi: TAXI_NOTICE,
             reaction: TRAVIS_REACTION, delayMs: REDBAN_HANDOFF_DELAY_MS,
           };

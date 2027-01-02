@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { DOCKSIDE_BIKE, DOCKSIDE_BIKE_PAINTS } from "../shared/dockside-bikes.js";
 import { buildCar } from "../cars3d/builders.js";
 import { buildNpc } from "../npcs3d/builders.js";
 import { applySeatedRiderTransform, getSeatedRiderPose } from "./seated-rider.js";
@@ -25,8 +26,8 @@ export class DocksideBikers {
   }
 
   build(lead) {
-    const bike = buildCar("sportBike", { forwardAxis:"z", color:lead ? "#d31b34" : "#ff921f" });
-    bike.carId = "sportBike";
+    const bike = buildCar(DOCKSIDE_BIKE, { forwardAxis:"z", color:DOCKSIDE_BIKE_PAINTS[lead ? 1 : 0] });
+    bike.carId = DOCKSIDE_BIKE;
 
     bike.group.rotation.order = "YXZ";
 

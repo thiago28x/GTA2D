@@ -7,6 +7,8 @@ import { C2S, S2C, PROTOCOL_VERSION } from "../../shared/protocol.js";
 import { DOCKSIDE_CAR_ID, DOCKSIDE_MISSION, DOCKSIDE_OFFER } from "../../shared/dockside-playtest.js";
 import { WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION } from "../../shared/wake-up-broke.js";
 import { materializeWorkshop, missionOfferId, validateWorkshop, workshopMeta } from "../../shared/story-workshop.js";
+import { studioVehicles } from "../services/studio-vehicles.js";
+import { VEHICLE_SPECS } from "../../shared/vehicle-catalog.js";
 import { createGameServer } from "../index.js";
 import { createStore } from "../db/store.js";
 import { loadRegionMap } from "../world/map-loader.js";
@@ -92,6 +94,27 @@ function putWorkshop(server, revision, catalog, origin = server.url) {
     body: JSON.stringify({ revision, catalog }),
   });
 }
+
+test("studio vehicle requirements and copy follow the catalog without inventing a player car", () => {
+  const step = { id: "drive", mode: "vehicle", vehicleKind: "roadCar", label: "Drive ${car}" };
+  const job = { id: "drive_job", steps: [step], reward: { cash: 0 }, preview: "${car}", briefing: "${car}" };
+  expect(studioVehicles([job]).jobs[job.id].steps.drive[0].id).toBeNull();
+  for (const id of ["redHatchback", "classicMuscle"]) {
+    step.vehicleModel = id;
+    step.vehiclePaint = "#aa0033";
+    const { models, jobs } = studioVehicles([job]);
+    expect(jobs[job.id].steps.drive[0]).toMatchObject({ id, paints: [step.vehiclePaint] });
+    expect(models[id].maxHp).toBe(VEHICLE_SPECS[id].maxHp);
+    const [resolved] = materializeWorkshop({ missions: [job] });
+    expect(resolved.steps[0].label).toBe("Drive " + VEHICLE_SPECS[id].name);
+    expect(resolved.preview).toBe(jobs[job.id].car);
+  }
+  const draft = copy();
+  const dockside = draft.missions.find(m => m.id === DOCKSIDE_MISSION);
+  dockside.docksideDialogue = { intro: "Take the ${car}." };
+  const run = materializeWorkshop(validateWorkshop(draft)).find(m => m.id === DOCKSIDE_MISSION);
+  expect(run.docksideDialogue.intro).toBe("Take the " + VEHICLE_SPECS[DOCKSIDE_CAR_ID].name + ".");
+});
 
 test("mission catalog composes and validates reusable steps separately from categories", () => {
   const catalog = copy();

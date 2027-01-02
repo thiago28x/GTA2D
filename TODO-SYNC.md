@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Codex Mission Studio dynamic vehicle cards and name token. Two workshop tests and Chrome van/bike preview plus token insertion passed.
 - [x] Codex Mission Studio transcript icons and cast portraits. Chrome verified Marta and Nico portraits, SMS filter and edit field.
 - [x] Codex Mission Studio overview, copy editing, optional playtest and motorhome parking fix. Two focused tests and Chrome Dockside delivery/return passed.
 - [x] Gemini added `Style B · Goth Girl` (`npcs3d/goth-girl-style-b.js`, `#goth_girl_style_b`) matching reference #2 in `npcs3d/index.html` with 1px ceramic studio view. Syntax + 2 focused geometry/rig tests passed; owner visual review pending.

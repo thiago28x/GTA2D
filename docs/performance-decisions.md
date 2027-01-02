@@ -1,5 +1,7 @@
 # Turbo Vice performance decisions (living log)
 
+Mission Studio vehicles (2027-01-02). Send one catalog record per referenced model. Only expanding a vehicle loads the existing on-demand dealer renderer. Closing the card, switching missions or starting play disposes it. Chrome verified no Three.js request before expansion and a single open van or bike preview. No hardware timings measured.
+
 Mission Studio (2027-01-02). Reading and editing story copy starts no sandbox runtime, renderer or state polling. Playtest refreshes the map snapshot on catalog request. Returning to the editor unloads the frame and stops polling. Verified lazy runtime creation and a Chrome Dockside delivery jump. No gameplay rendering changes or hardware timings.
 
 NPC Studio Style A, 2027-01-02. Opt-in test-page preset only. Custom low-poly details are vertex-colored and merged per articulated limb with one shared material per preview; resources are disposed on a preset swap. No gameplay or crowd roster changes and no new textures. On rebuild, NPC Studio alone now defaults to 2 px instead of 3 px and neutral key/fill, without mutating the shared shader chunk. The higher default resolution makes Studio targets larger but adds no render passes or lights. The Style A reference view opts into 1 px and lazily adds one tiled floor mesh while the street stage is hidden, reuses the existing key/fill lights and shadow target, and restores Studio settings on exit. Direct mesh comparison with the supplied crop reviewed; in-browser and hardware timings unmeasured.

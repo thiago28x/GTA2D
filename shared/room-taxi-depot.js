@@ -5,7 +5,7 @@ import { getVehicleSpec } from "./vehicle-catalog.js";
 
 const modelId = "yellowTaxiCab";
 const spec = getVehicleSpec(modelId);
-const colorHex = "#f5bc2f";
+export const DEPOT_CAB_PAINT = "#f5bc2f";
 const usable = (car) => car && !car.damage?.exploded
   && ![VEHICLE_STATE.WRECKED, VEHICLE_STATE.SINKING].includes(car.state);
 
@@ -56,7 +56,7 @@ export function createRoomTaxiDepot(room) {
     } else {
       const spawn = resume ? run.depotCabPose : site.stalls.find(clearStall);
       if (!spawn) return null;
-      car = room.vehicles.spawnVehicle({ modelId, colorHex, ...spawn, tick: room.tickCount });
+      car = room.vehicles.spawnVehicle({ modelId, colorHex: DEPOT_CAB_PAINT, ...spawn, tick: room.tickCount });
     }
     car.depotCabOwner = player.id;
     run.depotCabId = car.netId;
