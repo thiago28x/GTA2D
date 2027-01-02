@@ -105,7 +105,7 @@ export function buildEconomyDashboard({map, workshop=workshopDefaults, housingEn
   sink("Paint & services","foam","Sudden Foam repair / wash","Gameplay",{cash:FOAM_PRICE},"One combined repair and wash at the service point.","shared/sudden-foam.js");
   for(const t of MAKE_IT_RAIN_TIERS) sink("Paint & services","rain:"+t.minCombo,"Make it rain: "+t.label,"Gameplay",{cash:t.cost},"Per action starting at combo "+t.minCombo+".","shared/interior-service.js");
 
-  const trackedMissions=addCourierOvertime(materializeWorkshop(workshop));
+  const trackedMissions=addCourierOvertime(materializeWorkshop(workshop, { enabledOnly: true }));
   for(const m of [...trackedMissions,fare]) {
     const cash=m.reward.cash, debt=m.reward.debtCash||0, late=m.steps.findLast(s=>s.modifiers?.latePayoutPercent!=null)?.modifiers.latePayoutPercent;
     income(m.id,m.title,m===fare?"Repeatable":"First clear",{cash},"Gross successful payout. "+(debt?"Settlement costs "+cashText(debt)+" (net "+cashText(cash-debt)+"). ":"")

@@ -61,6 +61,8 @@ export const STUDIO_COPY = [
   ["NPC", "NPC", "PNJ", "PNG"],
   ["Vehicle", "Veículo", "Vehículo", "Veicolo"],
   ["Active", "Em andamento", "En curso", "In corso"],
+  ["Disabled", "Desativada", "Desactivada", "Disattivata"],
+  ["Disabled in the story. You can still edit its text here.", "Desativada na história. Você ainda pode editar o texto aqui.", "Desactivada en la historia. Puedes seguir editando el texto aquí.", "Disattivata nella storia. Puoi ancora modificarne il testo qui."],
   ["Completed", "Concluída", "Completada", "Completata"],
   ["Failed", "Falhou", "Fallida", "Fallita"],
   ["Abandoned", "Abandonada", "Abandonada", "Abbandonata"],

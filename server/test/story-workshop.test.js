@@ -9,6 +9,7 @@ import { WAKE_STEPS, WAKE_UP_BROKE, WAKE_VERSION } from "../../shared/wake-up-br
 import { materializeWorkshop, missionOfferId, validateWorkshop, workshopMeta } from "../../shared/story-workshop.js";
 import { studioVehicles } from "../services/studio-vehicles.js";
 import { VEHICLE_SPECS } from "../../shared/vehicle-catalog.js";
+import { MissionService } from "../services/mission-service.js";
 import { createGameServer } from "../index.js";
 import { createStore } from "../db/store.js";
 import { loadRegionMap } from "../world/map-loader.js";
@@ -364,7 +365,8 @@ async function runMarta({ late }) {
 
       ({ socket, welcome } = await restart(socket));
       expect(welcome.money).toBe(750 + expectedCash);
-      expect(welcome.missions.offer?.missionId).toBe("rosas_diner_run");
+      expect(welcome.missions.offer?.missionId).toBe("bob_fixes_it");
+      expect(welcome.missions.catalog.some(({ id }) => id === "rosas_diner_run" || id === "rays_beach_rescue")).toBe(false);
       accept(socket, OFFER);
       await Bun.sleep(100);
       expect(store.ledger.size).toBe(2);
@@ -381,6 +383,37 @@ async function runMarta({ late }) {
 test("edited Marta mission unlocks, survives reconnect, and pays full reward once", () => runMarta({ late: false }), 16000);
 test("late Marta completion is still playable and awards only half once", () => runMarta({ late: true }), 16000);
 
+
+test("retired missions cannot resume or start, and Bob follows a saved Marta completion", async () => {
+  const bob = catalogSeed.missions.find(m => m.id === "bob_fixes_it");
+  const retired = catalogSeed.missions.filter(m => m.id === "rosas_diner_run" || m.id === "rays_beach_rescue");
+  const spot = { x: 0, z: 0, radius: 5 };
+  const workshopAnchors = Object.fromEntries(bob.steps.map(step => [step.anchor, spot]));
+  const store = createStore();
+  const player = await store.loadOrCreatePlayer({ id: "retired-jobs", username: "RetiredJobs", spawn: spot });
+  for (const id of ["get_travis_a_car", DOCKSIDE_MISSION, MARTA]) {
+    await store.saveMissionProgress(player.id, id, "succeeded", { cash: 0, version: 2 });
+  }
+  // A pre-update checkpoint for Ray and a completed Rosa payout interrupted by restart.
+  await store.saveMissionProgress(player.id, "vice_key_story_checkpoint", "active",
+    { missionId: retired[1].id, version: retired[1].version, stepIndex: 0, elapsed: 0, leftAt: Date.now() });
+  await store.saveMissionProgress(player.id, retired[0].id, "reward_pending", { cash: retired[0].reward.cash, version: retired[0].version });
+  const svc = new MissionService(store, "vice-key-1", {
+    live: true, workshop: { snapshot: () => catalogSeed }, workshopAnchors,
+  });
+  svc.publish = () => {};
+  await svc.attach(player);
+  expect(store.ledger.get("mission:" + retired[0].id + ":" + player.id)?.deltaMoney).toBe(retired[0].reward.cash);
+  expect(svc.view(player).offer?.missionId).toBe(bob.id);
+  for (const { id } of retired) {
+    expect(svc.view(player).catalog.some(card => card.id === id)).toBe(false);
+    svc.action(player, { action: "start", missionId: id });
+    expect(player.missions.runner.run?.mission.id).not.toBe(id);
+  }
+  const offer = svc.offerFor(player);
+  svc.action(player, { action: "accept_offer", missionId: offer.id });
+  expect(svc.view(player).run).toMatchObject({ missionId: bob.id, status: "active" });
+});
 
 // This integration sweep uses real WebSocket offers, vehicle joins, objectives,
 // and settlement. Test-controlled vehicle positions avoid eleven manual drives.
@@ -417,11 +450,9 @@ async function sweepChapter({ live = false, deliveryOption = "skim" } = {}) {
       expect(welcome.missions.run).toMatchObject({ missionId: WAKE_UP_BROKE, stepIndex: 0, status: "active" });
 
       const player = server.room.players.get(profile.user.id);
-      const cards = materializeWorkshop(copy());
-      expect(cards.map(({ id }) => id)).toEqual(expect.arrayContaining([
-        "get_travis_a_car", "dockside_drop", "martas_check_in", "rosas_diner_run", "rays_beach_rescue",
-        "bob_fixes_it", "jakes_boat_run", "luanas_getaway_test", "parole_check", "pay_redban", "leave_vice_key",
-      ]));
+      const source = copy();
+      const cards = materializeWorkshop(source, { enabledOnly: true });
+      expect(cards.map(({ id }) => id)).toEqual(source.missions.filter(m => m.enabled !== false).map(({ id }) => id));
       expect(cards[0].id).toBe("get_travis_a_car");
       expect(cards.every((card, i) => card.requires.includes(cards[i - 1]?.id ?? WAKE_UP_BROKE))).toBe(true);
       const action = (verb, missionId, options = {}) => send(socket, { type: C2S.MISSION_ACTION, action: verb, missionId, ...options });

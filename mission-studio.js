@@ -196,10 +196,10 @@ function editorControls() {
   const changed = dirty();
   byId("save").disabled = busy || !changed;
   byId("discard").disabled = busy || !changed;
-  byId("play").disabled = busy || !mission || changed;
+  byId("play").disabled = busy || !mission || mission.enabled === false || changed;
   byId("editor").inert = busy;
   missionList.disabled = busy;
-  for (const button of byId("sequence").querySelectorAll("button")) button.disabled = changed;
+  for (const button of byId("sequence").querySelectorAll("button")) button.disabled = changed || mission?.enabled === false;
 }
 function buildCards(id) {
   const { meta, catalog } = source;
@@ -209,7 +209,8 @@ function buildCards(id) {
       steps: meta.wake.steps.map(s => ({ ...s, label: wake[s.label] })) },
     ...catalog.missions, ...meta.generated, ...meta.legacy.filter(m => m.trigger.type === "menu"),
   ];
-  missionList.replaceChildren(...cards.map((card, i) => new Option(number(i) + "  " + card.title, card.id)));
+  missionList.replaceChildren(...cards.map((card, i) => new Option(
+    number(i) + "  " + card.title + (card.enabled === false ? " (" + t("Disabled") + ")" : ""), card.id)));
   if (cards.some(m => m.id === id)) missionList.value = id;
   pickMission();
 }
@@ -258,7 +259,8 @@ function overview() {
     if (value) details.append(element("dt", label), element("dd", value));
   }
   fact("Giver", mission.giverName || npc(mission.giver?.npcId));
-  fact("Requires", mission.requires?.map(id => cards.find(m => m.id === id)?.title || id).join(", "));
+  const requires = meta.activeRequires?.[mission.id] ?? mission.requires;
+  fact("Requires", requires?.map(id => cards.find(m => m.id === id)?.title || id).join(", "));
   if (mission.reward?.cash != null) fact("Reward", "$" + mission.reward.cash.toLocaleString("en-US"));
   const delivery = mission.steps.find(s => s.modifiers?.docksideStage === "delivery");
   if (delivery) {
@@ -267,6 +269,7 @@ function overview() {
     fact("Fails if", "Driver or van lost, cargo destroyed, or time runs out");
   }
   summary.replaceChildren(element("h2", mission.title), element("p", resolved(mission.briefing)), details);
+  if (mission.enabled === false) summary.append(element("p", t("Disabled in the story. You can still edit its text here."), "hint"));
   sequence.replaceChildren();
   mission.steps.forEach((step, i) => {
     const row = element("article"), head = element("div", null, "pickrow");
@@ -548,7 +551,7 @@ async function poll(run) {
   }
 }
 async function play(to) {
-  if (busy || dirty() || playing) return;
+  if (busy || dirty() || playing || mission?.enabled === false) return;
   const run = ++session;
   busy = true;
   editorControls();

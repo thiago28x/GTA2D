@@ -72,7 +72,7 @@ export class MissionService {
       if (this.live && runner.anchors.ROSA_DINER) {
         runner.anchors.TAXI_ALVAREZ_DINER = { ...runner.anchors.ROSA_DINER };
       }
-      runner.catalog = materializeWorkshop(story ?? baseWorkshop);
+      runner.catalog = materializeWorkshop(story ?? baseWorkshop, { enabledOnly: true });
       if (story) runner.catalog = addCourierOvertime(runner.catalog);
       for (const mission of standalone) if (!runner.catalog.some(({ id }) => id === mission.id)) runner.catalog.push(mission);
       if (!story) runner.catalog = runner.catalog.filter(({ id }) => [TRAVIS_CAR_MISSION, DOCKSIDE_MISSION].includes(id));
@@ -139,7 +139,7 @@ export class MissionService {
       const saved = this.live ? player.missions.savedCheckpoint : this.docksideRuns.get(player.id);
       const mission = this.live
         ? runner.catalog.find(({ id, version }) => id === saved?.missionId && version === saved?.version)
-        : saved?.mission;
+        : runner.catalog.some(({ id }) => id === saved?.mission?.id) ? saved.mission : undefined;
       const step = mission?.steps[saved?.stepIndex];
       const session = player.missions;
       const resumedFare = this.live && repeatableFare(session, mission);
@@ -728,6 +728,7 @@ export class MissionService {
     if (!session.ready) {
       const records = await this.store.getMissionProgress(player.id);
       let wakeCompletedAnyVersion = false;
+      const disabled = new Set(session.story?.missions.filter(mission => mission.enabled === false).map(mission => mission.id));
       for (const { missionId, status, progress } of records) {
         if (this.live && missionId === LIVE_CHECKPOINT) {
           if (status === "active") {
@@ -746,7 +747,8 @@ export class MissionService {
           }
           continue;
         }
-        if (!session.runner.catalog.some((mission) => mission.id === missionId)) continue;
+        // A retired job cannot resume, but already-earned receipts still settle.
+        if (!disabled.has(missionId) && !session.runner.catalog.some(mission => mission.id === missionId)) continue;
         if (status === "succeeded") {
           if (this.live && missionId === ALVAREZ_FARE && session.story) {
             session.paidTaxiAttempt = progress?.attemptId ?? null;

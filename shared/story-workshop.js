@@ -63,7 +63,8 @@ export function validateWorkshop(input) {
   const ids = new Set([WAKE_UP_BROKE]);
   for (const mission of input.missions) {
     if(RESERVED_WORKSHOP_IDS.has(mission?.id))fail(mission.id+": this ID is reserved for a menu contract or generated courier overtime mission.");
-    if (!shape(mission, ["id", "version", "category", "title", "giver", "requires", "briefing", "preview", "reward", "steps", "docksideDialogue"]) ||
+    if (!shape(mission, ["id", "version", "category", "title", "giver", "requires", "briefing", "preview", "reward", "steps", "docksideDialogue", "enabled"]) ||
+        (Object.hasOwn(mission, "enabled") && typeof mission.enabled !== "boolean") ||
         typeof mission.id !== "string" || !ID.test(mission.id) || ids.has(mission.id) || !Number.isSafeInteger(mission.version)
         || mission.version < 1 || !Object.hasOwn(MISSION_CATEGORIES, mission.category)
         || !text(mission.title, 80) || !selectNpc(mission.giver) || !text(mission.briefing, 900)
@@ -142,8 +143,22 @@ export function missionOfferId(mission) {
   return mission.giver.npcId + ":" + mission.id + ":" + mission.version;
 }
 const dollars = (cash) => "$" + new Intl.NumberFormat("en-US").format(cash);
-export function materializeWorkshop(snapshot) {
-  return snapshot.missions.map((mission) => {
+export function materializeWorkshop(snapshot, { enabledOnly = false } = {}) {
+  let missions = snapshot.missions;
+  if (enabledOnly) {
+    // Prerequisites are validated in source order. Bypass disabled jobs without
+    // modifying their authored dependencies or fabricating completion receipts.
+    const bypass = new Map();
+    missions = missions.flatMap(mission => {
+      const requires = [...new Set(mission.requires.flatMap(id => bypass.get(id) ?? [id]))];
+      if (mission.enabled === false) {
+        bypass.set(mission.id, requires);
+        return [];
+      }
+      return [{ ...mission, requires }];
+    });
+  }
+  return missions.map((mission) => {
     const vars = { cash: dollars(mission.reward.cash), car: missionCarName(mission) ?? "" };
     const format = (value) => value.replace(/\$\{(\w+)\}/g, (_match, key) => vars[key] ?? "");
     return {

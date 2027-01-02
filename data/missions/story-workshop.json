@@ -195,6 +195,7 @@
     },
     {
       "id": "rosas_diner_run",
+      "enabled": false,
       "version": 2,
       "category": "fetch",
       "title": "Rosa’s Diner Run",
@@ -278,6 +279,7 @@
     },
     {
       "id": "rays_beach_rescue",
+      "enabled": false,
       "version": 3,
       "category": "drive_car",
       "title": "Ray’s Beach Pickup",
