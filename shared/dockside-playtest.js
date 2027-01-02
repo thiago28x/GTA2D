@@ -193,7 +193,7 @@ const EN = {
   "phone.closeEsc": "Esc · Close",
   "phone.accepted": "Mission started. Go talk to Redban at the marina.",
   "dockside.title": "Dockside Drop",
-  "dockside.offer": "Come see me at Redban Marina. Travis rides with you. I need my stuff delivered cold and intact. Pays ${cash}.",
+  "dockside.offer": "Redban here. Travis gave me your number... I need a good driver for a job. Come see me.",
   "dockside.meet": "Talk to Redban at the marina.",
   "dockside.van": "Get into Redban's van outside the marina.",
   "dockside.load": "Park at Citrus Fish Packing. Wait for Travis to load up and get in.",

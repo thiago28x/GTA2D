@@ -68,7 +68,7 @@ function phoneLanguage() {
   return chosen || (browser !== "en" && browser) || normalize(window.__GAME_CONFIG__?.lang) || browser;
 }
 
-export function createDocksidePhone({ action, missionAction, missionResetLabel, onMissionNavigate, canUse, canAccept, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, onBag, photoStore, hudDirector = null, noticeDock = null }) {
+export function createDocksidePhone({ action, missionAction, missionResetLabel, onMissionNavigate, canUse, canAccept, canPresentMissionOffer = () => true, beforeReplay, profileId, onNewMessage, propertyService, waifuOptions, getPortrait = null, onInviteHome, homeInviteProblem, onCamera, onBag, photoStore, hudDirector = null, noticeDock = null }) {
   let locale = phoneLanguage();
   const ui = (copy) => phoneLabels[copy]?.[locale === "pt" ? 0 : locale === "es" ? 1 : locale === "it" ? 2 : -1] || copy;
   const storageKey = "tv-dockside-sms-v1:" + profileId;
@@ -249,15 +249,19 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
 
   let state = null, stage = "closed", tab = "apps", selected = null, incoming = null;
   let key = "", latestReceiptId, receiptTimer, submitting = null, lastError = "";
+  let delayedOfferSound = null;
   let phonePending=null,phoneTimer=null;
   const messages = new Map();
   let seen = new Set();
   try { seen = new Set((sessionStorage.getItem(storageKey) || "").split("|").filter(Boolean)); } catch {}
   const catalog = () => state?.catalog || [];
   const currentOffer = () => state?.offer;
+  const offerCanNotify = (offer) => canPresentMissionOffer() ||
+    (state?.run?.missionId === offer.missionId && ["failed", "abandoned"].includes(state.run.status));
   const card = (id) => catalog().find((item) => item.id === id);
   function writeSeen(id) {
     if (!id) return;
+    if (delayedOfferSound === id) delayedOfferSound = null;
     seen.add(id);
     try { sessionStorage.setItem(storageKey, [...seen].slice(-60).join("|")); } catch {}
   }
@@ -798,10 +802,14 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
     const offer = currentOffer();
     const canPopPhone = hudDirector ? hudDirector.canPresent(HUD_TIER.PHONE) : !dialogueOpen();
     if (state?.ready && offer && messages.has(offer.id) && !seen.has(offer.id)
-        && stage === "closed" && canUse() && canAccept() && canPopPhone) {
+        && stage === "closed" && canUse() && canAccept() && canPopPhone && offerCanNotify(offer)) {
       receipt.hidden = true;
       incoming = offer.id;
       change("incoming");
+      if (delayedOfferSound === offer.id) {
+        delayedOfferSound = null;
+        onNewMessage?.();
+      }
     }
   }
   pill.onclick = () => stage === "closed" ? show() : close();
@@ -906,6 +914,7 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
       clearTimeout(receiptTimer);
       receipt.hidden = true;
       latestReceiptId = null;
+      delayedOfferSound = null;
     },
     update(next) {
       const previous = state;
@@ -926,7 +935,11 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
       if (offer && entry) {
         const isNew = !seen.has(offer.id) && !messages.has(offer.id);
         messages.set(offer.id, { ...offer, entry });
-        if (isNew) onNewMessage?.();
+        if (delayedOfferSound !== offer.id) delayedOfferSound = null;
+        if (isNew) {
+          if (offerCanNotify(offer)) onNewMessage?.();
+          else delayedOfferSound = offer.id;
+        }
       }
       if (submitting && (state?.run?.missionId === submitting || previous?.offer?.id !== offer?.id)) submitting = null;
       const result=state?.phoneResult;

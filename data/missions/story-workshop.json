@@ -83,8 +83,8 @@
       "requires": [
         "get_travis_a_car"
       ],
-      "briefing": "Come see me at Redban Marina. Travis rides with you. I need my stuff delivered cold and intact. Pays ${cash}.",
-      "preview": "Drive Redban’s van. Travis rides shotgun. Get the crate across Vice Key.",
+      "briefing": "Travis says you're looking for work. I've got a cold shipment at Citrus Fish Packing that needs to reach Sundial intact. Come see me at Redban Marina. Travis rides with you. Pays ${cash}.",
+      "preview": "Redban here. Travis gave me your number... I need a good driver for a job. Come see me.",
       "reward": {
         "cash": 750
       },

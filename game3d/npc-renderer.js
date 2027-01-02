@@ -265,8 +265,11 @@ export class NpcRenderer {
         if (entry.tag) entry.built.group.add(entry.tag);
         entry.tagName = partyName;
       }
-      // On-foot companions are labelled; don't stack two names above the same car.
-      if (entry.tag) entry.tag.visible = visible && !seated && !boardingSeat;
+      // Shift seated companion tags to the side so they don't overlap the driver's tag.
+      if (entry.tag) {
+        entry.tag.visible = visible && !boardingSeat;
+        if (entry.tag.userData) entry.tag.userData.side = seated ? 1 : 0;
+      }
       if (!outdoorVisible || !visible || seated || boardingSeat || npc.dead || npc.ejection || npc.companionBusy) clearAmbientLifePose(entry);
       if (visible) {
         if (seated) {

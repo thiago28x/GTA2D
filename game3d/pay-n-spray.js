@@ -38,7 +38,7 @@ export function createPayNSpray({
 }) {
   let overlay, menu, quote, pendingQuote, pendingConfirm, attemptedPaintId;
   let storyVisit = false;
-  let stage, entering = false, departing = false, waitingForStoryExit = false, storyExitTimer;
+  let stage, entering = false, departing = false;
 
   function close(message) {
     if (!overlay && !pendingQuote) return;
@@ -50,8 +50,7 @@ export function createPayNSpray({
     }
     pendingConfirm = null;
     const wasOpen = Boolean(overlay);
-    clearTimeout(storyExitTimer);
-    entering = departing = waitingForStoryExit = false;
+    entering = departing = false;
     menu?.destroy();
     stage?.destroy();
     stage = null;
@@ -63,8 +62,6 @@ export function createPayNSpray({
 
   function playExit() {
     if (!departing || !overlay) return;
-    waitingForStoryExit = false;
-    clearTimeout(storyExitTimer);
     const activeOverlay = overlay, activeStage = stage;
     activeOverlay.setAttribute?.("data-phase", "exiting");
     Promise.resolve().then(() => activeStage?.exit()).catch(() => {}).finally(() => {
@@ -72,7 +69,7 @@ export function createPayNSpray({
     });
   }
 
-  function finishVisit(color, finish, { story = false } = {}) {
+  function finishVisit(color, finish) {
     if (!stage) { close(); return; }
     if (departing) return;
     departing = true;
@@ -80,12 +77,9 @@ export function createPayNSpray({
     overlay.setAttribute?.("data-phase", "settling");
     menu?.destroy();
     menu = null;
-    if (!story) { playExit(); return; }
-    // The real story vehicle enters and leaves under server control.
-    // Keep its presentation on the same exit cue but never trap input
-    // if a reconnect or a dropped update hides that cue.
-    waitingForStoryExit = true;
-    storyExitTimer = setTimeout(playExit, 4600);
+    // Roll straight out on the receipt. The server's scripted story spray
+    // beat runs behind the overlay and finishes within this exit.
+    playExit();
   }
 
   function open({ automatic = false } = {}) {
@@ -192,7 +186,7 @@ export function createPayNSpray({
     if (msg.ok) {
       current?.resolve({ ok: true });
       const paint = getResprayPaintById(attemptedPaintId);
-      finishVisit(msg.color ?? paint?.color ?? quote.color, msg.finish ?? paint?.finish ?? quote.finish, { story: quote.story });
+      finishVisit(msg.color ?? paint?.color ?? quote.color, msg.finish ?? paint?.finish ?? quote.finish);
     } else {
       if (String(msg.error).toUpperCase() !== "CHECKOUT_PENDING") attemptedPaintId = null;
       const error = resultError(msg.error);
@@ -201,12 +195,9 @@ export function createPayNSpray({
     }
   }
 
-  function update({ storyEligible, storyPhase = null }) {
+  function update({ storyEligible }) {
     menu?.setBalance?.(getMoney?.());
-    if (departing) {
-      if (waitingForStoryExit && storyPhase === "spray_exit") playExit();
-      return;
-    }
+    if (departing) return;
     const vehicle = getVehicle();
     if (!vehicle) {
       storyVisit = false;

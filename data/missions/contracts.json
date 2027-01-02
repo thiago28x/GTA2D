@@ -3,7 +3,7 @@
     "id": "dockside_drop",
     "version": 2,
     "title": "Dockside Drop",
-    "briefing": "Come see me at Redban Marina. Travis rides with you. I need my stuff delivered cold and intact. Pays $750.",
+    "briefing": "Redban here. Travis gave me your number... I need a good driver for a job. Come see me.",
     "giver": {
       "npcId": "redban"
     },

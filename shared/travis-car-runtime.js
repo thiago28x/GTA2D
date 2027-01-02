@@ -1,7 +1,7 @@
 import { PLAYER_MODE, VEHICLE_STATE } from "./protocol.js";
 import { TRAVIS_CAR_MISSION, WAKE_CAR_ID, WAKE_CAR_PAINT } from "./wake-up-broke.js";
 
-const DRIVE_IN_MS=1700, DOOR_CLOSED_MS=1200, DRIVE_OUT_MS=1300;
+const DRIVE_IN_MS=350, DOOR_CLOSED_MS=250, DRIVE_OUT_MS=350;
 const TRAVIS_ENTER_MS=2050, TRAVIS_DEPART_MS=3900;
 const W=Object.freeze({complete:false});
 const D=Object.freeze({complete:true});

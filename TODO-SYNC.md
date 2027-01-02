@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Dot delayed the next mission offer and sound until 20s after Job Done closes. Three focused UI timing checks passed.
 - [x] Codex added six Vice Key patrol zones. Navigation passed. Headless Solo received pirates on four routes, in camera on three, with warnings on North Passage and west. West timed out near destination. Owner balance review pending.
 - [x] Lari unified arcade cabinets (bowling + neon bar + catalog = one `arcadeCabinet` furniture, 3 variants) and made the space variant playable: E to play, first-person screen camera, player hidden, Star Invaders minigame. Racer/fruit still attract mode. Owner in-game check pending.
 - [x] Dot stocked all 30 Vice Key piers and added bounded free-roaming traffic, safe local passing and broader pirate zones. Map 1 offshore and pier checks recorded in docs/pier-boat-traffic.md.
@@ -160,6 +161,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 - Codex party travel: swimming, mixed vehicle transfers, passenger doors and rider visibility. Three party-travel regressions passed. Owner visual review pending.
 - Codex party followers match player speed and run pose. Speed, stair and Luana tests passed. Owner visual review pending.
 - [x] OpenCode — cars.html split Boats & Aircraft lot into Watercraft (7) and Planes & Helicopters (9); performance filter split to match, hood-deformation exclusion updated. `showroom-layout.test.js` 2 pass. Uncommitted; owner visual review pending.
+- [x] OpenCode — vehicle HUD DMG inverted: label is now damage taken (pristine DMG 0%, full bar), fill green ≤20% DMG, yellow >20%, red >80% (text severity follows same thresholds; burning still ON FIRE). `frame-hud.test.js` 3 pass. Uncommitted; owner in-game review pending.
 - Codex passenger boarding sprint and quicker seating including Dockside. Three party travel tests passed. Owner visual review pending.
 - [x] Gemini — widened sidewalks (1.6 m/side standard, 2.2 m wide), raised ~8.5 cm curbs with ribbon-aligned slab/curb/border texture (no diagonal UV seams), crosswalk curb ramps + full-width stripes, unpaved concrete aprons, and poles/planters moved off walking lanes. 11 bun + 2 static-layout tests pass; owner in-game review pending.
 

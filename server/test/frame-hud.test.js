@@ -53,7 +53,9 @@ test("vehicle HUD does zero repeated DOM writes or price formatting on unchanged
   expect(name.textContent).toContain(VEHICLE_SPECS.redHatchback.name);
   expect(getVehicleShortName(vehicle)).toBe(VEHICLE_SPECS.redHatchback.name.split(" ")[0]);
   expect(healthFill.style.width).toBe("82%");
-  expect(status.textContent).toBe("DMG 82%");
+  // Label is damage taken (100 - hp%), so 82% HP reads DMG 18%, green.
+  expect(status.textContent).toBe("DMG 18%");
+  expect(healthFill.style.background).toContain("#63c41f");
   expect(speed.textContent).toBe("24");
   expect(unit.textContent).toBe("MPH");
   const before = ui.writes();
@@ -94,6 +96,29 @@ test("vehicle HUD preserves entry flash, warning colors, localization, and modal
   hud.updateVehicle(vehicle, false, 13000, language);
   expect(card.hidden).toBe(false);
   expect(status.className).toBe("vehicle-hud-stage");
+  // DMG thresholds drive label + fill color: green <=20%, yellow >20%, red >80%.
+  language = "en";
+  const at = (hp, stage) => { vehicle.damage = { hp, maxHp: 100, stage }; hud.updateVehicle(vehicle, true, 14000 + hp, language); };
+  at(100, "intact");
+  expect(status.textContent).toBe("DMG 0%");
+  expect(healthFill.style.width).toBe("100%");
+  expect(healthFill.style.background).toContain("#63c41f");
+  at(80, "intact");
+  expect(status.textContent).toBe("DMG 20%");
+  expect(status.className).toBe("vehicle-hud-stage");
+  expect(healthFill.style.background).toContain("#63c41f");
+  at(79, "intact");
+  expect(status.textContent).toBe("DMG 21%");
+  expect(status.className).toBe("vehicle-hud-stage warn");
+  expect(healthFill.style.background).toContain("#ffc61a");
+  at(20, "heavy_smoke");
+  expect(status.textContent).toBe("DMG 80%");
+  expect(status.className).toBe("vehicle-hud-stage warn");
+  expect(healthFill.style.background).toContain("#ffc61a");
+  at(19, "heavy_smoke");
+  expect(status.textContent).toBe("DMG 81%");
+  expect(status.className).toBe("vehicle-hud-stage danger");
+  expect(healthFill.style.background).toContain("#e83a2a");
 });
 
 test("touch action updates once, preserves vehicle children, and labels nonvehicle prompts", () => {

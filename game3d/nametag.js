@@ -45,7 +45,11 @@ export function syncNamedNpcNameTags(tags, bodies, entries, makeTag = createName
     if (!group) continue;
     seen.add(body.id);
     const prior = tags.get(body.id);
-    if (prior?.parent === group) continue;
+    const side = body.inVehicle && (body.storyPassenger || body.companionId) ? 1 : 0;
+    if (prior?.parent === group) {
+      if (prior.userData) prior.userData.side = side;
+      continue;
+    }
     if (prior) {
       prior.userData.dispose?.();
       prior.removeFromParent();
@@ -53,6 +57,7 @@ export function syncNamedNpcNameTags(tags, bodies, entries, makeTag = createName
     const tag = makeTag(body.name, {
       y: 2.05, color: body.tier === 2 ? "#ffd166" : "#a7f3ea", maxDist: 16,
     });
+    if (tag.userData) tag.userData.side = side;
     group.add(tag);
     tags.set(body.id, tag);
   }
@@ -116,7 +121,7 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
   const anchor = new THREE.Object3D();
   anchor.position.y = y;
 
-  const entry = { anchor, el, maxDist, lastX: NaN, lastY: NaN };
+  const entry = { anchor, el, maxDist, lastX: NaN, lastY: NaN, lastSide: 0 };
   activeTags.add(entry);
 
   anchor.userData.setLevelTitle = renderLevel;
@@ -132,6 +137,14 @@ export function createNameTag(text, { level = null, title = null, y = 2.6, color
 export function projectOverlayPoint(point, camera) {
   point.project(camera);
   return Number.isFinite(point.x) && Number.isFinite(point.y) && point.z >= -1 && point.z <= 1;
+}
+
+const SIDE_OFFSET_PX = 16;
+
+export function nameTagTransform(x, y, side = 0) {
+  if (side < 0) return `translate3d(${x - SIDE_OFFSET_PX}px, ${y}px, 0) translate(-100%, -50%)`;
+  if (side > 0) return `translate3d(${x + SIDE_OFFSET_PX}px, ${y}px, 0) translate(0%, -50%)`;
+  return `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
 }
 
 /** Projects all active name tags into screen space and updates their DOM positions. */
@@ -163,12 +176,14 @@ export function updateNameTags(camera, origin = null) {
 
     const x = Math.round((_tmpVec.x * 0.5 + 0.5) * w);
     const y = Math.round((-_tmpVec.y * 0.5 + 0.5) * h);
+    const side = anchor.userData?.side || 0;
 
     if (el.style.display !== "block") el.style.display = "block";
-    if (x !== entry.lastX || y !== entry.lastY) {
-      el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    if (x !== entry.lastX || y !== entry.lastY || side !== entry.lastSide) {
+      el.style.transform = nameTagTransform(x, y, side);
       entry.lastX = x;
       entry.lastY = y;
+      entry.lastSide = side;
     }
   }
 }

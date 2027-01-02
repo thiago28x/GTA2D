@@ -116,7 +116,7 @@ describe("Pay ’n Spray gameplay client", () => {
     expect(c.active).toBe(false);
   });
 
-  test("preview is interior-only, and story waits for the authoritative exit cue", async () => {
+  test("preview is interior-only, and story rolls out immediately on receipt", async () => {
     const seen = [];
     let enter, leave;
     const a = setup((_host, config) => ({
@@ -137,12 +137,8 @@ describe("Pay ’n Spray gameplay client", () => {
     const result = a.options().onConfirm("petrol");
     a.controller.receive({ phase: "confirm", quoteId: "abc", ok: true, color: "#087c83", finish: "stock" });
     expect(await result).toEqual({ ok: true });
-    a.swap(null);
-    a.controller.update({ storyEligible: false, storyPhase: "spray_closed" });
-    expect(a.controller.active).toBe(true);
-    expect(leave).toBeUndefined();
-    a.controller.update({ storyEligible: false, storyPhase: "spray_exit" });
     await tick();
+    expect(leave).toBeInstanceOf(Function);
     leave();
     await tick();
     expect(a.controller.active).toBe(false);

@@ -1,13 +1,17 @@
 import { VEHICLE_SPECS, formatVehiclePrice } from "../shared/vehicle-catalog.js";
 
 const FLASH_MS = 10_000;
+// Fill color follows damage taken (0% = pristine), not the smoke/fire
+// stage thresholds: green up to 20% DMG, yellow above 20%, red above 80%.
 const COLORS = {
-  burning: "repeating-linear-gradient(-45deg, #e83a2a 0 9px, #ff7a1a 9px 18px)",
-  wrecked: "repeating-linear-gradient(-45deg, #e83a2a 0 9px, #ff7a1a 9px 18px)",
-  heavy_smoke: "repeating-linear-gradient(-45deg, #ff7a1a 0 9px, #ffc61a 9px 18px)",
-  smoke: "repeating-linear-gradient(-45deg, #ffc61a 0 9px, #ffe08a 9px 18px)",
   healthy: "repeating-linear-gradient(-45deg, #8ee63a 0 9px, #63c41f 9px 18px)",
+  warn: "repeating-linear-gradient(-45deg, #ffc61a 0 9px, #ffe08a 9px 18px)",
+  danger: "repeating-linear-gradient(-45deg, #e83a2a 0 9px, #ff7a1a 9px 18px)",
 };
+
+function damageColorKey(dmgPct) {
+  return dmgPct > 80 ? "danger" : dmgPct > 20 ? "warn" : "healthy";
+}
 
 function catalogSpec(vehicle) {
   const id = vehicle?.carId || vehicle?.modelId || vehicle?.spec?.id;
@@ -59,17 +63,21 @@ export function createVehicleHud({
     }
     const hp = Number(damage.hp);
     const maxHp = Math.max(1, Number(damage.maxHp) || 1);
+    // Bar width is remaining health; the label is damage taken, so a
+    // pristine car reads DMG 0% over a full bar (not DMG 100%).
     const pct = Number.isFinite(hp) ? Math.max(0, Math.min(100, Math.round(hp / maxHp * 100))) : 0;
+    const dmgPct = 100 - pct;
+    const colorKey = damageColorKey(dmgPct);
     if (healthFill) {
       if (renderedHp !== pct) healthFill.style.width = `${pct}%`;
-      const color = Object.hasOwn(COLORS, stage) ? COLORS[stage] : COLORS.healthy;
+      const color = COLORS[colorKey];
       if (renderedColor !== color) healthFill.style.background = color;
       renderedColor = color;
     }
     if (status && (renderedStage !== stage || renderedHp !== pct || locale !== language)) {
-      const severity = stage === "burning" || stage === "heavy_smoke" ? " danger" : stage === "smoke" ? " warn" : "";
+      const severity = stage === "burning" || colorKey === "danger" ? " danger" : colorKey === "warn" ? " warn" : "";
       const css = `vehicle-hud-stage${severity}`;
-      const text = translate(stage === "burning" ? "ON FIRE! F TO BAIL" : `DMG ${pct}%`);
+      const text = translate(stage === "burning" ? "ON FIRE! F TO BAIL" : `DMG ${dmgPct}%`);
       if (status.className !== css) status.className = css;
       if (status.textContent !== text) status.textContent = text;
     }

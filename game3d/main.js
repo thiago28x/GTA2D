@@ -2169,15 +2169,14 @@ const docksidePhone = createDocksidePhone({
     missionNav.cached=null;
     pendingMissionAction=null;
     missionChoiceUI?.update(null,player);
-    clearTimeout(missionHud.receiptTimer);
-    missionHud.receipt.hidden=true;
-    hudDirector.dismissToast("mission-receipt");
+    missionHud.dismissReceipt({ includeQueued: true });
     missionHud.updateNotice(null);
     missionHud.update(state);
   },
   canUse: () => settingsOverlay.hidden && !homeMenuOpen() && !collectingBag.open && !wakeIntro?.playing && !npcUi.storyOpen && !npcUi.dialogueOpen && !missionState?.travisScene && !paintGarage?.active &&
     (!isTouchDevice || touchOwner === "game" || touchOwner === "phone"),
   canAccept: () => !player.isInVehicle,
+  canPresentMissionOffer: () => missionHud.nextMissionOfferReady,
   profileId: authUser?.id,
   beforeReplay: inLocalStoryPlaytest ? async () => {
     net.disconnect();
@@ -7550,7 +7549,21 @@ function tick(now) {
     tryResolveGameReady();
   }
   if (!skipDraw) {
-    if (localNameTag) localNameTag.position.y = player.isInVehicle || interiorState ? 1.75 : 1.49;
+    if (localNameTag) {
+      localNameTag.position.y = player.isInVehicle || interiorState ? 1.75 : 1.49;
+      let companionRiding = false;
+      if (player.isInVehicle) {
+        const vid = player.vehicle?.netId;
+        companionRiding = namedNpcBodies.some(b =>
+          b.inVehicle && (b.storyPassenger || b.companionId) &&
+          npcRenderer.entries.get(b.id)?.seated
+        ) || (vid != null && npcManager.npcs.some(n =>
+          n.inVehicle && n.vehicleId === vid && !n.dead && n.companionBusy &&
+          npcRenderer.entries.get(n.id)?.seated
+        ));
+      }
+      localNameTag.userData.side = companionRiding ? -1 : 0;
+    }
     updateNameTags(renderer.camera, player);
     if (characterMenu.open && companionUi.partyMenuOpen) characterMenu.close(false);
     characterMenu.update(now);

@@ -57,7 +57,7 @@ export const GAME_UI_COPY = [
   ["F to enter vehicle","F pra entrar no veículo","F para entrar al vehículo","F per entrare nel veicolo"],
   ["Current District","Distrito atual","Distrito actual","Distretto attuale"],
   ["Vehicle Status","Estado do veículo","Estado del vehículo","Stato del veicolo"],
-  ["DMG 100%","DANO 100%","DAÑO 100 %","DANNI 100%"],
+  ["DMG 0%","DANO 0%","DAÑO 0 %","DANNI 0%"],
   ["Equipped Weapon","Arma equipada","Arma equipada","Arma equipaggiata"],
   ["PISTOL","PISTOLA","PISTOLA","PISTOLA"],
   ["Cross to Mangrove Bay","Atravesse para Mangrove Bay","Cruza a Mangrove Bay","Vai a Mangrove Bay"],

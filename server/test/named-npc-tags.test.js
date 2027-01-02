@@ -1,7 +1,7 @@
 import { expect,mock,test } from "bun:test";
 import * as THREE from "../../game3d/vendor/three.module.min.js";
 mock.module("three", () => THREE);
-const { syncNamedNpcNameTags,isNameTagVisible } = await import("../../game3d/nametag.js");
+const { syncNamedNpcNameTags,isNameTagVisible,nameTagTransform } = await import("../../game3d/nametag.js");
 
 test("named NPC tag disposes removed mission passenger and follows replacement root", () => {
   const scene = new THREE.Scene();
@@ -40,4 +40,28 @@ test("named NPC tag disposes removed mission passenger and follows replacement r
   expect(tags.size).toBe(1);
   rebuilt.visible=false;
   expect(isNameTagVisible(tags.get(body.id))).toBe(false);
+});
+
+test("companion riding a vehicle offsets nametags to opposite sides", () => {
+  const scene = new THREE.Scene();
+  const entries = new Map(), tags = new Map();
+  const body = { id: "named_luana", name: "Luana", tier: 2, storyPassenger: true, inVehicle: false };
+  const group = new THREE.Group();
+  scene.add(group);
+  entries.set(body.id, { built: { group } });
+  const makeTag = () => new THREE.Object3D();
+
+  syncNamedNpcNameTags(tags, [body], entries, makeTag);
+  expect(tags.get(body.id).userData.side).toBe(0);
+
+  body.inVehicle = true;
+  syncNamedNpcNameTags(tags, [body], entries, makeTag);
+  expect(tags.get(body.id).userData.side).toBe(1);
+  expect(nameTagTransform(500, 300, -1)).toBe("translate3d(484px, 300px, 0) translate(-100%, -50%)");
+  expect(nameTagTransform(500, 300, 1)).toBe("translate3d(516px, 300px, 0) translate(0%, -50%)");
+  expect(nameTagTransform(500, 300, 0)).toBe("translate3d(500px, 300px, 0) translate(-50%, -50%)");
+
+  body.inVehicle = false;
+  syncNamedNpcNameTags(tags, [body], entries, makeTag);
+  expect(tags.get(body.id).userData.side).toBe(0);
 });

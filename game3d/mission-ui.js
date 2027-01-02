@@ -180,6 +180,7 @@ export function missionCard(entry, run, onAction) {
 }
 
 const MISSION_NOTICE_MS = 6500;
+const NEXT_MISSION_OFFER_DELAY_MS = 20000;
 
 // Ignore countdown ticks, identical snapshots, and sub-meter marker updates.
 // A different step can legitimately keep the same display label.
@@ -211,7 +212,7 @@ export function missionVehicleRequirement(run, player, translate = t) {
 }
 
 export class MissionHUD {
-  constructor({ list, banner, current, shortcut, onAction, hudDirector = null, noticeDock = null, phoneObjectives = false, onObjectiveNotice = null }) {
+  constructor({ list, banner, current, shortcut, onAction, hudDirector = null, noticeDock = null, phoneObjectives = false, onObjectiveNotice = null, now = () => performance.now() }) {
     this.list = list;
     this.banner = banner;
     this.hudDirector = hudDirector;
@@ -242,6 +243,9 @@ export class MissionHUD {
     this.menuKey = "";
     this.clearTimer = null;
     this.receiptTimer = null;
+    this.finishReceipt = null;
+    this.nextMissionOfferAt = 0;
+    this.now = now;
     this.noticeKey = null;
     this.hasCurrentMission = false;
     this.prevRun = null;
@@ -346,20 +350,34 @@ export class MissionHUD {
     return !this.receipt.hidden;
   }
 
+  get nextMissionOfferReady() {
+    return this.nextMissionOfferAt === 0 || this.now() >= this.nextMissionOfferAt;
+  }
+
   // E (confirm) / Esc (close) route here through main.js menuLayers, so the
   // key that dismisses the receipt never also interacts or opens pause.
-  dismissReceipt() {
-    if (this.receipt.hidden) return false;
+  dismissReceipt({ includeQueued = false } = {}) {
+    if (this.receipt.hidden && !(includeQueued && this.finishReceipt)) return false;
     clearTimeout(this.receiptTimer);
     this.receipt.hidden = true;
     this.hudDirector?.dismissToast("mission-receipt");
+    this.finishReceipt?.();
     return true;
   }
 
   showReceipt(mission, variant, { paid = false } = {}) {
     const key = `${mission.id}:${variant}:${paid}`;
-    if (key === this.lastReceiptKey && !this.receipt.hidden) return;
+    if (key === this.lastReceiptKey && this.finishReceipt) return;
+    // A newer receipt can replace this toast without an onDismiss callback.
+    this.finishReceipt?.();
     this.lastReceiptKey = key;
+    if (variant === "done") this.nextMissionOfferAt = Infinity;
+    const finish = () => {
+      if (this.finishReceipt !== finish) return;
+      this.finishReceipt = null;
+      if (variant === "done") this.nextMissionOfferAt = this.now() + NEXT_MISSION_OFFER_DELAY_MS;
+    };
+    this.finishReceipt = finish;
     const applyReceipt = () => {
       this.receipt.className = `mission-receipt is-${variant}`;
       this.receiptMission.textContent = mission.title;
@@ -404,13 +422,16 @@ export class MissionHUD {
         durationMs: 4500,
         show: () => { applyReceipt(); this.receipt.hidden = false; },
         hide: () => { this.receipt.hidden = true; },
+        // A HUD lock temporarily hides and requeues the receipt. Start the
+        // cooldown only once the toast really expires or is dismissed.
+        onDismiss: finish,
       });
       return;
     }
     applyReceipt();
     this.receipt.hidden = false;
     clearTimeout(this.receiptTimer);
-    this.receiptTimer = setTimeout(() => { this.receipt.hidden = true; }, 4500);
+    this.receiptTimer = setTimeout(() => this.dismissReceipt(), 4500);
   }
 
   update(state, { paid = false, notify = false } = {}) {
