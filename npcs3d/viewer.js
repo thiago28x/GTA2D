@@ -14,6 +14,7 @@ import { buildCasinoGown } from "./casino-look.js";
 import { buildCasualChicStyleA, STYLE_A_PRESET } from "./casual-chic-style-a.js";
 import { buildGothGirlStyleB, GOTH_GIRL_STYLE_B_PRESET } from "./goth-girl-style-b.js";
 import { buildPoolPartyDivaStyleC } from "./pool-party-diva-style-c.js";
+import { buildDiva3, DIVA3_PRESET } from "./diva3.js";
 import { applyNpcEmote, NPC_EMOTES } from "./emotes.js";
 import {addStudioHomeOptions,applyStudioHome,clearStudioHome,studioHomeClip} from "./studio-home-routines.js";
 import { addStudioRoutineOptions, applyStudioRoutine, clearStudioRoutine, studioRoutineClip } from "./studio-routines.js";
@@ -31,6 +32,7 @@ import { createCachedSolidMaterial, createCoastalGroundTexture } from "./texture
 const STUDIO_EXTRA_PRESETS = [
   STYLE_A_PRESET,
   GOTH_GIRL_STYLE_B_PRESET,
+  DIVA3_PRESET,
   {
     id: "pool_party_diva_style_c",
     name: "Pool Party Diva (Style C)",
@@ -57,10 +59,12 @@ const ALL_STUDIO_PRESETS = [...NPC_STUDIO_PRESETS, ...STUDIO_EXTRA_PRESETS];
 
 const isStyleA = config => config?.id === STYLE_A_PRESET.id;
 const isStyleB = config => config?.id === GOTH_GIRL_STYLE_B_PRESET.id;
-const isConceptStyle = config => isStyleA(config) || isStyleB(config);
+const isDiva3 = config => config?.id === DIVA3_PRESET.id;
+const isConceptStyle = config => isStyleA(config) || isStyleB(config) || isDiva3(config);
 const buildStudioNpc = (config, options) => {
   if (isStyleA(config)) return buildCasualChicStyleA(config, options);
   if (isStyleB(config)) return buildGothGirlStyleB(config, options);
+  if (isDiva3(config)) return buildDiva3(config, options);
   if (config?.id === "pool_party_diva_style_c") {
     return buildPoolPartyDivaStyleC({ ...options, config });
   }
@@ -334,7 +338,9 @@ function updateConceptView() {
   showReferenceCar();
 }
 function focusSingleNpc() {
-  if (isConceptStyle(currentConfig)) {
+  if (isDiva3(currentConfig)) {
+    renderer.setFocus(new THREE.Vector3(0, .76, .25), 1, .87, { azimuth: -.37, elevation: .16 });
+  } else if (isConceptStyle(currentConfig)) {
     renderer.setFocus(new THREE.Vector3(0, .638, .25), 1, .72, { azimuth: -.485, elevation: .23 });
   } else {
     renderer.setFocus(new THREE.Vector3(.45, .72, .95), 1, 2.95);
@@ -627,6 +633,7 @@ els.chkShowCar.addEventListener("change", () => {
 
 function selectStudioPreset(index) {
   const wasConcept = isConceptStyle(currentConfig);
+  const wasDiva3 = isDiva3(currentConfig);
   currentPresetIndex = index;
   els.presetSelect.value = String(index);
   currentConfig = normalizeNpcConfig(ALL_STUDIO_PRESETS[index]);
@@ -636,7 +643,7 @@ function selectStudioPreset(index) {
     selectEmote(null);
   }
   syncControlsFromConfig();
-  scheduleConfigChange(viewMode === "single" && wasConcept !== isConcept && !activeEmote?.homePreview);
+  scheduleConfigChange(viewMode === "single" && (wasConcept !== isConcept || wasDiva3 !== isDiva3(currentConfig)) && !activeEmote?.homePreview);
 }
 els.presetSelect.addEventListener("change", () => selectStudioPreset(Number(els.presetSelect.value)));
 els.btnPrevPreset.addEventListener("click", () => selectStudioPreset((currentPresetIndex - 1 + ALL_STUDIO_PRESETS.length) % ALL_STUDIO_PRESETS.length));
