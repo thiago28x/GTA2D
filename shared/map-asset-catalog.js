@@ -16,6 +16,7 @@ import { FENDER_BENDER_ASSET } from "./fender-bender-billboard.js";
 import { MANATEE_MAILBOX_ASSET } from "./manatee-mailbox.js";
 import { BEACH_SHOWER_ASSET } from "./beach-shower.js";
 import { BOAT_RAMP_ASSET } from "./boat-ramp.js";
+import { MEADOW_GRASS_TYPE } from "./foliage-brush.js";
 
 const catalog = new Map();
 const add = (category, types) => types.forEach(type => catalog.set(type, category));
@@ -32,7 +33,7 @@ for (const [id, spec] of Object.entries(MANGROVE_ASSETS)) catalog.set(`house:mb-
 add("building", ["house:random", "house:randomStilt", "house:randomTrailer", "house:randomShop", "house:randomCommercial", "house:randomAny"]);
 add("car", VEHICLE_IDS.filter(id => !isHolidayCar(id)).map(id => `car:${id}`));
 add("foliage", [...Object.keys(BAY_FOLIAGE), ...Object.keys(HARBOR_CONIFERS), "mangrove-tree", "rust-oak", "rust-poplar", "rust-reed", "marsh-sawgrass", "rust-scrub", "rust-tuft",
-  "palm", "leafy", "poinciana", "cluster", "bush", "grass", ...PALM_FOLIAGE_PRESETS.map(({type}) => type)]);
+  "palm", "leafy", "poinciana", "cluster", "bush", "grass", MEADOW_GRASS_TYPE, ...PALM_FOLIAGE_PRESETS.map(({type}) => type)]);
 add("fence", ["hedge", "fence"]);
 add("prop", ["picnic", "trash", FENDER_BENDER_ASSET, "streetlight", "mailbox", MANATEE_MAILBOX_ASSET, BEACH_SHOWER_ASSET,
   "barrel", "crates", "lawnChair", "hoop", "shrubPot", "clothesline", "dish", BOAT_RAMP_ASSET, "marsh-water-rushes", "marsh-water-pads",

@@ -11,6 +11,9 @@ import {
 } from "./archetypes.js";
 import { buildNpc } from "./builders.js";
 import { buildCasinoGown } from "./casino-look.js";
+import { buildCasualChicStyleA, STYLE_A_PRESET } from "./casual-chic-style-a.js";
+import { buildGothGirlStyleB, GOTH_GIRL_STYLE_B_PRESET } from "./goth-girl-style-b.js";
+import { buildPoolPartyDivaStyleC } from "./pool-party-diva-style-c.js";
 import { applyNpcEmote, NPC_EMOTES } from "./emotes.js";
 import {addStudioHomeOptions,applyStudioHome,clearStudioHome,studioHomeClip} from "./studio-home-routines.js";
 import { addStudioRoutineOptions, applyStudioRoutine, clearStudioRoutine, studioRoutineClip } from "./studio-routines.js";
@@ -19,18 +22,55 @@ import {
   NPC_STUDIO_PRESETS,
   generateRandomNpcConfig,
   normalizeNpcConfig,
-  serializeNpcOneLine,
+  // serializeNpcOneLine, // JSON output disabled.
 } from "./presets.js";
 import { PixelNpcRenderer } from "./renderer.js";
 import { createNpcStudioScheduler, npcStudioConfigChangeNeedsRebuild } from "./studio-scheduler.js";
 import { createCachedSolidMaterial, createCoastalGroundTexture } from "./textures.js";
 
-const buildStudioNpc=(config,options)=>buildCasinoGown(config,options)??buildNpc(config,options);
+const STUDIO_EXTRA_PRESETS = [
+  STYLE_A_PRESET,
+  GOTH_GIRL_STYLE_B_PRESET,
+  {
+    id: "pool_party_diva_style_c",
+    name: "Pool Party Diva (Style C)",
+    body: "glam",
+    bustShape: "contoured",
+    skin: "#cc8d5e",
+    topStyle: "bikiniTop",
+    topColor: "#e95284",
+    patternColor: "#f0cc5b",
+    bottomStyle: "sarong",
+    bottomColor: "#3abbb3",
+    shoesStyle: "wedges",
+    shoesColor: "#cfa165",
+    hair: "bun",
+    hairColor: "#432533",
+    glasses: "none",
+    earrings: true,
+    makeup: "glam",
+    lipColor: "#ea4e82",
+    handbagColor: "#40c9bf",
+  },
+];
+const ALL_STUDIO_PRESETS = [...NPC_STUDIO_PRESETS, ...STUDIO_EXTRA_PRESETS];
+
+const isStyleA = config => config?.id === STYLE_A_PRESET.id;
+const isStyleB = config => config?.id === GOTH_GIRL_STYLE_B_PRESET.id;
+const isConceptStyle = config => isStyleA(config) || isStyleB(config);
+const buildStudioNpc = (config, options) => {
+  if (isStyleA(config)) return buildCasualChicStyleA(config, options);
+  if (isStyleB(config)) return buildGothGirlStyleB(config, options);
+  if (config?.id === "pool_party_diva_style_c") {
+    return buildPoolPartyDivaStyleC({ ...options, config });
+  }
+  return buildCasinoGown(config, options) ?? buildNpc(config, options);
+};
 
 const canvas = document.getElementById("viewport");
 const renderer = new PixelNpcRenderer(canvas, {
-  pixelScale: 3,
-  outlineStrength: 0.78,
+  pixelScale: 2,
+  outlineStrength: 0.24,
   frustumHalfH: 2.6,
   sunAngle: 130,
   background: "#6aad3b",
@@ -49,7 +89,9 @@ const els = {
   chkShowCar: document.getElementById("chkShowCar"),
   presetSelect: document.getElementById("presetSelect"),
   btnRandom: document.getElementById("btnRandom"),
+  btnPrevPreset: document.getElementById("btnPrevPreset"),
   btnNextPreset: document.getElementById("btnNextPreset"),
+  meshStats: document.getElementById("meshStats"),
   skinSwatches: document.getElementById("skinSwatches"),
   selTop: document.getElementById("selTop"),
   selBottom: document.getElementById("selBottom"),
@@ -164,6 +206,36 @@ function buildCoastalStage() {
 const stage = buildCoastalStage();
 renderer.scene.add(stage);
 
+function buildConceptFloor() {
+  const floorMat = new THREE.MeshLambertMaterial({ color:"#e1dcca" });
+  floorMat.onBeforeCompile = shader => {
+    shader.vertexShader = "varying vec2 vConceptGround;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvConceptGround = (modelMatrix * vec4(position, 1.0)).xz;",
+    );
+    shader.fragmentShader = "varying vec2 vConceptGround;\n" + shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `
+      #include <color_fragment>
+      vec2 ceramicUV = (vConceptGround + vec2(.09,.04)) / .31;
+      vec2 seam = min(fract(ceramicUV), 1.0 - fract(ceramicUV));
+      vec2 ceramicAA = max(fwidth(ceramicUV), vec2(.003));
+      vec2 tile = smoothstep(vec2(.005), vec2(.005) + ceramicAA, seam);
+      float studioDepth = dot(vConceptGround - vec2(0.0,.23), vec2(-.43,.90));
+      float farFade = 1.0-smoothstep(.18,2.5,studioDepth * -1.0);
+      float warmGrad = mix(.84,1.03,smoothstep(-3.2,.65,studioDepth));
+      diffuseColor.rgb *= warmGrad * (1.0-(1.0-min(tile.x,tile.y))*.165*farFade);
+      `,
+    );
+  };
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(32, 32), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -.0015;
+  floor.receiveShadow = true;
+  floor.name = "StyleAConceptCeramicFloor";
+  return floor;
+}
+
 // Optional scale-reference car from cars3d/ parked along the street curb
 const referenceCar = buildCar("tanCompactSedan", { forwardAxis: "z" });
 referenceCar.group.position.set(2.8, -0.14, 3.6);
@@ -177,9 +249,39 @@ let activeEmote = null;
 let emoteTime = 0;
 let isPlaying = true;
 let debugPlaceholder = false;
-const linkedPreset=NPC_STUDIO_PRESETS.findIndex(p=>"#"+p.id===location.hash);
-let currentPresetIndex=linkedPreset<0?1:linkedPreset;
-let currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
+const LAST_CHARACTER_KEY = "turboVice.npcStudio.lastCharacter.v1";
+const linkedPreset = ALL_STUDIO_PRESETS.findIndex(p => "#" + p.id === location.hash);
+function loadLastCharacter() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_CHARACTER_KEY));
+    if (!saved || typeof saved.config !== "object" || !saved.config ||
+        typeof saved.config.id !== "string") return null;
+    const index = ALL_STUDIO_PRESETS.findIndex(p => p.id === saved.presetId);
+    if (index < 0) return null;
+    // A different explicit preset link takes priority over the last character.
+    if (linkedPreset >= 0 && (linkedPreset !== index ||
+        saved.config.id !== ALL_STUDIO_PRESETS[linkedPreset].id)) return null;
+    return { index, config: normalizeNpcConfig(saved.config) };
+  } catch { return null; }
+}
+const lastCharacter = loadLastCharacter();
+let currentPresetIndex = lastCharacter?.index ?? (linkedPreset < 0 ? 1 : linkedPreset);
+let currentConfig = lastCharacter?.config ?? normalizeNpcConfig(ALL_STUDIO_PRESETS[currentPresetIndex]);
+function saveLastCharacter() {
+  try {
+    localStorage.setItem(LAST_CHARACTER_KEY, JSON.stringify({
+      presetId: ALL_STUDIO_PRESETS[currentPresetIndex].id,
+      config: currentConfig,
+    }));
+  } catch { /* Storage may be unavailable in private/restricted browsing. */ }
+}
+function syncPresetHash() {
+  if (!location.hash || !ALL_STUDIO_PRESETS.some(p => "#" + p.id === location.hash)) return;
+  const preset = ALL_STUDIO_PRESETS.find(p => p.id === currentConfig.id);
+  const hash = preset ? "#" + preset.id : "";
+  if (location.hash !== hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
+}
+if (isConceptStyle(currentConfig)) animState = "idle";
 let activeNpcEntries = [];
 let npcGroup = new THREE.Group();
 npcGroup.name = "ActiveNPCs";
@@ -195,8 +297,53 @@ function clearActiveNpcs() {
   activeNpcEntries = [];
 }
 
+let conceptFloor = null;
+let conceptView = false;
+let coastalControls = null;
+function showReferenceCar() {
+  referenceCar.group.visible = !conceptView && els.chkShowCar.checked && !activeEmote?.homePreview;
+}
+function updateConceptView() {
+  const next = viewMode === "single" && isConceptStyle(currentConfig)
+    && !activeEmote?.homePreview && !activeEmote?.previewRoutine;
+  if (next === conceptView) return;
+  conceptView = next;
+  if (next && !conceptFloor) {
+    conceptFloor = buildConceptFloor();
+    renderer.scene.add(conceptFloor);
+  }
+  if (conceptFloor) conceptFloor.visible = next;
+  stage.visible = !next;
+  els.chkShowCar.disabled = next;
+  els.chkShowCar.title = next ? "A apresentação de referência usa apenas o piso de estúdio." : "";
+  if (next) coastalControls = {
+    pixel: Number(els.rngPixel.value),
+    outline: Number(els.rngOutline.value),
+    sun: Number(els.rngSun.value),
+  };
+  const settings = next ? { pixel:1, outline:62, sun:55 } : coastalControls;
+  renderer.setConceptLook(next);
+  if (settings) {
+    els.rngPixel.value = els.valPixel.textContent = settings.pixel;
+    els.rngOutline.value = els.valOutline.textContent = settings.outline;
+    els.rngSun.value = els.valSun.textContent = settings.sun;
+    renderer.setPixelScale(settings.pixel);
+    renderer.setOutlineStrength(settings.outline / 100);
+    renderer.setSunAngle(settings.sun);
+  }
+  showReferenceCar();
+}
+function focusSingleNpc() {
+  if (isConceptStyle(currentConfig)) {
+    renderer.setFocus(new THREE.Vector3(0, .638, .25), 1, .72, { azimuth: -.485, elevation: .23 });
+  } else {
+    renderer.setFocus(new THREE.Vector3(.45, .72, .95), 1, 2.95);
+  }
+}
+
 function rebuildSceneNpcs(refocus = false) {
   clearActiveNpcs();
+  updateConceptView();
   const options = { debugPlaceholder, articulated: true };
 
   if (viewMode === "single") {
@@ -205,7 +352,7 @@ function rebuildSceneNpcs(refocus = false) {
     npcGroup.add(npc.group);
     activeNpcEntries.push({ npc, phaseOffset: 0, baseX: 0, baseZ: 0.25 });
 
-    referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
+    showReferenceCar();
     referenceCar.group.position.set(1.85, -0.14, 3.35);
 
     els.hudTitle.textContent = currentConfig.name || "Custom Citizen";
@@ -213,9 +360,8 @@ function rebuildSceneNpcs(refocus = false) {
       `Corpo: ${currentConfig.body} • Top: ${currentConfig.topStyle} • Pernas: ${currentConfig.bottomStyle}` +
       (debugPlaceholder ? " • [SLOTS PLACEHOLDER]" : "");
 
-    if (refocus) {
-      renderer.setFocus(new THREE.Vector3(0.45, 0.72, 0.95), 1.0, 2.95);
-    }
+    if (isConceptStyle(currentConfig)) els.hudSub.textContent = "Protótipo do estúdio · silhueta e roupa fixas · cores editáveis";
+    if (refocus) focusSingleNpc();
   } else if (viewMode === "archetypes") {
     const spacing = 1.65;
     NPC_BODY_ORDER.forEach((bodyType, i) => {
@@ -227,7 +373,7 @@ function rebuildSceneNpcs(refocus = false) {
       activeNpcEntries.push({ npc, phaseOffset: i * 0.9, baseX: x, baseZ: 0.2 });
     });
 
-    referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
+    showReferenceCar();
     referenceCar.group.position.set(2.6, -0.14, 3.45);
 
     els.hudTitle.textContent = "4 Arquétipos — Regular • Mulher • Grande • Glam";
@@ -262,7 +408,7 @@ function rebuildSceneNpcs(refocus = false) {
       });
     });
 
-    referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
+    showReferenceCar();
     referenceCar.group.position.set(4.5, -0.14, 3.7);
 
     els.hudTitle.textContent = `${NPC_STUDIO_PRESETS.length} Cidadãos Modulares (Crowd Showcase)`;
@@ -275,8 +421,27 @@ function rebuildSceneNpcs(refocus = false) {
     }
   }
 
-  els.jsonOutput.textContent = serializeNpcOneLine(currentConfig);
+  // els.jsonOutput.textContent = serializeNpcOneLine(currentConfig);
+  updateMeshStats();
   updatePoseAll(simTime);
+}
+
+// Count only NPC geometry once per rebuild, not every frame or render pass.
+function updateMeshStats() {
+  let vertices = 0, polygons = 0;
+  for (const { npc } of activeNpcEntries) {
+    npc.group.traverseVisible(mesh => {
+      if (!mesh.isMesh || !mesh.geometry) return;
+      const geometry = mesh.geometry;
+      const vertexCount = geometry.getAttribute("position")?.count ?? 0;
+      const indexCount = geometry.index?.count ?? vertexCount;
+      const drawCount = Math.max(0, Math.min(indexCount - geometry.drawRange.start, geometry.drawRange.count));
+      const instances = mesh.isInstancedMesh ? mesh.count : 1;
+      vertices += vertexCount * instances;
+      polygons += Math.floor(drawCount / 3) * instances;
+    });
+  }
+  els.meshStats.textContent = "Vertices: " + vertices.toLocaleString() + " | Polys: " + polygons.toLocaleString();
 }
 
 // Populate UI dropdowns & swatches
@@ -373,8 +538,8 @@ fillSelect(els.selHat, NPC_HATS, HAT_LABELS);
 fillSelect(els.selGlasses, NPC_GLASSES, GLASSES_LABELS);
 
 // Preset selector (all townspeople)
-document.getElementById("presetTitle").textContent = `Cidadãos (${NPC_STUDIO_PRESETS.length} Presets)`;
-NPC_STUDIO_PRESETS.forEach((p, idx) => {
+document.getElementById("presetTitle").textContent = `Cidadãos (${ALL_STUDIO_PRESETS.length} Presets)`;
+ALL_STUDIO_PRESETS.forEach((p, idx) => {
   const opt = document.createElement("option");
   opt.value = String(idx);
   opt.textContent = p.name;
@@ -396,7 +561,20 @@ NPC_PALETTES.skin.forEach((hex) => {
   els.skinSwatches.appendChild(btn);
 });
 
+const styleALockedFields = [
+  els.selTop, els.selBottom, els.selHair, els.selBeard, els.selHat, els.selGlasses,
+  els.colPattern, els.colUnder, els.colHat, ...document.querySelectorAll("[data-body]"),
+];
+const baseFieldTitles = new Map(styleALockedFields.map(el => [el, el.getAttribute("title")]));
 function syncControlsFromConfig() {
+  const fixedLook = isConceptStyle(currentConfig);
+  for (const el of styleALockedFields) {
+    const locked = el === els.colPattern ? isStyleA(currentConfig) : fixedLook;
+    el.disabled = locked;
+    const title = locked ? "Peça fixa neste protótipo do estúdio. Escolha outro preset para trocar o modelo." : baseFieldTitles.get(el);
+    if (title) el.title = title;
+    else el.removeAttribute("title");
+  }
   document.querySelectorAll("[data-body]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.body === currentConfig.body);
   });
@@ -443,30 +621,33 @@ els.chkPlaceholder.addEventListener("change", () => {
 });
 
 els.chkShowCar.addEventListener("change", () => {
-  referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
+  showReferenceCar();
   studioLoop.invalidate();
 });
 
-els.presetSelect.addEventListener("change", () => {
-  currentPresetIndex = Number(els.presetSelect.value);
-  currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
+function selectStudioPreset(index) {
+  const wasConcept = isConceptStyle(currentConfig);
+  currentPresetIndex = index;
+  els.presetSelect.value = String(index);
+  currentConfig = normalizeNpcConfig(ALL_STUDIO_PRESETS[index]);
+  const isConcept = isConceptStyle(currentConfig);
+  if (isConcept && !activeEmote) {
+    animState = "idle";
+    selectEmote(null);
+  }
   syncControlsFromConfig();
-  scheduleConfigChange();
-});
-
-els.btnNextPreset.addEventListener("click", () => {
-  currentPresetIndex = (currentPresetIndex + 1) % NPC_STUDIO_PRESETS.length;
-  els.presetSelect.value = String(currentPresetIndex);
-  currentConfig = normalizeNpcConfig(NPC_STUDIO_PRESETS[currentPresetIndex]);
-  syncControlsFromConfig();
-  scheduleConfigChange();
-});
+  scheduleConfigChange(viewMode === "single" && wasConcept !== isConcept && !activeEmote?.homePreview);
+}
+els.presetSelect.addEventListener("change", () => selectStudioPreset(Number(els.presetSelect.value)));
+els.btnPrevPreset.addEventListener("click", () => selectStudioPreset((currentPresetIndex - 1 + ALL_STUDIO_PRESETS.length) % ALL_STUDIO_PRESETS.length));
+els.btnNextPreset.addEventListener("click", () => selectStudioPreset((currentPresetIndex + 1) % ALL_STUDIO_PRESETS.length));
 
 els.btnRandom.addEventListener("click", () => {
+  const refocus = viewMode === "single" && isConceptStyle(currentConfig) && !activeEmote?.homePreview;
   const seed = Math.floor(Math.random() * 1e9);
   currentConfig = generateRandomNpcConfig(seed);
   syncControlsFromConfig();
-  scheduleConfigChange();
+  scheduleConfigChange(refocus);
 });
 
 document.querySelectorAll("[data-body]").forEach((btn) => {
@@ -495,18 +676,25 @@ const fieldBindings = [
 
 for (const [el, key] of fieldBindings) {
   el.addEventListener("input", () => {
+    const fixedName = isStyleA(currentConfig)
+      ? STYLE_A_PRESET.name
+      : isStyleB(currentConfig)
+        ? GOTH_GIRL_STYLE_B_PRESET.name
+        : "Custom Citizen";
     currentConfig = normalizeNpcConfig({
       ...currentConfig,
-      name: "Custom Citizen",
+      name: fixedName,
       [key]: el.value,
     });
     scheduleConfigChange();
   });
 }
 
-function scheduleConfigChange() {
-  els.jsonOutput.textContent = serializeNpcOneLine(currentConfig);
-  if (npcStudioConfigChangeNeedsRebuild(viewMode)) studioLoop.queueRebuild(false);
+function scheduleConfigChange(refocus = false) {
+  // els.jsonOutput.textContent = serializeNpcOneLine(currentConfig);
+  saveLastCharacter();
+  syncPresetHash();
+  if (npcStudioConfigChangeNeedsRebuild(viewMode)) studioLoop.queueRebuild(refocus);
 }
 
 function setPlaying(playing) {
@@ -518,7 +706,8 @@ function setPlaying(playing) {
 function selectEmote(clip) {
   const returning=activeEmote?.homePreview && !clip?.homePreview;
   activeEmote = clip;
-  referenceCar.group.visible = els.chkShowCar.checked && !activeEmote?.homePreview;
+  updateConceptView();
+  showReferenceCar();
   emoteTime = 0;
   els.selEmote.value = clip?.id ?? "";
   els.btnReplayEmote.disabled = els.chkLoopEmote.disabled = !clip;
@@ -535,7 +724,7 @@ function selectEmote(clip) {
   if(clip?.homePreview){
     const preview=activeNpcEntries[0]?.homeStudio;
     if(preview)renderer.setFocus(new THREE.Vector3(0,.83,.57),1,Math.max(1.84,preview.span*.52));
-  }else if(returning && viewMode==="single")renderer.setFocus(new THREE.Vector3(.45,.72,.95),1,2.95);
+  }else if(returning && viewMode==="single")focusSingleNpc();
 
   studioLoop.invalidate();
 }
@@ -590,6 +779,7 @@ document.querySelectorAll("[data-iso]").forEach((btn) => {
   });
 });
 
+/* JSON output/copy disabled.
 els.btnCopyJson.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(els.jsonOutput.textContent);
@@ -601,6 +791,8 @@ els.btnCopyJson.addEventListener("click", async () => {
     els.btnCopyJson.textContent = "Erro";
   }
 });
+
+*/
 
 window.addEventListener("resize", () => {
   renderer.resize();
@@ -651,4 +843,6 @@ studioLoop.setVisible(!document.hidden);
 // Initial boot
 els.presetSelect.value = String(currentPresetIndex);
 syncControlsFromConfig();
+saveLastCharacter();
+if (isConceptStyle(currentConfig)) selectEmote(null);
 studioLoop.queueRebuild(true);

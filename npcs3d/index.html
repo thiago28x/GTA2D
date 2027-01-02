@@ -73,6 +73,8 @@
       backdrop-filter: blur(6px);
       font-size: 11px;
     }
+    .json-bar[hidden] { display: none; }
+    .mesh-stats { top: auto; bottom: 14px; }
     .json-bar .label {
       color: #f6c667;
       text-transform: uppercase;
@@ -275,10 +277,15 @@
     <span class="hud-sub" id="hudSub">Drag: Orbit &bull; Scroll: Zoom &bull; 3 Corpos + Repintura de Slots</span>
   </div>
 
-  <div class="json-bar">
+  <div class="json-bar" hidden aria-hidden="true">
     <span class="label">1-Line Config</span>
-    <code id="jsonOutput">{}</code>
-    <button id="btnCopyJson" title="Copiar JSON">Copiar</button>
+    <code id="jsonOutput" hidden>{}</code>
+    <button id="btnCopyJson" title="Copiar JSON" disabled>Copiar</button>
+  </div>
+
+  <div class="hud-badge mesh-stats" title="NPC meshes only; polygons are rendered triangles.">
+    <strong>Mesh</strong><br />
+    <span id="meshStats">Vertices: 0 &nbsp;|&nbsp; Polys: 0</span>
   </div>
 
   <aside class="panel">
@@ -317,8 +324,9 @@
     <div class="section">
       <div class="section-title" id="presetTitle">Cidadãos</div>
       <select id="presetSelect"></select>
-      <div class="btn-grid-2">
+      <div class="btn-grid-3">
         <button id="btnRandom" class="accent">Aleatório</button>
+        <button id="btnPrevPreset">&larr; Anterior</button>
         <button id="btnNextPreset">Próximo &rarr;</button>
       </div>
     </div>
@@ -411,19 +419,19 @@
     <div class="section">
       <div class="section-title">Render &amp; Câmera (Estética Jogo)</div>
       <div class="row">
-        <span>Pixel Scale (<span id="valPixel">3</span>x)</span>
-        <input type="range" id="rngPixel" min="1" max="6" step="1" value="3" />
+        <span>Pixel Scale (<span id="valPixel">2</span>x)</span>
+        <input type="range" id="rngPixel" min="1" max="6" step="1" value="2" />
       </div>
       <div class="row">
-        <span>Outline (<span id="valOutline">78</span>%)</span>
-        <input type="range" id="rngOutline" min="0" max="100" step="2" value="78" />
+        <span>Outline (<span id="valOutline">24</span>%)</span>
+        <input type="range" id="rngOutline" min="0" max="100" step="2" value="24" />
       </div>
       <div class="row">
         <span>Sol (<span id="valSun">130</span>&deg;)</span>
         <input type="range" id="rngSun" min="0" max="360" step="5" value="130" />
       </div>
       <div class="btn-grid-3">
-        <button data-light="noon" class="active">Meio-dia</button>
+        <button data-light="noon" class="active">Estúdio</button>
         <button data-light="sunset">Pôr-do-sol</button>
         <button data-light="night">Noite</button>
       </div>

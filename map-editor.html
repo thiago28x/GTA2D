@@ -516,11 +516,13 @@
       <div class="row" style="align-items:center;margin-bottom:4px;flex-wrap:wrap">
         <button id="btnPalmBrush" aria-pressed="false" title="Paint only palm trees">Palm Brush</button>
         <button id="btnFoliageBrush" aria-pressed="false" title="Paint a mix of trees (B)">Mixed Tree Brush</button>
+        <button id="btnMeadowBrush" type="button" aria-pressed="false" title="Paint soft green grass blades on dry ground">Meadow Grass Brush</button>
         <button id="btnEraseFoliage" aria-pressed="false" title="Erase foliage without touching buildings or props">Erase Foliage</button>
       </div>
       <label class="road-field">Palm Brush style <select id="selPalmBrushStyle" aria-label="Palm Brush style"><option value="">Mix palm styles</option></select></label>
       <h2 id="regionBrushLabel">REGIONAL TREE BRUSHES</h2>
       <div id="regionTreeBrushes" role="group" aria-labelledby="regionBrushLabel"></div>
+      <label class="road-field" id="meadowDensityField" hidden>Grass density <select id="selMeadowDensity" aria-label="Grass density"><option value="1">Light</option><option value="0" selected>Meadow</option><option value="2">Lush</option></select></label>
       <span class="badge" id="foliageBrushSize">12 m radius</span>
       <input id="foliageBrushRadius" type="range" min="0.1" step="0.1" max="40" value="12" style="width:100%" aria-label="Foliage brush radius in meters">
       <p class="note">Click or drag to brush. Ctrl+scroll resizes. Esc stops. Undo restores a whole stroke.</p>
@@ -1060,7 +1062,7 @@ void refreshEditorErrors();
 <script type="module">
 import { isPropertyPlacement, propertyForPlacement, validPropertyPricing } from "./shared/property-catalog.js";
 import { validatePropertyPlacements } from "./shared/property-map-validation.js";
-import { REGION_TREE_BRUSHES, sampleFoliageBrush } from "./shared/foliage-brush.js";
+import { MEADOW_GRASS_TYPE, MEADOW_CLUMP_RADIUS, REGION_TREE_BRUSHES, sampleFoliageBrush, forEachMeadowDab, meadowBrushSpacing, meadowGridKey } from "./shared/foliage-brush.js";
 import { getRoadLayout, getLampSpots, furnitureKey } from "./shared/road-furniture.js";
 import { autoClearPoles } from "./shared/pole-autoclear.js";
 import { createFoliageClearance, createFoliageEraseQuery, EditorRoadFootprints, findOverlappingFoliageRecords, footprint, overlaps } from "./game3d/editor-foliage.js";
@@ -4611,7 +4613,7 @@ const storyEditor = createStoryEditor({
 });
 let foliageBrushing = false;
 let foliageBrushKind = null;
-const foliageBrushButtons = { palm: "btnPalmBrush", mixed: "btnFoliageBrush", erase: "btnEraseFoliage" };
+const foliageBrushButtons = { palm: "btnPalmBrush", mixed: "btnFoliageBrush", meadow: "btnMeadowBrush", erase: "btnEraseFoliage" };
 const newPalmAssets = ASSETS.flatMap(({ items }) => items)
   .filter(({ category, type }) => category === "foliage" && type.startsWith("foliage:palm-"));
 const palmBrushTypes = newPalmAssets.length ? newPalmAssets.map(({ type }) => type) : ["palm"];
@@ -4635,8 +4637,50 @@ function previewFoliageBrush(point) {
   if (!point) return;
   brushPreview.position.copy(point);
   brushPreview.scale.setScalar($("foliageBrushRadius").valueAsNumber);
-  const color = foliageBrushKind === "erase" ? 0xff6378 : foliageBrushKind === "palm" ? 0xffd284 : 0x8df579;
+  const color = foliageBrushKind === "erase" ? 0xff6378 : foliageBrushKind === "palm" ? 0xffd284 : foliageBrushKind === "meadow" ? 0xc2e783 : 0x8df579;
   for (const mesh of brushPreview.children) mesh.material.color.setHex(color);
+}
+
+function paintMeadowAt(point, previous, radius) {
+  const { covered, fresh, tried, tryPlace } = foliageStroke;
+  const density = Number($("selMeadowDensity").value);
+  forEachMeadowDab(previous ?? point, point, radius, (x, z, key, scale, random) => {
+    const old = covered.get(key);
+    // Only generated clumps at the same stable center can grow when a
+    // later swath fills in an edge. Leave moved or legacy patches alone.
+    const matches = old && radius > MEADOW_CLUMP_RADIUS &&
+      Math.hypot(old.obj.position.x - x, old.obj.position.z - z) < .025;
+    const saved = fresh.get(key) ?? (matches ? old : null);
+    if ((old && !saved) || (saved && (radius <= MEADOW_CLUMP_RADIUS || scale <= saved.obj.scale.x + .025))) return;
+    if ((tried.get(key) ?? -1) >= scale) return;
+    tried.set(key, scale);
+    const reach = scale * MEADOW_CLUMP_RADIUS;
+    if (!onCustomLand(x, z, reach, currentTerrain) || isBeachPoint(x, z)) return;
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      if (isBeachPoint(x + Math.cos(angle) * reach, z + Math.sin(angle) * reach)) return;
+    }
+    if (saved) {
+      // Let overlapping strokes fill in one another's feathered edges
+      // without stacking two clumps. The existing undo entry covers it.
+      const { obj } = saved, oldScale = obj.scale.x, oldAngle = obj.rotation.y;
+      obj.scale.setScalar(scale);
+      if (!tryPlace(obj)) { obj.scale.setScalar(oldScale); obj.rotation.y = oldAngle; return; }
+    } else {
+      const seed = 1 + density + 3 * Math.floor(random * 10000);
+      const created = createAssetObject(MEADOW_GRASS_TYPE, seed);
+      if (!created) return;
+      const { obj } = created;
+      obj.position.set(x, 0, z);
+      obj.rotation.y = random * Math.PI * 2;
+      obj.scale.setScalar(scale);
+      if (!tryPlace(obj)) return;
+      const rec = insertAssetObject(created, seed);
+      if (!rec) return;
+      fresh.set(key, rec);
+    }
+    brushObjectsChanged = foliageStroke.changed = true;
+  });
 }
 
 function paintFoliageAt(point, force = false) {
@@ -4648,19 +4692,29 @@ function paintFoliageAt(point, force = false) {
     if (!force && previous && distance < Math.max(0.5, radius * 0.25)) return;
     const start = previous || point;
     const dx = point.x - start.x, dz = point.z - start.z, span2 = dx * dx + dz * dz;
-    const minX = Math.min(start.x, point.x) - radius, maxX = Math.max(start.x, point.x) + radius;
-    const minZ = Math.min(start.z, point.z) - radius, maxZ = Math.max(start.z, point.z) + radius;
-    for (const rec of foliageStroke.erasable({ minX, maxX, minZ, maxZ })) {
+    const minX = Math.min(start.x, point.x), maxX = Math.max(start.x, point.x);
+    const minZ = Math.min(start.z, point.z), maxZ = Math.max(start.z, point.z);
+    const search = radius + foliageStroke.meadowReach;
+    for (const rec of foliageStroke.erasable({ minX: minX-search, maxX: maxX+search, minZ: minZ-search, maxZ: maxZ+search })) {
       if (rec.deleted) continue;
       const p = rec.obj.position;
-      if (p.x < minX || p.x > maxX || p.z < minZ || p.z > maxZ) continue;
+      // Ground cover is erased when the stroke overlaps its blades, not
+      // just when the brush happens to reach the stored clump center.
+      const reach = radius + (rec.assetType === MEADOW_GRASS_TYPE ? rec.obj.scale.x * MEADOW_CLUMP_RADIUS : 0);
+      if (p.x < minX-reach || p.x > maxX+reach || p.z < minZ-reach || p.z > maxZ+reach) continue;
       const t = span2 ? THREE.MathUtils.clamp(((p.x - start.x) * dx + (p.z - start.z) * dz) / span2, 0, 1) : 0;
-      if ((p.x - (start.x + dx * t)) ** 2 + (p.z - (start.z + dz * t)) ** 2 > radius * radius) continue;
+      if ((p.x - (start.x + dx * t)) ** 2 + (p.z - (start.z + dz * t)) ** 2 > reach * reach) continue;
       rec.deleted = true;
       rec.obj.visible = false;
       selection.delete(rec.id);
       brushObjectsChanged = foliageStroke.changed = true;
     }
+    foliageStroke.last = point.clone();
+    return;
+  }
+  if (foliageBrushKind === "meadow") {
+    if (!force && previous && distance < Math.min(.65, meadowBrushSpacing(radius))) return;
+    paintMeadowAt(point, previous, radius);
     foliageStroke.last = point.clone();
     return;
   }
@@ -4763,6 +4817,7 @@ function setFoliageBrush(kind) {
   if (kind && beachPropBrushing) setBeachPropBrush(false);
   foliageBrushKind = kind || null;
   foliageBrushing = Boolean(kind);
+  $("meadowDensityField").hidden = kind !== "meadow";
   brushInput.clear();
   brushPreviewUntil = 0;
   for (const [tool, id] of Object.entries(foliageBrushButtons)) {
@@ -4774,6 +4829,7 @@ function setFoliageBrush(kind) {
     setPlacing(null);
     clearSelection();
     setStatus(kind === "erase" ? "Erase Foliage: drag to remove trees and plants only. Esc to stop."
+      : kind === "meadow" ? "Meadow Grass Brush: click or drag on dry grassy ground. Choose density and radius; Esc to stop."
       : kind === "palm" ? "Palm Brush: click or drag to place only palms. Esc to stop."
       : REGION_TREE_BRUSHES[kind] ? `${REGIONS_BY_ID[kind].name} Tree Brush on ${REGIONS_BY_ID[activeMapId].name}. Click or drag to plant. Esc to stop.`
       : "Mixed Tree Brush: click or drag to plant mixed trees. Esc to stop.");
@@ -6686,11 +6742,21 @@ canvas.addEventListener("pointerdown", (e) => {
   if (editorMode === "foliage" && foliageBrushing && e.button === 0) {
     const p = groundPoint(e);
     if (!p || foliageStroke) return;
+    const meadowRadius = $("foliageBrushRadius").valueAsNumber || 12;
+    const meadowSpacing = meadowBrushSpacing(meadowRadius);
+    const eraseRecords = foliageBrushKind === "erase" ? [...records.values()].filter(isBrushFoliage) : null;
     foliageStroke = { pointerId: e.pointerId, changed: false, last: null,
-      ...(foliageBrushKind === "erase"
-        ? { erasable: createFoliageEraseQuery([...records.values()].filter(isBrushFoliage)) }
+      ...(eraseRecords
+        ? { erasable: createFoliageEraseQuery(eraseRecords),
+            meadowReach: eraseRecords.reduce((reach, rec) => !rec.deleted && rec.assetType === MEADOW_GRASS_TYPE
+              ? Math.max(reach, rec.obj.scale.x * MEADOW_CLUMP_RADIUS) : reach, 0) }
         : { tryPlace: createFoliageClearance(roadFootprints, records.values(),
-            obj => motionPreview.bounds(obj), isBrushFoliage) }),
+            obj => motionPreview.bounds(obj), isBrushFoliage, { groundCover: foliageBrushKind === "meadow" }) }),
+      ...(foliageBrushKind === "meadow" ? {
+        covered: new Map([...records.values()].filter(rec => !rec.deleted && rec.assetType === MEADOW_GRASS_TYPE)
+          .map(rec => [meadowGridKey(rec.obj.position.x, rec.obj.position.z, meadowSpacing), rec])),
+        tried: new Map(), fresh: new Map(),
+      } : {}),
     };
     previewFoliageBrush(p);
     paintFoliageAt(p, true);

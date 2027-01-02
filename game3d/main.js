@@ -46,6 +46,7 @@ import { setAnimatedPools } from "../buildings3d/pool-props.js";
 import { batchStaticCity } from "./static-batches.js";
 import { CameraCollision } from "./camera-collision.js";
 import { batchFoliageInstances, batchSeededFoliage, batchSmallGroundFoliage } from "./foliage-instances.js";
+import { setMeadowBender, clearMeadowBender } from "./meadow-grass.js";
 import { createBeachCollectiblesView } from "./beach-collectibles-view.js";
 import { HIVE_FALL_EVENT } from "../shared/honey-finds.js";
 import { createWorldFruitTrees } from "./world-fruit-trees.js";
@@ -7382,6 +7383,15 @@ function tick(now) {
   const targetY = interiorState || player.animState === "falling" ? player.y : hasTerrainGrade(regionMap)
     ? (player.isInVehicle && player.vehicle ? player.vehicle.group.position.y : player.y)
     : (player.isInVehicle && player.vehicle ? (player.vehicle.altitude || 0) : 0);
+  if (outdoorScene.visible) {
+    const inVeh = player.isInVehicle && player.vehicle;
+    const alt = inVeh ? (player.vehicle.altitude || 0) : Math.max(0, player.y);
+    if (alt < 1.8 && !player.isSwimming) {
+      setMeadowBender(player.x, player.z, inVeh ? 2.55 : 1.25, 1);
+    } else {
+      clearMeadowBender();
+    }
+  }
   const storyCinematic = wakeIntro?.playing || travisCinematics?.playing;
   const worker = handoffScene && !storyCinematic && (run?.objective?.curbside ?
     curbsideMissionVisual.actor?.group : docksideLoader?.worker?.group);

@@ -21135,7 +21135,7 @@
     {
       "id": "parked-car-38",
       "source": "default",
-      "name": "Wake Complaint",
+      "name": "Dacha Logan",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -21149,7 +21149,7 @@
     {
       "id": "parked-car-39",
       "source": "default",
-      "name": "Sessna Caravan Seaplane",
+      "name": "Folkswagen Brasília",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -21163,7 +21163,7 @@
     {
       "id": "parked-car-40",
       "source": "default",
-      "name": "Pier Pressure Flybridge",
+      "name": "Fiasco Uno Mille",
       "category": "car",
       "deleted": true,
       "pos": [
@@ -21528,7 +21528,7 @@
       "seed": 6203,
       "trailerParking": {
         "x": -10.15,
-        "z": 1.9,
+        "z": 1.4,
         "heading": 1.5707963267948966
       }
     },
@@ -40033,8 +40033,8 @@
       ],
       "rotY": 1.804,
       "scale": 1,
-      "assetType": "house:almost_new_auto",
       "shopSignText": "VICE KEY AUTO SALES",
+      "assetType": "house:almost_new_auto",
       "seed": 10102,
       "dealership": {
         "enabled": true,
@@ -40049,6 +40049,678 @@
         ],
         "spawnHeadingOffset": 0
       }
+    },
+    {
+      "id": "added-50-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -199.171,
+        0,
+        -140.911
+      ],
+      "rotY": 0.827,
+      "scale": 0.269,
+      "assetType": "grass:meadow",
+      "seed": 3949
+    },
+    {
+      "id": "added-51-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -195.639,
+        0,
+        -140.733
+      ],
+      "rotY": 5.393,
+      "scale": 0.564,
+      "assetType": "grass:meadow",
+      "seed": 25750
+    },
+    {
+      "id": "added-52-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -193.334,
+        0,
+        -140.177
+      ],
+      "rotY": 2.306,
+      "scale": 0.419,
+      "assetType": "grass:meadow",
+      "seed": 11008
+    },
+    {
+      "id": "added-53-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -200.374,
+        0,
+        -137.901
+      ],
+      "rotY": 2.056,
+      "scale": 0.729,
+      "assetType": "grass:meadow",
+      "seed": 9814
+    },
+    {
+      "id": "added-54-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -196.94,
+        0,
+        -138.264
+      ],
+      "rotY": 6.009,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 28690
+    },
+    {
+      "id": "added-55-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -194.493,
+        0,
+        -138.189
+      ],
+      "rotY": 3.808,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 18184
+    },
+    {
+      "id": "added-56-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -191.657,
+        0,
+        -138.065
+      ],
+      "rotY": 4.032,
+      "scale": 0.357,
+      "assetType": "grass:meadow",
+      "seed": 19249
+    },
+    {
+      "id": "added-57-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -201.97,
+        0,
+        -135.444
+      ],
+      "rotY": 0.833,
+      "scale": 0.199,
+      "assetType": "grass:meadow",
+      "seed": 3976
+    },
+    {
+      "id": "added-58-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -198.323,
+        0,
+        -136.213
+      ],
+      "rotY": 6.115,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 29200
+    },
+    {
+      "id": "added-59-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -196.484,
+        0,
+        -135.33
+      ],
+      "rotY": 0.124,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 589
+    },
+    {
+      "id": "added-60-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -193.626,
+        0,
+        -135.608
+      ],
+      "rotY": 0.489,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 2332
+    },
+    {
+      "id": "added-61-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -200.402,
+        0,
+        -133.554
+      ],
+      "rotY": 1.88,
+      "scale": 0.522,
+      "assetType": "grass:meadow",
+      "seed": 8974
+    },
+    {
+      "id": "added-62-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -197.374,
+        0,
+        -133.614
+      ],
+      "rotY": 3.303,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 15772
+    },
+    {
+      "id": "added-63-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -195.084,
+        0,
+        -133.763
+      ],
+      "rotY": 0.127,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 607
+    },
+    {
+      "id": "added-64-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -182.068,
+        0,
+        -130.868
+      ],
+      "rotY": 2.72,
+      "scale": 0.194,
+      "assetType": "grass:meadow",
+      "seed": 12987
+    },
+    {
+      "id": "added-65-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -186.326,
+        0,
+        -128.089
+      ],
+      "rotY": 2.356,
+      "scale": 0.661,
+      "assetType": "grass:meadow",
+      "seed": 11250
+    },
+    {
+      "id": "added-66-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -183.048,
+        0,
+        -128.48
+      ],
+      "rotY": 5.337,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 25485
+    },
+    {
+      "id": "added-67-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -180.268,
+        0,
+        -128.45
+      ],
+      "rotY": 5.213,
+      "scale": 0.807,
+      "assetType": "grass:meadow",
+      "seed": 24891
+    },
+    {
+      "id": "added-68-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -187.574,
+        0,
+        -126.205
+      ],
+      "rotY": 3.302,
+      "scale": 0.485,
+      "assetType": "grass:meadow",
+      "seed": 15768
+    },
+    {
+      "id": "added-69-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -184.303,
+        0,
+        -125.808
+      ],
+      "rotY": 6.24,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 29796
+    },
+    {
+      "id": "added-70-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -182.223,
+        0,
+        -126.226
+      ],
+      "rotY": 1.75,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 8358
+    },
+    {
+      "id": "added-71-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -179.069,
+        0,
+        -125.82
+      ],
+      "rotY": 3.959,
+      "scale": 0.917,
+      "assetType": "grass:meadow",
+      "seed": 18903
+    },
+    {
+      "id": "added-72-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -186.514,
+        0,
+        -123.804
+      ],
+      "rotY": 1.186,
+      "scale": 0.853,
+      "assetType": "grass:meadow",
+      "seed": 5664
+    },
+    {
+      "id": "added-73-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -183.046,
+        0,
+        -123.774
+      ],
+      "rotY": 5.349,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 25539
+    },
+    {
+      "id": "added-74-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -180.282,
+        0,
+        -123.45
+      ],
+      "rotY": 5.124,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 24468
+    },
+    {
+      "id": "added-75-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -177.767,
+        0,
+        -124.073
+      ],
+      "rotY": 3.346,
+      "scale": 0.325,
+      "assetType": "grass:meadow",
+      "seed": 15975
+    },
+    {
+      "id": "added-76-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -184.574,
+        0,
+        -121.208
+      ],
+      "rotY": 4.551,
+      "scale": 0.598,
+      "assetType": "grass:meadow",
+      "seed": 21729
+    },
+    {
+      "id": "added-77-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -182.199,
+        0,
+        -121.064
+      ],
+      "rotY": 1.9,
+      "scale": 0.703,
+      "assetType": "grass:meadow",
+      "seed": 9072
+    },
+    {
+      "id": "added-78-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -180.7,
+        0,
+        -148.373
+      ],
+      "rotY": 2.519,
+      "scale": 0.364,
+      "assetType": "grass:meadow",
+      "seed": 12026
+    },
+    {
+      "id": "added-79-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -172.111,
+        0,
+        -147.734
+      ],
+      "rotY": 3.695,
+      "scale": 0.353,
+      "assetType": "grass:meadow",
+      "seed": 17645
+    },
+    {
+      "id": "added-80-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -182.023,
+        0,
+        -145.954
+      ],
+      "rotY": 3,
+      "scale": 0.227,
+      "assetType": "grass:meadow",
+      "seed": 14324
+    },
+    {
+      "id": "added-81-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -178.816,
+        0,
+        -145.412
+      ],
+      "rotY": 5.538,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 26444
+    },
+    {
+      "id": "added-82-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -176.482,
+        0,
+        -145.961
+      ],
+      "rotY": 2.628,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 12548
+    },
+    {
+      "id": "added-83-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -173.853,
+        0,
+        -145.184
+      ],
+      "rotY": 1.563,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 7463
+    },
+    {
+      "id": "added-84-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -171.168,
+        0,
+        -145.643
+      ],
+      "rotY": 0.851,
+      "scale": 0.258,
+      "assetType": "grass:meadow",
+      "seed": 4061
+    },
+    {
+      "id": "added-85-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -180.538,
+        0,
+        -143.323
+      ],
+      "rotY": 3.53,
+      "scale": 0.671,
+      "assetType": "grass:meadow",
+      "seed": 16856
+    },
+    {
+      "id": "added-86-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -178.266,
+        0,
+        -143.082
+      ],
+      "rotY": 0.236,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 1130
+    },
+    {
+      "id": "added-87-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -175.306,
+        0,
+        -142.694
+      ],
+      "rotY": 1.233,
+      "scale": 1,
+      "assetType": "grass:meadow",
+      "seed": 5888
+    },
+    {
+      "id": "added-88-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -172.386,
+        0,
+        -142.884
+      ],
+      "rotY": 1.985,
+      "scale": 0.498,
+      "assetType": "grass:meadow",
+      "seed": 9476
+    },
+    {
+      "id": "added-89-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -178.834,
+        0,
+        -140.882
+      ],
+      "rotY": 5.425,
+      "scale": 0.426,
+      "assetType": "grass:meadow",
+      "seed": 25901
+    },
+    {
+      "id": "added-90-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -176.25,
+        0,
+        -140.714
+      ],
+      "rotY": 4.077,
+      "scale": 0.59,
+      "assetType": "grass:meadow",
+      "seed": 19466
+    },
+    {
+      "id": "added-91-grass-meadow",
+      "source": "added",
+      "name": "Meadow Grass",
+      "category": "foliage",
+      "deleted": false,
+      "pos": [
+        -173.999,
+        0,
+        -140.741
+      ],
+      "rotY": 0.656,
+      "scale": 0.361,
+      "assetType": "grass:meadow",
+      "seed": 3131
     }
   ],
   "population": {

@@ -5,6 +5,8 @@ import { detailHouseRecipe, DETAILED_HOME_ARCHETYPES } from '../buildings3d/hous
 import { BAY_FOLIAGE, MANGROVE_ASSETS } from "../shared/mangrove-assets.js";
 import { buildMangroveAsset } from "../buildings3d/archetypes/mangroveBay.js";
 import { createBayPlant } from "./bay-foliage.js";
+import { createMeadowGrass } from "./meadow-grass.js";
+import { MEADOW_GRASS_TYPE } from "../shared/foliage-brush.js";
 import { createHarborConifer } from "./harbor-conifers.js";
 import { HARBOR_ASSETS, HARBOR_CONIFERS } from "../shared/rust-harbor.js";
 import { BAR_CATALOG_CATEGORY, POORS_CATALOG_CATEGORY, SMALL_HOMES_CATALOG_CATEGORY, buildingCatalogCategory } from "../buildings3d/recipes.js";
@@ -241,6 +243,7 @@ const ASSET_SECTIONS = [
       { type: "cluster", label: "Tree cluster", category: "foliage", make: (s) => createTreeCluster(rngFromSeed(s), "mixed") },
       { type: "bush", label: "Bush", category: "foliage", make: () => createGroundBush(1, true) },
       { type: "grass", label: "Grass tuft", category: "foliage", make: (s) => createGrassTuftCluster(rngFromSeed(s)) },
+      { type: MEADOW_GRASS_TYPE, label: "Meadow Grass", category: "foliage", batch: "meadow-grass", make: createMeadowGrass },
       { type: "hedge", label: "Hedge row", category: "fence", make: () => createHedgeRow(3) },
     ],
   },

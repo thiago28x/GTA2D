@@ -56,6 +56,7 @@ import { getRoadLayout, registerStaticRoadLayout } from "../shared/road-furnitur
 import { createAssetObject } from "./editor-assets.js";
 import { addPlacedTrailerParking } from "./trailer-parking-view.js";
 import { batchMarshWaterPlants } from "./marsh-water-plants.js";
+import { batchMeadowGrass } from "./meadow-grass.js";
 import {
   createPalmTree,
   createTreeCluster,
@@ -166,7 +167,7 @@ export function populateIslandWorld(
   const parkedCars = [];
   const pois = []; // Points of interest for NPC routines (stores, homes, waterfronts)
   const cullables = []; // Distance-culled & LOD-managed static world entries
-  const marshWaterPlants = [];
+  const marshWaterPlants = [], meadowGrass = [];
   const lotEntriesById = new Map(); // lotId -> { lot, group, sz, colliderRef, footprintRef }
   const sampledRoads = spawnLocalParkedCars && applyMapObjects ? getRoadLayout(map).sampledRoads : [];
 
@@ -744,6 +745,10 @@ export function populateIslandWorld(
           marshWaterPlants.push(obj);
           continue;
         }
+        if (!trackEditorResources && def.batch === "meadow-grass") {
+          meadowGrass.push(obj);
+          continue;
+        }
         root.add(obj);
 
         const tier =
@@ -845,7 +850,7 @@ export function populateIslandWorld(
       }
     }
 
-    for (const batch of batchMarshWaterPlants(marshWaterPlants)) {
+    for (const batch of [...batchMarshWaterPlants(marshWaterPlants), ...batchMeadowGrass(meadowGrass)]) {
       root.add(batch.obj);
       cullables.push(batch);
     }

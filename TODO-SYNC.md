@@ -5,6 +5,9 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Gemini added `Style B · Goth Girl` (`npcs3d/goth-girl-style-b.js`, `#goth_girl_style_b`) matching reference #2 in `npcs3d/index.html` with 1px ceramic studio view. Syntax + 2 focused geometry/rig tests passed; owner visual review pending.
+- [x] Dot calibrated the Style A mesh to the exact crop and added its own 1px ceramic studio view. Matched-angle 3D/reference comparison reviewed; browser render unverified.
+- [x] Dot added Meadow Grass Brush with three densities, feathered round clumps and cell-instanced wind in gameplay. No map placements changed; in-game review pending.
 - [x] Dot delayed the next mission offer and sound until 20s after Job Done closes. Three focused UI timing checks passed.
 - [x] Codex added six Vice Key patrol zones. Navigation passed. Headless Solo received pirates on four routes, in camera on three, with warnings on North Passage and west. West timed out near destination. Owner balance review pending.
 - [x] Lari unified arcade cabinets (bowling + neon bar + catalog = one `arcadeCabinet` furniture, 3 variants) and made the space variant playable: E to play, first-person screen camera, player hidden, Star Invaders minigame. Racer/fruit still attract mode. Owner in-game check pending.

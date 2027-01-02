@@ -44,10 +44,10 @@ const POST_FRAG = /* glsl */ `
     vec3 base = linearToSRGB(texture2D(tColor, vUv).rgb);
 
     float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-    base = mix(vec3(luminance), base, 1.06 + uTwilight * 0.22);
-    base = (base - 0.5) * (1.04 + uTwilight * 0.06) + 0.5;
+    base = mix(vec3(luminance), base, 1.0 + uTwilight * 0.15);
+    base = (base - 0.5) * (1.0 + uTwilight * 0.04) + 0.5;
 
-    vec3 nightGrade = base * vec3(0.48, 0.56, 0.90) - vec3(0.01, 0.006, 0.0);
+    vec3 nightGrade = base * vec3(0.66, 0.72, 0.86);
     base = mix(base, nightGrade, uNightAmount * 0.55);
     vec3 sunsetGrade = base * vec3(1.12, 0.84, 0.72) + vec3(0.03, 0.005, 0.0);
     base = mix(base, sunsetGrade, uTwilight * 0.30);
@@ -82,35 +82,12 @@ const POST_FRAG = /* glsl */ `
   }
 `;
 
-let _indigoShadowPatched = false;
-function installIndigoShadowShader() {
-  if (_indigoShadowPatched) return;
-  _indigoShadowPatched = true;
-  THREE.ShaderChunk.lights_fragment_end =
-    THREE.ShaderChunk.lights_fragment_end +
-    /* glsl */ `
-    {
-      float _diffLum = max(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.025);
-      float _directLum = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114)) / _diffLum;
-      float _shadowMask = 1.0 - smoothstep(0.03, 0.20, _directLum);
-      vec3 _indigoShadow = vec3(0.044, 0.038, 0.146);
-      float _albedoGain = mix(0.26, 1.0, smoothstep(0.02, 0.14, _diffLum));
-      vec3 _tintedShadow = _indigoShadow * _albedoGain + diffuseColor.rgb * vec3(0.045, 0.042, 0.11);
-      reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, _tintedShadow, _shadowMask * 0.92);
-    }
-    `;
-}
-
-/**
- * Pixel-art orthographic studio renderer matching game3d/renderer.js
- * (indigo shadows + #272136 outlines + BasicShadowMap + coastal lighting).
- */
+// Studio only: neutral material inspection without changing Three's shared shader chunks.
 export class PixelNpcRenderer {
   constructor(canvas, options = {}) {
-    installIndigoShadowShader();
     this.canvas = canvas;
-    this.pixelScale = options.pixelScale ?? 3;
-    this.outlineStrength = options.outlineStrength ?? 0.78;
+    this.pixelScale = options.pixelScale ?? 2;
+    this.outlineStrength = options.outlineStrength ?? 0.24;
     this.zoom = options.zoom ?? 1.0;
     this.baseFrustumHalfH = options.frustumHalfH ?? 3.6;
 
@@ -131,13 +108,15 @@ export class PixelNpcRenderer {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(options.background ?? "#5da846");
+    this.coastalBackground = this.scene.background.getHex();
+    this.conceptLook = false;
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100);
 
-    this.hemiLight = new THREE.HemisphereLight(0xeef4ff, 0x625a94, 1.05);
+    this.hemiLight = new THREE.HemisphereLight(0xfffaf1, 0xd6cdbd, 1.82);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff1cf, 2.05);
+    this.sunLight = new THREE.DirectionalLight(0xfff2dd, 1.48);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
@@ -164,7 +143,7 @@ export class PixelNpcRenderer {
       uOutlineStrength: { value: this.outlineStrength },
       uDepthThreshold: { value: 0.0022 },
       uNormalThreshold: { value: 0.68 },
-      uOutlineColor: { value: new THREE.Color("#272136") },
+      uOutlineColor: { value: new THREE.Color("#39312d") },
       uTwilight: { value: 0 },
       uNightAmount: { value: 0 },
     };
@@ -245,7 +224,11 @@ export class PixelNpcRenderer {
     this.onInvalidate?.();
   }
 
-  setFocus(targetVec, zoom = 1.0, baseFrustumHalfH = null) {
+  setFocus(targetVec, zoom = 1.0, baseFrustumHalfH = null, orbit = null) {
+    if (orbit) {
+      this.azimuth = orbit.azimuth;
+      this.elevation = orbit.elevation;
+    }
     this.target.copy(targetVec);
     this.zoom = zoom;
     if (baseFrustumHalfH != null) {
@@ -253,6 +236,7 @@ export class PixelNpcRenderer {
     }
     this.sunLight.target.position.copy(this.target);
     this.sunLight.target.updateMatrixWorld();
+    this.setSunAngle(this.sunAngle);
     this._updateCamera();
   }
 
@@ -263,21 +247,39 @@ export class PixelNpcRenderer {
   }
 
   setSunAngle(deg) {
+    this.sunAngle = deg;
     const rad = (deg * Math.PI) / 180;
     this.sunLight.position.set(
       this.target.x + Math.cos(rad) * 16,
-      22,
+      this.conceptLook ? this.target.y + 14 : 22,
       this.target.z + Math.sin(rad) * 16
     );
     this.onInvalidate?.();
   }
 
+  setConceptLook(enabled) {
+    if (this.conceptLook === enabled) return;
+    this.conceptLook = enabled;
+    const s = enabled ? 2.6 : 18;
+    const shadow = this.sunLight.shadow;
+    Object.assign(shadow.camera, { left:-s, right:s, top:s, bottom:-s });
+    shadow.camera.updateProjectionMatrix();
+    shadow.bias = enabled ? -.00013 : -.0005;
+    shadow.normalBias = enabled ? .0035 : .025;
+    this.scene.background.setHex(enabled ? 0xc6c1b5 : this.coastalBackground);
+    this.postUniforms.uDepthThreshold.value = enabled ? .00048 : .0022;
+    this.postUniforms.uNormalThreshold.value = enabled ? .40 : .68;
+    this.setLightingPreset(this.lightingPreset);
+    this.setSunAngle(this.sunAngle);
+  }
+
   setLightingPreset(preset = "noon") {
+    this.lightingPreset = preset;
     if (preset === "sunset") {
       this.sunLight.color.setHex(0xffa96b);
       this.sunLight.intensity = 1.85;
       this.hemiLight.color.setHex(0xffd0b0);
-      this.hemiLight.groundColor.setHex(0x5a447d);
+      this.hemiLight.groundColor.setHex(0x9c8280);
       this.hemiLight.intensity = 0.92;
       this.postUniforms.uTwilight.value = 0.85;
       this.postUniforms.uNightAmount.value = 0.08;
@@ -285,16 +287,24 @@ export class PixelNpcRenderer {
       this.sunLight.color.setHex(0x88a8ff);
       this.sunLight.intensity = 0.95;
       this.hemiLight.color.setHex(0x6c80c4);
-      this.hemiLight.groundColor.setHex(0x282346);
+      this.hemiLight.groundColor.setHex(0x484d5c);
       this.hemiLight.intensity = 0.82;
       this.postUniforms.uTwilight.value = 0.0;
       this.postUniforms.uNightAmount.value = 0.82;
+    } else if (this.conceptLook) {
+      this.sunLight.color.setHex(0xffeee0);
+      this.sunLight.intensity = 1.71;
+      this.hemiLight.color.setHex(0xfffbf4);
+      this.hemiLight.groundColor.setHex(0xb9afa4);
+      this.hemiLight.intensity = 1.69;
+      this.postUniforms.uTwilight.value = 0;
+      this.postUniforms.uNightAmount.value = 0;
     } else {
-      this.sunLight.color.setHex(0xfff1cf);
-      this.sunLight.intensity = 2.05;
-      this.hemiLight.color.setHex(0xeef4ff);
-      this.hemiLight.groundColor.setHex(0x625a94);
-      this.hemiLight.intensity = 1.05;
+      this.sunLight.color.setHex(0xfff2dd);
+      this.sunLight.intensity = 1.48;
+      this.hemiLight.color.setHex(0xfffaf1);
+      this.hemiLight.groundColor.setHex(0xd6cdbd);
+      this.hemiLight.intensity = 1.82;
       this.postUniforms.uTwilight.value = 0.0;
       this.postUniforms.uNightAmount.value = 0.0;
     }

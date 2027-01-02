@@ -110,7 +110,7 @@ export function createFoliageEraseQuery(records,{indexed=true}={}){
   };
 }
 
-export function createFoliageClearance(roads, records, bounds, isFoliage, {indexed=true}={}) {
+export function createFoliageClearance(roads, records, bounds, isFoliage, {indexed=true, groundCover=false}={}) {
   const obstacles = [], trunks = [];
   let obstacleIndex=null,attempts=0;
   const reserve=polygon=>{obstacles.push(polygon);obstacleIndex?.add(polygon);};
@@ -125,14 +125,14 @@ export function createFoliageClearance(roads, records, bounds, isFoliage, {index
     const box = bounds(obj);
     if (box.empty) return;
     if (building) reserve(footprint(obj, box));
-    else if (box.size.y * obj.scale.y >= 2) trunks.push(obj.position);
+    else if (!groundCover && box.size.y * obj.scale.y >= 2) trunks.push(obj.position);
   }
   for (const rec of records) {
     if (rec.deleted) continue;
     if (rec.category === "building") include(rec.obj, true);
-    else if (isFoliage(rec)) include(rec.obj);
+    else if (!groundCover && isFoliage(rec)) include(rec.obj);
   }
-  for (const tree of roads.trees) include(tree);
+  if (!groundCover) for (const tree of roads.trees) include(tree);
 
   return function tryPlace(obj) {
     // Two palms leaning away from each other can clear each other's
@@ -154,7 +154,7 @@ export function createFoliageClearance(roads, records, bounds, isFoliage, {index
       const neighbors=obstacleIndex?.candidates(candidate)??obstacles;
       if (!road && !neighbors.some(p => overlaps(candidate, p))) {
         // Reserve the trunk immediately, including earlier dabs of this stroke.
-        trunks.push(obj.position);
+        if (!groundCover) trunks.push(obj.position);
         return true;
       }
       if (!attempt) {
