@@ -13,11 +13,11 @@ const locals=["Ari","Nel","Dee","Nico","Fran","Sol","Lola","Inez","Rafi","Tess",
 const greeting=n=>LANDMARK_COPY[n][0];
 const work=(name,preset,role,kinds,first)=>({name,preset,role,kinds,lines:[greeting(first),greeting(first+1)]});
 export const LANDMARK_CAST_PLANS=Object.freeze({
-  badInfluence:{count:22,looks:["landmark_neon_dancer","landmark_neon_satin","night_clubber","fishnet_clubber","y2k_party","rave_girl","landmark_club_host","neon_club","retro_rocker","afro_groove"],
+  badInfluence:{count:22,looks:["landmark_neon_dancer","landmark_neon_satin","night_clubber","fishnet_clubber","y2k_party","rave_girl","goth_baddie","neon_club","miami_glam","garota_cidade","diva_noite","modelo_fashion"],
     preferred:["dance","dance","chat","dance","sip","watch","dance","chat","walk","sip"],staff:[
       work("Nova","landmark_dj_night","DJ",["dj"],0),work("Jules","landmark_club_host","Bartender",["pour","serve"],0),
       work("Arielle","landmark_rose_barmaid","Staff",["clean","serve","queue"],0)]},
-  velvetHour:{count:19,looks:["landmark_velvet_guest","landmark_jade_guest","casino_ivory_dinner","casino_black_tie","downtown_exec","landmark_jazz_band","landmark_rose_barmaid"],
+  velvetHour:{count:19,looks:["landmark_velvet_guest","landmark_jade_guest","casino_dress_velvet_emerald","casino_dress_deco_gold","diva_noite","landmark_matinee_guest","miami_glam","modelo_fashion"],
     preferred:["sip","dance","chat","watch","sip","dance","chat","watch","walk"],staff:[
       work("Marlowe","landmark_rose_barmaid","Bartender",["pour","serve"],2),work("Cleo","landmark_jazz_band","Musician",["playMusic"],2),
       work("Ellis","landmark_rose_barmaid","Staff",["serve","queue","clean"],2),work("Bette","landmark_velvet_guest","Musician",["playMusic"],2),work("Ames","casino_ivory_dinner","Musician",["playMusic"],2)]},
@@ -40,7 +40,7 @@ export const LANDMARK_CAST_PLANS=Object.freeze({
       work("Tess","landmark_aquarist","Staff",["serve","queue"],6),
       work("Luca","landmark_marea_barista","Staff",["serve","queue"],6),
       work("Sol","barista_girl","Staff",["serve","queue"],6)]},
-  clubMarea:{count:17,looks:["landmark_marea_regular","landmark_marea_dancer","artist_bob","afro_groove","garota_cidade","postman_al","landmark_retro_bowler","beach_aunt"],
+  clubMarea:{count:17,looks:["landmark_marea_dancer","artist_bob","garota_cidade","landmark_retro_bowler","coral_breeze","sailor_girl","lucia_casual","musa_dia","resort_sunhat","y2k_party"],
     preferred:["domino","sip","dance","domino","chat","sip","watch","walk","domino"],staff:[
       work("Yoli","landmark_marea_barista","Barista",["serve","pour"],8),
       work("Mateo","landmark_jazz_band","Musician",["playMusic"],8),
@@ -161,8 +161,9 @@ export function landmarkGuestCast(type,room,{night=false}={}){
   const prospects=marks.filter(s=>!s.role);
   const amount=Math.min(Math.round(prospects.length*.69),roster.count);
   // Keep each venue character distinctive: use every eligible look before repeating.
-  const party=night?lateVenueLooks[type]:null;
-  const lookPool=[...new Set([...(party??[]),...roster.looks,...actorColors])];
+  const nightlife=lateVenueLooks[type];
+  const party=night?nightlife:null;
+  const lookPool=[...new Set([...(party??[]),...roster.looks,...(nightlife?[]:actorColors)])];
   const guestLooks=new Map();
   for(let i=0;i<amount;i++){
     const wish=roster.preferred[i%roster.preferred.length];
@@ -180,7 +181,7 @@ export function landmarkGuestCast(type,room,{night=false}={}){
       return count*12+nearby*3+(id===preferred?0:roster.looks.includes(id)?0.35:0.7);
     };
     // Two of every three late-night guest positions use evening looks;
-    // retain other patrons, staff, and the venue's own activities.
+    // the remaining guests still come from the venue's curated roster.
     const pool=party&&i%3!==2?party:lookPool;
     const presetId=pool.reduce((best,id)=>cost(id)<cost(best)?id:best,pool[0]);
     guestLooks.set(presetId,(guestLooks.get(presetId)??0)+1);

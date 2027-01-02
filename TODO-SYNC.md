@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Dot curated all seven bar/club interiors and the Nightclub Crowd paint mix to use adult feminine patron looks. Staff, authored anchors and schedules unchanged.
 - [x] Dot tuned Bad Influence only: character key/rims, glossy floor, haze beams, pink stage and amber VIP. Matched before/after and three other Solo views checked; no hardware timing.
 - [x] Dot added loopback Solo scene director and Bad Influence skit. Timeline and real Solo captions, replay and cleanup checked; docs/scene-director.md documents Music ON, actual engine audio and fixed-step export (234 distinct frames on the verified retake).
 - [x] Codex conditional objectives, SMS and reactive dialogue. Dockside surprise verified with two focused tests and Chrome stationary delivery.

@@ -40,16 +40,16 @@ const residents = {
   neonBar: [
     ["Ash","night_clubber","sip",-4.34,-2.07,Math.PI,.89,"Reed knows my order by the sound of my bike.","That jukebox still owes me a quarter."],
     ["Val","diva_noite","sip",3.76,-4.91,0,.78,"I've got next on the pool table.","Bank it off the long rail."],
-    ["Ace","skater_kid","play",5.22,-1.46,2.05,0,"Almost beat my high score. Almost.","The left button sticks. Give it a tap."],
+    ["Ace","musa_dia","play",5.22,-1.46,2.05,0,"Almost beat my high score. Almost.","The left button sticks. Give it a tap."],
   ],
   fishBar: [
     ["Sal","sailor_girl","sip",2.03,-1.21,Math.PI,.89,"That snapper on the wall? My uncle caught it.","Cap tells it bigger every year."],
-    ["Mac","dock_worker","eat",-7,.42,Math.PI/2,.74,"Long morning hauling traps. Pass the lemon?","Best seat in the house when it rains."],
+    ["Mia","coral_breeze","eat",-7,.42,Math.PI/2,.74,"Long morning hauling traps. Pass the lemon?","Best seat in the house when it rains."],
     ["Dee","resort_sunhat","eat",-5.1,.35,-Math.PI/2,.74,"I came for the sunset and stayed for the fish.","The red one in the tank is called Roy."],
-    ["Otis","heavy_tourist","sip",2.69,1.48,-Math.PI/2,.89,"The compass on this floor points to lunch.","I was meant to leave two days ago."],
+    ["Tia","lucia_casual","sip",2.69,1.48,-Math.PI/2,.89,"The compass on this floor points to lunch.","I was meant to leave two days ago."],
   ],
   bar: [
-    ["Pat","trailer_jim","sip",-2.6,SHOP_COUNTER.stoolZ,Math.PI,.89,"You play pool?","Lou keeps the good cues behind the bar."],
+    ["Pat","modelo_fashion","sip",-2.6,SHOP_COUNTER.stoolZ,Math.PI,.89,"You play pool?","Lou keeps the good cues behind the bar."],
     ["Jo","night_clubber","sip",2.6,SHOP_COUNTER.stoolZ,Math.PI,.89,"Same seat every Friday.","Next round's on the winner."],
   ],
   gatorGals: [
@@ -84,16 +84,16 @@ const dancers = {
   ],
   neonBar: [
     ["Jules","neon_club","hands-up",-.35,-.43,-.34,"I spent my last quarter on this song.","Worth it."],
-    ["Dex","retro_rocker","shuffle",1.35,-.95,1.12,"Bet you can't do the heel-toe.","It took me all summer to get it right."],
-    ["Tess","diva_noite","shoulder-roll",2.8,-1.96,-1.12,"Don't tell Val I danced through my turn.","I was going to miss that shot anyway."],
+    ["Lex","modelo_fashion","shuffle",1.35,-.95,1.12,"Bet you can't do the heel-toe.","It took me all summer to get it right."],
+    ["Tess","garota_cidade","shoulder-roll",2.8,-1.96,-1.12,"Don't tell Val I danced through my turn.","I was going to miss that shot anyway."],
   ],
   bar: [
     ["Gia","garota_cidade","shoulder-roll",-3.55,4.65,-1.3,"This one's been on the jukebox forever.","I still know the whole thing."],
-    ["Rico","afro_groove","two-step",-2.55,5.45,-1.9,"Two steps, then start over.","Don't think about it too hard."],
+    ["Roxy","diva_noite","two-step",-2.55,5.45,-1.9,"Two steps, then start over.","Don't think about it too hard."],
   ],
   fishBar: [
-    ["Bree","sailor_girl","two-step",-.52,1.44,.44,"Couldn't sit still for this one.","Cap's got surprisingly good taste."],
-    ["Ollie","jason_coastal","shoulder-roll",.44,.24,-.94,"There's more room to move after dinner.","Just mind the tables."],
+    ["Bree","garota_cidade","two-step",-.52,1.44,.44,"Couldn't sit still for this one.","Cap's got surprisingly good taste."],
+    ["Ollie","musa_dia","shoulder-roll",.44,.24,-.94,"There's more room to move after dinner.","Just mind the tables."],
   ],
 };
 
@@ -134,7 +134,7 @@ const nightBarSeats=Object.freeze({
   bar:[["Mara","fishnet_clubber",-1.3,SHOP_COUNTER.stoolZ],["Nina","miami_glam",1.3,SHOP_COUNTER.stoolZ]],
   tikiBar:[["Vivi","y2k_party",1.32,-.52],["Lia","bikini_coral",-2.65,-1.08]],
   neonBar:[["Mila","goth_baddie",-3.27,-2.07],["Rae","rave_girl",.95,-2.07]],
-  fishBar:[["Ivy","sailor_girl",-3.45,-1.21],["Ana","lucia_casual",.96,-1.21]],
+  fishBar:[["Ivy","landmark_marea_dancer",-3.45,-1.21],["Ana","y2k_party",.96,-1.21]],
 });
 function lateBarGuests(type){
   const rows=nightBarSeats[type]??[];

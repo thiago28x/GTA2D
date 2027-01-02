@@ -14,7 +14,7 @@ export const WILDLIFE = Object.freeze({
 });
 export const POPULATION_MIXES = Object.freeze({
   mix_beach: { name: "Bikini beachgoers", ids: BEACH_WALKERS },
-  mix_club: { name: "Nightclub crowd", ids: ["night_clubber","neon_club","diva_noite","downtown_exec","bouncer_club"] },
+  mix_club: { name: "Nightclub crowd", ids: ["night_clubber","neon_club","diva_noite","fishnet_clubber","y2k_party","rave_girl","miami_glam","goth_baddie"] },
   mix_docks: { name: "Dock workers", ids: ["dock_worker","marina_fisher","mechanic_bob","sailor_girl"] },
   mix_tourists: { name: "Coastal tourists", ids: ["heavy_tourist","resort_sunhat","beach_surfer","tropical_dad","lucia_casual"] },
 });
