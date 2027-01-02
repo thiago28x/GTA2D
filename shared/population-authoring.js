@@ -14,7 +14,7 @@ export const WILDLIFE = Object.freeze({
 });
 export const POPULATION_MIXES = Object.freeze({
   mix_beach: { name: "Bikini beachgoers", ids: BEACH_WALKERS },
-  mix_club: { name: "Nightclub crowd", ids: ["night_clubber","neon_club","diva_noite","fishnet_clubber","y2k_party","rave_girl","miami_glam","goth_baddie"] },
+  mix_club: { name: "Nightclub crowd", ids: ["night_clubber","neon_club","diva_noite","landmark_neon_satin","y2k_party","rave_girl","miami_glam","goth_baddie"] },
   mix_docks: { name: "Dock workers", ids: ["dock_worker","marina_fisher","mechanic_bob","sailor_girl"] },
   mix_tourists: { name: "Coastal tourists", ids: ["heavy_tourist","resort_sunhat","beach_surfer","tropical_dad","lucia_casual"] },
 });
@@ -22,7 +22,7 @@ export const POPULATION_MIXES = Object.freeze({
 // placements only; do not inject them into the ordinary street roster.
 const nightlifeLooks=["fishnet_clubber","goth_baddie","y2k_party","miami_glam","rave_girl",
   "landmark_neon_dancer","landmark_neon_satin","landmark_marea_dancer","landmark_velvet_guest","landmark_jade_guest","landmark_rose_barmaid",
-  "casino_dress_velvet_emerald","casino_dress_velvet_ruby","casino_dress_deco_gold","casino_dress_wrap_amethyst"];
+  "casino_dress_velvet_emerald","casino_dress_velvet_ruby","casino_dress_deco_gold","casino_dress_wrap_amethyst","casino_dress_wrap_gold","casino_emerald_silk"];
 export const POPULATION_PRESETS = [...NPC_PRESETS,...[...nightlifeLooks, ...BEACH_FASHION].map(id=>NPC_PRESETS_BY_ID[id]).filter(Boolean)]
   .filter(p => !p.storyline && !p.id.startsWith("police_") && !p.id.startsWith("hooker_"));
 const humanIds = new Set(POPULATION_PRESETS.map(p=>p.id));

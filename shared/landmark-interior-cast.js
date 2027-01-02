@@ -13,11 +13,11 @@ const locals=["Ari","Nel","Dee","Nico","Fran","Sol","Lola","Inez","Rafi","Tess",
 const greeting=n=>LANDMARK_COPY[n][0];
 const work=(name,preset,role,kinds,first)=>({name,preset,role,kinds,lines:[greeting(first),greeting(first+1)]});
 export const LANDMARK_CAST_PLANS=Object.freeze({
-  badInfluence:{count:22,looks:["landmark_neon_dancer","landmark_neon_satin","night_clubber","fishnet_clubber","y2k_party","rave_girl","goth_baddie","neon_club","miami_glam","casino_sapphire_beads","diva_noite","biker_babe"],
+  badInfluence:{count:22,looks:["landmark_neon_dancer","landmark_neon_satin","night_clubber","modelo_fashion","y2k_party","rave_girl","goth_baddie","neon_club","miami_glam","casino_amethyst_velvet","diva_noite","biker_babe"],
     preferred:["dance","dance","chat","dance","sip","watch","dance","chat","walk","sip"],staff:[
       work("Nova","landmark_dj_night","DJ",["dj"],0),work("Jules","landmark_club_host","Bartender",["pour","serve"],0),
       work("Arielle","landmark_rose_barmaid","Staff",["clean","serve","queue"],0)]},
-  velvetHour:{count:19,looks:["landmark_velvet_guest","landmark_jade_guest","casino_dress_velvet_emerald","casino_dress_deco_gold","diva_noite","landmark_matinee_guest","miami_glam","modelo_fashion"],
+  velvetHour:{count:19,looks:["landmark_velvet_guest","landmark_neon_satin","casino_emerald_silk","casino_dress_wrap_gold","diva_noite","landmark_matinee_guest","miami_glam","modelo_fashion"],
     preferred:["sip","dance","chat","watch","sip","dance","chat","watch","walk"],staff:[
       work("Marlowe","landmark_rose_barmaid","Bartender",["pour","serve"],2),work("Cleo","landmark_jazz_band","Musician",["playMusic"],2),
       work("Ellis","landmark_rose_barmaid","Staff",["serve","queue","clean"],2),work("Bette","landmark_velvet_guest","Musician",["playMusic"],2),work("Ames","casino_ivory_dinner","Musician",["playMusic"],2)]},
@@ -40,7 +40,7 @@ export const LANDMARK_CAST_PLANS=Object.freeze({
       work("Tess","landmark_aquarist","Staff",["serve","queue"],6),
       work("Luca","landmark_marea_barista","Staff",["serve","queue"],6),
       work("Sol","barista_girl","Staff",["serve","queue"],6)]},
-  clubMarea:{count:17,looks:["landmark_marea_dancer","landmark_neon_satin","garota_cidade","orchid_tide","miami_glam","midnight_marina","mango_cabana","neon_club","pool_party_diva","y2k_party"],
+  clubMarea:{count:17,looks:["landmark_marea_dancer","landmark_neon_satin","garota_cidade","coral_breeze","miami_glam","midnight_marina","landmark_matinee_guest","neon_club","lagoon_sprinter","y2k_party"],
     preferred:["domino","sip","dance","domino","chat","sip","watch","walk","domino"],staff:[
       work("Yoli","landmark_marea_barista","Barista",["serve","pour"],8),
       work("Mateo","landmark_jazz_band","Musician",["playMusic"],8),
@@ -139,9 +139,9 @@ function prefIndex(kinds,kind){
 // Nightlife uses a wide variety of the existing adult party/evening
 // presets without changing the normal street roster or the crew.
 const lateVenueLooks=Object.freeze({
-  badInfluence:["landmark_neon_dancer","landmark_neon_satin","fishnet_clubber","goth_baddie","y2k_party","rave_girl","neon_club","night_clubber","miami_glam","diva_noite"],
-  velvetHour:["landmark_velvet_guest","landmark_jade_guest","casino_dress_velvet_emerald","casino_dress_velvet_ruby","casino_dress_deco_gold","casino_dress_wrap_amethyst","modelo_fashion","diva_noite","miami_glam"],
-  clubMarea:["landmark_marea_dancer","landmark_neon_satin","miami_glam","orchid_tide","midnight_marina","y2k_party","neon_club","mango_cabana"],
+  badInfluence:["landmark_neon_dancer","landmark_neon_satin","modelo_fashion","goth_baddie","y2k_party","rave_girl","neon_club","night_clubber","miami_glam","diva_noite"],
+  velvetHour:["landmark_velvet_guest","landmark_neon_satin","casino_emerald_silk","casino_dress_wrap_ruby","casino_dress_wrap_gold","casino_amethyst_velvet","modelo_fashion","diva_noite","miami_glam"],
+  clubMarea:["landmark_marea_dancer","landmark_neon_satin","miami_glam","coral_breeze","midnight_marina","y2k_party","neon_club","lagoon_sprinter"],
 });
 export function landmarkGuestCast(type,room,{night=false}={}){
   const roster=LANDMARK_CAST_PLANS[type];

@@ -108,15 +108,15 @@ function character(presetId) {
 const BAR_GUEST_LOOKS = Object.freeze({
   bar: {Pat:"biker_babe",Jo:"goth_baddie",Gia:"miami_glam",Roxy:"neon_club"},
   tikiBar: {
-    Lola:"orchid_tide",Paz:"midnight_marina",Raya:"mango_cabana",
-    Miko:"lagoon_sprinter",Nina:"pool_party_diva",Coco:"cherry_surf",
+    Lola:"coral_breeze",Paz:"midnight_marina",Raya:"bikini_lilas",
+    Miko:"lagoon_sprinter",Nina:"bikini_turquesa",Coco:"cherry_surf",
   },
   neonBar: {
-    Ash:"fishnet_clubber",Val:"diva_noite",Ace:"y2k_party",
+    Ash:"landmark_neon_dancer",Val:"diva_noite",Ace:"y2k_party",
     Jules:"neon_club",Lex:"biker_babe",Tess:"miami_glam",
   },
   fishBar: {
-    Sal:"midnight_marina",Mia:"orchid_tide",Dee:"mango_cabana",Tia:"pool_party_diva",
+    Sal:"midnight_marina",Mia:"coral_breeze",Dee:"resort_sunhat",Tia:"landmark_matinee_guest",
     Bree:"miami_glam",Ollie:"cherry_surf",
   },
 });
@@ -154,7 +154,7 @@ function collectionCast(type){
 // Late-night guests occupy unused, real bar stools. These are anonymous
 // ambient extras, not additional contacts, vendors, or mission characters.
 const nightBarSeats=Object.freeze({
-  bar:[["Mara","fishnet_clubber",-1.3,SHOP_COUNTER.stoolZ],["Nina","landmark_neon_satin",1.3,SHOP_COUNTER.stoolZ]],
+  bar:[["Mara","landmark_neon_dancer",-1.3,SHOP_COUNTER.stoolZ],["Nina","landmark_neon_satin",1.3,SHOP_COUNTER.stoolZ]],
   tikiBar:[["Vivi","y2k_party",1.32,-.52],["Lia","bikini_coral",-2.65,-1.08]],
   neonBar:[["Mila","goth_baddie",-3.27,-2.07],["Rae","rave_girl",.95,-2.07]],
   fishBar:[["Ivy","landmark_marea_dancer",-3.45,-1.21],["Ana","y2k_party",.96,-1.21]],

@@ -40766,7 +40766,7 @@
         "x": -5.32,
         "z": 60.25,
         "heading": 0,
-        "preset": "fishnet_clubber",
+        "preset": "goth_baddie",
         "schedule": "night",
         "behavior": "chat"
       },
@@ -40802,7 +40802,7 @@
         "x": -75.45,
         "z": -17.69,
         "heading": 0.229,
-        "preset": "sailor_girl",
+        "preset": "lagoon_sprinter",
         "schedule": "always",
         "behavior": "sit"
       },
@@ -40865,7 +40865,7 @@
         "x": 47.79,
         "z": -38.34,
         "heading": -0.273,
-        "preset": "sailor_girl",
+        "preset": "coral_breeze",
         "schedule": "always",
         "behavior": "sit"
       },
@@ -40910,7 +40910,7 @@
         "x": -36.67,
         "z": 72.75,
         "heading": 1.7681853071795868,
-        "preset": "fishnet_clubber",
+        "preset": "goth_baddie",
         "schedule": "always",
         "behavior": "sit"
       },
@@ -41036,7 +41036,7 @@
         "x": 45.62,
         "z": -15.71,
         "heading": 0.5235987755982967,
-        "preset": "sailor_girl",
+        "preset": "midnight_marina",
         "schedule": "night",
         "behavior": "chat"
       },
@@ -41072,7 +41072,7 @@
         "x": 75.36,
         "z": -31.82,
         "heading": 2.4288744562381472,
-        "preset": "fishnet_clubber",
+        "preset": "goth_baddie",
         "schedule": "always",
         "behavior": "chat"
       },
@@ -41180,7 +41180,7 @@
         "x": 121.77,
         "z": -26.98,
         "heading": 2.743483364962606,
-        "preset": "landmark_jade_guest",
+        "preset": "landmark_neon_satin",
         "schedule": "always",
         "behavior": "chat"
       },
@@ -41207,7 +41207,7 @@
         "x": 124.3,
         "z": -29.23,
         "heading": 1.0471975511965925,
-        "preset": "casino_dress_deco_gold",
+        "preset": "casino_dress_wrap_gold",
         "schedule": "night",
         "behavior": "chat"
       },
@@ -41216,7 +41216,7 @@
         "x": 120.78,
         "z": -28.79,
         "heading": -1.0471975511965959,
-        "preset": "casino_dress_velvet_emerald",
+        "preset": "casino_emerald_silk",
         "schedule": "night",
         "behavior": "chat"
       },
