@@ -1,5 +1,9 @@
 # Turbo Vice performance decisions (living log)
 
+## Solo Scene Director, 2027-01-02
+
+The capture runtime and cast rigs load only on the explicit localhost developer Solo page. Normal sessions do one inactive director check at camera update and keep existing render passes, lighting and NPC LOD. Takes reuse articulated NPC meshes, emotes and overhead CSS; staged rigs are disposed after completion or cancellation. No online route, render setting change, or hardware performance claim.
+
 Mission presentation (2027-01-02). Publish Dockside objective changes on chase phase transitions while keeping high-rate poses on the existing owner-only event. The current step carries only authored chatter overrides. The client keeps one pending cue, drops stale dialogue on phase changes and updates the stat text only on changes. Synthetic room transitions and a stationary Chrome delivery checked. No renderer changes or hardware timings.
 
 Mission Studio vehicles (2027-01-02). Send one catalog record per referenced model. Only expanding a vehicle loads the existing on-demand dealer renderer. Closing the card, switching missions or starting play disposes it. Chrome verified no Three.js request before expansion and a single open van or bike preview. No hardware timings measured.

@@ -481,13 +481,16 @@ const dayNight = new DayNightController({
 
 // Build Coastal Island Terrain, Roads, Bridges & Piers for active region
 const urlParams = new URLSearchParams(location.search);
+const inSceneDirector = isLocalhost && gameConfig.devMode === true && gameConfig.localDev === true &&
+  urlParams.get("offline") === "1" && urlParams.get("director") === "1";
+let sceneDirector = null;
 const requestedRegionId = urlParams.get("regionId");
 const inLocalStoryPlaytest = gameConfig.docksidePlaytest === true && urlParams.get("offline") !== "1";
 const activeRegion = getRegion(window.__GAME_ACTIVE_REGION_ID__ ?? (inLocalStoryPlaytest ? DOCKSIDE_REGION : requestedRegionId))
   || getRegion(DEFAULT_REGION_ID);
 const activeRegionId = activeRegion.id;
 const inLiveViceKeyStory = gameConfig.liveViceKeyStory === true && activeRegionId === DOCKSIDE_REGION && urlParams.get("offline") !== "1";
-const inDocksidePlaytest = (inLocalStoryPlaytest || inLiveViceKeyStory || urlParams.get("offline") === "1") && activeRegionId === DOCKSIDE_REGION;
+const inDocksidePlaytest = !inSceneDirector && (inLocalStoryPlaytest || inLiveViceKeyStory || urlParams.get("offline") === "1") && activeRegionId === DOCKSIDE_REGION;
 const inWakeUpBroke = inDocksidePlaytest && (gameConfig.wakeUpBroke === true || inLiveViceKeyStory);
 
 setLoadProgress(38, "Loading ${name}...", { name: activeRegion.name });
@@ -7435,6 +7438,7 @@ function tick(now) {
       interiorFollowDistance:localInteriorFollowDistance(interiorState?.cameraRooms,player),
     });
   applyArcadeCamera();
+  sceneDirector?.update(now);
   // Occlusion uses the camera that will actually render this frame.
   interiorWorld?.tick(dt,player,renderer.azimuth,npcUi.conversation?.card?.id,renderer.camera?.position);
 
@@ -7605,7 +7609,7 @@ function tick(now) {
     }
     const luanaMission = run?.missionId === TRAVIS_CAR_MISSION && run.status === "active" && !interiorState;
     const luanaHandoff = luanaMission && missionState.travisScene?.phase === "travis_enter";
-    const speechEnabled = (!interiorState || Boolean(interiorState.cast)) && !pendingInteriorDoor && !pendingInteriorExit &&
+    const speechEnabled = !sceneDirector?.active && (!interiorState || Boolean(interiorState.cast)) && !pendingInteriorDoor && !pendingInteriorExit &&
         settingsOverlay.hidden && !islandMap.open && renderer.mode!=="overview" && (!cinematic || luanaHandoff) &&
         !paintGarage?.active && !shopMenu.open && !homeMenuOpen() && !standMenu.open && !docksidePhone.isOpen &&
         (!isTouchDevice || (touchOwner !== "overlay" && touchOwner !== "choice" && (touchOwner !== "cinematic" || luanaHandoff)));
@@ -7640,12 +7644,12 @@ setLoadProgress(88, soloLayout ? "Starting solo..." : "Connecting to the server.
 let soloRoom = null;
 if (soloLayout) {
   const { connectSolo } = await import("./solo.js");
-  soloRoom = await connectSolo(net, regionMap, activeRegionId, soloLayout);
+  soloRoom = await connectSolo(net, regionMap, activeRegionId, soloLayout, { ephemeral: inSceneDirector });
   // The building viewer can start an isolated playtest even on a map that
   // lacks this business. Leaving the room returns to the normal solo spawn.
   const preview = urlParams.get("interior");
   const type = preview === "sevenEleven" ? "grocery" : preview;
-  if (Object.hasOwn(INTERIOR_TYPES,type)) {
+  if (!inSceneDirector && Object.hasOwn(INTERIOR_TYPES,type)) {
     const doorId = "playtest:" + preview;
     soloRoom.doorsById.set(doorId,{doorId,type,x:player.x,z:player.z,exitHeading:player.heading});
     net.sendInteriorEnter(doorId);
@@ -7667,6 +7671,70 @@ if (inMissionStudio && window.frameElement?.id === "missionStudioGame") {
 }
 armSpawnWatchdog();
 requestAnimationFrame(tick);
+
+if (inSceneDirector && soloRoom && net.soloRoom === soloRoom) {
+  const [{ createSceneDirector }, { interiorFloorHeight }] = await Promise.all([
+    import("./scene-director.js"), import("../shared/interior-floor-profile.js"),
+  ]);
+  // Direct only the disposable loopback room. Real venue transition/lighting
+  // logic is reused without exposing any new server or online authority.
+  const settled = () => !interiorTransition.pending && !pendingInteriorDoor && !pendingInteriorExit;
+  const venueMatches = venue => settled() && (venue.doorId
+    ? interiorState?.doorId === venue.doorId && Boolean(interiorState.cast)
+    : !interiorState);
+  async function waitForDirector(check, signal, label) {
+    const end = performance.now()+20000;
+    while (!check()) {
+      signal.throwIfAborted();
+      if (performance.now() >= end) throw Error("Director: timed out waiting for " + label);
+      await new Promise(resolve=>setTimeout(resolve,40));
+    }
+    signal.throwIfAborted();
+  }
+  const streetFloor = (x,z) => Math.max(surfaceHeight(x,z,regionMap) ?? 0,padHeight(regionMap,x,z) ?? 0);
+  const place = (actor,x,z,heading=0,y=streetFloor(x,z)) => {
+    player.setPosition(x,z,heading,y);
+    Object.assign(actor,{x,z,heading,elevY:y,vx:0,vz:0,speed:0});
+    soloRoom.grid.upsert(actor.id,x,z);
+  };
+  sceneDirector = createSceneDirector({renderer,player,dayNight,regionId:activeRegionId,
+    ready: signal=>waitForDirector(()=>spawnSettledAt && renderedAfterSpawn,signal,"game load"),
+    venueMatches,
+    async openVenue(venue,signal) {
+      const door=venue.doorId && interiorDoors.find(d=>d.doorId===venue.doorId);
+      if (venue.doorId && !door) throw Error("Director: authored door not found: " + venue.doorId);
+      await waitForDirector(settled,signal,"prior door transition");
+      const actor=soloRoom.players.get(net.playerId);
+      if (!actor || actor.vehicleId!=null || player.isInVehicle)
+        throw Error("Director: start the take on foot");
+      clearGameplayInput();
+      if (venue.doorId && venueMatches(venue)) return;
+      if (actor.interior) {
+        const {exit}=interiorRoom(actor.interior.type);
+        net.flushInteriorInput();
+        Object.assign(actor.interior.position,{x:exit.x,z:exit.z});
+        pendingInteriorExit=true;
+        if (!net.sendInteriorExit()) {
+          pendingInteriorExit=false;
+          throw Error("Director: failed to leave current venue");
+        }
+        await waitForDirector(()=>!interiorState && settled(),signal,"venue exit");
+      }
+      if (door) {
+        place(actor,door.x,door.z,door.heading,door.elevY ?? streetFloor(door.x,door.z));
+        if (!requestInteriorEntry(door)) throw Error("Director: failed to enter " + door.label);
+        await waitForDirector(()=>venueMatches(venue),signal,door.label);
+      } else place(actor,...venue.street);
+    },
+    floorAt:(x,z)=>interiorState ? interiorFloorHeight(interiorState.floorProfile,x,z) : streetFloor(x,z),
+    crowd:()=>interiorState
+      ? (interiorWorld?.people?.actors ?? []).map(entry=>entry.built.group)
+      : [...npcRenderer.entries.values()].map(entry=>entry.built?.group).filter(Boolean),
+    clearInput:clearGameplayInput,
+    clearDialogue:()=>{ npcUi.hideDialogue(); worldSpeech.clear(); },
+  });
+  window.__TV_DIRECTOR__=sceneDirector.api;
+}
 
 // Localhost-only QA hook: lets headless checks teleport/talk/screenshot
 // without synthetic walking. Never exposed on the production host.

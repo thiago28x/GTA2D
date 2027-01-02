@@ -15,31 +15,32 @@ import { NET_STATE } from "./net.js";
 import { DOCKSIDE_REGION } from "../shared/dockside-playtest.js";
 
 // Loop back the same input stream and snapshots without a socket or account.
-export async function connectSolo(net, map, regionId, staticLayout = null) {
+export async function connectSolo(net, map, regionId, staticLayout = null, { ephemeral = false } = {}) {
   const { colliders, buildingAnchors, initialParkedVehicles } = staticLayout || buildIslandStaticLayout({ map });
   const storageKey = "turboVice.soloCompanions.v1";
   // The offline appearance is local to this browser; never modify the account
   // used by the signed-in game. Keep it across solo reloads.
   const lookKey = "turboVice.soloLook.v1";
   let look = WARDROBE_DEFAULT_LOOK;
-  try {look = normalizePlayerMesh(localStorage.getItem(lookKey)) || look;} catch {}
-  const onPlayerMesh = value => {try {localStorage.setItem(lookKey,value);} catch {}};
+  if (!ephemeral) try {look = normalizePlayerMesh(localStorage.getItem(lookKey)) || look;} catch {}
+  const onPlayerMesh = value => {if (ephemeral) return; try {localStorage.setItem(lookKey,value);} catch {}};
 
   let contacts = {};
-  try { contacts = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch {}
+  if (!ephemeral) try { contacts = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch {}
   const companionStore = {
     async getNpcStates() { return Object.values(contacts); },
     async saveNpcState(_id, state) {
       if (!state.npcId?.startsWith("companion:")) return;
       contacts[state.npcId] = state;
-      try { localStorage.setItem(storageKey,JSON.stringify(contacts)); } catch {}
+      if (!ephemeral) try { localStorage.setItem(storageKey,JSON.stringify(contacts)); } catch {}
     },
   };
   const positionKey = "turboVice.soloInterior.v1:" + regionId;
   const economy = soloEconomy(500,{playerMesh:look,onPlayerMesh});
-  const story = regionId === DOCKSIDE_REGION
+  const story = !ephemeral && regionId === DOCKSIDE_REGION
     ? (await import("./solo-dockside.js")).soloDockside(map, colliders, economy) : null;
   const savePosition = (_id, state) => {
+    if (ephemeral) return;
     try {
       if (state.interior) localStorage.setItem(positionKey,JSON.stringify({
         x:state.x,z:state.z,heading:state.heading,interior:state.interior,
@@ -60,7 +61,7 @@ export async function connectSolo(net, map, regionId, staticLayout = null) {
       ...economy,
       async loadOrCreatePlayer(args) {
         const player = await economy.loadOrCreatePlayer(args);
-        try {
+        if (!ephemeral) try {
           const saved = JSON.parse(localStorage.getItem(positionKey) || "null");
           if(saved?.interior && [saved.x,saved.z,saved.heading].every(Number.isFinite)) return {...player,...saved};
         } catch {}
