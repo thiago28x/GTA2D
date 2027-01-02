@@ -216,20 +216,20 @@
       .furniture-mode #furnitureVariant, .furniture-camera button { min-height: 44px; }
       .furniture-mode #buildingMenuSearch, #furnitureVariant { font-size: 16px; }
     }
-    .interior-only p { color: #c8d3e0; font-size: 11px; line-height: 1.6; }
+    .interior-only p, #exteriorFurnitureEditor p { color: #c8d3e0; font-size: 11px; line-height: 1.6; }
     #followPlayer[aria-pressed="true"] { color: #f6c667; border-color: currentColor; }
     .interior-mode .building-only { display: none; }
-    #interiorFurnitureEditor [hidden], #interiorFurnitureEditor[hidden] { display: none; }
-    #interiorFurnitureControls select { width: 100%; }
-    #interiorFurnitureControls { display: grid; gap: 7px; margin-top: 8px; }
-    #interiorFurnitureEditor { order: -1; }
-    #interiorFurnitureEditor button { line-height: 1.3; }
-    #interiorFurnitureStatus:empty { display: none; }
-    #interiorFurnitureStatus { margin-top: 6px; }
-    #interiorFurnitureStatus { min-height: 1.3em; color: #86edb6; }
-    #interiorFurnitureStatus[data-error="true"] { color: #ffaa9b; }
-    #editInteriorFurniture[aria-pressed="true"] { border-color: #86edb6; color: #86edb6; }
-    #viewport.moving-interior-furniture { cursor: move; }
+    #interiorFurnitureEditor [hidden], #interiorFurnitureEditor[hidden],
+    #exteriorFurnitureEditor [hidden], #exteriorFurnitureEditor[hidden] { display: none; }
+    #interiorFurnitureControls select, #exteriorFurnitureControls select { width: 100%; }
+    #interiorFurnitureControls, #exteriorFurnitureControls { display: grid; gap: 7px; margin-top: 8px; }
+    #interiorFurnitureEditor, #exteriorFurnitureEditor { order: -1; }
+    #interiorFurnitureEditor button, #exteriorFurnitureEditor button { line-height: 1.3; }
+    #interiorFurnitureStatus:empty, #exteriorFurnitureStatus:empty { display: none; }
+    #interiorFurnitureStatus, #exteriorFurnitureStatus { margin-top: 6px; min-height: 1.3em; color: #86edb6; }
+    #interiorFurnitureStatus[data-error="true"], #exteriorFurnitureStatus[data-error="true"] { color: #ffaa9b; }
+    #editInteriorFurniture[aria-pressed="true"], #editExteriorFurniture[aria-pressed="true"] { border-color: #86edb6; color: #86edb6; }
+    #viewport.moving-interior-furniture, #viewport.moving-exterior-furniture { cursor: move; }
     .building-menu-header button[aria-pressed="true"] {
       color: #f6c667;
       border-color: rgba(246, 198, 103, 0.45);
@@ -332,6 +332,23 @@
       </div>
       <button id="resetPlayer">Return to Entrance</button>
       <button id="playInterior">Play in Game · Offline</button>
+    </div>
+
+    <div class="section building-only" id="exteriorFurnitureEditor" hidden>
+      <button type="button" id="editExteriorFurniture" aria-pressed="false">Move furniture</button>
+      <div id="exteriorFurnitureControls" hidden>
+        <p id="exteriorFurnitureHint"></p>
+        <select id="exteriorFurnitureSelection"></select>
+        <div class="btn-grid">
+          <button type="button" id="undoExteriorFurniture">Undo</button>
+          <button type="button" id="redoExteriorFurniture">Redo</button>
+          <button type="button" id="topExteriorFurniture">Top view</button>
+          <button type="button" id="resetExteriorFurniture">Reset piece</button>
+        </div>
+      </div>
+      <p id="exteriorFurnitureStatus" role="status" aria-live="polite"></p>
+      <button type="button" id="retryExteriorFurniture" hidden>Retry save</button>
+      <button type="button" id="discardExteriorFurniture" hidden>Use saved position</button>
     </div>
 
     <div class="section interior-only" id="interiorFurnitureEditor" hidden>

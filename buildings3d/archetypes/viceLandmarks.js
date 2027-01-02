@@ -538,26 +538,44 @@ function socialClub(recipe,textures) {
   label("CAFECITO",1.63,.225,-3.40,2.29,f+.17);
   board(recipe.signText,4.61,.74,0,5.24,f+.123,m.jade,"#fff2c6");
   box(4.15,.052,.042,0,4.87,f+.20,m.pink);
+  const propGroup=(id,name,px,pz)=>{
+    const part=new THREE.Group();
+    part.name=name;part.position.set(px,0,pz);part.userData.buildingProp=id;g.add(part);
+    return (...meshes)=>{
+      for(const mesh of meshes){mesh.position.x-=px;mesh.position.z-=pz;part.add(mesh);}
+    };
+  };
   // Outside domino tables only. No enterable rooms or minigame.
-  for(const {w,d,x,z} of recipe.viceLandmark.dominoTables) {
-    box(w,.084,d,x,.77,z,m.jade,"Patio domino table");
+  for(const [tableIndex,{w,d,x,z}] of recipe.viceLandmark.dominoTables.entries()) {
+    const addTable=propGroup(`dominoTable:${tableIndex}`,`Patio domino table ${tableIndex+1}`,x,z);
+    addTable(box(w,.084,d,x,.77,z,m.jade,"Patio domino table"));
     for(const s of [-1,1]) {
-      box(.10,.72,.10,x+s*.37,.384,z+.37,m.iron);
-      box(.10,.72,.10,x+s*.37,.384,z-.37,m.iron);
-      const chairZ=z+s*.74;
-      box(.42,.057,.42,x,.432,chairZ,m.yellowDark);
-      box(.43,.405,.063,x,.637,chairZ+s*.183,m.iron);
+      addTable(
+        box(.10,.72,.10,x+s*.37,.384,z+.37,m.iron),
+        box(.10,.72,.10,x+s*.37,.384,z-.37,m.iron),
+      );
+      const chairZ=z+s*.74,chairSide=s<0?0:1;
+      const addChair=propGroup(`dominoChair:${tableIndex}:${chairSide}`,`Patio chair ${tableIndex+1}-${chairSide+1}`,x,chairZ);
+      addChair(
+        box(.42,.057,.42,x,.432,chairZ,m.yellowDark),
+        box(.43,.405,.063,x,.637,chairZ+s*.183,m.iron),
+      );
+      for(const lx of [-.17,.17])for(const lz of [-.17,.17])
+        addChair(box(.06,.39,.06,x+lx,.219,chairZ+lz,m.iron));
     }
     for(let i=0;i<6;i++) {
       const tile=box(.064,.025,.136,x+(i-2.5)*.106,.823,z+(i%2)*.12,m.cream);
       tile.rotation.y=i%2?-.43:.17;
-      box(.018,.008,.018,x+(i-2.5)*.106,.839,z+(i%2)*.12+.031,m.shade);
+      addTable(tile,box(.018,.008,.018,x+(i-2.5)*.106,.839,z+(i%2)*.12+.031,m.shade));
     }
   }
-  for(const x of [-5.64,5.64]) {
-    taper(.29,.36,.39,x,.052,5.53,m.terra,8);
-    taper(.36,.29,.06,x,.426,5.53,m.soil,8);
-    for(const s of [-1,0,1])beam([x,.51,5.53],[x+s*.27,.99,5.56+s*.15],.14,.15,m.leaf);
+  for(const [planterIndex,x] of [-5.64,5.64].entries()) {
+    const addPlanter=propGroup(`planter:${planterIndex}`,`Patio planter ${planterIndex+1}`,x,5.53);
+    addPlanter(
+      taper(.29,.36,.39,x,.052,5.53,m.terra,8),
+      taper(.36,.29,.06,x,.426,5.53,m.soil,8),
+    );
+    for(const s of [-1,0,1])addPlanter(beam([x,.51,5.53],[x+s*.27,.99,5.56+s*.15],.14,.15,m.leaf));
     vents(h+.15,x*.70,z-1.66,m.brick,m.cream);
   }
   return g;

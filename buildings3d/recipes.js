@@ -2312,6 +2312,9 @@ export function applyGlobalModelScale(key, scale) {
   return true;
 }
 for (const [key, value] of Object.entries(savedModelScales)) applyGlobalModelScale(key, value);
+for (const [key, preset] of Object.entries(PRESETS)) {
+  if (preset && !Object.isFrozen(preset) && !preset.presetKey) preset.presetKey = key;
+}
 
 export function npcPropertyForAssetType(assetType) {
   if (typeof assetType !== "string" || !assetType.startsWith("house:")) return null;

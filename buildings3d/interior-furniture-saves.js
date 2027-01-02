@@ -1,5 +1,5 @@
 import {INTERIOR_FURNITURE_ROUTE, defaultFurnitureLayout, furnitureOffset,
-  sameFurnitureOffset, validFurnitureOffset} from "../shared/interior-furniture-layout.js";
+  sameFurnitureOffset, validFurnitureOffset, findFurnitureSource} from "../shared/interior-furniture-layout.js";
 
 // Bun's local watcher can restart the server between writing the file and
 // acknowledging the PUT. Repeating the exact conditional write is idempotent.
@@ -39,7 +39,7 @@ export function createFurnitureSaves(onChange) {
     // Older tabs stored a single pending move per room.
     for (const move of [drafts[key]].flat()) {
       if (!move || !validFurnitureOffset(move.offset) || !validFurnitureOffset(move.expected)
-        || !move.id || !plan.furnitureSource.some(p => p.editId === move.id)) continue;
+        || !move.id || !findFurnitureSource(plan, move.id)) continue;
       if (sameFurnitureOffset(furnitureOffset(key, move.id, offsets), move.offset)) continue;
       queue.push({id:move.id, offset:move.offset, expected:move.expected});
       offsets[move.id] = move.offset;

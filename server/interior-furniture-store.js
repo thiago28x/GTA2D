@@ -2,7 +2,7 @@ import {closeSync,fsyncSync,ftruncateSync,openSync,readFileSync,writeSync} from 
 import {writeAtomicAuthoringFile} from "./world/map-writer.js";
 import {SERVICE_INTERIORS} from "../shared/service-interiors.js";
 import {INTERIOR_FURNITURE_PREFIX,EMPTY_FURNITURE_OFFSET,sameFurnitureOffset,validFurnitureOffset,
-  canPlaceInteriorFurniture} from "../shared/interior-furniture-layout.js";
+  canPlaceInteriorFurniture,findFurnitureSource,parseFurnitureDupId} from "../shared/interior-furniture-layout.js";
 
 const record=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const planFor=layout=>typeof layout==="string"&&Object.hasOwn(SERVICE_INTERIORS,layout)&&
@@ -13,7 +13,7 @@ function parseAuthoringSource(bytes){
     throw Error("Unrecognized furniture authoring file.");
   const data=JSON.parse(source.slice(INTERIOR_FURNITURE_PREFIX.length,-1));
   if(!record(data)||Object.entries(data).some(([layout,items])=>!planFor(layout)||!record(items)||
-    Object.entries(items).some(([id,offset])=>!planFor(layout).furnitureSource.some(p=>p.editId===id)||!validFurnitureOffset(offset))))
+    Object.entries(items).some(([id,offset])=>!findFurnitureSource(planFor(layout),id)||!validFurnitureOffset(offset))))
     throw Error("Invalid furniture authoring data.");
   return data;
 }
@@ -48,7 +48,7 @@ function writeFurnitureSource(path,encoded,expectedBytes){
 }
 export function saveInteriorFurniture(path,{layout,id,offset,expected}={}){
   const plan=planFor(layout);
-  if(!plan||typeof id!=="string"||!id||!plan.furnitureSource.some(p=>p.editId===id)||
+  if(!plan||typeof id!=="string"||!id||!findFurnitureSource(plan,id)||
     !validFurnitureOffset(offset)||!validFurnitureOffset(expected))
     return {status:400,body:{error:"Choose a recognized furniture piece and a valid position."}};
   const source=readFileSync(path),data=parseAuthoringSource(source),items=data[layout]??{};
@@ -56,7 +56,8 @@ export function saveInteriorFurniture(path,{layout,id,offset,expected}={}){
   if(sameFurnitureOffset(current,offset))return {status:200,body:{ok:true,offset}};
   if(!sameFurnitureOffset(current,expected))
     return {status:409,body:{error:"This furniture was moved in another editor. Reload before editing it."}};
-  if(!canPlaceInteriorFurniture(plan,id,offset,items))
+  const deletingDup=Boolean(parseFurnitureDupId(id))&&sameFurnitureOffset(offset,EMPTY_FURNITURE_OFFSET);
+  if(!deletingDup&&!canPlaceInteriorFurniture(plan,id,offset,items))
     return {status:422,body:{error:"Keep furniture inside the room and out of walls, doors and other fixtures."}};
   const next={...items};
   if(sameFurnitureOffset(offset,EMPTY_FURNITURE_OFFSET))delete next[id];else next[id]=offset;

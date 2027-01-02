@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { capturePrivateBuildingResources } from './geometry.js';
 import { createTVAntenna } from './props.js';
+import { collectExteriorProps, mergeExteriorPropOffsets, parseExteriorDupId } from '../shared/exterior-furniture-layout.js';
 import { buildBungalow } from "./archetypes/bungalow.js";
 import { buildPorchCottage } from "./archetypes/porchCottage.js";
 import { buildStiltHouse } from "./archetypes/stiltHouse.js";
@@ -270,15 +271,40 @@ export function buildProceduralHouse(recipe,{trackEditorResources=false}={}) {
     }
   }
   // Offsets are relative to the original placement in the prop parent's frame.
-  // Apply before scaling or batching, both in the editor and in gameplay.
-  if (recipe.propOffsets) group.traverse(part => {
-    const id = part.userData.buildingProp;
-    const offset = id && recipe.propOffsets[id];
-    if (offset) {
-      part.position.x += offset[0];
-      part.position.z += offset[1];
+  // Shared Model Editor offsets apply beneath per-placement map overrides.
+  const propOffsets = mergeExteriorPropOffsets(recipe.presetKey, recipe.propOffsets);
+  if (propOffsets) {
+    const collected = collectExteriorProps(group);
+    // Instantiate persisted duplicates (`<sourceId>__dupN`) before applying offsets.
+    for (const [id, offset] of Object.entries(propOffsets)) {
+      const dup = parseExteriorDupId(id);
+      if (!dup || collected.has(id)) continue;
+      const sourceParts = collected.get(dup.sourceId);
+      if (!sourceParts) continue;
+      const clones = [];
+      for (const source of sourceParts) {
+        if (!source.parent) continue;
+        const clone = source.clone(true);
+        clone.traverse(node => {
+          if (node !== clone && node.userData?.buildingProp) delete node.userData.buildingProp;
+        });
+        clone.userData.buildingProp = id;
+        clone.name = (source.name || dup.sourceId) + " copy";
+        source.parent.add(clone);
+        clones.push(clone);
+      }
+      if (clones.length) collected.set(id, clones);
     }
-  });
+    for (const [id, parts] of collected) {
+      const offset = propOffsets[id];
+      if (!offset) continue;
+      for (const part of parts) {
+        part.position.x += offset[0];
+        part.position.z += offset[1];
+        if (offset[2]) part.rotation.y += offset[2];
+      }
+    }
+  }
   group.name = recipe.label || "ProceduralBuilding";
   group.scale.setScalar(modelScale);
   group.userData.modelScale = modelScale;

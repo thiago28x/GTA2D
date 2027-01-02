@@ -1,7 +1,7 @@
 // Mission-location architecture only. The shared furniture catalog owns the
 // footprints. Room data can be authored without importing Three.js.
 import {homePropCollisionSpec} from "./home-prop-catalog.js";
-import {defaultFurnitureLayout,furnitureOffset,sameFurnitureOffset,EMPTY_FURNITURE_OFFSET} from "./interior-furniture-layout.js";
+import {defaultFurnitureLayout,furnitureOffset,furnitureRotY,sameFurnitureOffset,EMPTY_FURNITURE_OFFSET,parseFurnitureDupId} from "./interior-furniture-layout.js";
 
 export const serviceProp=(type,x,z,heading=0,extra={})=>({type,x,z,heading,...extra});
 export const segment=(x1,z1,x2,z2,extra={})=>({x1,z1,x2,z2,...extra});
@@ -51,9 +51,18 @@ export function serviceRoom(options){
   const applyFurnitureOffset=p=>{
     if(!p.editId)return p;
     const offset=furnitureOffset(furnitureLayoutId,p.editId,furnitureOverrides);
-    return sameFurnitureOffset(offset,EMPTY_FURNITURE_OFFSET)?p:{...p,x:p.x+offset[0],z:p.z+offset[1]};
+    return sameFurnitureOffset(offset,EMPTY_FURNITURE_OFFSET)?p:{...p,x:p.x+offset[0],z:p.z+offset[1],heading:(p.heading??0)+furnitureRotY(offset)};
   };
   const props=furnitureLayoutId?source.map(applyFurnitureOffset):source;
+  if(furnitureLayoutId&&furnitureOverrides){
+    for(const [id,offset] of Object.entries(furnitureOverrides)){
+      const dup=parseFurnitureDupId(id);
+      if(!dup)continue;
+      const base=source.find(p=>p.editId===dup.sourceId);
+      if(!base)continue;
+      props.push({...base,editId:id,x:base.x+offset[0],z:base.z+offset[1],heading:(base.heading??0)+furnitureRotY(offset)});
+    }
+  }
   const hw=width/2,hd=depth/2, t=.16;
   const outer=perimeter??[
     segment(-hw,-hd,hw,-hd,{side:"rear"}),

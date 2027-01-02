@@ -6,6 +6,7 @@ import { createVisit, interactInside } from "../shared/interior-service.js";
 import { interactionAt, residentColliders } from "../shared/interior-life.js";
 import { buildServiceInterior } from "../game3d/service-interior.js";
 import { createInteriorFurnitureEditor } from "./interior-furniture-editor.js";
+import { createExteriorFurnitureEditor } from "./exterior-furniture-editor.js";
 import { InteriorWorld } from "../game3d/interior-world.js";
 import { UserPlayer } from "../game3d/player.js";
 import { resolveLookConfig } from "../shared/player-look.js";
@@ -465,7 +466,10 @@ function clearProp() {
 
 let currentHarbor = null; // { prefix, id, spec, seed, label, build } spec-built asset
 
+let exteriorEditor = null;
+
 function showHarbor(prefix, id, seed = 1, keepView = false) {
+  exteriorEditor?.configure(null, null);
   const spec = prefix === "mb" ? MANGROVE_ASSETS[id] : HARBOR_ASSETS[id];
   if (!spec) return;
   currentHarbor = {
@@ -608,6 +612,7 @@ function showProp(id) {
 
 els.propSelect.addEventListener("change", () => {
   if (els.propSelect.value) {
+    exteriorEditor?.configure(null, null);
     showProp(els.propSelect.value);
   } else {
     clearProp();
@@ -620,7 +625,10 @@ els.propSelect.addEventListener("change", () => {
       return;
     }
     syncUIFromRecipe(currentRecipe);
-    if (currentBuild) showHouseView();
+    if (currentBuild) {
+      showHouseView();
+      exteriorEditor?.configure(currentBuild.group, selection.recipeKey ?? currentRecipe.presetKey);
+    }
     syncStudioControls();
   }
 });
@@ -635,8 +643,13 @@ function rebuildHouse(keepView = false) {
     renderer.scene.remove(currentBuild.group);
     currentBuild.dispose();
   }
-  currentBuild = buildProceduralHouse({ ...currentRecipe, studioPreview: true });
+  currentBuild = buildProceduralHouse({
+    ...currentRecipe,
+    ...(selection.recipeKey ? { presetKey: selection.recipeKey } : {}),
+    studioPreview: true,
+  });
   showHouseView(keepView);
+  exteriorEditor?.configure(currentBuild.group, selection.kind === "recipe" ? (selection.recipeKey ?? currentRecipe.presetKey) : null);
   syncStudioControls();
 }
 
@@ -1071,6 +1084,18 @@ function installFurniturePreview(plan,editMeshes,visit=preview.interior) {
   for(const entry of room.people.actors)if(entry.actor.furnitureId)
     furnishingActorOrigins.set(entry.actor.furnitureId,{entry,x:entry.actor.x,z:entry.actor.z});
 }
+exteriorEditor = createExteriorFurnitureEditor({
+  canvas, renderer, tr,
+  topView() {
+    if (!currentBuild) return;
+    renderer.azimuth = 0;
+    renderer.elevation = Math.PI / 2 - 0.001;
+    fitViewToBounds(new THREE.Box3().setFromObject(currentBuild.group));
+  },
+});
+if (currentBuild && selection.kind === "recipe" && !currentProp && !currentHarbor) {
+  exteriorEditor.configure(currentBuild.group, selection.recipeKey ?? currentRecipe?.presetKey);
+}
 const layoutEditor=createInteriorFurnitureEditor({canvas,renderer,tr,
   topView(){
     setFollow(false);
@@ -1246,6 +1271,7 @@ function selectCatalog() {
   menu.close();
   visitPrompt.hidden = true;
   layoutEditor.configure(null);
+  exteriorEditor.configure(null, null);
   preview.interior = null;
 
   if (nextMode !== catalogMode) {
