@@ -73,7 +73,7 @@ test("only the live Bad Influence track is tapped; muting and leaving detach it"
   venue.update({player});
   expect(link).toEqual({tap:0,sound:1});
   venue.update({player,interiorType:"badInfluence"});
-  expect(venue.sampleBeat()).toEqual({bass:0,accent:0});
+  expect(venue.sampleBeat()).toEqual({bass:0,accent:0,bands:new Float32Array(8)});
   expect(link).toEqual({tap:1,sound:1});
   audio.muted = true;
   expect(venue.sampleBeat()).toBeNull();

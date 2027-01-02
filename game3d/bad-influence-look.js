@@ -98,42 +98,68 @@ const BEAM_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(tint, .17 * axial * facing * facing);
   }`;
 const STRIP_VERTEX = /* glsl */ `
-  attribute float coolStrip;
+  uniform vec4 eqLow;
+  uniform vec4 eqHigh;
+  attribute float stripBand;
+  attribute float stripSegments;
   varying float vCool;
+  varying float vLevel;
+  varying float vSegments;
   varying vec2 vStripUV;
+  float bandValue(vec4 levels,float i) {
+    if (i<.5) return levels.x;
+    if (i<1.5) return levels.y;
+    if (i<2.5) return levels.z;
+    return levels.w;
+  }
   void main() {
-    vCool = coolStrip;
+    vCool = 1.0 - step(3.5,stripBand);
+    vLevel = vCool>.5 ? bandValue(eqLow,stripBand) : bandValue(eqHigh,stripBand-4.0);
+    vSegments = stripSegments;
     vStripUV = uv;
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
   }`;
 const STRIP_FRAGMENT = /* glsl */ `
-  uniform vec2 musicPulse;
   varying float vCool;
+  varying float vLevel;
+  varying float vSegments;
   varying vec2 vStripUV;
   void main() {
-    float pulse = mix(musicPulse.x, max(musicPulse.x*.48,musicPulse.y),vCool);
-    float x = abs(vStripUV.x - .5);
-    float y = min(vStripUV.y,1.0-vStripUV.y);
-    float core = (1.0-smoothstep(.125,.158,x))*smoothstep(0.0,.016,y);
-    float halo = (1.0-smoothstep(.08,.49,x))*smoothstep(0.0,.045,y);
-    vec3 tint = mix(vec3(1.0,.14,.55),vec3(.13,.70,1.0),vCool);
-    vec3 lamp = mix(tint,vec3(1.0),core*(.17+.30*pulse)) * (.51+.65*pulse);
-    gl_FragColor = vec4(lamp, max(core,halo*(.19+.60*pulse)));
+    float x = abs(vStripUV.x-.5);
+    float slot = min(vStripUV.y * vSegments,vSegments-.001);
+    float segment = floor(slot);
+    float y = fract(slot);
+    float grid = smoothstep(.10,.16,y) * (1.0-smoothstep(.81,.88,y));
+    // Meter height is bottom-up. Fade only the leading cell so fast
+    // transients don't strobe the whole wall or blur the segment breaks.
+    float lit = smoothstep(segment+.12,segment+.52,vLevel*vSegments);
+    float body = (1.0-smoothstep(.185,.23,x))*grid;
+    float halo = (1.0-smoothstep(.12,.49,x))*grid*lit;
+    vec3 tint = mix(vec3(1.0,.125,.52),vec3(.075,.58,1.0),vCool);
+    vec3 lamp = mix(tint,vec3(1.0),lit*.21) * (.073+.93*lit);
+    gl_FragColor = vec4(lamp,max(body,halo*.56));
     #include <colorspace_fragment>
   }`;
 
-function buildReactiveWall(visual, props, keep, musicPulse) {
+function buildReactiveWall(visual, props, keep, eqLow, eqHigh) {
   const strips=[];
   for(const p of props) {
     if(!p.reactiveLedWall) continue;
-    forEachNightLedStrip(p,(i,x,height,step)=>strips.push({p,i,x,height,step}));
+    const n=Math.max(5,Math.round(p.w/.42));
+    // Pair the two frequency banks across the wall, mirrored around the DJ,
+    // so both colors are visible without identical adjacent meter heights.
+    const bandOrder=[0,4,1,5,2,6,3,7];
+    forEachNightLedStrip(p,(i,x,height,step)=>{
+      const band=bandOrder[Math.min(i,n-1-i)%bandOrder.length];
+      strips.push({p,x,height,step,band,segments:Math.max(4,Math.round(height/.175))});
+    });
   }
   if(!strips.length) return null;
   const geometry=keep(new THREE.PlaneGeometry(1,1));
-  geometry.setAttribute("coolStrip",new THREE.InstancedBufferAttribute(
-    Float32Array.from(strips,s=>s.i%4===0?1:0),1));
+  geometry.setAttribute("stripBand",new THREE.InstancedBufferAttribute(Float32Array.from(strips,s=>s.band),1));
+  geometry.setAttribute("stripSegments",new THREE.InstancedBufferAttribute(Float32Array.from(strips,s=>s.segments),1));
   const material=keep(new THREE.ShaderMaterial({
-    uniforms:{musicPulse}, vertexShader:STRIP_VERTEX, fragmentShader:STRIP_FRAGMENT,
+    uniforms:{eqLow,eqHigh}, vertexShader:STRIP_VERTEX, fragmentShader:STRIP_FRAGMENT,
     transparent:true, depthWrite:false,
   }));
   const mesh=new THREE.InstancedMesh(geometry,material,strips.length);
@@ -144,7 +170,7 @@ function buildReactiveWall(visual, props, keep, musicPulse) {
     const heading=p.heading??0, c=Math.cos(heading), s=Math.sin(heading);
     m.position.set(p.x+x*c+.113*s,(p.y??0)+.14+height/2,p.z-x*s+.113*c);
     m.rotation.y=heading;
-    m.scale.set(step*.60,height,1);
+    m.scale.set(step*.72,height,1);
     m.updateMatrix();
     mesh.setMatrixAt(i,m.matrix);
   });
@@ -223,7 +249,8 @@ export function buildBadInfluenceLook(group, props, motion) {
   visual.name = "Bad Influence · dance floor light rig";
   group.add(visual);
   const musicPulse = {value:new THREE.Vector2()};
-  const wall=buildReactiveWall(visual,props,keep,musicPulse);
+  const eqLow = {value:new THREE.Vector4(0,0,0,0)}, eqHigh = {value:new THREE.Vector4(0,0,0,0)};
+  const wall=buildReactiveWall(visual,props,keep,eqLow,eqHigh);
   const dance = props.find(p => p.type === "nightDanceTiles");
   const area = {value:new THREE.Vector4(dance.x,dance.z,dance.w,dance.d)};
   const spots = [{value:new THREE.Vector2(-2,-2)}, {value:new THREE.Vector2(2,-2)}];
@@ -274,6 +301,13 @@ export function buildBadInfluenceLook(group, props, motion) {
   return { update,
     setMusicPulse(pulse) {
       musicPulse.value.set(pulse?.bass??0,pulse?.accent??0);
+      if (pulse?.bands) {
+        eqLow.value.fromArray(pulse.bands);
+        eqHigh.value.fromArray(pulse.bands,4);
+      } else {
+        eqLow.value.set(0,0,0,0);
+        eqHigh.value.set(0,0,0,0);
+      }
     },
     bindActor:actors.bind,
     clearPlayer(){ actors.release(localNpc);localNpc=null; },

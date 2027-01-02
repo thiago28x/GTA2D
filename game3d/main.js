@@ -133,7 +133,7 @@ import {
 import { hasReachedNavigationDestination, isDrivingTravisCar, MissionNav, resolveNavigationObjective } from "./mission-nav.js";
 import { createMinimapHud, isMinimapVisible } from "./minimap-hud.js";
 import { createMusicController, isWaterVehicleAfloat } from "./music-controller.js";
-import { createVenueAudio } from "./venue-audio.js";
+import { createVenueAudio, VENUE_EQ_BAND_COUNT } from "./venue-audio.js";
 import { COMPANION_EVENT, COMPANION_PICKUP, companionCarProblem } from "../shared/companions.js";
 import {COMPANION_LOCATE_EVENT} from "../shared/companion-locator.js";
 import {COMPANION_LOCATE_COPY} from "./npc-ui-copy.js";
@@ -7787,9 +7787,11 @@ if (window.__turboDebug && urlParams.get("debug") === "1") {
       getClubMusicPulse() { return interiorState?.type === "badInfluence" ? liveClubMusicPulse : null; },
       setClubMusicPulseForCapture(pulse) {
         if (pulse == null) { captureClubMusicPulse = null; return; }
-        if (![pulse.bass,pulse.accent].every(v=>Number.isFinite(v)&&v>=0&&v<=1))
+        if (![pulse.bass,pulse.accent].every(v=>Number.isFinite(v)&&v>=0&&v<=1) ||
+            pulse.bands?.length!==VENUE_EQ_BAND_COUNT ||
+            !Array.from(pulse.bands).every(v=>Number.isFinite(v)&&v>=0&&v<=1))
           throw new Error("Invalid club music pulse");
-        captureClubMusicPulse = {bass:pulse.bass,accent:pulse.accent};
+        captureClubMusicPulse = {bass:pulse.bass,accent:pulse.accent,bands:Array.from(pulse.bands)};
       },
     } : {}),
 

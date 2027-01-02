@@ -1,4 +1,6 @@
-import { createVenueBeatDetector } from "./venue-beat.js";
+import { createVenueBeatDetector, VENUE_EQ_BAND_EDGES_HZ, VENUE_EQ_BAND_COUNT } from "./venue-beat.js";
+
+export { VENUE_EQ_BAND_COUNT };
 import { getPlatformConfig, isBundledCapacitorOrigin } from "../shared/platform-runtime.js";
 
 // One song per bar/club (catalog + prompts: assets/music/songs.json).
@@ -62,7 +64,7 @@ export function createVenueAudio({
   let element = null, graph = null, currentType = null, active = false, lastPlayAttempt = 0;
 
   let beatTap = null, beat = null, beatBins = null, beatTime = -Infinity, beatLevels = null;
-  let beatBands = null, beatConnected = false;
+  let beatBands = null, eqBins = null, eqEnergy = null, beatConnected = false;
 
   function clearBeat() {
     if (beatConnected) { graph.gain.disconnect(beatTap); beatConnected = false; }
@@ -85,7 +87,10 @@ export function createVenueAudio({
       beat = createVenueBeatDetector();
       beatBins = new Float32Array(beatTap.frequencyBinCount);
       const binHz = ctx.sampleRate / beatTap.fftSize;
-      beatBands = [40, 165, 850, 3600].map(hz => Math.ceil(hz / binHz));
+      const indexAt = hz => Math.min(beatBins.length, Math.ceil(hz / binHz));
+      beatBands = [40, 165, 850, 3600].map(indexAt);
+      eqBins = VENUE_EQ_BAND_EDGES_HZ.map(indexAt);
+      eqEnergy = new Float32Array(VENUE_EQ_BAND_COUNT);
     }
     if (!beatConnected) {
       graph.gain.connect(beatTap); // read-only branch; never feed back into the mix
@@ -98,10 +103,11 @@ export function createVenueAudio({
       const power = (start,end) => {
         let sum = 0;
         for (let i = start; i < end; i++) sum += 10 ** (beatBins[i] / 10);
-        return Math.sqrt(sum / (end-start));
+        return end > start ? Math.sqrt(sum / (end-start)) : 0;
       };
       const [low,lowEnd,high,highEnd] = beatBands;
-      beatLevels = beat.update(power(low,lowEnd),power(high,highEnd),now);
+      for (let i=0;i<VENUE_EQ_BAND_COUNT;i++) eqEnergy[i] = power(eqBins[i],eqBins[i+1]);
+      beatLevels = beat.update(power(low,lowEnd),power(high,highEnd),now,eqEnergy);
     }
     return beatLevels;
   }
