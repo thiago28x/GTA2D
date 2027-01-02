@@ -24,6 +24,15 @@ function oval(w,d){
 }
 const glassColors=["#557f67","#b78d64","#91545e","#696092","#b8a981","#578e93"];
 
+// Shared by the baked fixture and the live stage-wall strip batch.
+export function forEachNightLedStrip({w,h}, draw) {
+  const n=Math.max(5,Math.round(w/.42)), step=w/n;
+  for(let i=0;i<n;i++){
+    const x=(i+.5-n/2)*step, height=h*.76*(.40+.58*((i*37+23)%11)/10);
+    draw(i,x,height,step);
+  }
+}
+
 export function buildNightlifeFurniture(type,b,p){
   const {w,d,h,palette={}}=p;
   const color=p.color??palette.accent??wine,wood=palette.wood??walnut;
@@ -103,18 +112,18 @@ export function buildNightlifeFurniture(type,b,p){
     case "nightLedWall":{
       B(w,h,.085,0,h/2,0,p.badInfluence?"#38203e":"#49374f");
       B(w+.07,.09,.14,0,.045,.01,black);B(w+.07,.09,.14,0,h-.045,.01,black);
-      const n=Math.max(5,Math.round(w/.42));
-      for(let i=0;i<n;i++){
-        const x=(i+.5-n/2)*w/n, hh=h*.76*(.40+.58*((i*37+23)%11)/10);
-        B(w/n*.76,h*.86,.026,x,h*.47,.057,"#3c3349");
+      forEachNightLedStrip(p,(i,x,hh,step)=>{
+        B(step*.76,h*.86,.026,x,h*.47,.057,"#3c3349");
         if(p.badInfluence){
-          const tint=i%4===0?"#739eab":i%4===1?"#b94a9e":"#b34597";
-          B(w/n*.40,hh+.035,.018,x,.14+hh/2,.078,tint,{glow:.35});
-          led(w/n*.17,hh,.027,x,.14+hh/2,.095,i%4===0?"#abf8ff":"#ff9ed7");
-        }else led(w/n*.21,hh,.027,x,.14+hh/2,.08,i%3===0?"#8ccec9":i%3===1?"#d477ae":"#a990df");
+          if(!p.reactiveLedWall){
+            const tint=i%4===0?"#739eab":i%4===1?"#b94a9e":"#b34597";
+            B(step*.40,hh+.035,.018,x,.14+hh/2,.078,tint,{glow:.35});
+            led(step*.17,hh,.027,x,.14+hh/2,.095,i%4===0?"#abf8ff":"#ff9ed7");
+          }
+        }else led(step*.21,hh,.027,x,.14+hh/2,.08,i%3===0?"#8ccec9":i%3===1?"#d477ae":"#a990df");
         for(let j=0;j<6;j++)
-          led(w/n*.49,.015,.018,x,.21+j*(h-.4)/6,.100,j%2?"#725e9d":"#576d82");
-      }
+          led(step*.49,.015,.018,x,.21+j*(h-.4)/6,.100,j%2?"#725e9d":"#576d82");
+      });
       return true;
     }
     case "nightDanceTiles":{

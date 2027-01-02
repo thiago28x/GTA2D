@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { forEachNightLedStrip } from "./landmark-nightlife-furniture.js";
 
 // Bad Influence's lighting rig is decorative and entirely room-local. No
 // extra light objects, scene renders, reflection buffers, or shadow passes.
@@ -96,6 +97,62 @@ const BEAM_FRAGMENT = /* glsl */ `
     float facing = abs(dot(normalize(vBeamN),normalize(vBeamEye)));
     gl_FragColor = vec4(tint, .17 * axial * facing * facing);
   }`;
+const STRIP_VERTEX = /* glsl */ `
+  attribute float coolStrip;
+  varying float vCool;
+  varying vec2 vStripUV;
+  void main() {
+    vCool = coolStrip;
+    vStripUV = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  }`;
+const STRIP_FRAGMENT = /* glsl */ `
+  uniform vec2 musicPulse;
+  varying float vCool;
+  varying vec2 vStripUV;
+  void main() {
+    float pulse = mix(musicPulse.x, max(musicPulse.x*.48,musicPulse.y),vCool);
+    float x = abs(vStripUV.x - .5);
+    float y = min(vStripUV.y,1.0-vStripUV.y);
+    float core = (1.0-smoothstep(.125,.158,x))*smoothstep(0.0,.016,y);
+    float halo = (1.0-smoothstep(.08,.49,x))*smoothstep(0.0,.045,y);
+    vec3 tint = mix(vec3(1.0,.14,.55),vec3(.13,.70,1.0),vCool);
+    vec3 lamp = mix(tint,vec3(1.0),core*(.17+.30*pulse)) * (.51+.65*pulse);
+    gl_FragColor = vec4(lamp, max(core,halo*(.19+.60*pulse)));
+    #include <colorspace_fragment>
+  }`;
+
+function buildReactiveWall(visual, props, keep, musicPulse) {
+  const strips=[];
+  for(const p of props) {
+    if(!p.reactiveLedWall) continue;
+    forEachNightLedStrip(p,(i,x,height,step)=>strips.push({p,i,x,height,step}));
+  }
+  if(!strips.length) return null;
+  const geometry=keep(new THREE.PlaneGeometry(1,1));
+  geometry.setAttribute("coolStrip",new THREE.InstancedBufferAttribute(
+    Float32Array.from(strips,s=>s.i%4===0?1:0),1));
+  const material=keep(new THREE.ShaderMaterial({
+    uniforms:{musicPulse}, vertexShader:STRIP_VERTEX, fragmentShader:STRIP_FRAGMENT,
+    transparent:true, depthWrite:false,
+  }));
+  const mesh=new THREE.InstancedMesh(geometry,material,strips.length);
+  mesh.name="Bad Influence · music-reactive wall strips";
+  mesh.layers.set(1);
+  const m=new THREE.Object3D();
+  strips.forEach(({p,x,height,step},i)=>{
+    const heading=p.heading??0, c=Math.cos(heading), s=Math.sin(heading);
+    m.position.set(p.x+x*c+.113*s,(p.y??0)+.14+height/2,p.z-x*s+.113*c);
+    m.rotation.y=heading;
+    m.scale.set(step*.60,height,1);
+    m.updateMatrix();
+    mesh.setMatrixAt(i,m.matrix);
+  });
+  mesh.computeBoundingSphere();
+  visual.add(mesh);
+  return mesh;
+}
+
 const FLOOR_VERTEX = /* glsl */ `
   varying vec2 vClubFloor;
   void main() {
@@ -107,6 +164,7 @@ const FLOOR_FRAGMENT = /* glsl */ `
   uniform vec2 spotA;
   uniform vec2 spotB;
   uniform vec2 tileCount;
+  uniform vec2 musicPulse;
   varying vec2 vClubFloor;
   float pool(vec2 delta) {
     float d = max(0.0, 1.0 - dot(delta, delta));
@@ -125,7 +183,7 @@ const FLOOR_FRAGMENT = /* glsl */ `
     float column = uv.x * 24.0 + uv.y * (uv.x - .5) * 2.4;
     float strip = (1.0-smoothstep(.025,.29,abs(fract(column)-.5))) * depth * fresnel;
     vec3 neon = mix(vec3(1.0,.17,.62),vec3(.12,.77,1.0),step(.5,fract(floor(column)*.37)));
-    vec3 reflected = neon * strip * .27;
+    vec3 reflected = neon * strip * (.20 + .23 * max(musicPulse.x,musicPulse.y));
     reflected += vec3(1.0,.23,.67) * pool((p-spotA)/vec2(1.22,1.66)) * .24;
     reflected += vec3(.12,.82,1.0) * pool((p-spotB)/vec2(1.22,1.66)) * .27;
     gl_FragColor = vec4(reflected,fade*grout);
@@ -164,12 +222,14 @@ export function buildBadInfluenceLook(group, props, motion) {
   const visual = new THREE.Group();
   visual.name = "Bad Influence · dance floor light rig";
   group.add(visual);
+  const musicPulse = {value:new THREE.Vector2()};
+  const wall=buildReactiveWall(visual,props,keep,musicPulse);
   const dance = props.find(p => p.type === "nightDanceTiles");
   const area = {value:new THREE.Vector4(dance.x,dance.z,dance.w,dance.d)};
   const spots = [{value:new THREE.Vector2(-2,-2)}, {value:new THREE.Vector2(2,-2)}];
   const plane = keep(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2));
   const floor = new THREE.Mesh(plane,keep(new THREE.ShaderMaterial({
-    uniforms:{area,spotA:spots[0],spotB:spots[1],
+    uniforms:{area,musicPulse,spotA:spots[0],spotB:spots[1],
       tileCount:{value:new THREE.Vector2(Math.max(4,Math.round(dance.w/.68)),Math.max(4,Math.round(dance.d/.68)))}},
     vertexShader:FLOOR_VERTEX,
     fragmentShader:FLOOR_FRAGMENT,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,
@@ -212,6 +272,9 @@ export function buildBadInfluenceLook(group, props, motion) {
   }
   update(0);
   return { update,
+    setMusicPulse(pulse) {
+      musicPulse.value.set(pulse?.bass??0,pulse?.accent??0);
+    },
     bindActor:actors.bind,
     clearPlayer(){ actors.release(localNpc);localNpc=null; },
     updateActors(entries,player,camera) {
@@ -238,7 +301,7 @@ export function buildBadInfluenceLook(group, props, motion) {
     dispose() {
       actors.dispose();
       visual.removeFromParent();
-      ghost?.dispose();
+      ghost?.dispose();wall?.dispose();
       for (const resource of resources) resource.dispose();
     },
   };

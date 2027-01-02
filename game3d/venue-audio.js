@@ -1,3 +1,4 @@
+import { createVenueBeatDetector } from "./venue-beat.js";
 import { getPlatformConfig, isBundledCapacitorOrigin } from "../shared/platform-runtime.js";
 
 // One song per bar/club (catalog + prompts: assets/music/songs.json).
@@ -60,6 +61,51 @@ export function createVenueAudio({
   const venueDoors = doors.filter(door => VENUE_TRACKS[door.type]);
   let element = null, graph = null, currentType = null, active = false, lastPlayAttempt = 0;
 
+  let beatTap = null, beat = null, beatBins = null, beatTime = -Infinity, beatLevels = null;
+  let beatBands = null, beatConnected = false;
+
+  function clearBeat() {
+    if (beatConnected) { graph.gain.disconnect(beatTap); beatConnected = false; }
+    if (beatTime === -Infinity) return;
+    beat.reset();
+    beatTime = -Infinity;
+    beatLevels = null;
+  }
+
+  function sampleBeat() {
+    const ctx = graph?.ctx;
+    if (currentType !== "badInfluence" || !active || !isEnabled() ||
+        ctx?.state !== "running" || element.paused || element.seeking ||
+        element.readyState < 2 || element.muted || element.volume <= 0 ||
+        !ctx.createAnalyser) { clearBeat(); return null; }
+    if (!beatTap) {
+      beatTap = ctx.createAnalyser();
+      beatTap.fftSize = 2048;
+      beatTap.smoothingTimeConstant = .18;
+      beat = createVenueBeatDetector();
+      beatBins = new Float32Array(beatTap.frequencyBinCount);
+      const binHz = ctx.sampleRate / beatTap.fftSize;
+      beatBands = [40, 165, 850, 3600].map(hz => Math.ceil(hz / binHz));
+    }
+    if (!beatConnected) {
+      graph.gain.connect(beatTap); // read-only branch; never feed back into the mix
+      beatConnected = true;
+    }
+    const now = ctx.currentTime;
+    if (now - beatTime >= .023) {
+      beatTime = now;
+      beatTap.getFloatFrequencyData(beatBins);
+      const power = (start,end) => {
+        let sum = 0;
+        for (let i = start; i < end; i++) sum += 10 ** (beatBins[i] / 10);
+        return Math.sqrt(sum / (end-start));
+      };
+      const [low,lowEnd,high,highEnd] = beatBands;
+      beatLevels = beat.update(power(low,lowEnd),power(high,highEnd),now);
+    }
+    return beatLevels;
+  }
+
   function ensureElement() {
     if (!element) {
       element = createAudio();
@@ -83,13 +129,14 @@ export function createVenueAudio({
       if (panner) { filter.connect(panner); panner.connect(gain); }
       else filter.connect(gain);
       gain.connect(ctx.destination);
-      graph = { filter, panner, gain };
+      graph = { ctx, filter, panner, gain };
     } catch { graph = null; }
     return graph;
   }
 
   function stop(release) {
     active = false;
+    clearBeat();
     if (!element) return;
     element.pause();
     if (release && currentType) {
@@ -102,9 +149,11 @@ export function createVenueAudio({
   return {
     get active() { return active; },
     get currentType() { return currentType; },
+    sampleBeat,
     /** Returns true while venue music is audible (caller ducks/pauses outdoor music). */
     update({ player, interiorType = null, inactive = false } = {}) {
       if (inactive || !isEnabled() || !player) { stop(false); return false; }
+      if (interiorType !== "badInfluence") clearBeat();
       let type = null, distance = 0, angleDiff = 0;
       const inside = Boolean(interiorType && VENUE_TRACKS[interiorType]);
       if (inside) {
@@ -129,6 +178,7 @@ export function createVenueAudio({
 
       const audio = ensureElement();
       if (currentType !== type) {
+        clearBeat();
         currentType = type;
         audio.src = resolveSrc(VENUE_TRACKS[type].src);
       }

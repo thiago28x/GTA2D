@@ -309,8 +309,10 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
   const group=new THREE.Group();group.name=plan.label+" · service interior";parent.add(group);
   const p=serviceFurniturePalette(plan.palette);
   const badInfluence=plan.exterior?.presetKey==="badInfluence";
+  const hasClubRig=badInfluence&&plan.props.some(o=>o.type==="nightDanceTiles");
   const props=plan.props.map(o=>{
     const spec={...homePropSpec(o),palette:p,...(badInfluence?{badInfluence:true}:{})};
+    if(hasClubRig&&motion&&spec.type==="nightLedWall")spec.reactiveLedWall=true;
     if(plan.floorProfile)spec.y=(spec.y??0)+interiorFloorHeight(plan.floorProfile,spec.x,spec.z);
     return spec;
   });
@@ -440,7 +442,7 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
     upperPieces.push(texturedFloor(w-.08,d-.08,x,y+.0035,z,tex));
   }
   const localLights=usePools?casinoLighting(group,lights,groundWalls,upperWalls):null;
-  const clubLook=badInfluence&&props.some(p=>p.type==="nightDanceTiles")?buildBadInfluenceLook(group,props,motion):null;
+  const clubLook=hasClubRig?buildBadInfluenceLook(group,props,motion):null;
   const casinoVisuals=casino&&motion?casinoFixtureVisuals(group,props,focus?.layer):null;
   const venueMotion=landmark&&motion?[buildNightlifeMotion(group,plan,props),
     buildEntertainmentMotion(cinema?.house??group,plan,props,wing?group:null),buildAquariumChapelMotion(group,plan,props),
@@ -575,6 +577,7 @@ export function buildServiceInterior(plan,parent,{motion=true,propMesh=buildServ
   return {group,updateCutaway,updateSwingDoors,casinoVisuals,landmarkVisuals,
     updateActorLighting:clubLook?.updateActors??localLights?.updateActors,
     bindActorLighting:clubLook?.bindActor,clearPlayerLighting:clubLook?.clearPlayer,
+    setClubMusicPulse:clubLook?.setMusicPulse,
     updateActorVisibility:focus?.actorVisibility??cinema?.actorVisibility,dispose(){
     casinoVisuals?.dispose();landmarkVisuals?.dispose();if(!motion)clubLook?.dispose();localLights?.dispose();textures.forEach(tex=>tex.dispose());
     group.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});group.removeFromParent();

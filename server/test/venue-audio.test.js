@@ -52,3 +52,34 @@ test("venue audio lazy-loads near a door, plays inside, releases after leaving",
   expect(made[0].src).toBe("");
   expect(venue.currentType).toBeNull();
 });
+
+test("only the live Bad Influence track is tapped; muting and leaving detach it", () => {
+  const link = { tap:0, sound:0 };
+  const audio = Object.assign(new AudioFixture(), { readyState:4, muted:false, seeking:false });
+  const tap = { frequencyBinCount:1024, getFloatFrequencyData: bins => bins.fill(-65) };
+  const ctx = {
+    sampleRate:48000, currentTime:0, state:"running", destination:{},
+    createMediaElementSource: () => ({ connect(){} }),
+    createBiquadFilter: () => ({ connect(){}, frequency:{} }),
+    createGain: () => ({ gain:{}, connect(to){ if(to===tap) link.tap++; else link.sound++; },
+      disconnect(to){ expect(to).toBe(tap); link.tap--; } }),
+    createAnalyser: () => tap,
+  };
+  const venue = createVenueAudio({
+    getContext: () => ctx, createAudio: () => audio,
+    doors: [{ type:"badInfluence", x:0, z:0 }],
+  });
+  const player = {x:0,z:0};
+  venue.update({player});
+  expect(link).toEqual({tap:0,sound:1});
+  venue.update({player,interiorType:"badInfluence"});
+  expect(venue.sampleBeat()).toEqual({bass:0,accent:0});
+  expect(link).toEqual({tap:1,sound:1});
+  audio.muted = true;
+  expect(venue.sampleBeat()).toBeNull();
+  expect(link.tap).toBe(0);
+  audio.muted = false;
+  expect(venue.sampleBeat()).not.toBeNull();
+  venue.update({player});
+  expect(link).toEqual({tap:0,sound:1});
+});

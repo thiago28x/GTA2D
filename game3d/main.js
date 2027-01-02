@@ -484,6 +484,9 @@ const urlParams = new URLSearchParams(location.search);
 const inSceneDirector = isLocalhost && gameConfig.devMode === true && gameConfig.localDev === true &&
   urlParams.get("offline") === "1" && urlParams.get("director") === "1";
 let sceneDirector = null;
+// Only set through the opted-in localhost Director/debug API. Ordinary play
+// samples the audible venue track, not the capture timeline.
+let liveClubMusicPulse = null, captureClubMusicPulse = null;
 const requestedRegionId = urlParams.get("regionId");
 const inLocalStoryPlaytest = gameConfig.docksidePlaytest === true && urlParams.get("offline") !== "1";
 const activeRegion = getRegion(window.__GAME_ACTIVE_REGION_ID__ ?? (inLocalStoryPlaytest ? DOCKSIDE_REGION : requestedRegionId))
@@ -7373,6 +7376,11 @@ function tick(now) {
   const venueAudible = venueAudio.update({
     player, interiorType: interiorState?.type, inactive: isTabInactive(),
   });
+  const setClubMusicPulse = interiorWorld?.homeRoom?.setClubMusicPulse;
+  if (setClubMusicPulse) {
+    liveClubMusicPulse = interiorState?.type === "badInfluence" ? venueAudio.sampleBeat() : null;
+    setClubMusicPulse(captureClubMusicPulse ?? liveClubMusicPulse);
+  }
   if (venueAudible !== music.ducked) {
     music.setDucked(venueAudible);
     if (!venueAudible) music.resume(timeState.worldTime, interiorState?.type, isNavigatingWater());
@@ -7775,6 +7783,15 @@ if (window.__turboDebug && urlParams.get("debug") === "1") {
     },
     doors: interiorDoors,
     pickups: worldPickups,
+    ...(inSceneDirector ? {
+      getClubMusicPulse() { return interiorState?.type === "badInfluence" ? liveClubMusicPulse : null; },
+      setClubMusicPulseForCapture(pulse) {
+        if (pulse == null) { captureClubMusicPulse = null; return; }
+        if (![pulse.bass,pulse.accent].every(v=>Number.isFinite(v)&&v>=0&&v<=1))
+          throw new Error("Invalid club music pulse");
+        captureClubMusicPulse = {bass:pulse.bass,accent:pulse.accent};
+      },
+    } : {}),
 
     get interiorState() { return interiorState; },
     teleport(x, z, heading = 0) {
