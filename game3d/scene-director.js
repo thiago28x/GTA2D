@@ -128,8 +128,8 @@ export function createSceneDirector({renderer,player,dayNight,regionId,ready,ope
       if(pose.emote) applyNpcEmote(a.npc,pose.emote,pose.emoteTime);
       else a.npc.setPose(pose.walking?"walk":"idle",job.time*(pose.walking?9:2)+i);
       if(pose.text!==a.text) a.el.textContent=a.text=pose.text;
-      projection.copy(group.position);
-      projection.y+=1.66;
+      a.npc.parts.headPivot.getWorldPosition(projection);
+      projection.y+=.38;
       const visible=!!pose.text && projectOverlayPoint(projection,camera) &&
         Math.abs(projection.x)<1 && Math.abs(projection.y)<1;
       a.el.hidden=!visible;

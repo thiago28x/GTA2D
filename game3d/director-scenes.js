@@ -5,8 +5,8 @@ export const DIRECTOR_SCENES=Object.freeze({
     venue:{doorId:"door:added-2-house-badInfluence"},
     camera:{eye:[.05,2.68,5.8],target:[.05,1.12,.6],fov:45},
     actors:[
-      {id:"driver",preset:"jason_coastal",x:-.84,z:.85,heading:1.45},
-      {id:"guest",preset:"night_clubber",x:.8,z:.72,heading:-1.49},
+      {id:"driver",preset:"jason_coastal",x:-.65,z:.73,heading:1.02},
+      {id:"guest",preset:"landmark_neon_satin",x:.65,z:.62,heading:-.95},
     ],
     cues:[
       {type:"say",at:.28,actor:"guest",seconds:2.02,text:"You always park that badly?"},
