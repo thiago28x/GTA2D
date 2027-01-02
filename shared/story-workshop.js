@@ -1,3 +1,5 @@
+import { validatePresentation, formatPresentation } from "./mission-presentation.js";
+import { chatterGroups } from "./mission-chatter.js";
 import { getNpc, namedNpcs, resolveMissionNpc } from "./npc-registry.js";
 import { MISSIONS, isRoadMissionCar, validateMissionSteps } from "./missions.js";
 import { DOCKSIDE_CAR_NAME, DOCKSIDE_MISSION, DOCKSIDE_OFFER } from "./dockside-playtest.js";
@@ -87,7 +89,7 @@ export function validateWorkshop(input) {
     validateMissionSteps(mission);
     let passenger = null;
     for (const [index, step] of mission.steps.entries()) {
-      if (!shape(step, ["id", "type", "anchor", "mode", "vehicleModel", "vehiclePaint", "vehicleKind", "role", "passenger", "label", "modifiers", "options", "interaction"])
+      if (!shape(step, ["id", "type", "anchor", "mode", "vehicleModel", "vehiclePaint", "vehicleKind", "role", "passenger", "label", "modifiers", "options", "interaction", "presentation"])
           || typeof step.id !== "string" || !ID.test(step.id) || !text(step.label, 240)
           || !Object.hasOwn(WORKSHOP_ANCHORS, step.anchor)
           || (step.vehicleModel !== undefined && (!VEHICLE_IDS.includes(step.vehicleModel) || !isRoadMissionCar(step.vehicleModel)))
@@ -96,6 +98,7 @@ export function validateWorkshop(input) {
           || [step.label, step.interaction?.line ?? ""].some(line => placeholders(line).split(",").some((token) => token && !legalTokens.includes(token)))) {
         fail(mission.id + ": invalid step " + (index + 1) + ".");
       }
+      validatePresentation(step, chatterGroups(step), legalTokens);
       if (step.type === "choice") {
         if(step.options.some(({route})=>route?.anchor&&!Object.hasOwn(WORKSHOP_ANCHORS,route.anchor)))fail(mission.id+": one of the choices refers to an unknown route location.");
         if(step.options.some(({label})=>placeholders(label).split(",").some(token=>token&&!legalTokens.includes(token))))fail(mission.id+": unknown choice label placeholder.");
@@ -149,6 +152,7 @@ export function materializeWorkshop(snapshot) {
         Object.entries(mission.docksideDialogue).map(([key, line]) => [key, format(line)])) } : {}),
       steps: mission.steps.map(step=>({
         ...step,label:format(step.label),
+        ...(step.presentation ? { presentation: formatPresentation(step.presentation, format) } : {}),
         ...(step.interaction?.line ? {interaction:{...step.interaction,line:format(step.interaction.line)}} : {}),
         ...(step.options?{options:step.options.map(option=>({...option,label:format(option.label)}))}:{}),
       })),

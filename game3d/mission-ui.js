@@ -186,7 +186,7 @@ const NEXT_MISSION_OFFER_DELAY_MS = 20000;
 // A different step can legitimately keep the same display label.
 export function missionNoticeKey(run, missionId, objectiveText) {
   return run && missionId ? JSON.stringify([
-    missionId, run.status, run.stepIndex, run.objective?.kind, run.objective?.stepId, objectiveText,
+    missionId, run.status, run.stepIndex, run.objective?.kind, run.objective?.stepId, run.objective?.presentationEvent, objectiveText,
   ]) : null;
 }
 
@@ -467,7 +467,7 @@ export class MissionHUD {
           text: localizedLine,
           requirement: this.lastRequirement || "",
           key: noticeKey,
-          silent: false,
+          silent: run.objective?.quietTip === true,
         };
         this.lastObjective = noticePayload;
       } else {

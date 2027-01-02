@@ -197,7 +197,7 @@ const EN = {
   "dockside.meet": "Talk to Redban at the marina.",
   "dockside.van": "Get into Redban's van outside the marina.",
   "dockside.load": "Park at Citrus Fish Packing. Wait for Travis to load up and get in.",
-  "dockside.delivery": "Protect the crate. Lose the bikers, then park at Sundial Bait & Ice.",
+  "dockside.delivery": "Deliver the shipment to Sundial Bait & Ice before the ice melts.",
   "dockside.timeout": "The ice melted. Retry from Missions.",
   "dockside.retry": "Retry job",
   "dockside.pending": "Delivery confirmed. Waiting for payment…",

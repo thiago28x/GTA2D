@@ -1,4 +1,5 @@
 import anchorsByRegion from "../data/mission-anchors.json" with { type: "json" };
+import { presentObjective } from "./mission-presentation.js";
 import contracts from "../data/missions/contracts.json" with { type: "json" };
 import { PLAYER_MODE } from "./protocol.js";
 import { resolveMissionNpc } from "./npc-registry.js";
@@ -254,7 +255,7 @@ export function getMissionState(runner) {
     objective: step ? {
       ...((step.modifiers?.docksideStage==="van" || run.recoverVan)&&run.docksideVanObjective ? run.docksideVanObjective
         : run.depotCabObjective && step.modifiers?.depotCab ? run.depotCabObjective : runner.anchors[step.anchor]),
-      label: step.label,
+      ...presentObjective(step, run),
       ...(step.mode ? { mode: step.mode } : {}),
       ...(step.type === "interaction" ? {kind:"interaction", stepId:step.id} : {}),
       ...(step.modifiers?.curbsideHandoff ? {curbside: run.curbside?.stepIndex === stepIndex

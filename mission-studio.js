@@ -1,3 +1,5 @@
+import { appendPresentation } from "./game3d/mission-presentation-editor.js";
+import { presentObjective } from "./shared/mission-presentation.js";
 import { currentLanguage, makeUiTranslator, translateStaticUi } from "./shared/ui-locale.js";
 import { viceKeyText } from "./game3d/vice-key-mission-i18n.js";
 import { STUDIO_COPY } from "./mission-studio-copy.js";
@@ -239,6 +241,11 @@ function resolved(text) {
   return text?.replaceAll("${cash}", "$" + mission.reward?.cash.toLocaleString("en-US"))
     .replaceAll("${car}", currentVehicles()?.car ?? "${car}");
 }
+function copyChanged() {
+  feedback(dirty() ? "Unsaved changes · Save before playtesting." : "");
+  overview();
+  editorControls();
+}
 function overview() {
   const { meta } = source, script = meta.script;
   if (mission.id === meta.wake.id) {
@@ -269,7 +276,7 @@ function overview() {
     const tags = [step.mode === "foot" ? "On foot" : null, step.role, npc(step.passenger?.npcId),
       npc(step.interaction?.npcId), step.interaction?.action, mods.timeLimitSec && mods.timeLimitSec + " s",
       mods.requireWantedClear && "Lose wanted level", mods.failIfWanted && "Stay clean", mods.escort && "Escort"];
-    row.append(head, element("p", resolved(step.label)));
+    row.append(head, element("p", resolved(presentObjective(step, { elapsed: 0 }).label)));
     const vehicles = currentVehicles()?.steps[step.id] ?? [];
     const names = vehicles.map(v => [v.role, source.meta.vehicles.models[v.id]?.name].filter(Boolean).join(" · "));
     row.append(element("small", [...names, ...tags].filter(Boolean).join(" · ")));
@@ -424,9 +431,7 @@ function transcript() {
         field.oninput = () => {
           write(field.value);
           copy.textContent = resolved(field.value);
-          feedback(dirty() ? "Unsaved changes · Save before playtesting." : "");
-          overview();
-          editorControls();
+          copyChanged();
         };
         edit.textContent = "Done";
         row.insertBefore(field, copy);
@@ -461,8 +466,16 @@ function transcript() {
     mission.steps.forEach((s, i) => {
       const stage = s.modifiers?.docksideStage;
       if (s.modifiers?.travisStage === "take") line("objective", "luana-caminos", "Approach · On foot", script.approach);
+      const opening = presentObjective(s, { elapsed: 0 });
       line("objective", phone ? giver : null, "Step " + (i + 1) + (phone ? " · Phone" : ""),
-        s.label, v => s.label = v, { phone, step: s, related: s.passenger?.npcId || s.interaction?.npcId });
+        opening.label, v => {
+          if (opening.presentationEvent) (s.presentation.objectives ??= {})[opening.presentationEvent] = v;
+          else s.label = v;
+        }, { phone, step: s, related: s.passenger?.npcId || s.interaction?.npcId });
+      if (editable) appendPresentation(list, s, {
+        index: i, filter, element, avatar, action, changed: copyChanged,
+        refresh() { copyChanged(); transcript(); },
+      });
       if (stage === "meet") script.intro.forEach(({ line: text, durationMs }, j) =>
         line("dialogue", "redban", durationMs / 1000 + " s", j ? text : mission.docksideDialogue?.intro ?? text,
           j ? null : v => (mission.docksideDialogue ??= {}).intro = v));

@@ -1,5 +1,7 @@
 # Turbo Vice performance decisions (living log)
 
+Mission presentation (2027-01-02). Publish Dockside objective changes on chase phase transitions while keeping high-rate poses on the existing owner-only event. The current step carries only authored chatter overrides. The client keeps one pending cue, drops stale dialogue on phase changes and updates the stat text only on changes. Synthetic room transitions and a stationary Chrome delivery checked. No renderer changes or hardware timings.
+
 Mission Studio vehicles (2027-01-02). Send one catalog record per referenced model. Only expanding a vehicle loads the existing on-demand dealer renderer. Closing the card, switching missions or starting play disposes it. Chrome verified no Three.js request before expansion and a single open van or bike preview. No hardware timings measured.
 
 Mission Studio (2027-01-02). Reading and editing story copy starts no sandbox runtime, renderer or state polling. Playtest refreshes the map snapshot on catalog request. Returning to the editor unloads the frame and stops polling. Verified lazy runtime creation and a Chrome Dockside delivery jump. No gameplay rendering changes or hardware timings.

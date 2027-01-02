@@ -11,6 +11,16 @@ With the regular dev server running, open [http://localhost:5173/missions.html](
 - **Edge cases** can wreck the current mission vehicle, remove a tracked ride/escort by wrecking its vehicle, expire a timed beat (real late-pay/timeout rules), or abandon the run. Some objectives deliberately recover a lost vehicle or let you continue; the real mission shows that outcome.
 - The **Live inspector** shows the runner's current objective, trigger/anchor, phase, timer, NPC/speaker and vehicle. The yellow underline marks the active beat; the teal outline marks the selected retry point.
 
+## Conditional updates and dialogue
+
+In **Messages & dialogue**, expand **Conditional updates** under a supported step. The ordinary label remains the default objective. Timed steps can add a final 12-second reminder and late fares can have a separate late objective. **+ SMS** adds a message from the giver, deduplicated per mission, step and trigger in the phone inbox. Reset removes an override. Save before testing.
+
+For Dockside delivery, **Surprise** uses the ordinary delivery label. **Anticipated** hints at trouble and **Explicit** names the threat up front. Editing the opening line changes the selected disclosure only. The attack starts on a successful spawn. During combat, between waves, on exit from the van and after escape or clearance the same step updates the existing phone objective. The driving shortcut and passenger handle alerts while the route stays active.
+
+**Reactive dialogue** groups optional subtitles by trigger. Edit the speaker and line together, add up to six variations, remove all to mute, or restore the shared defaults. Changed English lines need corresponding translation entries for localized copy. Recorded voices are unaffected.
+
+For new missions, reuse the step’s optional `presentation` fields (`disclosure`, `objectives`, `sms`, `chatter`). Keep event eligibility and state projection in `shared/mission-presentation.js`. Derive conditions from the authoritative run and publish when the condition changes. Add dialogue groups in `shared/mission-chatter.js` and feed their keys from the scene adapter. The queue handles priority, expiration and repetition independently of rewards, saves or step advancement. The editor lists supported triggers automatically. New gameplay triggers need an adapter.
+
 ## Shared runtime and isolation
 
 `missions.html` embeds the regular `game.html` with the actual map, mission service, authored objectives, NPCs, road physics, interiors and game assets. Its slider selects discrete steps rather than scrubbing the entire simulation. The catalog comes from the installed mission runner, not a second list. The Studio reads and immediately closes the authored Vice Key JSON. It keeps a read-only copy for both the simulation and renderer, so the Windows editor remains free to atomically save the original file. Return to the editor and launch another playtest to pick up a newly saved map; the snapshot and test account reset when the map bytes have changed.

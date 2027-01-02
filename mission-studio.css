@@ -152,3 +152,17 @@ a { color:var(--mint); }
 @media(max-width:480px) {
   #transcript .vehicle-card, #transcript article > button { grid-column:1; }
 }
+
+.presentation { margin:0 0 8px 18px; padding:4px 12px; border-left:2px solid var(--line); --accent:var(--pink); }
+.presentation label.pickrow { flex-direction:row; align-items:center; }
+.presentation > details { border-top:1px solid var(--line); margin-top:6px; }
+.presentation summary { padding:8px 0; cursor:pointer; font-weight:650; }
+.presentation > details:first-of-type > summary { color:var(--yellow); }
+.presentation > details:last-of-type:not(:first-of-type) > summary { color:var(--pink); }
+.presentation .response { padding:5px 10px; margin-bottom:5px; background:#121118; border-radius:5px; }
+.presentation .response summary { font-size:.9rem; padding:4px; }
+.presentation .response button { font-size:.81rem; min-height:25px; padding:3px 8px; margin-right:4px; }
+.presentation .variation { display:grid; align-items:center; grid-template-columns:34px 1fr auto; gap:8px; }
+.presentation .variation .cast-face { height:34px; font-size:.72rem; }
+.presentation .response p { font-size:.92rem; }
+#transcript .presentation strong { color:var(--yellow); }

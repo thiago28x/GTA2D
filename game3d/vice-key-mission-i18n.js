@@ -107,7 +107,7 @@ export function localizeViceKeyMissionState(state, locale = language) {
     ...(Array.isArray(state.catalog) ? { catalog: state.catalog.map(m => translateFields(m, ["title", "briefing", "preview"])) } : {}),
     ...(objective ? {
       run: { ...run, objective: {
-        ...translateFields(objective, ["label"]),
+        ...translateFields(objective, ["label", "eventSms"]),
         ...(objective.options ? { options: objective.options.map(o => translateFields(o, ["label"])) } : {}),
         ...(objective.interaction ? { interaction: translateFields(objective.interaction, ["line"]) } : {}),
       } },

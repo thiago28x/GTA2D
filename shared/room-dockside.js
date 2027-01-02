@@ -68,6 +68,7 @@ export function createRoomDockside(room) {
         pose.x = van.x; pose.z = van.z; pose.heading = van.heading;
       }
       let chaseResolved = true;
+      const previousPhase = run.chaseView?.phase;
       if (delivery) {
         run.vanDamage = van.damage;
         const chase = run.docksideChase ??= createDocksideChase();
@@ -107,7 +108,9 @@ export function createRoomDockside(room) {
         run.chaseView = docksideChaseView(run.docksideChase);
         run.vanDamage = van.damage;
       }
-      return redirected || rebind || (changed && (stage==="van" || recover)) ? {...result,changed:true} : result;
+      const phaseChanged = delivery && previousPhase !== run.chaseView?.phase;
+      return phaseChanged || redirected || rebind || (changed && (stage === "van" || recover))
+        ? { ...result, changed: true } : result;
     },
     cleanup(player, run) {
       if (run?.dockside) run.dockside.caption = null;

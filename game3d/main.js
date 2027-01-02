@@ -2755,6 +2755,7 @@ storyCrossing?.addEventListener("click", () => {
 function applyMissionState(state, notify = false) {
   state = localizeViceKeyMissionState(state);
   if (state?.playtestJump && state.playtestJump !== missionState?.playtestJump) {
+    missionHud.noticeKey = null;
     if (inMissionStudio && state.run?.missionId === WAKE_UP_BROKE) {
       wakeIntro?.reset();
       lastIntroAck = -Infinity;
@@ -2772,6 +2773,8 @@ function applyMissionState(state, notify = false) {
     docksideBikers?.clear();
     previousChase = null;
   }
+  if (state?.playtestJump !== missionState?.playtestJump || state?.run?.status !== "active" ||
+      state.run.objective?.dockside?.stage !== "delivery") docksideChatter?.reset();
   const currentId = state?.run?.missionId;
   if (currentId !== TRAVIS_CAR_MISSION || state.run.status !== "active" || state.playtestJump !== missionState?.playtestJump)
     luanaCarBanter.reset();
@@ -2812,6 +2815,14 @@ function applyMissionState(state, notify = false) {
     !state?.catalog?.some((mission) => mission.id === "leave_vice_key" && mission.completed === true);
   missionHud.update(state, { paid, notify });
   syncDocksidePhone(state);
+  const objective = state?.run?.objective;
+  if (objective?.eventSms && docksidePhone) {
+    const giver = state.catalog.find(m => m.id === currentId)?.giver;
+    docksidePhone.receiveText({
+      id: ["step", currentId, state.run.stepIndex, objective.presentationEvent].join(":"),
+      sender: giver?.name || "Vice Mobile", portrait: giver?.portrait, text: objective.eventSms,
+    }, { silent: !notify });
+  }
   if (state?.respraySms) docksidePhone?.receiveText(state.respraySms, { silent: !notify && Boolean(state.respraySms.historical) });
   if (state?.taxiSms) docksidePhone?.receiveText(state.taxiSms, { silent: !notify && Boolean(state.taxiSms.historical) });
   if (inWakeUpBroke) setWakeContacts(wakeContacts);

@@ -52,7 +52,7 @@
         "anchor": "BAIT_SHOP",
         "mode": "vehicle",
         "vehicleModel": "cargoVan",
-        "label": "Protect the crate. Lose the bikers, then park at Sundial Bait & Ice.",
+        "label": "Deliver the shipment to Sundial Bait & Ice before the ice melts.",
         "modifiers": {
           "docksideStage": "delivery",
           "timeLimitSec": 85

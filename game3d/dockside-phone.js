@@ -757,6 +757,7 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
     });
     // Keep the inbox clean: mission tips update in place without faking unread spam.
     seen.add(msgId);
+    if (silent) hudDirector?.dismissToast(msgId);
     if (!silent) {
       showReceipt(from, fullText, {
         avatar: avatar || null,
@@ -910,6 +911,7 @@ export function createDocksidePhone({ action, missionAction, missionResetLabel, 
     resetPlaytest() {
       close();
       messages.clear();
+      lastMissionTipKey = "";
       submitting = null;phonePending=null;clearTimeout(phoneTimer);
       clearTimeout(receiptTimer);
       receipt.hidden = true;
