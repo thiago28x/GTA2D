@@ -427,6 +427,8 @@ function rebuildSceneNpcs(refocus = false) {
     }
   }
 
+  els.hudSub.textContent += " • MMB: Pan";
+
   // els.jsonOutput.textContent = serializeNpcOneLine(currentConfig);
   updateMeshStats();
   updatePoseAll(simTime);
@@ -777,6 +779,15 @@ document.querySelectorAll("[data-light]").forEach((btn) => {
       b.classList.toggle("active", b === btn);
     });
     renderer.setLightingPreset(btn.dataset.light);
+  });
+});
+
+document.querySelectorAll("[data-view]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-view]").forEach((b) => {
+      b.classList.toggle("active", b === btn);
+    });
+    renderer.setViewMode(btn.dataset.view);
   });
 });
 

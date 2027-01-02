@@ -132,6 +132,11 @@ export class PixelNpcRenderer {
     this.scene.add(this.sunLight.target);
 
     this.normalMaterial = new THREE.MeshNormalMaterial();
+    this.viewMode = options.viewMode ?? "solid";
+    this._viewOverlays = [];
+    this._flatNormalMaterial = new THREE.MeshNormalMaterial({ flatShading: true });
+    this._edgeMaterial = new THREE.LineBasicMaterial({ color: 0xffd23f });
+    this._vertexMaterial = new THREE.PointsMaterial({ color: 0xff3860, size: 3, sizeAttenuation: false });
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -169,15 +174,20 @@ export class PixelNpcRenderer {
 
   _setupPointerControls() {
     let owner = null;
+    let panning = false;
     let lastX = 0;
     let lastY = 0;
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      if (owner !== null || e.button !== 0) return;
+      if (owner !== null) return;
+      if (e.button === 1) panning = true;
+      else if (e.button === 0) panning = false;
+      else return;
       owner = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
       this.canvas.setPointerCapture(e.pointerId);
+      if (panning) e.preventDefault();
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
@@ -187,9 +197,18 @@ export class PixelNpcRenderer {
       lastX = e.clientX;
       lastY = e.clientY;
 
-      this.azimuth -= dx * 0.008;
-      this.elevation = Math.max(0.16, Math.min(1.28, this.elevation + dy * 0.006));
-      this._updateCamera();
+      if (panning) {
+        this._panBy(dx, dy);
+      } else {
+        this.azimuth -= dx * 0.008;
+        this.elevation = Math.max(0.16, Math.min(1.28, this.elevation + dy * 0.006));
+        this._updateCamera();
+      }
+    });
+
+    // Middle-button press also starts browser autoscroll on mousedown; suppress it.
+    this.canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 1) e.preventDefault();
     });
 
     const endDrag = (e) => {
@@ -209,6 +228,23 @@ export class PixelNpcRenderer {
       },
       { passive: false }
     );
+  }
+
+  // Grab-pan along the camera's screen plane: content follows the cursor.
+  // World-per-pixel comes from the orthographic frustum, so pan speed tracks zoom.
+  _panBy(dx, dy) {
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const worldPerPixel = (2 * (this.baseFrustumHalfH / this.zoom)) / Math.max(1, h);
+    this.camera.updateMatrixWorld();
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    this.target
+      .addScaledVector(right, -dx * worldPerPixel)
+      .addScaledVector(up, dy * worldPerPixel);
+    this.sunLight.target.position.copy(this.target);
+    this.sunLight.target.updateMatrixWorld();
+    this.setSunAngle(this.sunAngle);
+    this._updateCamera();
   }
 
   setPixelScale(scale) {
@@ -378,17 +414,65 @@ export class PixelNpcRenderer {
     this._updateCamera();
   }
 
+  setViewMode(mode) {
+    if (!["solid", "faces", "edges", "vertices"].includes(mode) || mode === this.viewMode) return;
+    this._clearViewOverlays();
+    this.viewMode = mode;
+    this._syncViewOverlays();
+    this.onInvalidate?.();
+  }
+
+  _clearViewOverlays() {
+    for (const overlay of this._viewOverlays) {
+      overlay.parent?.remove(overlay);
+      // Points share the mesh geometry; only edge geometry is owned here.
+      if (overlay.isLineSegments) overlay.geometry.dispose();
+    }
+    this._viewOverlays = [];
+  }
+
+  // Edges/vertices are child overlays inheriting each mesh's transform.
+  // Re-synced every frame so meshes rebuilt while a mode is active pick it up.
+  _syncViewOverlays() {
+    if (this.viewMode !== "edges" && this.viewMode !== "vertices") return;
+    const meshes = [];
+    this.scene.traverse((obj) => {
+      if (obj.isMesh && obj.geometry?.attributes?.position) meshes.push(obj);
+    });
+    const found = [];
+    for (const mesh of meshes) {
+      const existing = mesh.children.find((c) => c.userData.isViewOverlay);
+      if (existing) {
+        found.push(existing);
+        continue;
+      }
+      const overlay = this.viewMode === "edges"
+        ? new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 30), this._edgeMaterial)
+        : new THREE.Points(mesh.geometry, this._vertexMaterial);
+      overlay.userData.isViewOverlay = true;
+      overlay.frustumCulled = false;
+      mesh.add(overlay);
+      found.push(overlay);
+    }
+    // Rebuilt meshes drop their old overlays with them; keep only live ones.
+    this._viewOverlays = found;
+  }
+
   render() {
-    this.scene.overrideMaterial = null;
+    this._syncViewOverlays();
+    this.scene.overrideMaterial = this.viewMode === "faces" ? this._flatNormalMaterial : null;
     this.renderer.setRenderTarget(this.colorTarget);
     this.renderer.render(this.scene, this.camera);
 
     // The zero-outline shader returns before any normal/depth edge sample.
     if (this.outlineStrength > .001) {
+      // Overlays must not leak into the normal pass as fake surface edges.
+      for (const overlay of this._viewOverlays) overlay.visible = false;
       this.scene.overrideMaterial = this.normalMaterial;
       this.renderer.setRenderTarget(this.normalTarget);
       this.renderer.render(this.scene, this.camera);
       this.scene.overrideMaterial = null;
+      for (const overlay of this._viewOverlays) overlay.visible = true;
     }
 
     this.renderer.setRenderTarget(null);
