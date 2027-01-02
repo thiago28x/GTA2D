@@ -18,9 +18,6 @@ const POST_FRAG = /* glsl */ `
   uniform float uOutlineStrength;
   uniform float uDepthThreshold;
   uniform float uNormalThreshold;
-  uniform vec3 uOutlineColor;
-  uniform float uTwilight;
-  uniform float uNightAmount;
 
   varying vec2 vUv;
 
@@ -43,15 +40,6 @@ const POST_FRAG = /* glsl */ `
   void main() {
     vec3 base = linearToSRGB(texture2D(tColor, vUv).rgb);
 
-    float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-    base = mix(vec3(luminance), base, 1.0 + uTwilight * 0.15);
-    base = (base - 0.5) * (1.0 + uTwilight * 0.04) + 0.5;
-
-    vec3 nightGrade = base * vec3(0.66, 0.72, 0.86);
-    base = mix(base, nightGrade, uNightAmount * 0.55);
-    vec3 sunsetGrade = base * vec3(1.12, 0.84, 0.72) + vec3(0.03, 0.005, 0.0);
-    base = mix(base, sunsetGrade, uTwilight * 0.30);
-
     if (uOutlineStrength <= 0.001) {
       gl_FragColor = vec4(base, 1.0);
       return;
@@ -63,36 +51,81 @@ const POST_FRAG = /* glsl */ `
     float dU = readDepth(vUv + vec2(0.0,  uTexelSize.y));
     float dD = readDepth(vUv + vec2(0.0, -uTexelSize.y));
 
-    float depthDiff = 0.0;
-    depthDiff = max(depthDiff, max(0.0, dL - dC));
-    depthDiff = max(depthDiff, max(0.0, dR - dC));
-    depthDiff = max(depthDiff, max(0.0, dU - dC));
-    depthDiff = max(depthDiff, max(0.0, dD - dC));
-    float depthEdge = step(uDepthThreshold, depthDiff);
-
+    // Use curvature as well as signed depth: a sloped surface or grid line
+    // isn't a silhouette. Keep the stroke on the nearer side of the edge.
+    float farDelta = max(max(dL,dR),max(dU,dD)) - dC;
+    float bend = max(dL + dR, dU + dD) - 2.0 * dC;
+    float depthEdge = smoothstep(uDepthThreshold, uDepthThreshold * 3.2,
+      min(farDelta, bend));
     vec3 nC = readNormal(vUv);
-    vec3 nR = readNormal(vUv + vec2( uTexelSize.x, 0.0));
-    vec3 nU = readNormal(vUv + vec2(0.0,  uTexelSize.y));
-    float nDiff = max(length(nC - nR), length(nC - nU));
-    float normalEdge = step(uNormalThreshold, nDiff);
-
-    float edge = clamp(max(depthEdge, normalEdge * 0.30), 0.0, 1.0) * uOutlineStrength;
-    vec3 inkColor = mix(uOutlineColor, base * 0.38, 0.22);
-    gl_FragColor = vec4(mix(base, inkColor, edge), 1.0);
+    vec3 nR = readNormal(vUv + vec2(uTexelSize.x, 0.0));
+    vec3 nU = readNormal(vUv + vec2(0.0, uTexelSize.y));
+    float crease = smoothstep(uNormalThreshold, 1.0, max(length(nC - nR), length(nC - nU)));
+    float edge = max(depthEdge, crease * 0.24) * uOutlineStrength;
+    vec3 ink = base * vec3(0.44, 0.40, 0.43) + vec3(0.050, 0.040, 0.045);
+    gl_FragColor = vec4(mix(base, ink, edge), 1.0);
   }
 `;
+
+// One render profile for every preview. Lighting buttons change only the
+// palette of this rig, not the stage, pixel scale, outline or render path.
+export const NPC_STUDIO_LOOK = Object.freeze({
+  pixelScale: 1, outlineStrength: .38, sunAngle: 105,
+  azimuth: -.55, elevation: .23,
+});
+
+const STUDIO_LIGHTS = {
+  noon: { key: 0xffeee2, keyPower: 1.46, sky: 0xfff9f2, bounce: 0xc9bcb2, fill: 0xe2e6f4, fillPower: .31, ambient: 1.48 },
+  sunset: { key: 0xffb482, keyPower: 1.61, sky: 0xffd6bd, bounce: 0xa58a83, fill: 0xb9bdd7, fillPower: .24, ambient: 1.26 },
+  night: { key: 0xa6bdf4, keyPower: .95, sky: 0xaab4d8, bounce: 0x757188, fill: 0xdfb9d2, fillPower: .23, ambient: .99 },
+};
+
+function makeStudioFloor(backdrop) {
+  const groundFocus = { value: new THREE.Vector2() };
+  const visibleSpan = { value: 1 };
+  const fadeColor = { value: backdrop };
+  const mat = new THREE.MeshLambertMaterial({ color: "#dbd5c9" });
+  mat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { groundFocus, visibleSpan, fadeColor });
+    shader.vertexShader = "varying vec2 vCeramic;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvCeramic = (modelMatrix * vec4(position, 1.0)).xz;",
+    );
+    shader.fragmentShader = "varying vec2 vCeramic;\nuniform vec2 groundFocus;\nuniform float visibleSpan;\nuniform vec3 fadeColor;\n" + shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+      vec2 cell = (vCeramic + vec2(.08, .04)) / .32;
+      vec2 seam = min(fract(cell), 1.0 - fract(cell));
+      vec2 aa = max(fwidth(cell), vec2(.002));
+      vec2 tile = smoothstep(vec2(.004), vec2(.004) + aa, seam);
+      float d = length(vCeramic - groundFocus);
+      float grid = (1.0 - min(tile.x, tile.y)) * .13;
+      float fade = smoothstep(visibleSpan * .75, visibleSpan * 3.5, d);
+      outgoingLight = mix(outgoingLight * (1.0 - grid), fadeColor, fade);
+      #include <opaque_fragment>
+      `,
+    );
+  };
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120,120), mat);
+  floor.name = "NPC Studio Ceramic Floor";
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -.006;
+  floor.receiveShadow = true;
+  floor.userData.studioScenery = true;
+  return { floor, groundFocus, visibleSpan };
+}
 
 // Studio only: neutral material inspection without changing Three's shared shader chunks.
 export class PixelNpcRenderer {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
-    this.pixelScale = options.pixelScale ?? 2;
-    this.outlineStrength = options.outlineStrength ?? 0.24;
+    this.pixelScale = options.pixelScale ?? NPC_STUDIO_LOOK.pixelScale;
+    this.outlineStrength = options.outlineStrength ?? NPC_STUDIO_LOOK.outlineStrength;
     this.zoom = options.zoom ?? 1.0;
     this.baseFrustumHalfH = options.frustumHalfH ?? 3.6;
 
-    this.azimuth = options.azimuth ?? Math.PI * 0.22;
-    this.elevation = options.elevation ?? Math.atan(Math.sin(Math.PI / 4));
+    this.azimuth = options.azimuth ?? NPC_STUDIO_LOOK.azimuth;
+    this.elevation = options.elevation ?? NPC_STUDIO_LOOK.elevation;
     this.target = options.target ? options.target.clone() : new THREE.Vector3(0, 0.85, 0);
     this.distance = options.distance ?? 26;
 
@@ -103,33 +136,30 @@ export class PixelNpcRenderer {
     });
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(options.background ?? "#5da846");
-    this.coastalBackground = this.scene.background.getHex();
-    this.conceptLook = false;
+    this.scene.background = new THREE.Color(options.background ?? "#c7c1b8");
+    this.studio = makeStudioFloor(this.scene.background);
+    this.scene.add(this.studio.floor);
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100);
 
-    this.hemiLight = new THREE.HemisphereLight(0xfffaf1, 0xd6cdbd, 1.82);
-    this.scene.add(this.hemiLight);
-
-    this.sunLight = new THREE.DirectionalLight(0xfff2dd, 1.48);
+    this.hemiLight = new THREE.HemisphereLight();
+    this.fillLight = new THREE.DirectionalLight();
+    this.fillLight.position.set(-7,5,-6);
+    this.sunLight = new THREE.DirectionalLight();
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 65;
-    const s = 18;
-    this.sunLight.shadow.camera.left = -s;
-    this.sunLight.shadow.camera.right = s;
-    this.sunLight.shadow.camera.top = s;
-    this.sunLight.shadow.camera.bottom = -s;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.025;
-    this.scene.add(this.sunLight);
-    this.scene.add(this.sunLight.target);
+    const shadow = this.sunLight.shadow;
+    shadow.mapSize.set(1024,1024);
+    shadow.camera.near = 2;
+    shadow.camera.far = 42;
+    shadow.bias = -.00018;
+    shadow.normalBias = .004;
+    shadow.radius = 2.25;
+    shadow.intensity = .81;
+    this.scene.add(this.hemiLight, this.fillLight, this.sunLight, this.sunLight.target);
 
     this.normalMaterial = new THREE.MeshNormalMaterial();
     this.viewMode = options.viewMode ?? "solid";
@@ -146,11 +176,8 @@ export class PixelNpcRenderer {
       tNormal: { value: null },
       uTexelSize: { value: new THREE.Vector2(1 / 320, 1 / 180) },
       uOutlineStrength: { value: this.outlineStrength },
-      uDepthThreshold: { value: 0.0022 },
-      uNormalThreshold: { value: 0.68 },
-      uOutlineColor: { value: new THREE.Color("#39312d") },
-      uTwilight: { value: 0 },
-      uNightAmount: { value: 0 },
+      uDepthThreshold: { value: .00034 },
+      uNormalThreshold: { value: .52 },
     };
 
     const postMat = new THREE.ShaderMaterial({
@@ -165,8 +192,8 @@ export class PixelNpcRenderer {
     this.colorTarget = null;
     this.normalTarget = null;
 
-    this.setSunAngle(options.sunAngle ?? 130, false);
-    this.setLightingPreset("noon", false);
+    this.setSunAngle(options.sunAngle ?? NPC_STUDIO_LOOK.sunAngle);
+    this.setLightingPreset("noon");
     this._setupPointerControls();
     this.resize();
     this._updateCamera();
@@ -287,63 +314,21 @@ export class PixelNpcRenderer {
     const rad = (deg * Math.PI) / 180;
     this.sunLight.position.set(
       this.target.x + Math.cos(rad) * 16,
-      this.conceptLook ? this.target.y + 14 : 22,
+      this.target.y + 12,
       this.target.z + Math.sin(rad) * 16
     );
     this.onInvalidate?.();
   }
 
-  setConceptLook(enabled) {
-    if (this.conceptLook === enabled) return;
-    this.conceptLook = enabled;
-    const s = enabled ? 2.6 : 18;
-    const shadow = this.sunLight.shadow;
-    Object.assign(shadow.camera, { left:-s, right:s, top:s, bottom:-s });
-    shadow.camera.updateProjectionMatrix();
-    shadow.bias = enabled ? -.00013 : -.0005;
-    shadow.normalBias = enabled ? .0035 : .025;
-    this.scene.background.setHex(enabled ? 0xc6c1b5 : this.coastalBackground);
-    this.postUniforms.uDepthThreshold.value = enabled ? .00048 : .0022;
-    this.postUniforms.uNormalThreshold.value = enabled ? .40 : .68;
-    this.setLightingPreset(this.lightingPreset);
-    this.setSunAngle(this.sunAngle);
-  }
-
   setLightingPreset(preset = "noon") {
-    this.lightingPreset = preset;
-    if (preset === "sunset") {
-      this.sunLight.color.setHex(0xffa96b);
-      this.sunLight.intensity = 1.85;
-      this.hemiLight.color.setHex(0xffd0b0);
-      this.hemiLight.groundColor.setHex(0x9c8280);
-      this.hemiLight.intensity = 0.92;
-      this.postUniforms.uTwilight.value = 0.85;
-      this.postUniforms.uNightAmount.value = 0.08;
-    } else if (preset === "night") {
-      this.sunLight.color.setHex(0x88a8ff);
-      this.sunLight.intensity = 0.95;
-      this.hemiLight.color.setHex(0x6c80c4);
-      this.hemiLight.groundColor.setHex(0x484d5c);
-      this.hemiLight.intensity = 0.82;
-      this.postUniforms.uTwilight.value = 0.0;
-      this.postUniforms.uNightAmount.value = 0.82;
-    } else if (this.conceptLook) {
-      this.sunLight.color.setHex(0xffeee0);
-      this.sunLight.intensity = 1.71;
-      this.hemiLight.color.setHex(0xfffbf4);
-      this.hemiLight.groundColor.setHex(0xb9afa4);
-      this.hemiLight.intensity = 1.69;
-      this.postUniforms.uTwilight.value = 0;
-      this.postUniforms.uNightAmount.value = 0;
-    } else {
-      this.sunLight.color.setHex(0xfff2dd);
-      this.sunLight.intensity = 1.48;
-      this.hemiLight.color.setHex(0xfffaf1);
-      this.hemiLight.groundColor.setHex(0xd6cdbd);
-      this.hemiLight.intensity = 1.82;
-      this.postUniforms.uTwilight.value = 0.0;
-      this.postUniforms.uNightAmount.value = 0.0;
-    }
+    const rig = STUDIO_LIGHTS[preset] ?? STUDIO_LIGHTS.noon;
+    this.sunLight.color.setHex(rig.key);
+    this.sunLight.intensity = rig.keyPower;
+    this.fillLight.color.setHex(rig.fill);
+    this.fillLight.intensity = rig.fillPower;
+    this.hemiLight.color.setHex(rig.sky);
+    this.hemiLight.groundColor.setHex(rig.bounce);
+    this.hemiLight.intensity = rig.ambient;
     this.onInvalidate?.();
   }
 
@@ -352,6 +337,16 @@ export class PixelNpcRenderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
     const frustumHalfH = this.baseFrustumHalfH / this.zoom;
+    if (this.studio) {
+      const span = Math.max(2.15, this.baseFrustumHalfH * 1.55);
+      const shadowCamera = this.sunLight.shadow.camera;
+      if (shadowCamera.right !== span) {
+        Object.assign(shadowCamera, { left:-span, right:span, top:span, bottom:-span });
+        shadowCamera.updateProjectionMatrix();
+      }
+      this.studio.groundFocus.value.set(this.target.x,this.target.z);
+      this.studio.visibleSpan.value = Math.max(1.0, frustumHalfH*.70);
+    }
 
     this.camera.left = -frustumHalfH * aspect;
     this.camera.right = frustumHalfH * aspect;
@@ -437,7 +432,7 @@ export class PixelNpcRenderer {
     if (this.viewMode !== "edges" && this.viewMode !== "vertices") return;
     const meshes = [];
     this.scene.traverse((obj) => {
-      if (obj.isMesh && obj.geometry?.attributes?.position) meshes.push(obj);
+      if (obj.isMesh && !obj.userData.studioScenery && obj.geometry?.attributes?.position) meshes.push(obj);
     });
     const found = [];
     for (const mesh of meshes) {
@@ -470,7 +465,10 @@ export class PixelNpcRenderer {
       for (const overlay of this._viewOverlays) overlay.visible = false;
       this.scene.overrideMaterial = this.normalMaterial;
       this.renderer.setRenderTarget(this.normalTarget);
+      const autoUpdate = this.renderer.shadowMap.autoUpdate;
+      this.renderer.shadowMap.autoUpdate = false;
       this.renderer.render(this.scene, this.camera);
+      this.renderer.shadowMap.autoUpdate = autoUpdate;
       this.scene.overrideMaterial = null;
       for (const overlay of this._viewOverlays) overlay.visible = true;
     }

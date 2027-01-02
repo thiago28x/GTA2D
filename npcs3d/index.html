@@ -317,7 +317,7 @@
       </div>
       <label class="check-row">
         <span>Carro de Referência (Escala)</span>
-        <input type="checkbox" id="chkShowCar" checked />
+        <input type="checkbox" id="chkShowCar" />
       </label>
     </div>
 
@@ -408,6 +408,7 @@
     </div>
 
     <div class="section">
+      <button id="btnReferencePose" type="button" aria-pressed="false" hidden>Pose de referência</button>
       <label for="selEmote" class="section-title">Visualizador de emotes</label>
       <select id="selEmote"></select>
       <div class="row">
@@ -417,18 +418,18 @@
     </div>
 
     <div class="section">
-      <div class="section-title">Render &amp; Câmera (Estética Jogo)</div>
+      <div class="section-title">Luz &amp; Câmera do Estúdio</div>
       <div class="row">
-        <span>Pixel Scale (<span id="valPixel">2</span>x)</span>
-        <input type="range" id="rngPixel" min="1" max="6" step="1" value="2" />
+        <span>Pixel Scale (<span id="valPixel">1</span>x)</span>
+        <input type="range" id="rngPixel" min="1" max="6" step="1" value="1" />
       </div>
       <div class="row">
-        <span>Outline (<span id="valOutline">24</span>%)</span>
-        <input type="range" id="rngOutline" min="0" max="100" step="2" value="24" />
+        <span>Outline (<span id="valOutline">38</span>%)</span>
+        <input type="range" id="rngOutline" min="0" max="100" step="2" value="38" />
       </div>
       <div class="row">
-        <span>Sol (<span id="valSun">130</span>&deg;)</span>
-        <input type="range" id="rngSun" min="0" max="360" step="5" value="130" />
+        <span>Sol (<span id="valSun">105</span>&deg;)</span>
+        <input type="range" id="rngSun" min="0" max="360" step="5" value="105" />
       </div>
       <div class="btn-grid-3">
         <button data-light="noon" class="active">Estúdio</button>

@@ -166,15 +166,15 @@ export function buildDiva3(config = DIVA3_PRESET, options = {}) {
     const ink="#2c1d28", iris="#4f3945", shine="#fff5e9";
     p(ink,2,14,12,2); p(ink,26,14,12,2);
     p(ink,3,13,9,1); p(ink,28,13,8,1);
-    p(shine,3,16,3,6); p(shine,12,16,2,6);
-    p(shine,26,16,2,6); p(shine,34,16,3,6);
-    p(iris,6,16,6,7); p(iris,28,16,6,7);
-    p(shine,8,16,2,3); p(shine,31,16,2,3);
+    p("#dfcfd0",3,16,2,6); p(shine,12,17,2,5);
+    p(shine,26,17,2,5); p("#dfcfd0",35,16,2,5);
+    p(iris,5,16,7,7); p(iris,28,16,7,7);
+    p(shine,7,16,2,3); p(shine,30,16,2,3);
     p("#563b4b",6,22,5,1); p("#563b4b",29,22,5,1);
     p(tint(skin,"#8e5973",.42),3,25,2,2); p(tint(skin,"#8e5973",.45),7,26,2,2);
     p(tint(skin,"#8e5973",.42),33,25,2,2); p(tint(skin,"#8e5973",.45),37,25,2,2);
-    p(tint(skin,"#93617b",.53),5,30,2,2); p(tint(skin,"#93617b",.53),34,30,2,2);
-    p(tint(lip,"#963c54",.30),14,30,12,3); p(lip,16,32,8,3); p("#ff9fb0",18,30,4,2);
+    p(tint(skin,"#93617b",.43),5,29,2,2); p(tint(skin,"#93617b",.43),34,29,2,2);
+    p(tint(lip,"#963c54",.28),15,30,10,2); p(lip,17,32,6,2); p("#ff9fb0",18,30,3,1);
   });
   const faceSide = paint(28,32,p=>{
     p(skin); p(skinLight,21,0,7,22); p(skinShade,0,30,28,2);
@@ -186,10 +186,10 @@ export function buildDiva3(config = DIVA3_PRESET, options = {}) {
     p(tint(hair,"#ae7784",.12),26,7,3,8); p(hairDark,28,18,4,4);
   });
   const hairSide=paint(32,24,p=>{
-    p(tint(hair,"#2d233d",.38)); p(hairDark,0,21,32,3);
+    p(tint(hair,"#463c6b",.62)); p(tint(hair,"#211e3c",.56),0,21,32,3);
     p(hairHigh,0,0,32,3); p(hair,4,3,28,3); p(hair,20,6,12,3); p(hair,26,9,6,2);
-    p(tint(hair,"#77617c",.30),2,5,6,2); p(tint(hair,"#77617c",.30),6,7,6,2);
-    p(tint(hair,"#77617c",.22),12,9,4,2);
+    p(tint(hair,"#78638b",.42),2,5,6,2); p(tint(hair,"#78638b",.39),6,7,6,2);
+    p(tint(hair,"#78638b",.34),12,9,4,2);
   });
   const hairCore=solid(hair), hairEdge=solid(hairDark);
   const bodyPivot=pivot(group,"BodyPivot",0,425,0);
@@ -229,59 +229,71 @@ export function buildDiva3(config = DIVA3_PRESET, options = {}) {
   loft(bodyPivot,"Waist",[[341,-45,45,-35,29],[379,-36,36,-30,31],[403,-47,47,-29,40]],
     [waist,shadedSkin,shadedSkin,shadedSkin,skinSolid],"skin");
   const topFront=paint(32,26,p=>{
-    p(pink); p(tint(pink,"#ffaecd",.42),1,0,30,2);
-    p(tint(pink,"#9d304f",.45),0,15,32,11); p(tint(pink,"#ba3966",.22),3,17,24,3);
-    p(tint(pink,"#a02f52",.36),0,23,32,3); p(tint(pink,"#ffb1c9",.25),27,5,4,6);
+    p(tint(pink,"#ff9fbc",.15));
+    p(tint(pink,"#ffc0d2",.35),2,0,28,3);
+    p(tint(pink,"#ffa9c2",.27),2,3,27,12);
+    p(tint(pink,"#923452",.58),0,16,32,10);
+    p(tint(pink,"#a6385c",.35),2,16,26,4);
+    p(tint(pink,"#5d223b",.29),3,24,24,2);
   });
   const topBack=paint(32,24,p=>{
     p(pink); p(tint(pink,"#ffaecd",.38),0,0,32,3); p(tint(pink,"#99314d",.43),0,15,32,9);
     p(tint(pink,"#b62e51",.32),4,17,24,3);
   });
-  loft(bodyPivot,"Crop top",[[279,-55,55,-38,31],[310,-53,53,-42,54],[341,-46,45,-36,35]],
+  loft(bodyPivot,"Crop top",[[279,-53,54,-37,29],[308,-52,52,-40,50],[344,-45,44,-35,34]],
     [topFront,topFront,topBack,topFront,pinkSolid],"top");
-  loft(bodyPivot,"Gold hem",[[339,-47,46,-37,36],[349,-45,44,-36,35]],
+  loft(bodyPivot,"Gold hem",[[343,-46,45,-36,35],[350,-45,44,-35,34]],
     [goldSolid,goldShadow,goldSolid,goldShadow,goldSolid],"top");
   for(const x of [-38,38]){
     box(bodyPivot,"Pink strap",x-7,x+7,252,283,-37,31,pinkSolid,"top");
   }
 
   const ember=tint(aqua,"#1d6b68",.49), mint=tint(aqua,"#c7fff1",.48);
-  function wrapPaint(back=false,side=false) {
+  function wrapPaint(face) {
     return paint(36,36,p=>{
       for(let y=0;y<36;y++)for(let i=0;i<36;i++){
-        const x=back?35-i:i;
-        const ray=(y-2)/Math.max(4,30-x);
+        // Pattern follows the wrap around its two sides instead of restarting
+        // the front design on every panel. Only the knot side has sharp pleats.
+        const x=face==="back"?35-i:face==="left"?0:face==="right"?32:i;
+        const fold=y + (face==="left" || face==="right" ? Math.round(1.8*Math.sin(i/35*Math.PI)) : 0);
+        const ray=(fold-1)/Math.max(7,30-x);
         let color=aqua;
-        if (ray<.22 || (ray>.73 && ray<1.02)) color=mint;
-        if ((ray>.29 && ray<.40) || (ray>.58 && ray<.75)) color=gold;
-        if ((ray>.16 && ray<.22) || (ray>.42 && ray<.50) || (ray>1.15 && ray<1.30)) color=ember;
-        if (((i*11+y*7)%23)<3) color=tint(color,((i+y)&1)?"#f5fff5":"#144c57",.13);
-        if(side && y>27)color=tint(color,"#24756d",.18);
+        if (ray<.17 || (ray>.82 && ray<1.06)) color=mint;
+        if ((ray>.20 && ray<.34) || (ray>.55 && ray<.77)) color=gold;
+        if ((ray>.35 && ray<.43) || (ray>1.03 && ray<1.20)) color=ember;
+        if (((i*11+y*7)%29)<3) color=tint(color,((i+y)&1)?"#f5fff5":"#144c57",.12);
         p(color,i,y,1,1);
       }
-      p(ember,0,0,36,1); p(mint,1,1,32,2);
+      p(ember,0,0,36,1); p(mint,1,1,32,1);
     });
   }
-  const wrap=wrapPaint(), wrapBack=wrapPaint(true), wrapSide=wrapPaint(false,true);
+  const wrap=wrapPaint("front"), wrapBack=wrapPaint("back");
+  const wrapLeft=wrapPaint("left"), wrapRight=wrapPaint("right");
   const underskirt=paint(12,20,p=>{
     p(gold); p(tint(gold,"#84663c",.33),7,0,5,20); p(tint(gold,"#fff0a7",.28),2,2,3,15);
     p(tint(gold,"#83623f",.35),0,17,12,3);
   });
-  loft(bodyPivot,"Wrapped lining",[[405,-52,52,-35,41],[477,-64,55,-47,45],[514,-30,50,-42,44]],
-    [underskirt,wrapSide,underskirt,wrapSide,tealHem],"bottom");
+  loft(bodyPivot,"Wrapped lining",[[405,-49,42,-26,33],[477,-57,48,-41,37],[514,-25,47,-38,38]],
+    [underskirt,wrapRight,underskirt,wrapLeft,tealHem],"bottom");
   loft(bodyPivot,"Diagonal waist wrap",[
-    [394,-55,47,-31,41],[441,-68,60,-50,44],[511,-72,58,-46,47,22,-28],
-  ],[wrap,wrapSide,wrapBack,wrapSide,tealHem],"bottom",true);
-  box(bodyPivot,"Hip knot",30,51,396,424,44,54,[tealSolid,tealSolid,tealHem,tealHem,tealSolid,tealSolid],"bottom");
-  loft(bodyPivot,"Long knot tail",[[414,33,49,41,52],[481,35,54,42,53],[524,39,54,41,52]],
-    [wrapSide,tealHem,tealSolid,tealHem,tealHem],"bottom");
+    [395,-52,45,-30,39],[440,-64,57,-46,42],[512,-69,55,-44,44,21,-29],
+  ],[wrap,wrapRight,wrapBack,wrapLeft,tealHem],"bottom",true);
+  box(bodyPivot,"Hip knot",29,48,396,420,41,50,[tealSolid,tealSolid,tealHem,tealHem,tealSolid,tealSolid],"bottom");
+  loft(bodyPivot,"Long knot tail",[[412,34,47,40,49],[482,34,50,40,50],[526,36,48,40,49]],
+    [wrapRight,tealHem,tealSolid,tealHem,tealHem],"bottom");
   loft(bodyPivot,"Short knot tail",[[410,48,54,39,46],[477,64,77,30,43]],
-    [tealSolid,wrapSide,tealSolid,tealHem,tealHem],"bottom");
+    [tealSolid,wrapRight,tealSolid,tealHem,tealHem],"bottom");
 
-  const bagFace=paint(24,28,p=>{
-    p(bag); p(tint(bag,"#185b57",.52),0,0,24,4); p(tint(bag,"#1a615b",.36),0,25,24,3);
-    p(tint(bag,"#c7fff0",.30),3,6,16,18); p(bag,2,6,3,13); p(bag,18,5,4,20);
+  const bagPanel=(clasp=false)=>paint(24,28,p=>{
+    p(bag); p(tint(bag,"#185b57",.40),0,0,24,4); p(tint(bag,"#1a615b",.30),0,25,24,3);
+    p(tint(bag,"#c7fff0",.25),3,6,16,18); p(bag,2,6,3,13); p(bag,18,5,4,20);
+    if (clasp) {
+      p(tint(gold,"#725735",.40),4,7,5,6);
+      p(gold,4,7,4,4);
+      p(tint(gold,"#ffefb3",.45),4,7,4,1);
+    }
   });
+  const bagFace=bagPanel(true), bagSide=bagPanel();
   const bagTrim=solid(tint(bag,"#19595c",.46));
   function sideRows(s, rows){
     return s===1?rows:rows.map(([y,a,b,z0,z1])=>[y,-b,-a,z0,z1]);
@@ -303,18 +315,20 @@ export function buildDiva3(config = DIVA3_PRESET, options = {}) {
     const handFace=paint(12,12,p=>{
       p(skin); p(skinLight,0,0,3,12); p(skinShade,7,6,3,5); p(skin,8,7,2,3);
     });
-    loft(e,"Palm",sideRows(s,[[434,90,113,-10,22],[453,92,119,-7,24],[468,98,117,-6,23,0,0]]),
+    const grip=pivot(e,side+"PalmGrip",106*s,450,12);
+    loft(grip,"Palm",sideRows(s,[[434,90,113,-10,22],[453,92,119,-7,24],[468,98,117,-6,23,0,0]]),
       [handFace,shadedSkin,shadedSkin,shadedSkin,skinSolid],"skin");
-    const mount=pivot(e,side+"HandMount",106*s,450,12);
+    const mount=pivot(grip,side+"HandMount",106*s,450,12);
     mount.rotation.x=Math.PI/2;
     if (s===1) {
-      loft(e,"Teal handbag",[[503,82,119,28,70],[572,81,123,27,74]],
-        [bagFace,bagFace,bagFace,bagFace,bagTrim],"accessory");
-      const handle=paint(8,8,p=>{p(tint(bag,"#19595c",.46));p(bag,2,0,4,8);});
-      box(e,"Bag handle",94,106,445,508,36,48,handle,"accessory");
-      box(e,"Bag handle side",94,105,473,508,59,66,bagTrim,"accessory");
-      box(e,"Bag handle crosspiece",94,105,472,481,43,64,tealSolid,"accessory");
-      box(e,"Bag gold clasp",119,125,508,528,36,47,goldSolid,"accessory");
+      // The crossbar passes into the fingers. Both posts and the body use the
+      // same joint as the palm so no pose can detach the handle.
+      loft(grip,"Teal handbag",[[504,91,151,16,62],[575,85,155,13,70]],
+        [bagFace,bagSide,bagSide,bagSide,bagTrim],"accessory");
+      const handle=paint(8,8,p=>{p(tint(bag,"#19595c",.42));p(bag,2,0,4,8);});
+      box(grip,"Bag grip",101,136,444,454,9,20,handle,"accessory");
+      box(grip,"Bag handle inner leg",99,111,450,509,11,23,handle,"accessory");
+      box(grip,"Bag handle outer leg",126,137,450,509,11,23,handle,"accessory");
     }
     return [a,e,mount];
   }
@@ -322,8 +336,9 @@ export function buildDiva3(config = DIVA3_PRESET, options = {}) {
   const sole=solid(tint(sandal,"#715134",.40));
   const shoeTop=solid(sandal), shoeLight=solid(tint(sandal,"#fff2bf",.27));
   const shoePaint=paint(20,14,p=>{
-    p(sandal); p(tint(sandal,"#f5e2ab",.44),1,2,17,7);
-    p(tint(sandal,"#705032",.36),1,10,19,4); p(tint(sandal,"#d58d65",.39),7,1,8,3);
+    p(sandal); p(tint(sandal,"#f5e2ab",.46),1,2,17,4);
+    p(tint(sandal,"#825a37",.28),0,6,20,2); p(tint(sandal,"#e7bd88",.58),2,8,16,3);
+    p(tint(sandal,"#705032",.38),0,11,20,3); p(tint(sandal,"#d58d65",.39),7,1,8,2);
   });
   function leg(s){
     const side=s===1?"Left":"Right";
@@ -331,29 +346,49 @@ export function buildDiva3(config = DIVA3_PRESET, options = {}) {
     loft(a,"Thigh",sideRows(s,[[476,4,56,-22,35],[578,9,52,-25,31]]),allSkin,"skin");
     const k=pivot(a,"Knee",31*s,565,1);
     loft(k,"Calf",sideRows(s,[[563,8,52,-23,33],[598,10,51,-30,26],[670,15,44,-28,12]]),allSkin,"skin");
-    loft(k,"Foot",sideRows(s,[[668,14,44,-29,12],[679,12,52,-31,35],[691,11,55,-31,48]]),
+    const f=pivot(k,"Ankle",s*31,670,0);
+    loft(f,"Foot",sideRows(s,[[668,14,44,-29,12],[679,12,52,-31,35],[691,11,55,-31,48]]),
       allSkin,"skin");
     const [min,max]=s===1?[11,55]:[-55,-11];
-    box(k,"Sandal sole",min,max,695,704,-34,49,sole,"shoes");
-    loft(k,"Wedge sandal",sideRows(s,[[675,12,55,-34,-10],[689,11,55,-34,49],[696,11,55,-34,49]]),
+    box(f,"Sandal sole",min,max,695,704,-34,49,sole,"shoes");
+    loft(f,"Wedge sandal",sideRows(s,[[675,12,55,-34,-10],[689,11,55,-34,49],[696,11,55,-34,49]]),
       [shoePaint,shoePaint,shoePaint,shoePaint,shoeTop],"shoes");
-    box(k,"Sandals toe strap",min+1,max-1,680,691,34,46,shoeLight,"shoes");
-    box(k,"Sandals ankle strap",min+3,max-7,665,674,-29,14,shoeTop,"shoes");
-    return [a,k];
+    box(f,"Sandals toe strap",min+1,max-1,680,691,34,46,shoeLight,"shoes");
+    box(f,"Sandals ankle strap",min+3,max-7,665,674,-29,14,shoeTop,"shoes");
+    return [a,k,f];
   }
   const [leftArmPivot,leftElbow,leftHandMount]=arm(1);
   const [rightArmPivot,rightElbow,rightHandMount]=arm(-1);
-  const [leftLegPivot,leftKnee]=leg(1);
-  const [rightLegPivot,rightKnee]=leg(-1);
+  const [leftLegPivot,leftKnee,leftAnkle]=leg(1);
+  const [rightLegPivot,rightKnee,rightAnkle]=leg(-1);
   const parts={ bodyPivot,headPivot,leftArmPivot,rightArmPivot,leftElbow,rightElbow,
-    leftHandMount,rightHandMount,leftLegPivot,rightLegPivot,leftKnee,rightKnee };
+    leftHandMount,rightHandMount,leftLegPivot,rightLegPivot,leftKnee,rightKnee,leftAnkle,rightAnkle };
   const bodyHome=bodyPivot.position.y;
+  const referenceBounds=new THREE.Box3(), referenceOrigin=new THREE.Vector3();
 
   function setPose(state="idle", phase=0) {
     for (const part of [bodyPivot,headPivot,leftArmPivot,rightArmPivot,leftElbow,rightElbow,
-      leftLegPivot,rightLegPivot,leftKnee,rightKnee]) part.rotation.set(0,0,0);
-    bodyPivot.position.y=bodyHome;
-    if (state==="idle") {
+      leftLegPivot,rightLegPivot,leftKnee,rightKnee,leftAnkle,rightAnkle]) part.rotation.set(0,0,0);
+    bodyPivot.position.set(0,bodyHome,0);
+    if (state==="reference") {
+      // Non-default Studio pose: weight on the front leg and the rear toe down.
+      // Keep the authored turnaround and all animation defaults neutral.
+      bodyPivot.rotation.set(.018,-.038,-.039);
+      headPivot.rotation.set(.026,.078,.018);
+      leftArmPivot.rotation.set(.075,-.075,-.11);
+      leftElbow.rotation.set(-.13,.015,.060);
+      rightArmPivot.rotation.set(.034,.035,-.025);
+      rightElbow.rotation.set(.074,0,.075);
+      leftLegPivot.rotation.set(-.15,.045,-.21);
+      rightLegPivot.rotation.set(.12,-.045,.34);
+      leftKnee.rotation.x=.064;
+      rightKnee.rotation.x=.31;
+      leftAnkle.rotation.set(.07,-.08,.22);
+      rightAnkle.rotation.set(.20,.07,-.24);
+      group.updateMatrixWorld(true);
+      const bottom = referenceBounds.setFromObject(group,true).min.y;
+      bodyPivot.position.y += (group.getWorldPosition(referenceOrigin).y - bottom) / scale;
+    } else if (state==="idle") {
       const breath=Math.sin(phase*.77);
       headPivot.rotation.y=.04*breath;
       rightArmPivot.rotation.z=.017*breath;

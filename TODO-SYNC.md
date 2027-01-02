@@ -5,6 +5,7 @@ As of 2026-12-23 · Vice Key (Map 1)
 **Protocol:** Pull dev first; read this file + recent commits. Add one line for your active task, scope/owner and blocker (if any). Update or remove it when handing off; include commit/test evidence. Merge other agents' notes, never overwrite them. Keep this under ~40 lines; move detail into docs. This is a coordination log, not authorization to deploy.
 
 ## Next / blockers
+- [x] Dot unified all NPC Studio presets on one ceramic stage and soft lighting profile; refined only Diva3 (778 triangles), with a reference pose and palm-mounted tote. Four rendered presets inspected; three controls checks passed.
 - [x] Dot added a standalone Diva3 Studio preset. Matched front/side/back renders inspected; 790 triangles versus Style C's 792, flat painted face, original presets unchanged.
 - [x] Dot curated all seven bar/club interiors and the Nightclub Crowd paint mix with medium/long-haired clubwear, evening and cabana presets. Tagged outdoor nightlife looks match; staff, placements and schedules unchanged.
 - [x] Dot tuned Bad Influence only: character key/rims, glossy floor, haze beams, pink stage and amber VIP. Matched before/after and three other Solo views checked; no hardware timing.

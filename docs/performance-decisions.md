@@ -1,5 +1,10 @@
 # Turbo Vice performance decisions (living log)
 
+## Unified NPC Studio presentation, 2027-01-02
+
+Studio only: the same 1 px render, warm key and fill, soft single shadow map, fine outline and fading ceramic floor apply to all previews. The normal pass reuses the color pass shadow map. The 1 px default increases preview color/depth/normal target use for formerly 2 px presets; user controls are retained, and there are no changes to the game renderer or gameplay NPC assets. Diva3 is the only revised mesh: 778 triangles compared to the earlier 790, with a larger palm-mounted tote and an opt-in reference pose. Four actual Studio presets and the three orthographic Diva3 views were inspected; no hardware frame benchmark.
+
+
 ## Bad Influence nightclub lighting, 2027-01-02
 
 Only Bad Influence uses the new actor material variants, colored rim and warm key, tile highlights and two slowly moving cone meshes. Actor variants share source textures and reuse one material per original, restoring originals on exit/rig disposal. The other indoor venues keep their existing actor shading, and the club keeps its two existing nearby fixture lights. The acrylic floor uses one decorative draw and one instanced draw for soft dancer reflections. The beams add two color-only draws; there is no extra render, reflection buffer, point light or shadow pass. No changes to room layout, map distance or graphics defaults. Reviewed matched portrait frames, a wide dance floor, amber VIP booths and the ordinary avatar in local Map 1 Solo. Physical-GPU timing was not measured.
